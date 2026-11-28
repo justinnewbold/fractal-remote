@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-11-28",
     "day": "28 November 2026",
-    "version": "2.5.6",
+    "version": "2.5.7",
     "lines": [
+      {
+        "text": "Which unit is shorter: each computer’s app version is on its own card now, and the line about its update is gone from under it. Updates are still on Settings, Phone & computer.",
+        "only": null
+      },
       {
         "text": "On a folding phone opened up and held sideways, Play now puts the scenes on one screen and the pedals on the other, with the fold in the gap between them. Before, the fold could run down a column of pedals.",
         "only": null

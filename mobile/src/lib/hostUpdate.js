@@ -271,20 +271,16 @@ export function computerUpdateWords({ name, version = null, os = null, update = 
 }
 
 /**
- * The line under a computer's card in Which unit, read-only: its version and
- * how its update is going, and, for one not driven that has Update now on
- * offer, how to get to it (a write reaches only the computer driven).
- * Null for a name two computers answer to (whose is whose cannot be said).
+ * A computer's version for its own card in Which unit ("v2.5.0"), and
+ * nothing else: how its update is going is on Phone & computer, under the
+ * computer driven, where Update now is (Justin, 28 November 2026: "Move the
+ * part that says what version it's on up into the other card that's green
+ * and then get rid of the rest"). Null for a name two computers answer to
+ * (whose is whose cannot be said), and for one that says no version.
  */
-export function hostCardLine(fact, { driven = false, twice = false, owner = false } = {}) {
-  if (!fact?.name || twice) return null
-  const said = computerUpdateWords({ name: fact.name, version: fact.version, os: fact.os, update: fact.update, owner })
-  const head = fact.version ? `v${fact.version}` : null
-  /* The older computer's line already starts with its version. */
-  const parts = said.line && head && said.line.startsWith(`${head},`) ? [said.line] : [head, said.line]
-  if (said.button && !driven) parts.push('Pick it to update it.')
-  const line = parts.filter(Boolean).join(' · ')
-  return line || null
+export function hostCardVersion(fact, { twice = false } = {}) {
+  if (!fact?.name || twice || !fact.version) return null
+  return `v${fact.version}`
 }
 
 /* ------------------------------------------------------------------ THE LOG */

@@ -3084,9 +3084,11 @@ export function run(test) {
     assert.ok(open !== -1 && at !== -1 && at - open < 120, 'Which unit is not inside its two-or-more check')
     const block = settings.slice(open, settings.indexOf(') : null}', at))
     /* Each computer a card (components/UnitCard), its words from unitCards. */
-    assert.ok(block.includes('<UnitCard'), 'Which unit in Settings is not the cards the sheet has')
+    assert.ok(block.includes('<HostUnitCard'), 'Which unit in Settings is not the cards the sheet has')
     assert.match(block, /<MissingPick[\s\S]*?\/>\s*\{\/\*[^*]*\*\/\}\s*<NotUsingOne \/>\s*<\/View>\s*$/, 'the link is not last under Which unit, after the pick that does not answer')
-    assert.match(settings, /import UnitCard, \{ NotUsingOne \} from '\.\.\/components\/UnitCard'/)
+    assert.match(settings, /import \{ NotUsingOne \} from '\.\.\/components\/UnitCard'/)
+    /* The card with the computer app's version on it is UnitCard itself (components/HostUpdate HostUnitCard). */
+    assert.match(read('mobile/src/components/HostUpdate.js'), /return <UnitCard card=\{card\} version=\{version\} \{\.\.\.rest\} \/>/)
     const sheet = read('mobile/src/components/LiveUnit.js')
     assert.match(sheet, /<MissingPick name=\{missing\} onForget=\{\(\) => forgetMissing\(\)\} \/>\s*\{\/\*[^*]*\*\/\}\s*\{hosts\.length > 1 \? <NotUsingOne \/> : null\}\s*<\/View>\s*<\/Sheet>/, 'the sheet off the unit’s name does not end on the link, behind two or more computers')
     for (const [src, where] of [[settings, 'Settings'], [sheet, 'the sheet']]) {
