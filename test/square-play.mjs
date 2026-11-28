@@ -243,7 +243,7 @@ export function run(test) {
     /* No tile is drawn by any other width or height. */
     assert.doesNotMatch(stage, /height=\{sceneTall\}|height=\{pedalTall\}|style=\{\{ width: tileWidth\(/, 'a tile is drawn past the plan')
     /* The grids are their tiles' own width, so they never wrap to more across than the plan; a half with no tiles has the row. */
-    assert.match(stage, /const fillGrid = \(cols, wide\) => \[FILL_LANE, fill\.beside \? null : CENTRED, \{ width: cols > 0 \? gridWide\(cols, wide, space\.sm\) : fillRow \}\]/)
+    assert.match(stage, /const fillGrid = \(cols, wide\) => \[FILL_LANE, fill\.beside \? null : CENTRED, \{ width: fill\.beside && fill\.half \? fill\.half : cols > 0 \? gridWide\(cols, wide, space\.sm\) : fillRow \}\]/)
     /* With no pedals the chain's heading and note are still under the scenes, and come out of their room. */
     assert.match(stage, /const chainAlone = fitBlocks > 0 \? 0 : \(tight \? space\.md : space\.lg\) \+ \(round\.current\.alone \?\? LANE_HEAD\)\n/)
     assert.match(stage, /room: fillRoom - chainAlone,/)

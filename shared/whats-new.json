@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-11-28",
+      "version": "2.5.6",
+      "lines": [
+        "On a folding phone opened up and held sideways, Play now puts the scenes on one screen and the pedals on the other, with the fold in the gap between them. Before, the fold could run down a column of pedals."
+      ]
+    },
+    {
       "date": "2026-11-26",
       "version": "2.5.3",
       "lines": [

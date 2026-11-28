@@ -117,12 +117,15 @@ function tile(wide, high) {
  *
  *   { beside, sceneCols, chainCols, scene: { wide, high }, pedal: { wide, high }, capped, scrolls }
  *
+ * and, side by side on a screen with a fold (`seam`), `half`: how wide each
+ * half is, so the gap between them is the fold.
+ *
  * in whole points. A kind with nothing to draw is 0 across and 0 by 0.
  * `capped` says a tile was held at ASPECT_MOST and room is left; `scrolls`
  * that nothing fits and the page scrolls. Nothing to draw, nothing measured
  * yet: null, and Play draws as it did.
  */
-export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0 } = {}) {
+export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0, seam = false } = {}) {
   const s = whole(scenes)
   const p = whole(pedals)
   const w = pts(width)
@@ -156,13 +159,16 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
       for (let cc = 1; cc <= p; cc++) {
         const sr = Math.ceil(s / sc)
         const cr = Math.ceil(p / cc)
+        /* ON A SCREEN WITH A FOLD (`seam`, lib/foldSeam): the two halves are equal, so the gap between them is the fold, and each half's tiles are as wide as their own half allows. */
+        const half = (w - beside) / 2
         const across = (w - beside - (sc + cc - 2) * gap) / (sc + cc)
         keep({
           beside: true,
           sceneCols: sc,
           chainCols: cc,
-          scene: tile(across, (h - head - (sr - 1) * gap) / sr),
-          pedal: tile(across, (h - round - (cr - 1) * gap) / cr)
+          ...(seam === true ? { half: Math.floor(half) } : null),
+          scene: tile(seam === true ? (half - (sc - 1) * gap) / sc : across, (h - head - (sr - 1) * gap) / sr),
+          pedal: tile(seam === true ? (half - (cc - 1) * gap) / cc : across, (h - round - (cr - 1) * gap) / cr)
         })
       }
     }
@@ -171,6 +177,8 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
   const heads = (s ? head : 0) + (p ? round : 0) + (s && p ? between : 0)
   for (let sc = s ? 1 : 0; sc <= s; sc++) {
     for (let cc = p ? 1 : 0; cc <= p; cc++) {
+      /* On a screen with a fold, a row is an even count, so the fold runs down a gap and never down a tile (a kind with one tile has no choice). */
+      if (seam === true && ((s > 1 && sc % 2) || (p > 1 && cc % 2))) continue
       const sr = sc ? Math.ceil(s / sc) : 0
       const cr = cc ? Math.ceil(p / cc) : 0
       const gaps = (sr ? sr - 1 : 0) + (cr ? cr - 1 : 0)
@@ -187,7 +195,7 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
   const size = (t) => ({ wide: t.wide, high: t.high })
   if (best) {
     const { plan } = best
-    return { beside: plan.beside, sceneCols: plan.sceneCols, chainCols: plan.chainCols, scene: size(plan.scene), pedal: size(plan.pedal), capped: best.capped, scrolls: false }
+    return { beside: plan.beside, sceneCols: plan.sceneCols, chainCols: plan.chainCols, scene: size(plan.scene), pedal: size(plan.pedal), capped: best.capped, scrolls: false, ...(plan.half ? { half: plan.half } : null) }
   }
   /* Too many to fit: one over the other, the least height, as many to a row as the width takes, each as wide as that leaves, and the page scrolls. */
   const fits = (n) => Math.max(1, Math.min(n, Math.floor((w + gap) / (SQUARE_LEAST + gap))))

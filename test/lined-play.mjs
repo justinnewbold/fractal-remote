@@ -227,7 +227,7 @@ export function run(test) {
     assert.match(foot, /<View key="two-rows" style=\{\{ gap: space\.sm \}\}>/, 'the two-row buttons reuse the spread shape’s Views')
     assert.match(stage, /lined,\n/, 'the buttons are not told Play is lined up')
     /* The Duo's fold down the middle gap, and nothing decided by the kind of device or which way up it is. */
-    assert.match(stage, /const centre = lined \? foldInset\(insets\.left, insets\.right\) : fold\n/)
+    assert.match(stage, /const centre = lined \|\| seam \? foldInset\(insets\.left, insets\.right\) : fold\n/)
     assert.doesNotMatch(stage, /Platform\.isPad|isTablet|orientation|Dimensions\.get/)
     /* The chain scrolls inside itself past the scenes' rows, and only lined up. */
     assert.match(stage, /const chainScrolls = lined && !fill && plan\.scrolls\n/)

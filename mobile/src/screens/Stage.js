@@ -1,5 +1,5 @@
 import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, PixelRatio, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
+import { Image, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKeepAwake } from 'expo-keep-awake'
 
@@ -35,6 +35,7 @@ import { SIZES, loadFit, loadIcons, loadSceneLayout, loadSceneOrder, loadSize, s
 import { PAGE_MAX, fitWide, foldInset, pageRow, playShape } from '../lib/playShape'
 import { linedName, linedOn, linedPlan, linedRowsTall, linedTile } from '../lib/linedPlay'
 import { bigTilesOn, gridWide, tilePlan } from '../lib/squarePlay'
+import { foldSeam } from '../lib/foldSeam'
 import { sidewaysPlan } from '../lib/sidewaysPlay'
 import { sayPlayHead } from '../lib/playHead'
 import { HOLD_FOR_KNOBS, panelLane } from '../lib/twoSides'
@@ -910,7 +911,9 @@ export default function Stage({
    * phone held upright, the tiles are drawn as they always were.
    */
   const bigTiles = bigTilesOn({ wide: shape.wide, inSide })
-  const fillEdge = lined ? foldInset(insets.left, insets.right) : fold
+  /* A SCREEN WITH A FOLD DOWN ITS MIDDLE (lib/foldSeam: the Duo opened and held sideways, an Android fold opened): Play is centred on the screen whatever the size step, and its two halves are equal, so the gap between the scenes and the chain is the fold. */
+  const seam = bigTiles && !lined && foldSeam({ os: Platform.OS, wide: shape.wide, inSide, across: playWidth, tall: playTall, left: insets.left, right: insets.right })
+  const fillEdge = lined || seam ? foldInset(insets.left, insets.right) : fold
   const fillRow = Math.max(0, pageRow(playWidth, space.lg) - fillEdge.left - fillEdge.right)
   /* The page's own padding under the tiles: the ScrollView's paddingBottom, below, by the same two questions. */
   const pageFoot = shape.wide ? (tight ? space.md : space.lg) : tight ? space.lg : space.xxl
@@ -961,6 +964,7 @@ export default function Stage({
           room: fillRoom - chainAlone,
           scenes: scenes.hasScenes ? scenes.count : 0,
           pedals: fitBlocks,
+          seam,
           ...fillAsk
         })
       : null
@@ -1029,13 +1033,13 @@ export default function Stage({
   /* The panel's place, while one is open here: null everywhere else, and Play is drawn as it always was. */
   const knobsLane = lanePlan && knobsAt !== null && (lanePlan.stays || laneAgain) ? lanePlan : null
   /* The tiles everything below is drawn with: Play's own, or with the panel open, the blocks beside it. */
-  const fill = knobsLane ? { ...(knobsLane.stays ? fillOwn : laneAgain), beside: true } : low ? lowFill : fillOwn
+  const fill = knobsLane ? { ...(knobsLane.stays ? fillOwn : laneAgain), beside: true, half: 0 } : low ? lowFill : fillOwn
   /* A knob in the panel has the finger: Play's page does not scroll under it (components/Knob). */
   const [knobHeld, setKnobHeld] = useState(false)
   /** The scenes and the chain side by side: filling the screen that way, or lined up. */
   const halves = fill ? fill.beside : lined
   /** A grid's box, filling the screen: its tiles' own width (the whole row for a half with no tiles), centred under its heading when one is over the other. */
-  const fillGrid = (cols, wide) => [FILL_LANE, fill.beside ? null : CENTRED, { width: cols > 0 ? gridWide(cols, wide, space.sm) : fillRow }]
+  const fillGrid = (cols, wide) => [FILL_LANE, fill.beside ? null : CENTRED, { width: fill.beside && fill.half ? fill.half : cols > 0 ? gridWide(cols, wide, space.sm) : fillRow }]
   /* The chain's frame: a scroll the scenes' height when the chain has more rows than they do, lined up; a plain box otherwise. */
   const chainScrolls = lined && !fill && plan.scrolls
   const ChainFrame = chainScrolls ? ScrollView : View
@@ -1063,7 +1067,7 @@ export default function Stage({
       ? { onLayout: noteChainHead }
       : {}
   /* And Play centered on the screen, so the Duo's fold runs down the gap between the halves. */
-  const centre = lined ? foldInset(insets.left, insets.right) : fold
+  const centre = lined || seam ? foldInset(insets.left, insets.right) : fold
   /* The row each half's tiles share, lined up: half the page less the gap between the halves, worked out rather than measured, so the first frame after a switch is already the right width. */
   const laneRow = lined ? Math.max(0, (pageRow(playWidth, space.lg) - centre.left - centre.right - space.xl) / 2) : row
   /** Each half, lined up: its own width, never flex's share of the row (LANE says why). */
