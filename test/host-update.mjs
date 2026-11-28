@@ -269,12 +269,14 @@ export function run(test) {
     assert.equal(gaveUp(true), "pedalboard didn't update. It stays on version 1.92.0. The new version goes in by itself once nobody has used pedalboard for half an hour.")
     assert.match(gaveUp(false), /once it has been out for a day and nobody has used pedalboard for half an hour\.$/)
     // Which unit's line says the same as the card, for whoever reads it.
-    assert.equal(h.hostCardLine({ name, version: '1.92.0', os: PI_OS, update: c.updateNote(ready, { selfUpdating: true }) }, { driven: true, owner: true }), `v1.92.0 · ${his.line}`)
+    // Which unit's card says the version and nothing of the update (Justin, 28 November 2026).
+    assert.equal(h.hostCardVersion({ name, version: '1.92.0', os: PI_OS, update: c.updateNote(ready, { selfUpdating: true }) }), 'v1.92.0')
     // Whose computer it is comes from the device's own sign-in, on both of the computer's lines.
     const card = flat(code(read('mobile/src/components/HostUpdate.js')))
     assert.match(card, /const words = computerUpdateWords\(\{ name, version: s\.hostVersion, os: s\.hostOs, update: s\.hostUpdate, owner, \.\.\.runSays\(run, s\) \}\)/)
-    assert.match(card, /const line = hostCardLine\(fact, \{ driven, twice: sameNameTwice\(remoteHosts\(\), name\), owner \}\)/)
-    assert.equal((card.match(/const owner = useOwnComputer\(\)/g) || []).length, 2)
+    assert.match(card, /version = hostCardVersion\(fact, \{ twice: sameNameTwice\(remoteHosts\(\), name\) \}\)/)
+    assert.match(card, /return <UnitCard card=\{card\} version=\{version\} \{\.\.\.rest\} \/>/)
+    assert.equal((card.match(/const owner = useOwnComputer\(\)/g) || []).length, 1)
     assert.match(flat(code(read('mobile/src/lib/hostUpdateHere.js'))), /export const useOwnComputer = \(\) => useBluetoothAdmin\(\) === true/)
     // A Mac (or a PC, or a Pi the computer says does not take its own): quit and open.
     w = words(ready, {}, { os: 'macOS 15.3' })
@@ -437,7 +439,7 @@ export function run(test) {
         for (const [version, os] of [['1.92.0', PI_OS], ['1.90.90', PI_OS], ['1.90.63', PI_OS], ['1.91.0', 'macOS 15.3'], [null, null]]) {
           const update = version === '1.92.0' ? c.updateNote(state, opts) : null
           add(h.computerUpdateWords({ name: 'pedalboard', version, os, update }).line)
-          add(h.hostCardLine({ name: 'pedalboard', version, os, update }, { driven: false }))
+          add(h.hostCardVersion({ name: 'pedalboard', version, os, update }))
         }
       }
     }
@@ -687,14 +689,20 @@ export function run(test) {
     assert.match(here, /export function useHostFacts\(on\) \{ const \[facts, setFacts\] = useState\(\[\]\) const names = on \? remoteHosts\(\)\.join\('\\n'\) : null useEffect\(\(\) => \{ if \(names === null\) return undefined let live = true const \{ answers, read \} = remoteRollCall\(\) hostFactsFrom\(answers, read\)/)
     assert.match(read_('shared/relay-rules.mjs'), /export async function hostNamesFrom\(answers, read\) \{\n  const named = \[\]/)
 
-    // The Which unit line: version and words; a computer not driven with Update now on offer is to be picked first.
+    // Which unit's card: the version, inside the card, and nothing of the update or of picking it (Justin, 28 November 2026).
     const pi = facts[0]
-    assert.equal(h.hostCardLine(pi, { driven: false }), 'v1.92.0 · Version 1.92.3 is ready. It goes in by itself once it has been out for a day and nobody has used pedalboard for half an hour. · Pick it to update it.')
-    assert.equal(h.hostCardLine(pi, { driven: true }), 'v1.92.0 · Version 1.92.3 is ready. It goes in by itself once it has been out for a day and nobody has used pedalboard for half an hour.')
-    assert.equal(h.hostCardLine(facts[1]), 'v1.91.0, an older computer app.')
-    assert.equal(h.hostCardLine(pi, { twice: true }), null, 'a name two computers answer to is given one of their lines')
-    assert.equal(h.hostCardLine(facts[2]), null)
-    assert.equal(h.hostCardLine(null), null)
+    assert.equal(h.hostCardVersion(pi), 'v1.92.0')
+    assert.equal(h.hostCardVersion(facts[1]), 'v1.91.0')
+    assert.equal(h.hostCardVersion(pi, { twice: true }), null, 'a name two computers answer to is given one of their versions')
+    assert.equal(h.hostCardVersion(facts[2]), null)
+    assert.equal(h.hostCardVersion(null), null)
+    assert.doesNotMatch(read_('mobile/src/lib/hostUpdate.js'), /Pick it to update it/)
+    for (const f of ['mobile/src/screens/Settings.js', 'mobile/src/components/LiveUnit.js']) {
+      const t = read_(f)
+      assert.match(t, /<HostUnitCard\n\s+key=\{card\.key\}/, `${f} draws each computer's card with its version on it`)
+      assert.doesNotMatch(t, /HostCardLine/)
+    }
+    assert.match(read_('mobile/src/components/UnitCard.js'), /const where = \[card\.where, version\]\.filter\(Boolean\)\.join\(' · '\)/)
   })
 
   /* --------------------------------------------- his account, and nobody else */
@@ -718,14 +726,14 @@ export function run(test) {
     // What is drawn: nothing at all for an account the switch is off for.
     const comp = flat(code(read('mobile/src/components/HostUpdate.js')))
     assert.match(comp, /const on = useComputerUpdate\(\)[^]*?if \(!on \|\| demo \|\| throughAdapter \|\| s\.link !== 'connected' \|\| !s\.macName\) return null/)
-    assert.match(comp, /export function HostCardLine\(\{ name, driven = false \}\) \{ const on = useComputerUpdate\(\) const owner = useOwnComputer\(\) const s = [^]*?if \(!on \|\| !name\) return null/)
+    assert.match(comp, /export function HostUnitCard\(\{ card, driven = false, \.\.\.rest \}\) \{ const on = useComputerUpdate\(\) const s = [^]*?let version = null if \(on && name\) \{/)
     // And the screens hand it nothing else to draw: the cards are as they were, with the line beside them.
     const settings = flat(code(read('mobile/src/screens/Settings.js')))
     assert.match(settings, /<HostUpdate demo=\{demo\} throughAdapter=\{throughAdapter\} onOpenUpdating=\{\(\) => setPage\('updating'\)\} \/>/)
     assert.equal((settings.match(/<HostUpdate\b/g) || []).length, 1)
-    assert.match(settings, /<Fragment key=\{card\.key\}> <UnitCard card=\{card\}[^]*?\/> <HostCardLine name=\{card\.name\} driven=\{card\.name === chosen\} \/> <\/Fragment>/)
+    assert.match(settings, /<HostUnitCard key=\{card\.key\} card=\{card\} driven=\{card\.name === chosen\}[^]*?\/>/)
     const live = flat(code(read('mobile/src/components/LiveUnit.js')))
-    assert.match(live, /<Fragment key=\{card\.key\}> <UnitCard card=\{card\}[^]*?\/> <HostCardLine name=\{card\.name\} driven=\{card\.name === chosen\} \/> <\/Fragment>/)
+    assert.match(live, /<HostUnitCard key=\{card\.key\} card=\{card\} driven=\{card\.name === chosen\}[^]*?\/>/)
     for (const [file, src] of [['Settings', settings], ['LiveUnit', live]]) {
       assert.doesNotMatch(src, /hostUpdate|updateNow|computerUpdateWords|remoteHostFacts/, `${file} draws the computer’s update itself, past the switch`)
     }

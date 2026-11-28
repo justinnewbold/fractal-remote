@@ -37,14 +37,17 @@ export function tint(hex, alpha) {
  * there): the ring, the dot and the tag say it. `busy` is the
  * card tapped while it is switched to: Switching… in place of its tag.
  */
-export default function UnitCard({ card, busy = false, disabled = false, onPress }) {
+export default function UnitCard({ card, busy = false, disabled = false, onPress, version = null }) {
+  /* The computer app's version, beside the computer's name, handed in by whoever draws the card. */
+  const where = [card.where, version].filter(Boolean).join(' · ')
+  const spoken = version ? `${card.said}, computer app version ${String(version).replace(/^v/, '')}` : card.said
   const lit = card.on
   const glow = lit && !classic()
   const dot = lit ? color.ok : card.plugged ? tint(color.ok, 0.55) : color.silkFaint
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={busy ? `${card.said}, ${SWITCHING}` : card.said}
+      accessibilityLabel={busy ? `${spoken}, ${SWITCHING}` : spoken}
       accessibilityState={{ selected: lit, disabled, busy }}
       disabled={disabled}
       onPress={() => {
@@ -68,7 +71,7 @@ export default function UnitCard({ card, busy = false, disabled = false, onPress
         <View style={{ width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: dot }} />
         <Text numberOfLines={2} style={{ flex: 1 }}>
           <Text style={{ color: color.silk, fontSize: 19, fontWeight: '700' }}>{card.label}</Text>
-          {card.where ? <Text style={{ color: color.silkDim, fontSize: font.body, fontWeight: '400' }}>{`  ${card.where}`}</Text> : null}
+          {where ? <Text style={{ color: color.silkDim, fontSize: font.body, fontWeight: '400' }}>{`  ${where}`}</Text> : null}
         </Text>
         {busy ? <Text style={{ color: color.silkDim, fontSize: font.micro, fontWeight: '600' }}>{SWITCHING}</Text> : card.tag ? <Tag word={card.tag} lit={lit} /> : null}
       </View>

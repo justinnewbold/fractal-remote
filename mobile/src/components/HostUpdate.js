@@ -1,13 +1,14 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Alert, View } from 'react-native'
 
-import { computerUpdateWords, confirmWords, factsAt, hostCardLine, notAskedWords, runSays, sameNameTwice, stillSo } from '../lib/hostUpdate'
+import { computerUpdateWords, confirmWords, factsAt, hostCardVersion, notAskedWords, runSays, sameNameTwice, stillSo } from '../lib/hostUpdate'
 import { updateNow, useComputerUpdate, useHostFacts, useOwnComputer, useUpdateRun, whyNotNow } from '../lib/hostUpdateHere'
 import { linkState, subscribeLink } from '../lib/link'
 import { remoteHosts } from '../lib/relay'
 import { space } from '../lib/theme'
 import Note from './Note'
 import Press from './Press'
+import UnitCard from './UnitCard'
 
 /**
  * THE COMPUTER APP'S OWN UPDATE, under the computer's card on Phone &
@@ -60,20 +61,22 @@ export default function HostUpdate({ demo = false, throughAdapter = false, onOpe
 }
 
 /**
- * Under a computer's card in Which unit, read only: its version and how its
- * update is going (lib/hostUpdate hostCardLine), from what it said in the
- * roll call, or from the fresher read for the one driven. A phone writes only
- * to the computer it drives, so a card not driven that has Update now on
- * offer adds "Pick it to update it." Behind the same switch as the rest.
+ * ONE COMPUTER'S CARD IN WHICH UNIT, WITH ITS VERSION ON IT (Settings and the
+ * sheet off the unit's name): the computer app's version beside the
+ * computer's name, inside the card, and no line of its own under it. How the
+ * update is going, and Update now, are on Phone & computer. Behind the same
+ * switch as the rest: closed, the card as it always was.
  */
-export function HostCardLine({ name, driven = false }) {
+export function HostUnitCard({ card, driven = false, ...rest }) {
   const on = useComputerUpdate()
-  const owner = useOwnComputer()
   const s = useSyncExternalStore(subscribeLink, linkState, linkState)
   const facts = useHostFacts(on)
-  if (!on || !name) return null
-  const fresh = driven && s.macName === name && s.link === 'connected'
-  const fact = fresh ? { name, version: s.hostVersion, os: s.hostOs, update: s.hostUpdate } : facts.find((f) => f.name === name)
-  const line = hostCardLine(fact, { driven, twice: sameNameTwice(remoteHosts(), name), owner })
-  return line ? <Note>{line}</Note> : null
+  const name = card?.name
+  let version = null
+  if (on && name) {
+    const fresh = driven && s.macName === name && s.link === 'connected'
+    const fact = fresh ? { name, version: s.hostVersion } : facts.find((f) => f.name === name)
+    version = hostCardVersion(fact, { twice: sameNameTwice(remoteHosts(), name) })
+  }
+  return <UnitCard card={card} version={version} {...rest} />
 }

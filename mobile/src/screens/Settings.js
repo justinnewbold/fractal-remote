@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { color, font, mono, radius, space, TAP, MODES, getMode, setMode } from '../lib/theme'
@@ -35,7 +35,7 @@ import { RESET_CHECK, RESET_NOT_SENT, RESET_ROW_SUB, RESET_SENT_TO } from '../li
 import { askUnknownUnits, chooseHost, forgetMissing } from '../lib/link'
 import MissingPick from '../components/MissingPick'
 import { playingOf } from '../lib/relay-rules'
-import UnitCard, { NotUsingOne } from '../components/UnitCard'
+import { NotUsingOne } from '../components/UnitCard'
 import { useRig } from '../lib/rig'
 import { setEdgeFlash, setFlashTiming, setMetronome, setMetronomeSound, useEdgeFlash, useFlashTiming, useInStep, useMetronome, useUnitHeardOn } from '../lib/metronome'
 import { EDGE_WORDS, SOUND_OFF, SOUND_WORDS, apartOrInStep, deviceSounds, placeNote, soundLine } from '../lib/edgeFlash'
@@ -113,7 +113,7 @@ import sendIcon from '../../assets/icons/send.png'
 import setupIcon from '../../assets/icons/setup.png'
 import NamHelp from '../components/NamHelp'
 import Note from '../components/Note'
-import HostUpdate, { HostCardLine } from '../components/HostUpdate'
+import HostUpdate, { HostUnitCard } from '../components/HostUpdate'
 import { GlassCard } from '../components/Glass'
 import { classic, glassCard } from '../lib/glass'
 import PasswordBox from '../components/PasswordBox'
@@ -1828,26 +1828,25 @@ export default function Settings({
                 others,
                 connected: link === 'connected' && !bluetooth
               }).map((card) => (
-                <Fragment key={card.key}>
-                  <UnitCard
-                    card={card}
-                    busy={switching === card.name}
-                    disabled={switching !== null}
-                    onPress={async () => {
-                      setSwitching(card.name)
-                      try {
-                        await chooseHost(card.name)
-                      } finally {
-                        setSwitching(null)
-                      }
-                      setChosen(remoteChosenHost())
-                      setUnits(remoteUnits())
-                      setMissing(remoteMissingPick())
-                    }}
-                  />
-                  {/* Its version and how its update is going: his account only (components/HostUpdate HostCardLine). */}
-                  <HostCardLine name={card.name} driven={card.name === chosen} />
-                </Fragment>
+                <HostUnitCard
+                  key={card.key}
+                  /* Its computer app's version is on the card itself (components/HostUpdate HostUnitCard). */
+                  card={card}
+                  driven={card.name === chosen}
+                  busy={switching === card.name}
+                  disabled={switching !== null}
+                  onPress={async () => {
+                    setSwitching(card.name)
+                    try {
+                      await chooseHost(card.name)
+                    } finally {
+                      setSwitching(null)
+                    }
+                    setChosen(remoteChosenHost())
+                    setUnits(remoteUnits())
+                    setMissing(remoteMissingPick())
+                  }}
+                />
               ))}
               {/* The pick that does not answer, grayed, with Forget. */}
               <MissingPick
