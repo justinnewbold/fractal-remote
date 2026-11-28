@@ -972,3 +972,12 @@ export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = false
  * his word, with its What's new line then.
  */
 export const PLAY_VIEWS_FOR_EVERYONE = false
+
+/**
+ * THE AXE-FX III'S NAME IN SLOWLY CHANGING COLOURS on its card in Which unit
+ * (lib/logoCycle, components/CycleName), as the lit name on the unit's own
+ * front changes ("let's make the words on this one do the same thing, just
+ * like on the real unit", Justin, 28 November 2026). HIS ACCOUNT ONLY until
+ * he says, as every new thing is; it opens with a What's new line then.
+ */
+export const AX3_NAME_COLORS_FOR_EVERYONE = false
