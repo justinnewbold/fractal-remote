@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-11-28",
+    "day": "28 November 2026",
+    "version": "2.5.6",
+    "lines": [
+      {
+        "text": "On a folding phone opened up and held sideways, Play now puts the scenes on one screen and the pedals on the other, with the fold in the gap between them. Before, the fold could run down a column of pedals.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-11-26",
     "day": "26 November 2026",
     "version": "2.5.3",

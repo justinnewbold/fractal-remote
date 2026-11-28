@@ -697,7 +697,7 @@ export function run(test) {
     assert.match(app, /saveHere=\{screen !== 'edit' && blockAt === null && !thirdEdit\}/)
     /* Where the scenes were: the panel in their place, as tall as the room under the preset, the scenes away while it is up, and Play's page still while a knob is held. */
     assert.match(stage, /const knobsLane = lanePlan && knobsAt !== null && \(lanePlan\.stays \|\| laneAgain\) \? lanePlan : null\n/)
-    assert.match(stage, /const fill = knobsLane \? \{ \.\.\.\(knobsLane\.stays \? fillOwn : laneAgain\), beside: true \} : low \? lowFill : fillOwn\n/)
+    assert.match(stage, /const fill = knobsLane \? \{ \.\.\.\(knobsLane\.stays \? fillOwn : laneAgain\), beside: true, half: 0 \} : low \? lowFill : fillOwn\n/)
     /* The blocks beside a panel with a column of its own are planned in what is left of the row, for the whole room, with no scenes. */
     assert.match(stage, /const laneAgain =\s*lanePlan && knobsAt !== null && !lanePlan\.stays\s*\? tilePlan\(\{\s*width: lanePlan\.chain,\s*room: fillRoom,\s*scenes: 0,\s*pedals: fitBlocks,\s*\.\.\.fillAsk\s*\}\)\s*: null\n/)
     assert.match(stage, /\{knobsLane \? \(\s*<View style=\{\[KNOBS_BOX, \{ borderColor: color\.rule, width: knobsLane\.panel, height: Math\.max\(0, fillRoom\) \}\]\}>\s*<BlockSide eid=\{knobsAt\} onClose=\{onCloseKnobs\} onScrollLock=\{setKnobHeld\} onMove=\{onHoldBlock\} \/>\s*<\/View>\s*\) : null\}/)
@@ -944,7 +944,7 @@ export function run(test) {
     assert.match(stage, /const lowFill =\s*low && viewport > 0 && lowTop >= 0\s*\? sidewaysPlan\(\{/)
     assert.match(stage, /split: !inSide,\s*canHeadUp: !inSide && awake,\s*headWas: headWas\.current/)
     assert.match(stage, /const headUp = low && lowFill\?\.headUp === true\n/)
-    assert.match(stage, /const fill = knobsLane \? \{ \.\.\.\(knobsLane\.stays \? fillOwn : laneAgain\), beside: true \} : low \? lowFill : fillOwn\n/)
+    assert.match(stage, /const fill = knobsLane \? \{ \.\.\.\(knobsLane\.stays \? fillOwn : laneAgain\), beside: true, half: 0 \} : low \? lowFill : fillOwn\n/)
     /* One row of five, 44 tall, short in a half: laid over the list every other Play is handed. */
     assert.match(stage, /if \(low\) Object\.assign\(footing, \{ lined: true, foot: LOW_HEAD, short: inSide \}\)\n/)
     assert.match(stage, /if \(lined && short\) \{\s*return \(\s*<View style=\{FOOT_ROW\}>\s*\{shortOf\(previous, SHORT_PREVIOUS\)\}\s*\{shortOf\(tuner, \{ label: tunerOn \? 'Stop' : 'Tuner' \}\)\}\s*\{shortOf\(edit\)\}\s*\{shortOf\(tap\)\}\s*\{shortOf\(next\)\}/)
