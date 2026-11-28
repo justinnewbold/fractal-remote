@@ -6,6 +6,7 @@ import { color, font, space } from '../lib/theme'
 import { cardCorner, classic } from '../lib/glass'
 import { tick } from '../lib/feedback'
 import { fire, said } from '../lib/tapped'
+import CycleName from './CycleName'
 import bluetoothIcon from '../../assets/icons/bluetooth.png'
 
 /* The dot before the unit's name, and how far the lines under it sit in, so they line up with the name. */
@@ -70,7 +71,7 @@ export default function UnitCard({ card, busy = false, disabled = false, onPress
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <View style={{ width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: dot }} />
         <Text numberOfLines={2} style={{ flex: 1 }}>
-          <Text style={{ color: color.silk, fontSize: 19, fontWeight: '700' }}>{card.label}</Text>
+          <CycleName label={card.label} style={{ color: color.silk, fontSize: 19, fontWeight: '700' }} />
           {where ? <Text style={{ color: color.silkDim, fontSize: font.body, fontWeight: '400' }}>{`  ${where}`}</Text> : null}
         </Text>
         {busy ? <Text style={{ color: color.silkDim, fontSize: font.micro, fontWeight: '600' }}>{SWITCHING}</Text> : card.tag ? <Tag word={card.tag} lit={lit} /> : null}
