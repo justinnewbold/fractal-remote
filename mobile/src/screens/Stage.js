@@ -206,6 +206,12 @@ const LANES_KNOBS = { ...LANES, justifyContent: 'flex-start' }
 const KNOBS_BOX = { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' }
 const FILL_LANE = { gap: space.sm }
 const CENTRED = { alignSelf: 'center' }
+/* The least a scene's or a pedal's side may be in the column beside a block's knobs, where the scenes sit over the pedals (`laneStack`). */
+const LANE_LEAST = 56
+/** That column: the scenes over the pedals, `wide` across. Off, its children as they are, side by side in the lanes' own row. */
+function LaneStack({ on, wide, gap, children }) {
+  return on ? <View style={{ width: wide, gap }}>{children}</View> : children
+}
 /* The least width of a grid of tiles with the chain's hold line beside its heading. */
 const HOLD_LINE_ROOM = 320
 /* On a phone held on its side: how tall the preset's row and the five buttons are (a thumb's 44), and the gap over, under and between Play's parts there. */
@@ -1030,10 +1036,36 @@ export default function Stage({
           ...fillAsk
         })
       : null
+  /*
+   * THE SCENES STAY UP BESIDE THE PANEL (Justin, 29 November 2026, of the Duo
+   * opened with a block's knobs up and only the pedals beside them: "The
+   * pedals and scenes should be shown on the right side just like in how the
+   * normal phone is viewed, so we can still access the scenes not just the
+   * pedals"). The column beside the panel holds the scenes over the pedals,
+   * as a phone held upright does, planned for that column alone (tilePlan
+   * `stacked`, tiles down to LANE_LEAST). Where even that does not fit, the
+   * pedals alone, as before.
+   */
+  const laneWide = lanePlan && knobsAt !== null ? Math.max(0, fillRow - lanePlan.panel - space.xl) : 0
+  /* Even rows first (two by two, four across), as a phone draws them; any count across where no even one fits. */
+  const laneAsk = (even) =>
+    tilePlan({
+      width: laneWide,
+      room: fillRoom,
+      scenes: scenes.count,
+      pedals: fitBlocks,
+      ...fillAsk,
+      seam: even,
+      stacked: true,
+      least: LANE_LEAST
+    })
+  const laneEven = laneWide > 0 && scenes.hasScenes && fitBlocks > 0 ? laneAsk(true) : null
+  const laneBoth = laneEven && laneEven.scrolls ? laneAsk(false) : laneEven
+  const laneStack = laneBoth && !laneBoth.scrolls ? laneBoth : null
   /* The panel's place, while one is open here: null everywhere else, and Play is drawn as it always was. */
-  const knobsLane = lanePlan && knobsAt !== null && (lanePlan.stays || laneAgain) ? lanePlan : null
+  const knobsLane = lanePlan && knobsAt !== null && (laneStack || lanePlan.stays || laneAgain) ? lanePlan : null
   /* The tiles everything below is drawn with: Play's own, or with the panel open, the blocks beside it. */
-  const fill = knobsLane ? { ...(knobsLane.stays ? fillOwn : laneAgain), beside: true, half: 0 } : low ? lowFill : fillOwn
+  const fill = knobsLane ? (laneStack ? { ...laneStack, half: 0 } : { ...(knobsLane.stays ? fillOwn : laneAgain), beside: true, half: 0 }) : low ? lowFill : fillOwn
   /* A knob in the panel has the finger: Play's page does not scroll under it (components/Knob). */
   const [knobHeld, setKnobHeld] = useState(false)
   /** The scenes and the chain side by side: filling the screen that way, or lined up. */
@@ -1859,7 +1891,8 @@ export default function Stage({
           The number stays, small, above the name. It is what the unit calls the
           scene and what a setlist written on paper says.
         */}
-        {scenes.hasScenes && !knobsLane ? (
+        <LaneStack on={Boolean(knobsLane && laneStack)} wide={laneWide} gap={fillAsk.between}>
+        {scenes.hasScenes && (!knobsLane || laneStack) ? (
           <View style={sceneLane}>
             {/*
               "Keep having issues showing the scene names on the AM4. Have a way to
@@ -2131,6 +2164,7 @@ export default function Stage({
           ) : null}
 
         </View>
+        </LaneStack>
         </View>
 
         {/* ------------------------------------------------------------ foot */}

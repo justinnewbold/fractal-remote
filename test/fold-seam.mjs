@@ -77,3 +77,39 @@ export function run(test) {
     assert.ok(stage.includes('{ width: fill.beside && fill.half ? fill.half : cols > 0 ? gridWide(cols, wide, space.sm) : fillRow }'))
   })
 }
+
+/**
+ * The scenes stay up beside a block's knobs (Stage `laneStack`, tilePlan
+ * `stacked`): the column beside the panel is the scenes over the pedals.
+ */
+export function runLaneStack(test) {
+  test('knobs panel: the column beside it holds the scenes over the pedals, never side by side, down to its own least tile', async () => {
+    const { tilePlan, SQUARE_LEAST } = await import('../mobile/src/lib/squarePlay.js')
+    const ask = { gap: 8, head: 26, between: 16, beside: 24 }
+    /* An AM4 on the Duo opened: four scenes and four pedals in about half the screen. */
+    const am4 = tilePlan({ width: 420, room: 400, scenes: 4, pedals: 4, ...ask, stacked: true, least: 56 })
+    assert.equal(am4.beside, false)
+    assert.equal(am4.scrolls, false)
+    assert.ok(am4.sceneCols > 0 && am4.chainCols > 0)
+    for (const k of [am4.scene, am4.pedal]) assert.ok(k.wide >= 56 && k.high >= 56)
+    /* Asked the usual way the same room may go side by side; stacked never does, at any size. */
+    for (const [w, h, s, p] of [[420, 400, 4, 4], [900, 500, 8, 12], [600, 700, 8, 6], [1200, 300, 4, 4]]) {
+      const plan = tilePlan({ width: w, room: h, scenes: s, pedals: p, ...ask, stacked: true, least: 56 })
+      assert.equal(plan.beside, false, `${w}x${h} went side by side`)
+    }
+    /* Eight scenes over twelve pedals in a shorter column fit under the usual least and not at it. */
+    const ax3 = tilePlan({ width: 420, room: 340, scenes: 8, pedals: 12, ...ask, stacked: true, seam: true, least: 56 })
+    assert.equal(ax3.scrolls, false)
+    assert.ok(Math.min(ax3.scene.high, ax3.pedal.wide) < SQUARE_LEAST)
+    assert.ok(ax3.sceneCols % 2 === 0 && ax3.chainCols % 2 === 0, 'the rows are not even counts')
+    assert.equal(tilePlan({ width: 420, room: 340, scenes: 8, pedals: 12, ...ask, stacked: true, seam: true }).scrolls, true)
+    /* And with nothing said, tilePlan is what it was. */
+    assert.deepEqual(tilePlan({ width: 900, room: 500, scenes: 8, pedals: 12, ...ask }), tilePlan({ width: 900, room: 500, scenes: 8, pedals: 12, ...ask, stacked: false, least: SQUARE_LEAST }))
+    const stage = read('mobile/src/screens/Stage.js')
+    assert.match(stage, /const laneStack = laneBoth && !laneBoth\.scrolls \? laneBoth : null\n/)
+    assert.match(stage, /seam: even,\s*stacked: true,\s*least: LANE_LEAST/)
+    assert.match(stage, /const laneBoth = laneEven && laneEven\.scrolls \? laneAsk\(false\) : laneEven\n/)
+    assert.match(stage, /<LaneStack on=\{Boolean\(knobsLane && laneStack\)\} wide=\{laneWide\} gap=\{fillAsk\.between\}>/)
+    assert.match(stage, /return on \? <View style=\{\{ width: wide, gap \}\}>\{children\}<\/View> : children/)
+  })
+}

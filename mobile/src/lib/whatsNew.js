@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-11-29",
+    "day": "29 November 2026",
+    "version": "2.5.9",
+    "lines": [
+      {
+        "text": "On a big or folding screen, holding a pedal for its knobs no longer hides the scenes. The scenes and the pedals now sit together beside the knobs, scenes on top, so you can still change scene while you tweak.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-11-28",
     "day": "28 November 2026",
     "version": "2.5.7",

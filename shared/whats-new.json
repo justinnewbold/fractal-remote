@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-11-29",
+      "version": "2.5.9",
+      "lines": [
+        "On a big or folding screen, holding a pedal for its knobs no longer hides the scenes. The scenes and the pedals now sit together beside the knobs, scenes on top, so you can still change scene while you tweak."
+      ]
+    },
+    {
       "date": "2026-11-28",
       "version": "2.5.7",
       "lines": [
