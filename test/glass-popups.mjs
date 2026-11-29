@@ -95,7 +95,7 @@ export function run(test) {
     assert.match(sheet, /<View style=\{\{ width: 44, height: 5, borderRadius: 3, backgroundColor: color\.grabber \}\} \/>/, 'the grabber changed size or is not the glass’s')
     assert.match(sheet, /paddingVertical: space\.md, borderBottomWidth: 1, borderBottomColor: color\.glassRim \}\}/, 'the title row’s rule is not the rim')
     /* The ✕: 44 round as it was, frosted, darker when pressed, its rim a ring inside it so it is still 44. */
-    assert.match(sheet, /accessibilityLabel="Close" onPress=\{onClose\} style=\{\(\{ pressed \}\) => \(\{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed \? color\.glassFillHi : color\.glassFill, boxShadow: color\.glassLiftRing \}\)\}/, 'the sheet’s ✕ is not a 44-point disc of glass')
+    assert.match(sheet, /accessibilityLabel="Done" onPress=\{onClose\} style=\{\(\{ pressed \}\) => \(\{ minWidth: 44, paddingHorizontal: space\.md, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed \? color\.glassFillHi : color\.glassFill, boxShadow: color\.glassLiftRing \}\)\}/, 'the sheet’s ✕ is not a 44-point disc of glass')
     assert.doesNotMatch(sheet, /color\.panelHi|backgroundColor: color\.panel\b/, 'the ✕ is still the old panel')
   })
 
@@ -200,7 +200,7 @@ export function run(test) {
             const card = over(c[fill], sheet)
             for (const ink of inks) assert.ok(contrast(c[ink], card) >= 4.5, `${ink} on ${fill} in a sheet, ${where}: ${contrast(c[ink], card).toFixed(2)}`)
           }
-          assert.match(flat(SHEET), /<Text style=\{\{ color: color\.silkDim, fontSize: font\.lead \}\}>✕<\/Text>/, 'the ✕ is drawn in another ink; check it on the pressed fill')
+          assert.match(flat(SHEET), /<Text style=\{\{ color: color\.silk, fontSize: font\.body, fontWeight: '600' \}\}>Done<\/Text>/, 'the ✕ is drawn in another ink; check it on the pressed fill')
           /* The tempo and password panes are the sheet's fill over the same dim; their fields are wells on them. */
           const well = over(c.glassWell, sheet)
           for (const ink of ['silk', 'silkFaint']) assert.ok(contrast(c[ink], well) >= 4.5, `${ink} in a field, ${where}: ${contrast(c[ink], well).toFixed(2)}`)

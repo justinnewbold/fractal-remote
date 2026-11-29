@@ -124,8 +124,14 @@ function tile(wide, high) {
  * `capped` says a tile was held at ASPECT_MOST and room is left; `scrolls`
  * that nothing fits and the page scrolls. Nothing to draw, nothing measured
  * yet: null, and Play draws as it did.
+ *
+ * `stacked` asks for one over the other only (the scenes over the pedals in
+ * the column beside a block's knobs, Stage `laneStack`), and `least` is the
+ * least a tile's side may be there, in place of SQUARE_LEAST: a narrow
+ * column of eight scenes over twelve pedals fits at a little under it, and
+ * small tiles beat no scenes at all.
  */
-export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0, seam = false } = {}) {
+export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0, seam = false, stacked = false, least: floor = SQUARE_LEAST } = {}) {
   const s = whole(scenes)
   const p = whole(pedals)
   const w = pts(width)
@@ -136,7 +142,7 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
   let best = null
   const keep = (plan) => {
     const kinds = [s ? plan.scene : null, p ? plan.pedal : null].filter(Boolean)
-    if (kinds.some((k) => k.wide < SQUARE_LEAST || k.high < SQUARE_LEAST)) return
+    if (kinds.some((k) => k.wide < floor || k.high < floor)) return
     /* How far from square the worse of the two kinds is. */
     const shape = Math.max(...kinds.map((k) => Math.abs(Math.log(k.wide / k.high))))
     const areas = kinds.map((k) => k.wide * k.high)
@@ -154,7 +160,7 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
     if (better) best = { plan, cost, least, sceneArea: scene, capped: open > 0 }
   }
   /* Side by side: only with both to show. Every tile one width; each half as tall as the room for its own rows. */
-  if (s && p) {
+  if (s && p && stacked !== true) {
     for (let sc = 1; sc <= s; sc++) {
       for (let cc = 1; cc <= p; cc++) {
         const sr = Math.ceil(s / sc)

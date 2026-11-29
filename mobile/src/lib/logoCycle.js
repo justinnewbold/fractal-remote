@@ -47,3 +47,8 @@ export function cycleStops(steps = 12) {
   }
   return { inputRange, outputRange }
 }
+
+/** How often a colour held in plain state (a button's words, which take no animated colour) is moved on. */
+export const STEP_MS = 200
+/** The colour `ms` into a turn: bright for words on the dark page, deep for words on a lit (amber) button. */
+export const colorAt = (ms, { lit = false } = {}) => hueColor((360 * (((ms % CYCLE_MS) + CYCLE_MS) % CYCLE_MS)) / CYCLE_MS, lit ? { s: 0.9, l: 0.22 } : undefined)

@@ -225,7 +225,8 @@ export function run(test) {
     assert.match(stage, /const bigTiles = bigTilesOn\(\{ wide: shape\.wide, inSide \}\)\n/)
     /* Asked only once Play knows its height and where the scenes start; never on a phone held upright. */
     assert.match(stage, /bigTiles && viewport > 0 && lanesAt > 0\s*\? tilePlan\(\{/)
-    assert.equal(stage.match(/tilePlan\(\{/g).length, 2, 'the tiles are planned somewhere else')
+    /* Play's own plan, the pedals beside a block's knobs, and the scenes over the pedals there (laneAsk). */
+    assert.equal(stage.match(/tilePlan\(\{/g).length, 3, 'the tiles are planned somewhere else')
     /* Its numbers are Stage's own layout's: the heading and its gap, the gap between, the gap beside. */
     assert.match(stage, /const fillAsk = \{\s*gap: space\.sm,\s*head: LANE_HEAD \+ space\.sm,\s*between: tight \? space\.md : space\.lg,\s*beside: space\.xl,\s*chainHead: round\.current\.head \?\? LANE_HEAD \+ space\.sm,\s*chainFoot: vp4Says && round\.current\.foot != null \? round\.current\.foot \+ space\.sm : 0\s*\}/)
     assert.match(stage, /const LANES = \{ flexDirection: 'row', gap: space\.xl,/, 'the gap side by side is not the one the tiles were sized with')

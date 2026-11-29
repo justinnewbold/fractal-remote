@@ -19101,7 +19101,7 @@ export function run(test) {
     const press = flat('mobile/src/components/Press.js')
     assert.match(press, /const wordInk = inkColor && !on && !disabled \? inkColor : ink/, 'Press’s own colour is not kept for lit or disabled')
     assert.match(press, /\{icon && !bare \? <Picture source=\{icon\} tint=\{wordInk\} flip=\{flip\} \/> : null\}/)
-    assert.match(press, /color: wordInk, fontSize: word\.size/)
+    assert.match(press, /color: inkOn && on && !disabled \? inkOn : wordInk, fontSize: word\.size/)
     /* And the pill's note on a cable offers both ways. */
     const bar = flat('mobile/src/components/TopBar.js')
     assert.match(bar, /\{cable && onBluetoothPage \? \( <Pressable accessibilityRole="button" accessibilityLabel=\{CABLE_TO_ADAPTER\}/)

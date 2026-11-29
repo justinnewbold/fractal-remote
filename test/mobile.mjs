@@ -4785,7 +4785,7 @@ export function run(test) {
     /* Report 913f344a: the ✕ did nothing while a build ran and still looked live, one more thing that read as frozen. */
     const sheet = read('mobile/src/components/Sheet.js').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
     assert.match(sheet, /scrollKey = undefined, locked = false, onTouchesOver = null, children \}\) \{/)
-    assert.match(sheet, /<View style=\{locked \? LOCKED_LOOK : undefined\}> <Pressable accessibilityRole="button" accessibilityState=\{locked \? \{ disabled: true \} : undefined\} disabled=\{locked\} accessibilityLabel="Close" onPress=\{onClose\}/)
+    assert.match(sheet, /<View style=\{locked \? LOCKED_LOOK : undefined\}> <Pressable accessibilityRole="button" accessibilityState=\{locked \? \{ disabled: true \} : undefined\} disabled=\{locked\} accessibilityLabel="Done" onPress=\{onClose\}/)
     assert.match(sheet, /const LOCKED_LOOK = \{ opacity: 0\.4 \}/)
     /* Quick build alone asks for it, and only while it runs. */
     const askers = ['mobile/src/components', 'mobile/src/screens'].flatMap((dir) => readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `${dir}/${f}`)).filter((f) => /<Sheet\b/.test(read(f)) && /\blocked=\{/.test(read(f)))

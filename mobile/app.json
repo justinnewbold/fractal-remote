@@ -3,7 +3,7 @@
     "name": "Fractal Remote",
     "slug": "fractal-remote",
     "owner": "justinnewbold",
-    "version": "2.5.8",
+    "version": "2.5.9",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "fractalremote",

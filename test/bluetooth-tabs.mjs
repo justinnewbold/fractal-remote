@@ -313,7 +313,7 @@ export function run(test) {
     const tabs = flat(code(read('mobile/src/components/Tabs.js')))
     assert.match(tabs, /export default function Tabs\(\{ items, picked, onPick, disabled = false, name = '' \}\)/)
     assert.match(tabs, /<View accessibilityRole="tablist" accessibilityLabel=\{name \|\| undefined\} style=\{\{ flexDirection: 'row', flexWrap: 'wrap', gap: space\.sm \}\}>/)
-    assert.match(tabs, /<Press key=\{it\.key\} label=\{it\.label\} tone="signal" on=\{it\.key === picked\} disabled=\{disabled\} height=\{44\} style=\{\{ paddingHorizontal: space\.md \}\} accessibilityLabel=\{`\$\{it\.label\}, tab`\} onPress=\{\(\) => onPick\(it\.key\)\} \/>/)
+    assert.match(tabs, /<Press key=\{it\.key\} label=\{it\.label\} tone="signal" on=\{it\.key === picked\} disabled=\{disabled\} height=\{44\} style=\{\{ paddingHorizontal: space\.md \}\} accessibilityLabel=\{`\$\{it\.label\}, tab`\} inkColor=\{hue && cyclesFor\(it\.label\) \? hue\.ink : null\} inkOn=\{hue && cyclesFor\(it\.label\) \? hue\.lit : null\} onPress=\{\(\) => onPick\(it\.key\)\} \/>/)
     /*
      * WHICH ONE IS PICKED is said once, by Press: its `on` is the selected
      * state a screen reader reads out. The label said ", selected" as well,
