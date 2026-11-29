@@ -113,3 +113,31 @@ export function runLaneStack(test) {
     assert.match(stage, /return on \? <View style=\{\{ width: wide, gap \}\}>\{children\}<\/View> : children/)
   })
 }
+
+/** A sheet's way out says Done, and its grabber pulls it down (components/Sheet). */
+export function runSheetPull(test) {
+  test('a sheet: its way out says Done, and a pull down on the grabber closes it, far enough or fast enough, never while it is locked', async () => {
+    const sheet = read('mobile/src/components/Sheet.js')
+    assert.match(sheet, />Done<\/Text>/)
+    assert.doesNotMatch(sheet, />✕<\/Text>/)
+    /* The rule, run. */
+    const src = sheet.match(/export const PULL_CLOSES = (\d+)[\s\S]*?export const FLICK_CLOSES = ([\d.]+)[\s\S]*?export const pullCloses = (.*)\n/)
+    const PULL_CLOSES = Number(src[1])
+    const FLICK_CLOSES = Number(src[2])
+    const pullCloses = new Function('PULL_CLOSES', 'FLICK_CLOSES', `return ${src[3]}`)(PULL_CLOSES, FLICK_CLOSES)
+    assert.equal(pullCloses(PULL_CLOSES + 1, 0), true)
+    assert.equal(pullCloses(PULL_CLOSES - 10, 0), false, 'a short slow pull closes the sheet')
+    assert.equal(pullCloses(30, FLICK_CLOSES + 0.2), true, 'a flick down does not close it')
+    assert.equal(pullCloses(4, 5), false, 'a tap on the grabber closes it')
+    assert.equal(pullCloses(-200, -3), false, 'a pull up closes it')
+    /* The handler is made once: what it reaches is read from a ref, and a locked sheet takes no pull. */
+    assert.match(sheet, /pull\.current = \{ onClose, locked \}/)
+    assert.match(sheet, /onStartShouldSetPanResponder: \(\) => !pull\.current\.locked,/)
+    assert.match(sheet, /if \(pullCloses\(g\.dy, g\.vy\)\) pull\.current\.onClose\?\.\(\)/)
+    assert.match(sheet, /onPanResponderMove: \(e, g\) => drag\.setValue\(Math\.max\(0, g\.dy\)\)/, 'the sheet can be pulled up off its place')
+    assert.match(sheet, /<View \{\.\.\.grab\.panHandlers\} hitSlop=\{GRAB_SLOP\}/)
+    assert.match(sheet, /<Animated\.View style=\{\{ transform: \[\{ translateY: drag \}\] \}\}>/)
+    /* And it comes up in its place the next time it opens. */
+    assert.match(sheet, /if \(open\) drag\.setValue\(0\)/)
+  })
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
+import { Animated, Modal, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 import { BlurView } from 'expo-blur'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -10,6 +10,18 @@ import { SHEET_MAX, pageRow, playLines } from '../lib/playShape'
 
 /* A `locked` sheet's ✕: there, and plainly not a way out just now. */
 const LOCKED_LOOK = { opacity: 0.4 }
+/* The grabber takes a thumb a little under and beside its line. */
+const GRAB_SLOP = { top: 4, bottom: 14 }
+/*
+ * THE GRABBER DRAGS (Justin, 29 November 2026: "make it so the screen can be
+ * swiped down from the top of the window where the horizontals line is, like
+ * a grabber"). A pull down on it this far, or a flick this fast, closes the
+ * sheet; anything less and it springs back.
+ */
+export const PULL_CLOSES = 90
+export const FLICK_CLOSES = 0.8
+/** Whether a pull that ended `dy` points down at `vy` points a millisecond closes the sheet. */
+export const pullCloses = (dy, vy) => Number(dy) > PULL_CLOSES || (Number(dy) > 12 && Number(vy) > FLICK_CLOSES)
 /* Above a tall sheet: the status bar — this much where the phone does not say — and a strip of glass. */
 const STATUS_AT_LEAST = 20
 const GLASS = 8
@@ -111,6 +123,25 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
   const lines = playLines(pageRow(frame, space.lg), linesWere.current)
   linesWere.current = lines
   const capped = lines.opens
+  /* The pull on the grabber. Its handler is made once, so what it reaches is read from a ref, never from the draw it was made in. */
+  const drag = useRef(new Animated.Value(0)).current
+  const pull = useRef({ onClose, locked })
+  pull.current = { onClose, locked }
+  useEffect(() => {
+    if (open) drag.setValue(0)
+  }, [open, drag])
+  const grab = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => !pull.current.locked,
+      onMoveShouldSetPanResponder: (e, g) => !pull.current.locked && g.dy > 4,
+      onPanResponderMove: (e, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (e, g) => {
+        if (pullCloses(g.dy, g.vy)) pull.current.onClose?.()
+        else Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start()
+      },
+      onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start()
+    })
+  ).current
 
   return (
     <Modal visible={!!open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent supportedOrientations={ANY_WAY_UP}>
@@ -130,6 +161,7 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
              Android too, where the blur draws as a flat tint (lib/glass). */
           style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: color.scrim }}
         >
+          <Animated.View style={{ transform: [{ translateY: drag }] }}>
           <Pressable
             /* Swallows presses so the sheet does not close under the thing you
                are reaching for. */
@@ -164,9 +196,8 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
              */
             fill ? { height: highest } : null]}
           >
-            {/* The grab handle. It does not drag — it says which way this came
-                from and which way it goes, which is most of what it is for. */}
-            <View style={{ alignItems: 'center', paddingTop: space.sm, paddingBottom: space.xs }}>
+            {/* The grab handle: pull it down and the sheet goes with the finger, and closes past PULL_CLOSES. */}
+            <View {...grab.panHandlers} hitSlop={GRAB_SLOP} style={{ alignItems: 'center', paddingTop: space.sm, paddingBottom: space.xs }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: color.grabber }} />
             </View>
 
@@ -202,10 +233,11 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
                   accessibilityRole="button"
                   accessibilityState={locked ? { disabled: true } : undefined}
                   disabled={locked}
-                  accessibilityLabel="Close"
+                  accessibilityLabel="Done"
                   onPress={onClose}
                   style={({ pressed }) => ({
-                    width: 44,
+                    minWidth: 44,
+                    paddingHorizontal: space.md,
                     height: 44,
                     borderRadius: 22,
                     alignItems: 'center',
@@ -215,7 +247,7 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
                     boxShadow: color.glassLiftRing
                   })}
                 >
-                  <Text style={{ color: color.silkDim, fontSize: font.lead }}>✕</Text>
+                  <Text style={{ color: color.silk, fontSize: font.body, fontWeight: '600' }}>Done</Text>
                 </Pressable>
               </View>
             </View>
@@ -237,6 +269,7 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
             </ScrollView>
             {foot ? <View style={{ gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm }}>{foot}</View> : null}
           </Pressable>
+          </Animated.View>
         </BlurView>
       </Pressable>
     </Modal>

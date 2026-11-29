@@ -197,11 +197,6 @@
     "decl": "Sheet",
     "main": "\nreturn ({\n                flexDirection: 'row',\n                alignItems: 'center',\n                justifyContent: 'space-between',\n                gap: space.md,\n                paddingHorizontal: space.lg,\n                paddingVertical: space.md,\n                borderBottomWidth: 1,\n                borderBottomColor: color.rule\n              })",
     "now": "{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.glassRim }"
-   },
-   {
-    "decl": "Sheet",
-    "main": "\nreturn ({\n                  width: 44,\n                  height: 44,\n                  borderRadius: 22,\n                  alignItems: 'center',\n                  justifyContent: 'center',\n                  backgroundColor: pressed ? color.panelHi : color.panel\n                })",
-    "now": "{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? color.glassFillHi : color.glassFill, boxShadow: color.glassLiftRing }"
    }
   ],
   "mobile/src/components/Shots.js": [
@@ -277,7 +272,7 @@
   "mobile/src/components/TopBar.js": [
    {
     "decl": "TopBar",
-    "main": "\nreturn ({\n        flexDirection: 'row',\n        alignItems: 'center',\n        gap: space.md,\n        paddingHorizontal: space.lg,\n        paddingVertical: space.sm,\n        borderBottomWidth: 1,\n        borderBottomColor: color.rule,\n        /* Translucent, or the blur has nothing to do: a solid panel in front\n           of it hides the very thing it is blurring. */\n        backgroundColor: at(color.panel, 0.55),\n        /*\n         * ABOVE THE SCREEN UNDER IT. The bar's notes (Saved, a volume that\n         * would not take, a save running late) hang below it, over the top of\n         * the screen, by design. Drawn before that screen, they were drawn\n         * UNDER it: \"The app can't save…\" came out with PRESET 004 B1 OF 104\n         * printed through the middle of it. So the whole bar is lifted, notes\n         * and all, over the screens drawn after it — and only over those: the\n         * metronome's flash, which is over everything, sits higher still\n         * (MetronomeBeat's zIndex), and a sheet is a Modal of its own.\n         */\n        zIndex: 3\n      })",
+    "main": "\nreturn ({\n        flexDirection: 'row',\n        alignItems: 'center',\n        gap: space.md,\n        paddingHorizontal: space.lg,\n        paddingVertical: space.sm,\n        borderBottomWidth: 1,\n        borderBottomColor: color.rule,\n        /* Translucent, or the blur has nothing to do: a solid panel in front\n           of it hides the very thing it is blurring. */\n        backgroundColor: at(color.panel, 0.55),\n        /*\n         * ABOVE THE SCREEN UNDER IT. The bar's notes (Saved, a volume that\n         * would not take, a save running late) hang below it, over the top of\n         * the screen, by design. Drawn before that screen, they were drawn\n         * UNDER it: \"The app can't save\u2026\" came out with PRESET 004 B1 OF 104\n         * printed through the middle of it. So the whole bar is lifted, notes\n         * and all, over the screens drawn after it \u2014 and only over those: the\n         * metronome's flash, which is over everything, sits higher still\n         * (MetronomeBeat's zIndex), and a sheet is a Modal of its own.\n         */\n        zIndex: 3\n      })",
     "now": "{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.glassRim, backgroundColor: classic() ? at(color.panel, 0.55) : color.glassBar, zIndex: 3 }"
    },
    {
