@@ -1,6 +1,8 @@
 import { View } from 'react-native'
 
+import { cyclesFor } from '../lib/logoCycle'
 import { space } from '../lib/theme'
+import { useCycleInk } from './CycleName'
 import Press from './Press'
 
 /**
@@ -29,6 +31,8 @@ import Press from './Press'
  * @param {string} [name]        what the tabs choose between, for a screen reader ("Your unit")
  */
 export default function Tabs({ items, picked, onPick, disabled = false, name = '' }) {
+  /* An Axe-Fx III's tab wears its name in slowly changing colours, as its card in Which unit does (lib/logoCycle). */
+  const hue = useCycleInk(items.some((it) => cyclesFor(it.label)))
   return (
     <View accessibilityRole="tablist" accessibilityLabel={name || undefined} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {items.map((it) => (
@@ -41,6 +45,8 @@ export default function Tabs({ items, picked, onPick, disabled = false, name = '
           height={44}
           style={{ paddingHorizontal: space.md }}
           accessibilityLabel={`${it.label}, tab`}
+          inkColor={hue && cyclesFor(it.label) ? hue.ink : null}
+          inkOn={hue && cyclesFor(it.label) ? hue.lit : null}
           onPress={() => onPick(it.key)}
         />
       ))}

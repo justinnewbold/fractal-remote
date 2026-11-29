@@ -41,4 +41,30 @@ export function run(test) {
     /* The app's own type: no picture of anybody's logo comes with it. */
     assert.doesNotMatch(comp, /Image|\.png|\.svg/)
   })
+
+  test('logo cycle: an Axe-Fx III’s tab among the units wears the same colours, bright unlit and deep on a lit tab, and no other tab does', async () => {
+    const c = await import('../mobile/src/lib/logoCycle.js')
+    assert.ok(c.STEP_MS >= 100 && c.STEP_MS <= 500)
+    assert.equal(c.colorAt(0), c.hueColor(0))
+    assert.equal(c.colorAt(c.CYCLE_MS), c.colorAt(0), 'the colour jumps where the turn starts again')
+    assert.equal(c.colorAt(c.CYCLE_MS / 2), c.hueColor(180))
+    /* On a lit (amber) tab the words are deep, so they read: no channel near white. */
+    for (let ms = 0; ms < c.CYCLE_MS; ms += 1000) {
+      const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(c.colorAt(ms, { lit: true }))
+      assert.ok(m && Math.max(+m[1], +m[2], +m[3]) <= 120, `${ms}: too pale for a lit tab`)
+      assert.notEqual(c.colorAt(ms, { lit: true }), c.colorAt(ms))
+    }
+    const tabs = read('mobile/src/components/Tabs.js')
+    assert.match(tabs, /const hue = useCycleInk\(items\.some\(\(it\) => cyclesFor\(it\.label\)\)\)/)
+    const comp = read('mobile/src/components/CycleName.js')
+    assert.match(comp, /const on = Boolean\(wanted\) && open && !still/)
+    assert.match(comp, /return on \? \{ ink: colorAt\(ms\), lit: colorAt\(ms, \{ lit: true \}\) \} : null/)
+    assert.match(comp, /return \(\) => clearInterval\(id\)/)
+    /* Press keeps its own colour while disabled, and its unlit rule is as it was. */
+    const press = read('mobile/src/components/Press.js')
+    assert.match(press, /color: inkOn && on && !disabled \? inkOn : wordInk,/)
+    /* The Bluetooth page's unit is named as the card's is. */
+    assert.match(read('mobile/src/lib/bleWire.js'), /\{ key: 'axefx3', name: 'Axe-Fx III' \}/)
+    assert.equal(c.cyclesFor('Axe-Fx III'), true)
+  })
 }

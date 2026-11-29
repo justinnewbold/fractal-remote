@@ -164,7 +164,9 @@ export default function Press({
    */
   inkColor = null,
   /* The line under the words in a colour of its own too, by the same rule: neither lit nor disabled. The TONE3000 button over a list of captures, whose two lines are both in the live colour. */
-  subInk = null
+  subInk = null,
+  /* The words alone in a colour of their own while the button is LIT: a picked Axe-Fx III tab, whose name goes round the colours (components/CycleName useCycleInk). Never while disabled. */
+  inkOn = null
 }) {
   const accent = tone === 'signal' ? color.signal : tone === 'live' ? color.live : color.silk
   const ink = on ? color.onSignal : disabled ? color.silkFaint : color.silk
@@ -328,7 +330,7 @@ export default function Press({
             adjustsFontSizeToFit={fit || undefined}
             minimumFontScale={fit ? Math.min(1, STEP_WORD_LEAST / word.size) : undefined}
             style={{
-              color: wordInk,
+              color: inkOn && on && !disabled ? inkOn : wordInk,
               fontSize: word.size,
               fontWeight: labelSize > font.body ? '700' : '600',
               textAlign: 'center'

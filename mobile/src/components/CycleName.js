@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Text } from 'react-native'
 
 import { useBluetoothAdmin } from '../lib/bluetooth'
 import { AX3_NAME_COLORS_FOR_EVERYONE } from '../lib/features'
-import { CYCLE_MS, cycleStops, cyclesFor } from '../lib/logoCycle'
+import { CYCLE_MS, STEP_MS, colorAt, cycleStops, cyclesFor } from '../lib/logoCycle'
 
 const STOPS = cycleStops()
 
@@ -13,18 +13,9 @@ export const useNameColors = () => {
   return AX3_NAME_COLORS_FOR_EVERYONE || his
 }
 
-/**
- * A unit's name on its card. An Axe-Fx III's goes slowly round the colours,
- * one colour at a time, as the lit name on the unit's own front does
- * (lib/logoCycle); every other name, and every name where it is not open or
- * the device asks for less motion, is plain Text in `style`'s colour.
- */
-export default function CycleName({ label, style }) {
-  const open = useNameColors()
+/** Whether the device asks for less motion: then nothing here moves. */
+function useStill() {
   const [still, setStill] = useState(false)
-  const turn = useRef(new Animated.Value(0)).current
-  const on = open && !still && cyclesFor(label)
-
   useEffect(() => {
     let live = true
     AccessibilityInfo.isReduceMotionEnabled?.()
@@ -36,6 +27,43 @@ export default function CycleName({ label, style }) {
       sub?.remove?.()
     }
   }, [])
+  return still
+}
+
+/**
+ * THE SAME COLOURS FOR A BUTTON'S WORDS (the Axe-Fx III's tab among the units
+ * on the Bluetooth page, components/Tabs: "Have the rotating colors on the
+ * AC3 do the same thing on the Bluetooth. Connection screen", Justin, 29
+ * November 2026). A button's words take a plain colour, so this one is held
+ * in state and moved on a few times a second, only while `wanted` (a tab
+ * that wears it is drawn). Answers `{ ink, lit }`: bright for an unlit
+ * button, deep for a lit one; null where it is not open or nothing moves.
+ */
+export function useCycleInk(wanted) {
+  const open = useNameColors()
+  const still = useStill()
+  const on = Boolean(wanted) && open && !still
+  const [ms, setMs] = useState(0)
+  useEffect(() => {
+    if (!on) return undefined
+    const began = Date.now()
+    const id = setInterval(() => setMs(Date.now() - began), STEP_MS)
+    return () => clearInterval(id)
+  }, [on])
+  return on ? { ink: colorAt(ms), lit: colorAt(ms, { lit: true }) } : null
+}
+
+/**
+ * A unit's name on its card. An Axe-Fx III's goes slowly round the colours,
+ * one colour at a time, as the lit name on the unit's own front does
+ * (lib/logoCycle); every other name, and every name where it is not open or
+ * the device asks for less motion, is plain Text in `style`'s colour.
+ */
+export default function CycleName({ label, style }) {
+  const open = useNameColors()
+  const still = useStill()
+  const turn = useRef(new Animated.Value(0)).current
+  const on = open && !still && cyclesFor(label)
 
   useEffect(() => {
     if (!on) return undefined
