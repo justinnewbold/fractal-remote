@@ -981,3 +981,9 @@ export const PLAY_VIEWS_FOR_EVERYONE = false
  * he says, as every new thing is; it opens with a What's new line then.
  */
 export const AX3_NAME_COLORS_FOR_EVERYONE = false
+
+/**
+ * The hold pop-up says what the channel is playing, and stays up through a
+ * channel tap (lib/popNow, 30 November 2026). His account until he says.
+ */
+export const POP_NOW_PLAYING_FOR_EVERYONE = false
