@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { color, font, mono, radius, space, TAP, MODES, getMode, setMode } from '../lib/theme'
@@ -62,7 +62,7 @@ import {
 import { REPLAY } from '../lib/onboarding'
 import { sync, useStored } from '../lib/store'
 import { BIG_FOUR_LABEL, BIG_FOUR_SUB, loadBigFour, saveBigFour } from '../lib/bigFour'
-import { DUO_EXTRAS_LABEL, DUO_EXTRAS_SUB, loadDuoExtras, saveDuoExtras } from '../lib/duoExtras'
+import { DUO_EXTRAS, DUO_EXTRAS_LABEL, DUO_EXTRAS_SUB, loadDuoExtra, loadDuoExtras, saveDuoExtra, saveDuoExtras } from '../lib/duoExtras'
 import { isPairAccount } from '../lib/pairing'
 import { mayDrive, mayDriveBluetooth } from '../lib/unlock-rule'
 import { useComputerElsewhere } from '../lib/useComputerElsewhere'
@@ -189,6 +189,9 @@ const ofCapabilities = (s) => s.capabilities
    under "Unit" in its own Setup: renaming is bench work, not something a thumb
    crosses between songs, which is exactly why neither app puts it on Play. */
 export default function Settings({
+  /* The iPhone Duo's two Settings (components/DuoSettings): 'list' stays on the list and hands each pick over. Null everywhere else. */
+  pane = null,
+  onPick = null,
   onUnlock,
   onOpenConnect,
   link,
@@ -353,6 +356,12 @@ export default function Settings({
    * every screen to this now.
    */
   const [page, setPage] = useState(startPage)
+  /* The Duo's list half never leaves the list: a row's page goes to the other half, before anything is drawn. */
+  useLayoutEffect(() => {
+    if (pane !== 'list' || page === null) return
+    onPick?.(page)
+    setPage(null)
+  }, [pane, page])
   /* Starter chains (lib/quickBuild): every account's since features QUICK_BUILD_FOR_EVERYONE (2.0.0, 17 November 2026; his alone before), the row and the page alike. */
   const startersOpen = useQuickBuild()
   /* Backups (lib/backups): his account's until features BACKUPS_FOR_EVERYONE, the row and the page alike. */
@@ -2482,6 +2491,8 @@ function TileSize({ onScrollLock }) {
       {/* "If we can make that a setting, the user can change in settings as well" (lib/bigFour). */}
       <Choice on={bigFour} label={BIG_FOUR_LABEL} sub={BIG_FOUR_SUB} onPress={() => saveBigFour(!bigFour, sync)} />
       {duoMine ? <Choice on={duoExtras} label={DUO_EXTRAS_LABEL} sub={DUO_EXTRAS_SUB} onPress={() => saveDuoExtras(!duoExtras, sync)} /> : null}
+      {/* Each of the other Duo extras has a switch of its own, so he can compare with and without. */}
+      {duoMine ? DUO_EXTRAS.filter((x) => x.name !== 'open').map((x) => <Choice key={x.name} on={loadDuoExtra(x.name, sync)} label={x.label} sub={x.sub} onPress={() => saveDuoExtra(x.name, !loadDuoExtra(x.name, sync), sync)} />) : null}
       {/* "Is it something that could be turned on and off?" */}
       <Choice
         on={icons}

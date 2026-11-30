@@ -33,7 +33,7 @@ export const DUO_EXTRAS_LABEL = 'iPhone Duo extras'
 export const DUO_EXTRAS_SUB = 'Opened up, the second half fills itself with what you last had beside Play. Switch it off to compare.'
 
 /** The tools that come back by themselves. */
-export const DUO_KEEPS = ['edit', 'setlists', 'presets', 'notes']
+export const DUO_KEEPS = ['edit', 'setlists', 'presets', 'notes', 'tiles', 'gig']
 
 const num = (n) => Math.max(0, Number(n) || 0)
 
@@ -93,4 +93,53 @@ export function duoKeeps({ was = null, now = null } = {}) {
   if (DUO_KEEPS.includes(now)) return now
   if (now === null && DUO_KEEPS.includes(was)) return ''
   return undefined
+}
+
+/*
+ * EACH EXTRA HAS ITS OWN SWITCH ("I want all of them built ... turn them on
+ * and off while testing so I can see the differences", Justin, 30 November
+ * 2026). The first (the second half filling itself) keeps the key it had;
+ * the rest are kept under DUO_EXTRAS_KEY and their own name. Each is on
+ * unless switched off.
+ */
+export const DUO_EXTRAS = [
+  { name: 'open', label: 'Duo: second half fills itself', sub: 'Opened up, the second half fills with what you last had beside Play.' },
+  { name: 'sheets', label: 'Duo: pop-ups on one half', sub: 'A pop-up comes up over the half you touched, so the other half stays in view.' },
+  { name: 'settings', label: 'Duo: Settings side by side', sub: 'The Settings list on one half, and the page you picked on the other.' },
+  { name: 'gig', label: 'Duo: Gig side', sub: 'Adds Gig to what goes beside Play: the song’s notes, what’s next, and big Previous and Next.' },
+  { name: 'tiles', label: 'Duo: preset tiles side', sub: 'Adds Preset tiles to what goes beside Play: one tap loads a preset.' }
+]
+
+const keyOf = (name) => (name === 'open' ? DUO_EXTRAS_KEY : `${DUO_EXTRAS_KEY}.${name}`)
+
+export function loadDuoExtra(name, storage) {
+  try {
+    return storage?.getItem(keyOf(name)) !== '0'
+  } catch {
+    return true
+  }
+}
+
+export function saveDuoExtra(name, on, storage) {
+  try {
+    storage?.setItem(keyOf(name), on ? '1' : '0')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/*
+ * WHICH HALF A POP-UP COMES UP OVER: the one last touched. `first` and
+ * `second` are the two halves' widths either side of the fold, `left` the
+ * screen's own clear strip before the first, `x` where the last touch
+ * landed across the window. Answers where the sheet starts and how wide it
+ * is, or null where there are no halves.
+ */
+export function sheetHalf({ first = 0, second = 0, left = 0, x = null } = {}) {
+  const a = num(first)
+  const b = num(second)
+  if (!a || !b) return null
+  const edge = num(left) + a
+  return Number.isFinite(Number(x)) && x !== null && Number(x) < edge ? { at: num(left), width: a } : { at: edge, width: b }
 }

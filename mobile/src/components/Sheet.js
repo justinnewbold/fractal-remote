@@ -7,6 +7,7 @@ import { color, font, radius, space } from '../lib/theme'
 import { paneRim } from '../lib/glass'
 import { ANY_WAY_UP, clearSides, firstFrame } from '../lib/screenShape'
 import { SHEET_MAX, pageRow, playLines } from '../lib/playShape'
+import { halfForSheet } from '../lib/duoHalf'
 
 /* A `locked` sheet's ✕: there, and plainly not a way out just now. */
 const LOCKED_LOOK = { opacity: 0.4 }
@@ -123,6 +124,11 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
   const lines = playLines(pageRow(frame, space.lg), linesWere.current)
   linesWere.current = lines
   const capped = lines.opens
+  /* On the iPhone Duo opened, with that extra on: over the half last touched, so the other half stays in view (lib/duoHalf). Settled as the sheet opens; null everywhere else. */
+  const [half, setHalf] = useState(null)
+  useEffect(() => {
+    if (open) setHalf(halfForSheet())
+  }, [open])
   /* The pull on the grabber. Its handler is made once, so what it reaches is read from a ref, never from the draw it was made in. */
   const drag = useRef(new Animated.Value(0)).current
   const pull = useRef({ onClose, locked })
@@ -185,6 +191,7 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
               boxShadow: color.sheetLift,
               paddingBottom: Math.max(bottom, FOOT_AT_LEAST)
             }, wide ? { width: '100%', maxWidth: wide, alignSelf: 'center' } : null,
+            half ? { width: half.width, maxWidth: half.width, marginLeft: half.at, alignSelf: 'flex-start', paddingLeft: 0, paddingRight: 0, borderLeftWidth: 1, borderRightWidth: 1 } : null,
             /*
              * `fill`: as high as it may be, whatever is in it. A sheet is as
              * tall as its rows, from the bottom of the screen up; one with a

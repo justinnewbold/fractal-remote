@@ -31,6 +31,7 @@ import {
 } from '../lib/lists'
 import { sync, useStored } from '../lib/store'
 import { nameOf, useNamesHeard } from '../lib/presetNames'
+import { setPlayHands } from '../lib/playHands'
 import { SIZES, loadFit, loadIcons, loadSceneLayout, loadSceneOrder, loadSize, sceneOrderFor } from '../lib/gigSize'
 import { PAGE_MAX, fitWide, foldInset, pageRow, playShape } from '../lib/playShape'
 import { linedName, linedOn, linedPlan, linedRowsTall, linedTile } from '../lib/linedPlay'
@@ -1485,6 +1486,21 @@ export default function Stage({
     }
     return loading
   }
+
+  /*
+   * PLAY'S HANDS, FOR WHAT IS BESIDE IT ON THE iPHONE DUO (lib/playHands;
+   * components/DuoSides: the Gig and Preset tiles sides). Left after each
+   * draw, and taken away with Play; nothing else reads them.
+   */
+  const handsSlots = slotCount(caps)
+  const handsColour = presetSource === 'colour' ? sameColourAs(preset?.number ?? null, handsSlots) : null
+  useEffect(() => {
+    setPlayHands(
+      { step, goTo, current: preset?.number ?? null, slots: handsSlots, order, starred: favourites, colour: handsColour, addressing: caps?.presets?.addressing, nextAt, lastAt, ahead, behind },
+      [preset?.number, handsSlots, order ? order.join(',') : '', favourites ? favourites.length : 0, presetSource, nextAt, lastAt, ahead?.shown, behind?.shown].join('|')
+    )
+  })
+  useEffect(() => () => setPlayHands(null, ''), [])
 
   /*
    * DIMMED, NEVER MOVED. Opacity only — on the two grids and on the four

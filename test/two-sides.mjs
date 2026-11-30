@@ -155,7 +155,7 @@ export function run(test) {
 
   test('the list offers Edit only where its door opens, All presets and the Tuner only where Play offers them, and Setlists always; Play is never on it', async () => {
     const r = await rules()
-    assert.deepEqual(r.TOOLS, ['edit', 'setlists', 'notes', 'presets', 'tuner'])
+    assert.deepEqual(r.TOOLS, ['edit', 'setlists', 'notes', 'presets', 'tuner', 'tiles', 'gig'])
     assert.deepEqual(r.sideTools({ editOpens: true, presetsOffered: true, tunerOffered: true }), ['edit', 'setlists', 'presets', 'tuner'])
     assert.deepEqual(r.sideTools({ editOpens: true, presetsOffered: true }), ['edit', 'setlists', 'presets'])
     assert.deepEqual(r.sideTools({ editOpens: false, presetsOffered: true }), ['setlists', 'presets'])
@@ -166,7 +166,7 @@ export function run(test) {
     assert.deepEqual(r.sideTools(), ['setlists'])
     assert.ok(!r.TOOLS.includes('play'), 'Play is on the list')
     assert.equal(r.PLAY_ALWAYS, 'Play is always the other side.')
-    assert.deepEqual(r.TOOL_NAMES, { edit: 'Edit', setlists: 'Setlists', notes: 'Notes', presets: 'All presets', tuner: 'Tuner', play: 'Play' })
+    assert.deepEqual(r.TOOL_NAMES, { edit: 'Edit', setlists: 'Setlists', notes: 'Notes', presets: 'All presets', tuner: 'Tuner', tiles: 'Preset tiles', gig: 'Gig', play: 'Play' })
     for (const t of r.TOOLS) assert.equal(r.isTool(t), true)
     for (const t of ['stage', 'settings', 'play', null, undefined]) assert.equal(r.isTool(t), false)
   })
@@ -306,7 +306,7 @@ export function run(test) {
     /* (`big` is that answer; `wide` is it or a phone held on its side, the test at the end of this file.) */
     assert.match(app, /const big = sidesAllowed && twoSidesOn\(frame \|\| \{\}, wideWas\.current\)\n\s*wideWas\.current = big\n/)
     /* `screen` stays the record: the tool is read off it, Edit behind the bench's switch, and the switch leaves it to the host on two sides. */
-    assert.match(app, /const sideTool = BENCH && screen === 'edit' \? 'edit' : screen === 'setlists' \|\| screen === 'presets' \|\| screen === 'tuner' \|\| screen === 'notes' \|\| screen === BLOCK \? screen : null\n/)
+    assert.match(app, /const sideTool = BENCH && screen === 'edit' \? 'edit' : screen === 'setlists' \|\| screen === 'presets' \|\| screen === 'tuner' \|\| screen === 'notes' \|\| screen === 'tiles' \|\| screen === 'gig' \|\| screen === BLOCK \? screen : null\n/)
     assert.match(app, /const twoSidesUp = sidesAllowed && sideTool !== null && \(wide \|\| sideFull\)\n/)
     assert.match(app, /const alone = twoSidesUp \? 'stage' : screen\n/)
     for (const t of ['presets', 'setlists']) assert.match(app, new RegExp(`\\) : alone === '${t}' \\? \\(`), `${t} is drawn by the switch beside the host’s copy`)
