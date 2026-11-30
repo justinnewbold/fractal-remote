@@ -62,6 +62,7 @@ import {
 import { REPLAY } from '../lib/onboarding'
 import { sync, useStored } from '../lib/store'
 import { BIG_FOUR_LABEL, BIG_FOUR_SUB, loadBigFour, saveBigFour } from '../lib/bigFour'
+import { DUO_EXTRAS_LABEL, DUO_EXTRAS_SUB, loadDuoExtras, saveDuoExtras } from '../lib/duoExtras'
 import { isPairAccount } from '../lib/pairing'
 import { mayDrive, mayDriveBluetooth } from '../lib/unlock-rule'
 import { useComputerElsewhere } from '../lib/useComputerElsewhere'
@@ -2433,6 +2434,9 @@ function TileSize({ onScrollLock }) {
   const fit = loadFit(sync, true)
   const icons = loadIcons(sync)
   const bigFour = loadBigFour(sync)
+  /* The Duo's extras and their switch are his account's, on an iPhone only (lib/duoExtras). */
+  const duoMine = useBluetoothAdmin() && Platform.OS === 'ios' && deviceKind() !== 'ipad'
+  const duoExtras = loadDuoExtras(sync)
   const layout = loadSceneLayout(sync)
   const step = (by) => saveSize(clampSize(now + by), sync)
   return (
@@ -2477,6 +2481,7 @@ function TileSize({ onScrollLock }) {
       />
       {/* "If we can make that a setting, the user can change in settings as well" (lib/bigFour). */}
       <Choice on={bigFour} label={BIG_FOUR_LABEL} sub={BIG_FOUR_SUB} onPress={() => saveBigFour(!bigFour, sync)} />
+      {duoMine ? <Choice on={duoExtras} label={DUO_EXTRAS_LABEL} sub={DUO_EXTRAS_SUB} onPress={() => saveDuoExtras(!duoExtras, sync)} /> : null}
       {/* "Is it something that could be turned on and off?" */}
       <Choice
         on={icons}
