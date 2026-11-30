@@ -54,9 +54,9 @@ export const LETS_GO = 40
 export const SIDE_LEAST = 360
 
 /** What the other side may hold, in the order the list offers them. */
-export const TOOLS = ['edit', 'setlists', 'notes', 'presets', 'tuner']
+export const TOOLS = ['edit', 'setlists', 'notes', 'presets', 'tuner', 'tiles', 'gig']
 /** Each one's name in the app's top bar and in the list, and Play's. */
-export const TOOL_NAMES = { edit: 'Edit', setlists: 'Setlists', notes: 'Notes', presets: 'All presets', tuner: 'Tuner', play: 'Play' }
+export const TOOL_NAMES = { edit: 'Edit', setlists: 'Setlists', notes: 'Notes', presets: 'All presets', tuner: 'Tuner', tiles: 'Preset tiles', gig: 'Gig', play: 'Play' }
 /** The footnote under the list: Play is never on it. */
 export const PLAY_ALWAYS = 'Play is always the other side.'
 /**
@@ -273,8 +273,9 @@ export function sideWidths({ width, left = 0, right = 0, playOnRight = true, too
  * Notes (a setlist song's lyrics, chords or cues: lib/songNotes) only for
  * an account that has song notes and with a setlist on (`notesOffered`).
  */
-export function sideTools({ editOpens = false, presetsOffered = false, tunerOffered = false, notesOffered = false } = {}) {
-  const offered = { edit: editOpens, presets: presetsOffered, tuner: tunerOffered, notes: notesOffered }
+/* Preset tiles and Gig are the iPhone Duo's own (lib/duoExtras), offered nowhere else: off unless said. */
+export function sideTools({ editOpens = false, presetsOffered = false, tunerOffered = false, notesOffered = false, tilesOffered = false, gigOffered = false } = {}) {
+  const offered = { edit: editOpens, presets: presetsOffered, tuner: tunerOffered, notes: notesOffered, tiles: tilesOffered, gig: gigOffered }
   return TOOLS.filter((t) => (t in offered ? offered[t] === true : true))
 }
 

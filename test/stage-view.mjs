@@ -371,7 +371,7 @@ export function run(test) {
     assert.equal(n.sizeIn(null), 1)
 
     /* Beside Play: on the list after Setlists, by name, only when it is offered; and every rule for a side takes it as a tool. */
-    assert.deepEqual(t.TOOLS, ['edit', 'setlists', 'notes', 'presets', 'tuner'])
+    assert.deepEqual(t.TOOLS, ['edit', 'setlists', 'notes', 'presets', 'tuner', 'tiles', 'gig'])
     assert.equal(t.TOOL_NAMES.notes, 'Notes')
     assert.equal(n.NOTES_NAME, t.TOOL_NAMES.notes)
     assert.deepEqual(t.sideTools({ notesOffered: true }), ['setlists', 'notes'])
@@ -390,7 +390,7 @@ export function run(test) {
     assert.match(f, /notesOffered: notesOffered\(\{ allowed: notesAllowed, source: sourceFor\(rigSlug\), lists: listsFor\(rigSlug\) \}\) \}\)/)
     /* App is told when what is stored changes, so the list follows a setlist turned on or off. */
     assert.match(app, /\n\s*useStored\(\)\n\s*const stageViewAllowed/)
-    assert.match(f, /\) : sideTool === 'notes' \? \( <NotesSide onBack=\{closeSide\} \/> \) : sideTool === 'tuner' \? \(/)
+    assert.match(f, /\) : sideTool === 'notes' \? \( <NotesSide onBack=\{closeSide\} \/> \) : sideTool === 'tiles' \? \( <TilesSide onBack=\{closeSide\} \/> \) : sideTool === 'gig' \? \( <GigSide onBack=\{closeSide\} \/> \) : sideTool === 'tuner' \? \(/)
     assert.match(app, /<Setlists onBack=\{\(\) => setScreen\('stage'\)\} notes=\{notesAllowed\} \/>/)
     assert.match(app, /<Setlists onBack=\{closeSide\} notes=\{notesAllowed\} \/>/)
     /* Setlists hands the answer to each song's setup, which draws the Notes button and the box only with it. */
@@ -437,6 +437,8 @@ export function run(test) {
     const reaching = [...filesUnder('mobile/src'), 'mobile/App.js'].filter((f) => reach.test(read(f))).sort()
     assert.deepEqual(reaching, [
       'mobile/App.js',
+      /* The Duo's Gig side draws the Notes page itself (his account, lib/duoExtras). */
+      'mobile/src/components/DuoSides.js',
       'mobile/src/components/SongNotes.js',
       'mobile/src/components/SongSetup.js',
       'mobile/src/components/StageView.js',

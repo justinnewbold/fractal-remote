@@ -71,4 +71,54 @@ export async function run(test) {
     assert.match(set, /const duoMine = useBluetoothAdmin\(\) && Platform\.OS === 'ios' && deviceKind\(\) !== 'ipad'/)
     assert.match(set, /\{duoMine \? <Choice on=\{duoExtras\} label=\{DUO_EXTRAS_LABEL\}/)
   })
+  test('duo extras: each of the five has a switch of its own, on until switched off, and the first is the old switch', () => {
+    assert.deepEqual(d.DUO_EXTRAS.map((x) => x.name), ['open', 'sheets', 'settings', 'gig', 'tiles'])
+    for (const x of d.DUO_EXTRAS) assert.ok(x.label && x.sub, `${x.name} has no words`)
+    const s = box()
+    for (const x of d.DUO_EXTRAS) assert.equal(d.loadDuoExtra(x.name, s), true)
+    d.saveDuoExtra('gig', false, s)
+    assert.equal(d.loadDuoExtra('gig', s), false)
+    for (const x of d.DUO_EXTRAS) if (x.name !== 'gig') assert.equal(d.loadDuoExtra(x.name, s), true, `${x.name} went off with gig`)
+    /* 'open' is the switch that was there first, under the key it always had. */
+    d.saveDuoExtras(false, s)
+    assert.equal(d.loadDuoExtra('open', s), false)
+    assert.equal(d.loadDuoExtra('sheets', s), true)
+  })
+
+  test('duo extras: a pop-up comes up over the half last touched, the second by default, and nowhere without halves', () => {
+    assert.equal(d.sheetHalf({}), null)
+    assert.equal(d.sheetHalf({ first: 0, second: 400, x: 10 }), null)
+    assert.deepEqual(d.sheetHalf({ first: 430, second: 437, left: 0, x: 100 }), { at: 0, width: 430 })
+    assert.deepEqual(d.sheetHalf({ first: 430, second: 437, left: 0, x: 600 }), { at: 430, width: 437 })
+    assert.deepEqual(d.sheetHalf({ first: 430, second: 437, left: 0 }), { at: 430, width: 437 })
+    /* With the strip on the left, the first half starts after it. */
+    assert.deepEqual(d.sheetHalf({ first: 430, second: 437, left: 84, x: 200 }), { at: 84, width: 430 })
+    assert.deepEqual(d.sheetHalf({ first: 430, second: 437, left: 84, x: 600 }), { at: 514, width: 437 })
+  })
+
+  test('duo extras: Gig and Preset tiles are offered beside Play only where the app says so, and every other piece is gated to the Duo opened on his account', async () => {
+    const two = await import(`data:text/javascript;base64,${Buffer.from(read('mobile/src/lib/twoSides.js').replace(/^import [^\n]*\n/gm, '')).toString('base64')}`).catch(() => null)
+    if (two) {
+      assert.deepEqual(two.sideTools({ editOpens: true, presetsOffered: true, tunerOffered: true, notesOffered: true }).filter((t) => t === 'tiles' || t === 'gig'), [])
+      assert.deepEqual(two.sideTools({ tilesOffered: true, gigOffered: true }).filter((t) => t === 'tiles' || t === 'gig'), ['tiles', 'gig'])
+    }
+    const app = read('mobile/App.js')
+    assert.match(app, /const duoHas = \(name\) => sidesAdmin && duoNow && loadDuoExtra\(name, sync\)/)
+    assert.match(app, /const SettingsPage = duoHas\('settings'\) && frame \? DuoSettings : Settings/)
+    assert.match(app, /setDuoHalves\(duoSheets && duoSplit \? /)
+    assert.match(app, /tilesOffered: duoTiles && \(demo \|\| link\.link === 'connected'\),\n\s*gigOffered: duoGig,/)
+    assert.match(app, /if \(\(screen === 'gig' && !\(duoGig && twoSidesUp\)\) \|\| \(screen === 'tiles' && !\(duoTiles && twoSidesUp\)\)\) \{/)
+    /* The sheet asks only as it opens, and is the sheet it always was where there are no halves. */
+    const sheet = read('mobile/src/components/Sheet.js')
+    assert.match(sheet, /if \(open\) setHalf\(halfForSheet\(\)\)/)
+    /* The two new sides send only what Play sends: its own step and its own load. */
+    const sides = read('mobile/src/components/DuoSides.js')
+    assert.doesNotMatch(sides, /from '\.\.\/lib\/(rig|relay|bleWire|link)'/)
+    assert.match(sides, /playHands\(\)\?\.goTo\?\.\(/)
+    assert.match(sides, /playHands\(\)\?\.step\?\.\(/)
+    /* Settings' list half hands each pick over before anything is drawn, and is untouched without `pane`. */
+    const set = read('mobile/src/screens/Settings.js')
+    assert.match(set, /if \(pane !== 'list' \|\| page === null\) return\n\s*onPick\?\.\(page\)\n\s*setPage\(null\)/)
+    assert.match(set, /DUO_EXTRAS\.filter\(\(x\) => x\.name !== 'open'\)\.map\(/)
+  })
 }

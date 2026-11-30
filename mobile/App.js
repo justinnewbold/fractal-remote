@@ -100,7 +100,7 @@ import PlayHead from './src/components/PlayHead'
 import { usePlayHead } from './src/lib/playHead'
 /* Whose sign-in is kept on this device, for the two sides: the same answer Bluetooth's gate reads. */
 import { useBluetoothAdmin } from './src/lib/bluetooth'
-import { BLOCK, backUnwinds, blockGivesBack, holdGoes, leadReach, panelKeeps, phoneSidewaysOn, sideTools, sideUnder, tunerGivesBack, tunerGoes, tunerStops, twoSidesOn, whenNarrow } from './src/lib/twoSides'
+import { BLOCK, backUnwinds, blockGivesBack, holdGoes, leadReach, panelKeeps, phoneSidewaysOn, sideTools, sideUnder, splitSides, tunerGivesBack, tunerGoes, tunerStops, twoSidesOn, whenNarrow } from './src/lib/twoSides'
 import BlockSide, { KnobsFollow } from './src/components/BlockSide'
 /* The hold pop-up's knobs, over its channels: the rule, and the switch that opens it past his account. */
 import { popKnobsOn } from './src/lib/holdPop'
@@ -122,7 +122,10 @@ import { notesOffered, songNotesOn } from './src/lib/songNotes'
 import { NotesSide } from './src/components/SongNotes'
 import { listsFor, sourceFor } from './src/lib/lists'
 import { useStored } from './src/lib/store'
-import { duoKeeps, duoOpensWith, loadDuoExtras, loadDuoTool, saveDuoTool } from './src/lib/duoExtras'
+import { duoKeeps, duoOpensWith, loadDuoExtra, loadDuoExtras, loadDuoTool, saveDuoTool } from './src/lib/duoExtras'
+import { noteTouchAt, setDuoHalves } from './src/lib/duoHalf'
+import { GigSide, TilesSide } from './src/components/DuoSides'
+import DuoSettings from './src/components/DuoSettings'
 import { duoOpenedHere } from './src/lib/duoHere'
 import { TunerSide } from './src/components/Tuner'
 import { PLAY_ON_RIGHT, keepPlayOnRight, readPlayOnRight } from './src/lib/sidesKeep'
@@ -837,7 +840,7 @@ export default function App() {
     }
   }, [])
   /* The tool a side can hold, by the screen that is open: Edit only behind the bench's switch, as its route is. The tuner is a screen only here, beside Play (step 3). */
-  const sideTool = BENCH && screen === 'edit' ? 'edit' : screen === 'setlists' || screen === 'presets' || screen === 'tuner' || screen === 'notes' || screen === BLOCK ? screen : null
+  const sideTool = BENCH && screen === 'edit' ? 'edit' : screen === 'setlists' || screen === 'presets' || screen === 'tuner' || screen === 'notes' || screen === 'tiles' || screen === 'gig' || screen === BLOCK ? screen : null
   /*
    * STAGE VIEW AND SONG NOTES (lib/stageView, lib/songNotes): his account
    * until their switches in lib/features open them. Stage view is Play's
@@ -975,7 +978,34 @@ export default function App() {
   /* Never the big pop-up while two sides can show: the tuner is in its side (docs/two-sides, critic 3). */
   const tunerBeside = wide || (twoSidesUp && sideTool === 'tuner')
   /* What the list under either side's name offers now: the same conditions Play's own buttons use. */
+  /*
+   * THE iPHONE DUO'S OWN EXTRAS (lib/duoExtras), his account only, each
+   * behind its own switch in Settings → Play screen so he can compare with
+   * and without: the second half filling itself, pop-ups over one half,
+   * Settings side by side, and two more things to put beside Play (Gig,
+   * Preset tiles).
+   */
+  const duoNow = duoOpenedHere({ big, left: frame?.left, right: frame?.right })
+  const duoHas = (name) => sidesAdmin && duoNow && loadDuoExtra(name, sync)
+  const duoOn = sidesAdmin && loadDuoExtras(sync)
+  /* Settings itself, or the Duo's two of it side by side. */
+  const SettingsPage = duoHas('settings') && frame ? DuoSettings : Settings
+  const duoGig = duoHas('gig')
+  const duoTiles = duoHas('tiles')
+  const duoSheets = duoHas('sheets')
+  const duoSettings = duoHas('settings')
+  const duoSplit = duoNow && frame ? splitSides({ width: frame.width, left: frame.left, right: frame.right }) : null
+  /* Where a pop-up may come up: told as it changes, and null everywhere but the Duo opened with that extra on (lib/duoHalf). */
+  useEffect(() => {
+    setDuoHalves(duoSheets && duoSplit ? { first: duoSplit.first, second: duoSplit.second, left: frame?.left || 0 } : null)
+  }, [duoSheets, duoSplit?.first, duoSplit?.second, frame?.left])
+  if ((screen === 'gig' && !(duoGig && twoSidesUp)) || (screen === 'tiles' && !(duoTiles && twoSidesUp))) {
+    /* Each is a screen only beside Play on the Duo opened, with its switch on: anywhere else it is Play. */
+    setScreen('stage')
+  }
   const toolsOffered = sideTools({
+    tilesOffered: duoTiles && (demo || link.link === 'connected'),
+    gigOffered: duoGig,
     editOpens,
     presetsOffered: demo || link.link === 'connected',
     tunerOffered: (demo || link.link === 'connected') && caps?.tuner !== false,
@@ -991,8 +1021,6 @@ export default function App() {
    * beside Play there; a tool closed with Done while it is open is
    * forgotten, so Play alone stays Play alone.
    */
-  const duoOn = sidesAdmin && loadDuoExtras(sync)
-  const duoNow = duoOpenedHere({ big, left: frame?.left, right: frame?.right })
   const duoWas = useRef(false)
   const duoKept = loadDuoTool(sync)
   useEffect(() => {
@@ -1718,7 +1746,7 @@ export default function App() {
           bottom: the strip down the side where the iPhone Duo keeps its clock
           and camera, a tablet's camera on its side. A phone held upright has
           nothing down its sides, so nothing on it moves (lib/screenShape). */}
-      <SafeAreaView style={{ flex: 1, backgroundColor: color.chassis }} edges={SAFE_EDGES}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: color.chassis }} edges={SAFE_EDGES} onTouchStart={(e) => noteTouchAt(e.nativeEvent.pageX)}>
         {/* Not until BOTH answers are in: which screen opens depends on the
             two of them together, and acting on the first to arrive is what
             flashed a sign-in form at somebody's first launch. */}
@@ -2196,8 +2224,10 @@ export default function App() {
                 hostVersion={link.hostVersion}
               />
             ) : screen === 'settings' ? (
-              <Settings
+              <SettingsPage
                 key={settingsVisit}
+                /* On the iPhone Duo opened, with that extra on: the list on one half and the page on the other (how wide the first half is). */
+                first={duoSettings && duoSplit ? duoSplit.first : undefined}
                 startPage={settingsAt}
                 onPage={setSettingsAt}
                 openAccountSheet={accountSheet}
@@ -2356,6 +2386,10 @@ export default function App() {
                   ) : sideTool === 'notes' ? (
                     /* The setlist song's lyrics, chords or cues, following the song as Play steps. */
                     <NotesSide onBack={closeSide} />
+                  ) : sideTool === 'tiles' ? (
+                    <TilesSide onBack={closeSide} />
+                  ) : sideTool === 'gig' ? (
+                    <GigSide onBack={closeSide} />
                   ) : sideTool === 'tuner' ? (
                     /* Stop tuner turns it off, and the side closes with it. */
                     <TunerSide onClose={() => writeTuner(false)} down={link.down === true && !demo} />
