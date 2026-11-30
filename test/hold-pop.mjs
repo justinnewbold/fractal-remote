@@ -107,7 +107,7 @@ export function run(test) {
     const bare = code(stage)
     /* Nobody gets knobs in the pop-up unless App says so. */
     assert.match(bare, /onCloseKnobs = null,\s+popKnobs = false,\n/)
-    assert.match(bare, /<ChannelSheet\s+block=\{chainNow\.elsewhere \|\| chainNow\.outline \? null : blocks\.find\(\(b\) => sameBlock\(b, picking\)\) \|\| null\}\s+channels=\{channels\}\s+onClose=\{\(\) => setPicking\(null\)\}\s+onPick=\{\(ch\) => \{\s+writeChannel\(picking, ch\)\s+setPicking\(null\)\s+\}\}\s+knobs=\{popKnobs\}\s+onSwapped=\{\(id\) => setPicking\(id\)\}\s+blocks=\{blocks\}\s+elsewhere=\{chainNow\.elsewhere\}\s+\/>/, 'a channel picked no longer writes it and closes the pop-up, or the knobs are not handed to it')
+    assert.match(bare, /<ChannelSheet\s+block=\{chainNow\.elsewhere \|\| chainNow\.outline \? null : blocks\.find\(\(b\) => sameBlock\(b, picking\)\) \|\| null\}\s+channels=\{channels\}\s+onClose=\{\(\) => setPicking\(null\)\}\s+onPick=\{\(ch\) => \{\s+writeChannel\(picking, ch\)\s+if \(!popStaysOpen\(\{ knobs: popKnobs, on: popNowOn \}\)\) setPicking\(null\)\s+\}\}\s+knobs=\{popKnobs\}\s+onSwapped=\{\(id\) => setPicking\(id\)\}\s+blocks=\{blocks\}\s+elsewhere=\{chainNow\.elsewhere\}\s+\/>/, 'a channel picked no longer writes it and closes the pop-up, or the knobs are not handed to it')
     /* The hold that opens it is the one it always was: the panel where that opens, else the pop-up. */
     assert.match(bare, /\? \(\) => \(knobsHere \? holdForKnobs\(idOf\(block\)\) : setPicking\(picking === idOf\(block\) \? null : idOf\(block\)\)\)/)
     /* And it still closes on another preset, and while the chain is another preset's: a sheet left open would be over the new song's block. */
@@ -231,7 +231,9 @@ export function run(test) {
     assert.match(panel, /const settings = settingsOn && !bare && !knobless \? blockSettings\(enums, block\.slug\) : \[\]\n/)
     /* And the Output block's scene levels (lib/sceneLevel), left to Edit as its Level is. */
     assert.match(panel, /const sceneRows = sceneRowsFor\(block\.slug, params, levelsOpen && !bare\)\n/)
-    assert.equal(panel.match(/\bbare\b/g).length, 9, '`bare` changes something else in Edit’s block view')
+    /* And once for the line that says what the channel plays, which is the pop-up's alone (lib/popNow, his account until its switch). */
+    assert.match(panel, /const popNow = usePopNow\(\) && bare\n/)
+    assert.equal(panel.match(/\bbare\b/g).length, 10, '`bare` changes something else in Edit’s block view')
     /* The knobs themselves, and the pages, are not behind `bare` at all: the same lines Edit draws. */
     assert.match(panel, /\{pages\.length > 1 \? \(\s+<SideScroll/)
     assert.match(panel, /<Knob\s+param=\{p\}\s+label=\{p\.label \|\| p\.name\}\s+value=\{valueOf\(p\)\}/)

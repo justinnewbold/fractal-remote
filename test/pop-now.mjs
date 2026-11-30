@@ -1,0 +1,41 @@
+/*
+ * The hold pop-up's line that says what the channel is playing (lib/popNow),
+ * and the pop-up staying up through a channel tap where that line is.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
+
+export async function run(test) {
+  const n = await import('../mobile/src/lib/popNow.js')
+
+  test('pop now: the line names the channel and its capture or model, and is nothing where neither is known', () => {
+    assert.equal(n.popNowLine({ channel: 'D', capture: '044 Jcm800' }), 'Channel D · 044 Jcm800')
+    assert.equal(n.popNowLine({ channel: 'A', model: 'Brit 800' }), 'Channel A · Brit 800')
+    assert.equal(n.popNowLine({ model: 'Plate' }), 'Plate')
+    /* A capture wins over a model; blanks are nothing. */
+    assert.equal(n.popNowLine({ channel: 'B', capture: '001 X', model: 'Y' }), 'Channel B · 001 X')
+    assert.equal(n.popNowLine({ channel: 'B' }), '')
+    assert.equal(n.popNowLine({ channel: 'B', capture: '  ', model: undefined }), '')
+    assert.equal(n.popNowLine(), '')
+  })
+
+  test('pop now: a channel tap leaves the pop-up up only with knobs and the line, and it is his account’s until the switch', () => {
+    assert.equal(n.popStaysOpen({ knobs: true, on: true }), true)
+    assert.equal(n.popStaysOpen({ knobs: false, on: true }), false)
+    assert.equal(n.popStaysOpen({ knobs: true, on: false }), false)
+    assert.equal(n.popStaysOpen(), false)
+    assert.match(read('mobile/src/lib/features.js'), /export const POP_NOW_PLAYING_FOR_EVERYONE = false\n/)
+    assert.match(read('mobile/src/lib/usePopNow.js'), /return POP_NOW_PLAYING_FOR_EVERYONE \|\| his/)
+    const stage = read('mobile/src/screens/Stage.js')
+    assert.match(stage, /writeChannel\(picking, ch\)\n[^\n]*\n\s*if \(!popStaysOpen\(\{ knobs: popKnobs, on: popNowOn \}\)\) setPicking\(null\)/)
+    /* Drawn only in the pop-up's own knobs (`bare`), once the block has answered, from what its read said: nothing new is asked of the block. */
+    const edit = read('mobile/src/screens/Edit.js')
+    assert.match(edit, /const popNow = usePopNow\(\) && bare\n/)
+    assert.match(edit, /\{popNow && answered \? <PopNow channel=\{block\.channel\} slot=\{block\.slug === 'nam' \? capture\?\.slot : null\} model=\{block\.slug === 'nam' \? '' : current\?\.name\} \/> : null\}/)
+    /* The line's own file reaches a unit only for a capture's name. */
+    const comp = read('mobile/src/components/PopNow.js')
+    assert.deepEqual([...comp.matchAll(/from '\.\.\/lib\/([^']+)'/g)].map((m) => m[1]).sort(), ['captureList', 'captureListHere', 'popNow', 'theme'])
+  })
+}

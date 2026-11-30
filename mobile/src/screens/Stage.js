@@ -47,6 +47,8 @@ import { AmpSwapDoor, useAmpSwap } from '../components/AmpToNam'
 import { logDebug } from '../lib/debugLog'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import PopKnobs from '../components/PopKnobs'
+import { popStaysOpen } from '../lib/popNow'
+import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
 import StageView from '../components/StageView'
 import { setlistOn } from '../lib/songNotes'
@@ -375,6 +377,8 @@ export default function Stage({
   onPutAway,
   onLookAgain
 }) {
+  /* The hold pop-up says what the channel plays, and stays up through a channel tap, for an account that has it (lib/popNow). */
+  const popNowOn = usePopNow()
   // The screen is the instrument panel for as long as this is open. A phone
   // that locks itself between songs is a phone you have to wake and unlock
   // while the count-in is happening.
@@ -2291,7 +2295,8 @@ export default function Stage({
         onClose={() => setPicking(null)}
         onPick={(ch) => {
           writeChannel(picking, ch)
-          setPicking(null)
+          /* With the line that says what the channel plays (lib/popNow), the pop-up stays up: the line and the knobs change to the channel tapped. */
+          if (!popStaysOpen({ knobs: popKnobs, on: popNowOn })) setPicking(null)
         }}
         knobs={popKnobs}
         onSwapped={(id) => setPicking(id)}

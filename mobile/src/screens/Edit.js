@@ -117,6 +117,8 @@ import Sheet from '../components/Sheet'
 import BlockSettings from '../components/BlockSettings'
 import BlockMenu from '../components/BlockMenu'
 import CapturePicker from '../components/CapturePicker'
+import PopNow from '../components/PopNow'
+import { usePopNow } from '../lib/usePopNow'
 import QuickBuild from '../components/QuickBuild'
 import { quickBuildHere } from '../lib/quickBuild'
 import { useQuickBuild } from '../lib/useQuickBuild'
@@ -1131,6 +1133,8 @@ export function BlockPanel({
   /* A pick of this panel's own is under way, its read after a failure included: said in a ref, since the states that say it are a drawing behind. */
   const ownPick = useRef(false)
   const pickerOn = useCapturePicker()
+  /* In the hold pop-up (`bare`), for an account that has it: one line that says what the channel is playing (lib/popNow). */
+  const popNow = usePopNow() && bare
   /* Values a finger has moved but the unit has not confirmed yet. */
   const [local, setLocal] = useState({})
   /*
@@ -2010,6 +2014,7 @@ export function BlockPanel({
       {/* One the computer answers the knobs of (lib/ownBlocks `turns`), on a computer app from before it could: its read came back with none. */}
       {block.turns === true && answered && !loading && !params.length ? <Note>{OWN_KNOBS_NEED_COMPUTER}</Note> : null}
 
+      {popNow && answered ? <PopNow channel={block.channel} slot={block.slug === 'nam' ? capture?.slot : null} model={block.slug === 'nam' ? '' : current?.name} /> : null}
       {/* A NAM block's capture, first: it is the block's sound, as a model is an amp's. */}
       {namPicker ? <CapturePicker slot={capture.slot} choosing={capturing} disabled={!!restoring || capturing !== null || rereading} onPick={pickCapture} block={block} onChanged={captureChanged} /> : null}
 
