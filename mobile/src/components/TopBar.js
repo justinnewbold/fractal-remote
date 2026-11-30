@@ -32,6 +32,7 @@ import { useSaveToSlot } from './SaveToSlot'
 import { SAVE_LATE_WORDS, SAVE_WORKING_WORDS } from '../lib/save-wait'
 import { deviceNoun } from '../lib/device-word'
 import Avatar from './Avatar'
+import CycleName from './CycleName'
 import PlayViewButton from './PlayViewButton'
 import { usePlayViews } from '../lib/usePlayViews'
 import { useProfilePhoto } from '../lib/accountPhoto'
@@ -544,9 +545,8 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           {/* Not in the demo: its lamp is always grey there and says nothing, and on a narrow phone its room is the version's. */}
           {demo ? null : wireless ? <BluetoothMark state={unitLamp} /> : <Lamp state={unitLamp} size={8} />}
           {pill.unit ? (
-            <Text numberOfLines={1} style={{ flexShrink: 1, color: color.silk, fontSize: font.small, fontFamily: face, fontWeight: '700' }}>
-              {pill.unit}
-            </Text>
+            /* An Axe-Fx III's name goes round the colours, as on its card (components/CycleName); every other is plain. */
+            <CycleName label={pill.unit} numberOfLines={1} style={{ flexShrink: 1, color: color.silk, fontSize: font.small, fontFamily: face, fontWeight: '700' }} />
           ) : null}
         </View>
         {/* Always two lines, so the bar is one height whatever has been heard: a space where there is nothing to say (No computer). */}

@@ -54,12 +54,14 @@ export function useCycleInk(wanted) {
 }
 
 /**
- * A unit's name on its card. An Axe-Fx III's goes slowly round the colours,
+ * A unit's name on its card, and in the top bar's pill beside Live ("Make the
+ * ax3 text in the top next to live rotate through the colors like the others
+ * we did", Justin, 30 November 2026). An Axe-Fx III's goes slowly round the colours,
  * one colour at a time, as the lit name on the unit's own front does
  * (lib/logoCycle); every other name, and every name where it is not open or
  * the device asks for less motion, is plain Text in `style`'s colour.
  */
-export default function CycleName({ label, style }) {
+export default function CycleName({ label, style, ...rest }) {
   const open = useNameColors()
   const still = useStill()
   const turn = useRef(new Animated.Value(0)).current
@@ -74,6 +76,6 @@ export default function CycleName({ label, style }) {
     return () => loop.stop()
   }, [on, turn])
 
-  if (!on) return <Text style={style}>{label}</Text>
-  return <Animated.Text style={[style, { color: turn.interpolate(STOPS) }]}>{label}</Animated.Text>
+  if (!on) return <Text {...rest} style={style}>{label}</Text>
+  return <Animated.Text {...rest} style={[style, { color: turn.interpolate(STOPS) }]}>{label}</Animated.Text>
 }
