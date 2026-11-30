@@ -122,6 +122,8 @@ import { notesOffered, songNotesOn } from './src/lib/songNotes'
 import { NotesSide } from './src/components/SongNotes'
 import { listsFor, sourceFor } from './src/lib/lists'
 import { useStored } from './src/lib/store'
+import { duoKeeps, duoOpensWith, loadDuoExtras, loadDuoTool, saveDuoTool } from './src/lib/duoExtras'
+import { duoOpenedHere } from './src/lib/duoHere'
 import { TunerSide } from './src/components/Tuner'
 import { PLAY_ON_RIGHT, keepPlayOnRight, readPlayOnRight } from './src/lib/sidesKeep'
 import Paywall from './src/screens/Paywall'
@@ -982,6 +984,31 @@ export default function App() {
   /* A tool picked from that list, or brought back by Two sides: the tuner by turning it on, which opens its side (above); the rest by their screen. */
   const openTool = (tool) => (tool === 'tuner' ? writeTuner(true) : setScreen(tool))
   const closeSide = () => setScreen('stage')
+  /*
+   * THE iPHONE DUO'S OWN EXTRAS (lib/duoExtras), his account only, behind
+   * the switch in Settings → Play screen so he can compare with and
+   * without. Opened, the second half fills itself with the tool last
+   * beside Play there; a tool closed with Done while it is open is
+   * forgotten, so Play alone stays Play alone.
+   */
+  const duoOn = sidesAdmin && loadDuoExtras(sync)
+  const duoNow = duoOpenedHere({ big, left: frame?.left, right: frame?.right })
+  const duoWas = useRef(false)
+  const duoKept = loadDuoTool(sync)
+  useEffect(() => {
+    const opened = duoNow && !duoWas.current
+    duoWas.current = duoNow
+    const tool = duoOpensWith({ allowed: sidesAdmin, on: duoOn, opened, screen, kept: duoKept, offered: toolsOffered })
+    if (tool) setScreen(tool)
+  }, [duoNow])
+  const duoToolWas = useRef(sideTool)
+  useEffect(() => {
+    const was = duoToolWas.current
+    duoToolWas.current = sideTool
+    if (!duoOn || !duoNow) return
+    const keep = duoKeeps({ was, now: sideTool })
+    if (keep !== undefined) saveDuoTool(keep, sync)
+  }, [sideTool])
   /* What the third side's list offers (lib/threeSides thirdTools: the first side's list, less the tool the first has, the tuner and anything Edit's own switch keeps shut), and whether Add a side is offered at all. */
   const thirdToolsOffered = thirdTools({ tools: toolsOffered.filter((t) => t !== 'edit' || BENCH), first: sideTool })
   const thirdCanOpen = thirdOffered({ three, beside: playBeside, first: sideTool, third, tools: thirdToolsOffered })
