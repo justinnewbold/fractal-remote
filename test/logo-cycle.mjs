@@ -35,9 +35,12 @@ export function run(test) {
     assert.match(comp, /return AX3_NAME_COLORS_FOR_EVERYONE \|\| his/)
     assert.match(comp, /const on = open && !still && cyclesFor\(label\)/)
     assert.match(comp, /isReduceMotionEnabled/)
-    assert.match(comp, /if \(!on\) return <Text style=\{style\}>\{label\}<\/Text>/)
+    assert.match(comp, /if \(!on\) return <Text \{\.\.\.rest\} style=\{style\}>\{label\}<\/Text>/)
     assert.match(comp, /useNativeDriver: false/)
     assert.match(read('mobile/src/components/UnitCard.js'), /<CycleName label=\{card\.label\} style=\{\{ color: color\.silk, fontSize: 19, fontWeight: '700' \}\} \/>/)
+    /* And the top bar's pill, beside Live, on one line. */
+    assert.match(read('mobile/src/components/TopBar.js'), /<CycleName label=\{pill\.unit\} numberOfLines=\{1\} style=/)
+    assert.match(read('mobile/src/components/CycleName.js'), /<Animated\.Text \{\.\.\.rest\} style=/)
     /* The app's own type: no picture of anybody's logo comes with it. */
     assert.doesNotMatch(comp, /Image|\.png|\.svg/)
   })
