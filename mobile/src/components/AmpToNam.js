@@ -11,6 +11,7 @@ import { color } from '../lib/theme'
 import { ampToNamFor, SWAP_LABEL, SWAP_SUB, swapAsk, SWAPPING } from '../lib/ampToNam'
 import { swapAmpForNam, useAmpToNam } from '../lib/ampToNamHere'
 import { useRig } from '../lib/rig'
+import { sheetUp } from '../lib/sheetsUp'
 import Note from './Note'
 import Press from './Press'
 
@@ -27,7 +28,14 @@ export function AmpSwapDoor({ block, onSwapped }) {
   const go = async () => {
     setBusy(true)
     setSaid('')
-    const r = await swapAmpForNam(block)
+    /* Counted over the pop-up while it works (lib/sheetsUp): a save that lands meanwhile leaves the pop-up up, where the swap says how it went. The swap marks the preset changed again as it ends, so Save is offered for what it wrote after that save. */
+    const over = sheetUp()
+    let r
+    try {
+      r = await swapAmpForNam(block)
+    } finally {
+      over()
+    }
     setBusy(false)
     if (!r.ok) return setSaid(r.words)
     onSwapped(r.id, r.note || '')

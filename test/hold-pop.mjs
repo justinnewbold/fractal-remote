@@ -107,7 +107,7 @@ export function run(test) {
     const bare = code(stage)
     /* Nobody gets knobs in the pop-up unless App says so. */
     assert.match(bare, /onCloseKnobs = null,\s+popKnobs = false,\n/)
-    assert.match(bare, /<ChannelSheet\s+block=\{chainNow\.elsewhere \|\| chainNow\.outline \? null : blocks\.find\(\(b\) => sameBlock\(b, picking\)\) \|\| null\}\s+channels=\{channels\}\s+onClose=\{\(\) => setPicking\(null\)\}\s+onPick=\{\(ch\) => \{\s+writeChannel\(picking, ch\)\s+if \(!popStaysOpen\(\{ knobs: popKnobs, on: popNowOn \}\)\) setPicking\(null\)\s+\}\}\s+knobs=\{popKnobs\}\s+onSwapped=\{\(id\) => setPicking\(id\)\}\s+blocks=\{blocks\}\s+elsewhere=\{chainNow\.elsewhere\}\s+\/>/, 'a channel picked no longer writes it and closes the pop-up, or the knobs are not handed to it')
+    assert.match(bare, /<ChannelSheet\s+block=\{chainNow\.elsewhere \|\| chainNow\.outline \? null : blocks\.find\(\(b\) => sameBlock\(b, picking\)\) \|\| null\}\s+channels=\{channels\}\s+onClose=\{\(\) => setPicking\(null\)\}\s+onPick=\{\(ch\) => \{\s+writeChannel\(picking, ch\)\s+if \(!popStaysOpen\(\{ knobs: popKnobs, on: popNowOn \}\)\) setPicking\(null\)\s+\}\}\s+knobs=\{popKnobs\}\s+onSwapped=\{\(id\) => setPicking\(id\)\}\s+blocks=\{blocks\}\s+elsewhere=\{chainNow\.elsewhere\}\s+held=\{picking\}\s+\/>/, 'a channel picked no longer writes it and closes the pop-up, or the knobs are not handed to it')
     /* The hold that opens it is the one it always was: the panel where that opens, else the pop-up. */
     assert.match(bare, /\? \(\) => \(knobsHere \? holdForKnobs\(idOf\(block\)\) : setPicking\(picking === idOf\(block\) \? null : idOf\(block\)\)\)/)
     /* And it still closes on another preset, and while the chain is another preset's: a sheet left open would be over the new song's block. */
@@ -115,14 +115,14 @@ export function run(test) {
     assert.match(bare, /useEffect\(\(\) => setPicking\(null\), \[chainNow\.number\]\)/)
 
     const sheet = bare.slice(bare.indexOf('function ChannelSheet('), bare.indexOf('export const DOWN_DIM'))
-    assert.match(sheet, /^function ChannelSheet\(\{ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false \}\) \{/)
+    assert.match(sheet, /^function ChannelSheet\(\{ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false, held: asked = null \}\) \{/)
     assert.match(sheet, /const withKnobs = popKnobsFor\(knobs, block\)/)
     assert.match(bare, /import \{ HOLD_FOR_QUICK_EDIT, POP_CHANNEL_TALL, popKnobsFor \} from '\.\.\/lib\/holdPop'/)
     assert.match(bare, /import PopKnobs from '\.\.\/components\/PopKnobs'/)
 
     /* WITHOUT THE KNOBS: today's sheet, to the letter. The one return after the knobs' own. */
     const today = `  return (
-    <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Channel" beside={keep.button} head={keep.notes}>
+    <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
       {ampDoor}
       {libraryDoor}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
@@ -154,10 +154,10 @@ export function run(test) {
 
     /* WITH THEM: the knobs scroll in the sheet, the channels are its foot (always on screen), and it holds still under a held knob. */
     const withKnobs = sheet.slice(sheet.indexOf('if (withKnobs) {'), sheet.lastIndexOf('return ('))
-    assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note="Knobs and channel"\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+still=\{held\}\s+onTouchesOver=\{fingersOff\}\s+foot=\{/)
+    assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note="Knobs and channel"\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+still=\{held\}\s+onTouchesOver=\{touchOver\}\s+foot=\{/)
     const foot = withKnobs.slice(withKnobs.indexOf('foot={'), withKnobs.indexOf('<PopKnobs'))
     assert.match(foot, /accessibilityRole="radiogroup"/)
-    assert.match(foot, /<Press\s+key=\{ch\}\s+grow\s+label=\{ch\}\s+height=\{POP_CHANNEL_TALL\}\s+tone="live"\s+on=\{block\?\.channel === ch\}\s+accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => onPick\(ch\)\}\s+\/>/, 'the channels under the knobs are not the same buttons, doing the same thing')
+    assert.match(foot, /<Press\s+key=\{ch\}\s+grow\s+label=\{ch\}\s+height=\{POP_CHANNEL_TALL\}\s+tone="live"\s+on=\{block\?\.channel === ch\}\s+accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => \{\s+touchOver\(\)\s+onPick\(ch\)\s+\}\}\s+\/>/, 'the channels under the knobs are not the same buttons, doing the same thing (and saying the pop-up is in use: lib/popSaved)')
     assert.ok(!/<PopKnobs/.test(foot), 'the knobs are in the foot, so they would never scroll')
     assert.match(withKnobs, /<PopKnobs block=\{block\} onScrollLock=\{holdStill\} \/>/)
     /* A hold nothing has renewed is let go of (23 November 2026): a knob says it has the finger at every move, and the sheet stops holding still 2.5 s after the last such word, whatever became of the knob's release. */

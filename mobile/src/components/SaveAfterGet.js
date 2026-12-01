@@ -45,6 +45,12 @@ export function useSaveAfterGet(came) {
   const busy = saveTo.saving || !!saveTo.said
   return {
     button: pending || saveTo.saving ? <SaveButton s={saveTo} waiting /> : null,
-    notes: (pending && saveTo.armed) || busy ? <SaveNotes s={saveTo} /> : null
+    notes: (pending && saveTo.armed) || busy ? <SaveNotes s={saveTo} /> : null,
+    /* The same notes, but only for a save that is going or has answered: for the captures' page, which has no Save button, so never the warning with no Confirm under it (a Save is never armed while one is going or has answered). */
+    answer: busy ? <SaveNotes s={saveTo} /> : null,
+    /* For the pop-up, which goes back to Play once a save made in it has landed (lib/popSaved): whether one is going, the answer of one that landed (never of one that failed), and a way to put that answer away. */
+    saving: saveTo.saving,
+    landed: saveTo.said?.done ? saveTo.said : null,
+    clear: saveTo.dismiss
   }
 }

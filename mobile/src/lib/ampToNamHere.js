@@ -7,7 +7,7 @@ import { useBluetoothAdmin } from './bluetooth'
 import { gridCells, idOf, placeBlock, setCable } from './device'
 import { logDebug } from './debugLog'
 import { AMP_TO_NAM_FOR_EVERYONE } from './features'
-import { beginChainWrite, endChainWrite, getState, refreshBlocks } from './rig'
+import { beginChainWrite, endChainWrite, getState, noteEdited, refreshBlocks } from './rig'
 import { missingJoins } from './chain-move'
 import { namToPlace, SWAP_HAS_NAM, SWAP_MOVED, SWAP_NO_AMP, SWAP_NOT_READ, swapPlan, swapRefused, swapUnit, swapUnjoined } from './ampToNam'
 
@@ -74,6 +74,8 @@ export async function swapAmpForNam(block) {
     say('failed', err?.message || 'failed')
     return { ok: false, words: err?.message || swapRefused(unit) }
   } finally {
+    /* Marked changed again as the writes end: a save that landed part-way through cleared the mark (rig savedToSlot), and what was written after it is not in the stored preset. */
+    if (getState().preset?.number === n) noteEdited()
     endChainWrite({ refresh: false })
     await refreshBlocks({ quiet: true }).catch(() => {})
   }

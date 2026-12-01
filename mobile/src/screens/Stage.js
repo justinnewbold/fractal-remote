@@ -48,6 +48,8 @@ import { logDebug } from '../lib/debugLog'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
+import { CAPTURES_NOTE, popSavedDoes, SAVED_NOTE, saySaved } from '../lib/popSaved'
+import { sheetsUp } from '../lib/sheetsUp'
 import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
 import StageView from '../components/StageView'
@@ -2302,6 +2304,7 @@ export default function Stage({
         onSwapped={(id) => setPicking(id)}
         blocks={blocks}
         elsewhere={chainNow.elsewhere}
+        held={picking}
       />
 
       <Sheet open={looping && !!looperHere && !chainNow.elsewhere} onClose={() => setLooping(false)} title="Looper">
@@ -2797,7 +2800,7 @@ const FOOT_ROW = { flexDirection: 'row', gap: space.sm }
 /* How long the hold pop-up stays held still with no word from a knob (components/Knob says it at every move). */
 const HELD_STALE_MS = 2500
 
-function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false }) {
+function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false, held: asked = null }) {
   const name = block?.name || block?.slug || ''
   /*
    * WITH THE BLOCK'S KNOBS OVER THE CHANNELS (`knobs`, from Stage's popKnobs;
@@ -2873,6 +2876,57 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   const [came, setCame] = useState('')
   /* Save beside the title once a Get has handed the pop-up back (components/SaveAfterGet). */
   const keep = useSaveAfterGet(came)
+  /*
+   * AND A SAVE MADE HERE THAT HAS LANDED GOES BACK TO PLAY (lib/popSaved):
+   * "After hitting save on this screen, have it go back to the play screen
+   * automatically" (Justin, 1 December 2026). Only the pop-up it was
+   * confirmed in closes, and only once the unit has it; Play then says
+   * "Saved" under the top bar. A save that failed leaves this up, with why,
+   * and so does one that lands while this pop-up is in use, with its own
+   * Saved line.
+   */
+  /* Which pedal's pop-up this is, by what Play is holding (`held`), never by `block`: the chain is read again as a save lands, and `block` can be nothing for that moment with the pop-up still wanted. */
+  const here = asked ?? null
+  const savedFrom = useRef(null)
+  /*
+   * Touches on the pop-up's page, counted as each ends (the sheet's own
+   * word for it, which the knobs' hold already listens to). One since the
+   * save was confirmed means the pop-up is being used for something else,
+   * and it is not shut. The Save button is in the title's row, not the
+   * page, so the Confirm tap itself is never one. A channel picked in the
+   * knobs pop-up's foot is not on the page either, and says so itself:
+   * where a pick keeps the pop-up open, it is somebody using it.
+   */
+  const touches = useRef(0)
+  const touchesAtSave = useRef(0)
+  const touchOver = useCallback(() => {
+    touches.current += 1
+    fingersOff()
+  }, [fingersOff])
+  useEffect(() => {
+    if (!keep.saving) return
+    savedFrom.current = here
+    touchesAtSave.current = touches.current
+  }, [keep.saving])
+  /* The pop-up closed while a save is out: where it began is let go of, so the same pedal held again is a pop-up opened since, left up with its own Saved line, like another pedal's. */
+  useEffect(() => {
+    if (here === null) savedFrom.current = null
+  }, [here])
+  useEffect(() => {
+    if (!keep.landed) return
+    /* In use as it lands (lib/popSaved): its page touched since the save was confirmed, a finger on a knob, a number box still open, a list or a swap over it (lib/sheetsUp: this sheet and one more), or on its captures' library. */
+    const touched = touches.current !== touchesAtSave.current
+    const typing = TextInput.State?.currentlyFocusedInput?.() != null
+    const busy = touched || heldNow.current || typing || sheetsUp() > 1 || (browsing && library.offered)
+    const does = popSavedDoes({ from: savedFrom.current, now: here, busy })
+    savedFrom.current = null
+    if (does === 'stay') return
+    saySaved(keep.landed.text)
+    keep.clear()
+    if (does !== 'close') return
+    logDebug('play', 'the hold pop-up closed itself', 'its save landed: back to Play')
+    onClose()
+  }, [keep.landed])
   /* A held amp swapped for a NAM block (components/AmpToNam): the pop-up becomes that block's, and opens on its captures. */
   const swapHere = useAmpSwap(block) && typeof onSwapped === 'function'
   const openOn = useRef(null)
@@ -2887,7 +2941,16 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   }, [library.id])
   if (browsing && library.offered) {
     return (
-      <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Captures" tall scrollKey="library">
+      <Sheet
+        open={!!block && channels?.length > 1}
+        onClose={onClose}
+        title={name}
+        /* A save that landed is said in the small line under the title, in one word no longer than the one it replaces, so it adds no height at any text size (lib/popSaved SAVED_NOTE): a line in the head moved the captures under a thumb as it came and went, and a wrong Get fills a slot for good. The head is for a save that failed (it stays until tapped) and for one running late, with its Cancel: that note goes as the save lands, which moves the page once, for a save more than fifteen seconds late. */
+        note={keep.landed ? SAVED_NOTE : CAPTURES_NOTE}
+        head={keep.landed ? null : keep.answer}
+        tall
+        scrollKey="library"
+      >
         <Tone3000InPop
           id={library.id}
           n={library.n}
@@ -2928,7 +2991,7 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
         head={keep.notes}
         tall
         still={held}
-        onTouchesOver={fingersOff}
+        onTouchesOver={touchOver}
         foot={
           <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
             {(channels || []).map((ch) => (
@@ -2940,7 +3003,10 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
                 tone="live"
                 on={block?.channel === ch}
                 accessibilityLabel={`Channel ${ch}`}
-                onPress={() => onPick(ch)}
+                onPress={() => {
+                  touchOver()
+                  onPick(ch)
+                }}
               />
             ))}
           </View>
@@ -2955,7 +3021,7 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
     )
   }
   return (
-    <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Channel" beside={keep.button} head={keep.notes}>
+    <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
       {ampDoor}
       {libraryDoor}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
