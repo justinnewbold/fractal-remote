@@ -157,7 +157,7 @@ export function run(test) {
     assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note="Knobs and channel"\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+still=\{held\}\s+onTouchesOver=\{touchOver\}\s+foot=\{/)
     const foot = withKnobs.slice(withKnobs.indexOf('foot={'), withKnobs.indexOf('<PopKnobs'))
     assert.match(foot, /accessibilityRole="radiogroup"/)
-    assert.match(foot, /<Press\s+key=\{ch\}\s+grow\s+label=\{ch\}\s+height=\{POP_CHANNEL_TALL\}\s+tone="live"\s+on=\{block\?\.channel === ch\}\s+accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => onPick\(ch\)\}\s+\/>/, 'the channels under the knobs are not the same buttons, doing the same thing')
+    assert.match(foot, /<Press\s+key=\{ch\}\s+grow\s+label=\{ch\}\s+height=\{POP_CHANNEL_TALL\}\s+tone="live"\s+on=\{block\?\.channel === ch\}\s+accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => \{\s+touchOver\(\)\s+onPick\(ch\)\s+\}\}\s+\/>/, 'the channels under the knobs are not the same buttons, doing the same thing (and saying the pop-up is in use: lib/popSaved)')
     assert.ok(!/<PopKnobs/.test(foot), 'the knobs are in the foot, so they would never scroll')
     assert.match(withKnobs, /<PopKnobs block=\{block\} onScrollLock=\{holdStill\} \/>/)
     /* A hold nothing has renewed is let go of (23 November 2026): a knob says it has the finger at every move, and the sheet stops holding still 2.5 s after the last such word, whatever became of the knob's release. */

@@ -30,6 +30,13 @@ export async function run(test) {
     assert.equal(p.popSavedDoes({ from: 209, now: 78, busy: true }), 'stay')
     /* None up: there is nothing to be busy in, and Play says it. */
     assert.equal(p.popSavedDoes({ from: 209, now: null, busy: true }), 'said')
+    /* One sentence of a Saved line, for the small line under the captures' page's title. */
+    assert.equal(p.savedShort('Saved to slot 101.'), 'Saved to slot 101.')
+    assert.equal(p.savedShort('Saved to slot 101. The version before it is backed up: Restore preset is at the bottom of Edit.'), 'Saved to slot 101.')
+    assert.equal(p.savedShort('  Saved to slot 5 on this iPhone.  '), 'Saved to slot 5 on this iPhone.')
+    assert.equal(p.savedShort('Saved'), 'Saved')
+    assert.equal(p.savedShort('Saved v2.6.4 here. More.'), 'Saved v2.6.4 here.', 'a dot inside a word ended the sentence')
+    assert.equal(p.savedShort(null), '')
     /* Block ids of nought are ids too. */
     assert.equal(p.popSavedDoes({ from: 0, now: 0 }), 'close')
     assert.equal(p.popSavedDoes({ from: 0, now: 1 }), 'stay')
@@ -102,6 +109,11 @@ export async function run(test) {
     /* What the Save says is drawn, with its own way of putting it away, and that way does put it away: the pop-up's line is cleared by it, and so is the top bar's older one. */
     assert.match(saver, /\{s\.said \? \( <Note tone=\{s\.said\.tone\} onDismiss=\{s\.dismiss\}> \{s\.said\.text\} <\/Note> \) : null\}/)
     assert.match(saver, /dismiss: \(\) => setSaid\(null\) \}/)
+    /* A Save is never armed while one is going or has answered, which is what lets the captures' page draw the answer with no Confirm under it: arming puts the last answer away, writing disarms first, and the button is dead while it saves. */
+    assert.match(saver, /if \(!armed\) \{ setArmed\(true\) setSaid\(null\) return \} await write\(\)/)
+    assert.match(saver, /const write = async \(\) => \{ setArmed\(false\) setSaving\(true\)/)
+    assert.match(saver, /can: !saving && Number\.isInteger\(preset\?\.number\),/)
+    assert.match(saver, /disabled=\{!s\.can\} onPress=\{s\.save\}/)
 
     const stage = code(read('mobile/src/screens/Stage.js'))
     const sheet = stage.slice(stage.indexOf('function ChannelSheet('), stage.indexOf('export const DOWN_DIM'))
@@ -113,6 +125,9 @@ export async function run(test) {
       sheet,
       /const savedFrom = useRef\(null\)\s+const touches = useRef\(0\)\s+const touchesAtSave = useRef\(0\)\s+const touchOver = useCallback\(\(\) => \{\s+touches\.current \+= 1\s+fingersOff\(\)\s+\}, \[fingersOff\]\)\s+useEffect\(\(\) => \{\s+if \(!keep\.saving\) return\s+savedFrom\.current = here\s+touchesAtSave\.current = touches\.current\s+\}, \[keep\.saving\]\)/
     )
+    /* Closed while the save is out: where it began is let go of, so the same pedal held again is left up like another pedal's. */
+    assert.match(sheet, /\}, \[keep\.saving\]\)\s+useEffect\(\(\) => \{\s+if \(here === null\) savedFrom\.current = null\s+\}, \[here\]\)/)
+    assert.equal((sheet.match(/savedFrom\.current = /g) || []).length, 3)
     assert.match(
       sheet,
       /useEffect\(\(\) => \{\s+if \(!keep\.landed\) return\s+const touched = touches\.current !== touchesAtSave\.current\s+const typing = TextInput\.State\?\.currentlyFocusedInput\?\.\(\) != null\s+const busy = touched \|\| heldNow\.current \|\| typing \|\| sheetsUp\(\) > 1 \|\| \(browsing && library\.offered\)\s+const does = popSavedDoes\(\{ from: savedFrom\.current, now: here, busy \}\)\s+savedFrom\.current = null\s+if \(does === 'stay'\) return\s+saySaved\(keep\.landed\.text\)\s+keep\.clear\(\)\s+if \(does !== 'close'\) return\s+logDebug\('play', 'the hold pop-up closed itself', 'its save landed: back to Play'\)\s+onClose\(\)\s+\}, \[keep\.landed\]\)/
@@ -122,6 +137,9 @@ export async function run(test) {
     /* The page's touches are heard on both pop-ups (the sheet says when a touch on its page is over), and nothing else counts one: never the Save button, which is in the title's row, so the Confirm tap is not a touch on the page. */
     assert.equal((sheet.match(/onTouchesOver=\{touchOver\}/g) || []).length, 2)
     assert.equal((sheet.match(/touches\.current \+= 1/g) || []).length, 1)
+    /* And a channel picked in the knobs pop-up's foot, which is not the page: where the pick keeps the pop-up open it is somebody using it. */
+    assert.match(sheet, /accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => \{\s+touchOver\(\)\s+onPick\(ch\)\s+\}\}/)
+    assert.equal((sheet.match(/touchOver\(\)/g) || []).length, 1)
     assert.ok(!/onTouchesOver=\{fingersOff\}/.test(sheet))
     const shared = flat(read('mobile/src/components/Sheet.js'))
     assert.match(shared, /\{beside \? <View style=\{\{ flexGrow: 1, alignItems: 'flex-end' \}\}>\{beside\}<\/View> : null\}/)
@@ -129,7 +147,8 @@ export async function run(test) {
     assert.match(shared, /onTouchEnd=\{onTouchesOver \? \(e\) => e\.nativeEvent\.touches\.length === 0 && onTouchesOver\(\) : undefined\}/)
     /* All three of the pop-up's pages say what became of the save: the two with a Save button its notes, the captures' page its answer alone. */
     assert.equal((sheet.match(/beside=\{keep\.button\}\s+head=\{keep\.notes\}/g) || []).length, 2)
-    assert.match(sheet, /note="Captures" head=\{keep\.answer\} tall scrollKey="library">/)
+    /* The captures' page says a save that landed in the small line under its title, which adds no height (a line in the head moved the captures under a thumb), and keeps the head for what stays until it is tapped. */
+    assert.match(sheet, /note=\{keep\.landed \? `Captures · \$\{savedShort\(keep\.landed\.text\)\}` : 'Captures'\}\s+head=\{keep\.landed \? null : keep\.answer\}\s+tall\s+scrollKey="library"/)
     assert.equal((sheet.match(/<Sheet\b/g) || []).length, 3, 'the pop-up has another page: does it say what became of a save?')
     /* Nothing else in the pop-up closes it for a save: one onClose in that effect, and the sheets' own. */
     assert.equal((sheet.match(/\bonClose\(\)/g) || []).length, 1)
@@ -199,13 +218,21 @@ export async function run(test) {
      * whatever becomes of it: it asks with the phone's own alert, which is
      * no sheet, and says how it went on the pop-up that asked.
      */
-    for (const [f, call] of [
-      ['mobile/src/components/AmpToNam.js', 'swapAmpForNam\\(block\\)'],
-      ['mobile/src/components/SwapBlock.js', 'swapBlockNow\\(block, pick\\)']
+    for (const [f, call, lib] of [
+      ['mobile/src/components/AmpToNam.js', 'swapAmpForNam\\(block\\)', 'mobile/src/lib/ampToNamHere.js'],
+      ['mobile/src/components/SwapBlock.js', 'swapBlockNow\\(block, pick\\)', 'mobile/src/lib/swapBlockHere.js']
     ]) {
       const door = flat(read(f))
-      assert.match(door, new RegExp(`const over = sheetUp\\(\\) let r try \\{ r = await ${call} \\} finally \\{ over\\(\\) \\} setBusy\\(false\\)`), `${f} does not count its swap over the pop-up, or can leave it counted`)
+      assert.match(
+        door,
+        new RegExp(`setBusy\\(true\\) setSaid\\(''\\) const over = sheetUp\\(\\) let r try \\{ r = await ${call} \\} finally \\{ over\\(\\) \\} setBusy\\(false\\) if \\(!r\\.ok\\) return setSaid\\(r\\.words\\) onSwapped\\(r\\.id, r\\.note \\|\\| ''\\) \\}`),
+        `${f} does not count its swap over the pop-up, or can leave it counted`
+      )
       assert.equal((door.match(/sheetUp\(/g) || []).length, 1)
+      /* And the swap marks the preset changed again as its writes end, on the preset it was made on: a save that landed part-way cleared the mark, with what was written after it not stored. */
+      const swap = flat(read(lib))
+      assert.match(swap, /\} finally \{ if \(getState\(\)\.preset\?\.number === n\) noteEdited\(\) endChainWrite\(\{ refresh: false \}\) await refreshBlocks\(\{ quiet: true \}\)\.catch\(\(\) => \{\}\) \}/, `${lib} leaves the preset marked saved after a save that landed mid-swap`)
+      assert.match(swap, /import \{[^}]*\bnoteEdited\b[^}]*\} from '\.\/rig'/)
     }
     /* Whatever the pop-up draws that asks with the phone's own alert is one of those two: a new one has to count itself too. */
     const stage = code(read('mobile/src/screens/Stage.js'))

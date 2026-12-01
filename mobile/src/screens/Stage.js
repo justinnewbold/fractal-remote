@@ -48,7 +48,7 @@ import { logDebug } from '../lib/debugLog'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
-import { popSavedDoes, saySaved } from '../lib/popSaved'
+import { popSavedDoes, savedShort, saySaved } from '../lib/popSaved'
 import { sheetsUp } from '../lib/sheetsUp'
 import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
@@ -2893,7 +2893,9 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
    * word for it, which the knobs' hold already listens to). One since the
    * save was confirmed means the pop-up is being used for something else,
    * and it is not shut. The Save button is in the title's row, not the
-   * page, so the Confirm tap itself is never one.
+   * page, so the Confirm tap itself is never one. A channel picked in the
+   * knobs pop-up's foot is not on the page either, and says so itself:
+   * where a pick keeps the pop-up open, it is somebody using it.
    */
   const touches = useRef(0)
   const touchesAtSave = useRef(0)
@@ -2906,6 +2908,10 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
     savedFrom.current = here
     touchesAtSave.current = touches.current
   }, [keep.saving])
+  /* The pop-up closed while a save is out: where it began is let go of, so the same pedal held again is a pop-up opened since, left up with its own Saved line, like another pedal's. */
+  useEffect(() => {
+    if (here === null) savedFrom.current = null
+  }, [here])
   useEffect(() => {
     if (!keep.landed) return
     /* In use as it lands (lib/popSaved): its page touched since the save was confirmed, a finger on a knob, a number box still open, a list or a swap over it (lib/sheetsUp: this sheet and one more), or on its captures' library. */
@@ -2935,7 +2941,16 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   }, [library.id])
   if (browsing && library.offered) {
     return (
-      <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Captures" head={keep.answer} tall scrollKey="library">
+      <Sheet
+        open={!!block && channels?.length > 1}
+        onClose={onClose}
+        title={name}
+        /* A save that landed is said in the small line under the title, which adds no height: a line in the head moved the captures under a thumb as it came and went, and a wrong Get fills a slot for good. What stays until it is tapped (a save that failed, or one running late with its Cancel) is in the head. */
+        note={keep.landed ? `Captures · ${savedShort(keep.landed.text)}` : 'Captures'}
+        head={keep.landed ? null : keep.answer}
+        tall
+        scrollKey="library"
+      >
         <Tone3000InPop
           id={library.id}
           n={library.n}
@@ -2988,7 +3003,10 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
                 tone="live"
                 on={block?.channel === ch}
                 accessibilityLabel={`Channel ${ch}`}
-                onPress={() => onPick(ch)}
+                onPress={() => {
+                  touchOver()
+                  onPick(ch)
+                }}
               />
             ))}
           </View>

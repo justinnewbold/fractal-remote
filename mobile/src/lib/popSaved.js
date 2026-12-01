@@ -52,6 +52,18 @@ export function popSavedDoes({ from = null, now = null, busy = false } = {}) {
   return busy ? 'stay' : 'close'
 }
 
+/**
+ * The first sentence of a Saved line ("Saved to slot 101."), for a place
+ * with room for one and no more: the small line under the title of the
+ * pop-up's captures' page, where a line of its own in the head would move
+ * the list of captures under a thumb as it came and as it went.
+ */
+export function savedShort(text) {
+  const said = typeof text === 'string' ? text.trim() : ''
+  const end = said.search(/[.!?](\s|$)/)
+  return end < 0 ? said : said.slice(0, end + 1)
+}
+
 /** How much longer an entry is news, in ms: nought once it is over, or for none. */
 export function savedLeft(entry, at) {
   if (!entry || typeof entry.text !== 'string' || !entry.text) return 0

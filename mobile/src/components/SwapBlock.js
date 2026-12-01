@@ -42,7 +42,7 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
   const go = async (pick) => {
     setBusy(true)
     setSaid('')
-    /* Counted over the pop-up while it works (lib/sheetsUp): a save that lands meanwhile leaves the pop-up up, where this says how it went. */
+    /* Counted over the pop-up while it works (lib/sheetsUp): a save that lands meanwhile leaves the pop-up up, where the swap says how it went. The swap marks the preset changed again as it ends, so Save is offered for what it wrote after that save. */
     const over = sheetUp()
     let r
     try {

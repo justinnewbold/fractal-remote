@@ -85,6 +85,8 @@ export async function swapBlockNow(block, pick) {
     say('failed', err?.message || 'failed')
     return { ok: false, words: err?.message || swapBlockRefused(block?.name, pick?.name) }
   } finally {
+    /* Marked changed again as the writes end: a save that landed part-way through cleared the mark (rig savedToSlot), and what was written after it is not in the stored preset. */
+    if (getState().preset?.number === n) noteEdited()
     endChainWrite({ refresh: false })
     await refreshBlocks({ quiet: true }).catch(() => {})
   }
