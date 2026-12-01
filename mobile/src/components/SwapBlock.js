@@ -13,6 +13,7 @@ import { color, font, radius, space, TAP } from '../lib/theme'
 import { idOf } from '../lib/device'
 import { SWAP_BLOCK_LABEL, SWAP_BLOCK_NO_LIST, SWAP_BLOCK_NOTE, SWAP_BLOCK_READING, SWAPPING_BLOCK, swapBlockAsk, swapBlockTitle, swapKinds, swapList } from '../lib/swapBlock'
 import { swapBlockNow, swapPalette } from '../lib/swapBlockHere'
+import { sheetUp } from '../lib/sheetsUp'
 import BlockMenu from './BlockMenu'
 import Note from './Note'
 
@@ -41,7 +42,14 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
   const go = async (pick) => {
     setBusy(true)
     setSaid('')
-    const r = await swapBlockNow(block, pick)
+    /* Counted over the pop-up while it works (lib/sheetsUp): a save that lands meanwhile leaves the pop-up up, where this says how it went. */
+    const over = sheetUp()
+    let r
+    try {
+      r = await swapBlockNow(block, pick)
+    } finally {
+      over()
+    }
     setBusy(false)
     if (!r.ok) return setSaid(r.words)
     onSwapped(r.id, r.note || '')

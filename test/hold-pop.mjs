@@ -122,7 +122,7 @@ export function run(test) {
 
     /* WITHOUT THE KNOBS: today's sheet, to the letter. The one return after the knobs' own. */
     const today = `  return (
-    <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Channel" beside={keep.button} head={keep.notes}>
+    <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
       {ampDoor}
       {libraryDoor}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
@@ -154,7 +154,7 @@ export function run(test) {
 
     /* WITH THEM: the knobs scroll in the sheet, the channels are its foot (always on screen), and it holds still under a held knob. */
     const withKnobs = sheet.slice(sheet.indexOf('if (withKnobs) {'), sheet.lastIndexOf('return ('))
-    assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note="Knobs and channel"\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+still=\{held\}\s+onTouchesOver=\{fingersOff\}\s+foot=\{/)
+    assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note="Knobs and channel"\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+still=\{held\}\s+onTouchesOver=\{touchOver\}\s+foot=\{/)
     const foot = withKnobs.slice(withKnobs.indexOf('foot={'), withKnobs.indexOf('<PopKnobs'))
     assert.match(foot, /accessibilityRole="radiogroup"/)
     assert.match(foot, /<Press\s+key=\{ch\}\s+grow\s+label=\{ch\}\s+height=\{POP_CHANNEL_TALL\}\s+tone="live"\s+on=\{block\?\.channel === ch\}\s+accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => onPick\(ch\)\}\s+\/>/, 'the channels under the knobs are not the same buttons, doing the same thing')

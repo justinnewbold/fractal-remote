@@ -2888,13 +2888,30 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   /* Which pedal's pop-up this is, by what Play is holding (`held`), never by `block`: the chain is read again as a save lands, and `block` can be nothing for that moment with the pop-up still wanted. */
   const here = asked ?? null
   const savedFrom = useRef(null)
+  /*
+   * Touches on the pop-up's page, counted as each ends (the sheet's own
+   * word for it, which the knobs' hold already listens to). One since the
+   * save was confirmed means the pop-up is being used for something else,
+   * and it is not shut. The Save button is in the title's row, not the
+   * page, so the Confirm tap itself is never one.
+   */
+  const touches = useRef(0)
+  const touchesAtSave = useRef(0)
+  const touchOver = useCallback(() => {
+    touches.current += 1
+    fingersOff()
+  }, [fingersOff])
   useEffect(() => {
-    if (keep.saving) savedFrom.current = here
+    if (!keep.saving) return
+    savedFrom.current = here
+    touchesAtSave.current = touches.current
   }, [keep.saving])
   useEffect(() => {
     if (!keep.landed) return
-    /* In use as it lands: on its captures' library, a finger on a knob, or a list open over it (lib/sheetsUp: this sheet and one more). */
-    const busy = (browsing && library.offered) || heldNow.current || sheetsUp() > 1
+    /* In use as it lands (lib/popSaved): its page touched since the save was confirmed, a finger on a knob, a number box still open, a list or a swap over it (lib/sheetsUp: this sheet and one more), or on its captures' library. */
+    const touched = touches.current !== touchesAtSave.current
+    const typing = TextInput.State?.currentlyFocusedInput?.() != null
+    const busy = touched || heldNow.current || typing || sheetsUp() > 1 || (browsing && library.offered)
     const does = popSavedDoes({ from: savedFrom.current, now: here, busy })
     savedFrom.current = null
     if (does === 'stay') return
@@ -2918,7 +2935,7 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   }, [library.id])
   if (browsing && library.offered) {
     return (
-      <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Captures" tall scrollKey="library">
+      <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Captures" head={keep.answer} tall scrollKey="library">
         <Tone3000InPop
           id={library.id}
           n={library.n}
@@ -2959,7 +2976,7 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
         head={keep.notes}
         tall
         still={held}
-        onTouchesOver={fingersOff}
+        onTouchesOver={touchOver}
         foot={
           <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
             {(channels || []).map((ch) => (
@@ -2986,7 +3003,7 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
     )
   }
   return (
-    <Sheet open={!!block && channels?.length > 1} onClose={onClose} title={name} note="Channel" beside={keep.button} head={keep.notes}>
+    <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
       {ampDoor}
       {libraryDoor}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">

@@ -17,14 +17,17 @@
  * the pop-up and hold another pedal meanwhile: that pedal's pop-up stays,
  * and its own head says the save landed, as it always has.
  *
- * AND NEVER ONE THAT IS IN USE AS THE SAVE LANDS (`busy`): a knob with a
- * finger on it (a knob writes when it is let go, so shutting it mid-turn
- * loses the turn), a list open over the pop-up (its captures, its Swap
- * list, a model's), or the pop-up gone on to its captures' library. That
- * pop-up stays up and says Saved in its own head, as it did before this.
- * (An independent read, 1 December 2026: the first cut shut all three, and
- * for the library said Saved on Play, behind the sheet, where nobody saw
- * it.)
+ * AND NEVER ONE THAT IS IN USE AS THE SAVE LANDS (`busy`). The plain case
+ * is Save, Confirm changes, and wait: nothing touched, and it goes back to
+ * Play. A pop-up whose page has been touched since the save was confirmed
+ * is being used for something else (a knob turned, a number tapped, a list
+ * or the captures' library opened, a swap asked for or under way), and so
+ * is one with a finger on a knob (a knob writes when it is let go, so
+ * shutting it mid-turn loses the turn) or a number box still open (it
+ * writes when it is finished). That pop-up stays up and says Saved in its
+ * own head, as it did before this. (Two independent reads, 1 December
+ * 2026: the first cut shut all of them, and each narrower rule after it
+ * left another way in.)
  *
  * Pure but for the small store at the foot, which holds what Play is to say.
  */
