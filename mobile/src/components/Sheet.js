@@ -8,6 +8,7 @@ import { paneRim } from '../lib/glass'
 import { ANY_WAY_UP, clearSides, firstFrame } from '../lib/screenShape'
 import { SHEET_MAX, pageRow, playLines } from '../lib/playShape'
 import { halfForSheet } from '../lib/duoHalf'
+import { sheetUp } from '../lib/sheetsUp'
 
 /* A `locked` sheet's ✕: there, and plainly not a way out just now. */
 const LOCKED_LOOK = { opacity: 0.4 }
@@ -129,6 +130,8 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
   useEffect(() => {
     if (open) setHalf(halfForSheet())
   }, [open])
+  /* Counted while it is open (lib/sheetsUp), so a sheet under another knows one is over it. */
+  useEffect(() => (open ? sheetUp() : undefined), [open])
   /* The pull on the grabber. Its handler is made once, so what it reaches is read from a ref, never from the draw it was made in. */
   const drag = useRef(new Animated.Value(0)).current
   const pull = useRef({ onClose, locked })

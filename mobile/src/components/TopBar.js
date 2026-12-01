@@ -105,8 +105,22 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   const saveTo = useSaveToSlot()
   /* Never on a VP4, which the app cannot save on: a lit Save that only says so after a tap is a promise (lib/vp4-safety VP4_NO_SAVE). */
   const saveHere = saveWanted && !saveTo.notHere
-  /* A save made in Play's hold pop-up, which closed itself as it landed (lib/popSaved): said here, where this bar's own Save says it. */
+  /*
+   * A save made in Play's hold pop-up, which closed itself as it landed
+   * (lib/popSaved): said here, where this bar's own Save says it. It is the
+   * NEWER answer, so an older line of this bar's own Save (a failure or a
+   * cancel stays until it is tapped away) is put away as it arrives: Play
+   * never says a save failed straight after one that worked. And it is said
+   * whether or not this bar's own Save is offered (`saveHere` keeps a second
+   * Save button off the screen, not an answer): with Edit beside Play on a
+   * phone held on its side the pop-up is still Play's, and this line is all
+   * that says its save landed.
+   */
   const popSaved = usePopSaved()
+  useEffect(() => {
+    if (popSaved) saveTo.dismiss()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popSaved])
   const preset = useRig(ofPreset)
   const unsaved = useRig(ofUnsaved)
   /* Up while it saves, too: its "Saving…" is the only sign one is running. */
@@ -781,7 +795,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         />
       ) : null}
       {saveTo.said && saveHere ? <Saved said={saveTo.said} onClear={saveTo.dismiss} /> : null}
-      {popSaved && saveHere && !saveTo.said ? <Saved said={popSaved} onClear={() => clearSaved()} /> : null}
+      {popSaved && !(saveTo.said && saveHere) ? <Saved said={popSaved} onClear={() => clearSaved()} /> : null}
       {/*
         A save from Play runs late the same as one from Edit, and Play has no
         notes under a button to say so. The same strip, with its Cancel.

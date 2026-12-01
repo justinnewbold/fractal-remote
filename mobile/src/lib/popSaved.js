@@ -17,6 +17,15 @@
  * the pop-up and hold another pedal meanwhile: that pedal's pop-up stays,
  * and its own head says the save landed, as it always has.
  *
+ * AND NEVER ONE THAT IS IN USE AS THE SAVE LANDS (`busy`): a knob with a
+ * finger on it (a knob writes when it is let go, so shutting it mid-turn
+ * loses the turn), a list open over the pop-up (its captures, its Swap
+ * list, a model's), or the pop-up gone on to its captures' library. That
+ * pop-up stays up and says Saved in its own head, as it did before this.
+ * (An independent read, 1 December 2026: the first cut shut all three, and
+ * for the library said Saved on Play, behind the sheet, where nobody saw
+ * it.)
+ *
  * Pure but for the small store at the foot, which holds what Play is to say.
  */
 
@@ -26,17 +35,18 @@ export const SAVED_SAID_MS = 10000
 /**
  * What a landed save does to the pop-up: `from` is the block whose pop-up it
  * was confirmed in (null where that is not known), `now` the block whose
- * pop-up is up as it lands (null: none).
- *   'close': the same pop-up, still up: it closes, and Play says Saved.
- *   'said':  no pop-up up any more, or the same one gone on to its
- *            captures' library (`away`): nothing closes, Play says Saved.
- *   'stay':  another block's pop-up: left alone, with its own Saved line.
+ * pop-up is up as it lands (null: none), `busy` whether that pop-up is in
+ * use at that moment (above).
+ *   'close': the same pop-up, still up and not in use: it closes, and Play
+ *            says Saved.
+ *   'said':  no pop-up up any more: nothing closes, Play says Saved.
+ *   'stay':  another block's pop-up, or the same one in use: left alone,
+ *            with its own Saved line.
  */
-export function popSavedDoes({ from = null, now = null, away = false } = {}) {
+export function popSavedDoes({ from = null, now = null, busy = false } = {}) {
   if (now === null || now === undefined) return 'said'
   if (!(from !== null && from !== undefined && from === now)) return 'stay'
-  /* The same pop-up, but on its captures' library by now (`away`): a page being browsed is not shut under a thumb, and has no Saved line of its own, so Play says it. */
-  return away ? 'said' : 'close'
+  return busy ? 'stay' : 'close'
 }
 
 /** How much longer an entry is news, in ms: nought once it is over, or for none. */

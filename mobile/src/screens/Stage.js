@@ -49,6 +49,7 @@ import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
 import { popSavedDoes, saySaved } from '../lib/popSaved'
+import { sheetsUp } from '../lib/sheetsUp'
 import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
 import StageView from '../components/StageView'
@@ -2880,7 +2881,9 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
    * "After hitting save on this screen, have it go back to the play screen
    * automatically" (Justin, 1 December 2026). Only the pop-up it was
    * confirmed in closes, and only once the unit has it; Play then says
-   * "Saved" under the top bar. A save that failed leaves this up, with why.
+   * "Saved" under the top bar. A save that failed leaves this up, with why,
+   * and so does one that lands while this pop-up is in use, with its own
+   * Saved line.
    */
   /* Which pedal's pop-up this is, by what Play is holding (`held`), never by `block`: the chain is read again as a save lands, and `block` can be nothing for that moment with the pop-up still wanted. */
   const here = asked ?? null
@@ -2890,7 +2893,9 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   }, [keep.saving])
   useEffect(() => {
     if (!keep.landed) return
-    const does = popSavedDoes({ from: savedFrom.current, now: here, away: browsing && library.offered })
+    /* In use as it lands: on its captures' library, a finger on a knob, or a list open over it (lib/sheetsUp: this sheet and one more). */
+    const busy = (browsing && library.offered) || heldNow.current || sheetsUp() > 1
+    const does = popSavedDoes({ from: savedFrom.current, now: here, busy })
     savedFrom.current = null
     if (does === 'stay') return
     saySaved(keep.landed.text)
