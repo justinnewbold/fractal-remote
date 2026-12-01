@@ -48,6 +48,7 @@ import { logDebug } from '../lib/debugLog'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
+import { popSavedDoes, saySaved } from '../lib/popSaved'
 import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
 import StageView from '../components/StageView'
@@ -2302,6 +2303,7 @@ export default function Stage({
         onSwapped={(id) => setPicking(id)}
         blocks={blocks}
         elsewhere={chainNow.elsewhere}
+        held={picking}
       />
 
       <Sheet open={looping && !!looperHere && !chainNow.elsewhere} onClose={() => setLooping(false)} title="Looper">
@@ -2797,7 +2799,7 @@ const FOOT_ROW = { flexDirection: 'row', gap: space.sm }
 /* How long the hold pop-up stays held still with no word from a knob (components/Knob says it at every move). */
 const HELD_STALE_MS = 2500
 
-function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false }) {
+function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false, held: asked = null }) {
   const name = block?.name || block?.slug || ''
   /*
    * WITH THE BLOCK'S KNOBS OVER THE CHANNELS (`knobs`, from Stage's popKnobs;
@@ -2873,6 +2875,30 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   const [came, setCame] = useState('')
   /* Save beside the title once a Get has handed the pop-up back (components/SaveAfterGet). */
   const keep = useSaveAfterGet(came)
+  /*
+   * AND A SAVE MADE HERE THAT HAS LANDED GOES BACK TO PLAY (lib/popSaved):
+   * "After hitting save on this screen, have it go back to the play screen
+   * automatically" (Justin, 1 December 2026). Only the pop-up it was
+   * confirmed in closes, and only once the unit has it; Play then says
+   * "Saved" under the top bar. A save that failed leaves this up, with why.
+   */
+  /* Which pedal's pop-up this is, by what Play is holding (`held`), never by `block`: the chain is read again as a save lands, and `block` can be nothing for that moment with the pop-up still wanted. */
+  const here = asked ?? null
+  const savedFrom = useRef(null)
+  useEffect(() => {
+    if (keep.saving) savedFrom.current = here
+  }, [keep.saving])
+  useEffect(() => {
+    if (!keep.landed) return
+    const does = popSavedDoes({ from: savedFrom.current, now: here, away: browsing && library.offered })
+    savedFrom.current = null
+    if (does === 'stay') return
+    saySaved(keep.landed.text)
+    keep.clear()
+    if (does !== 'close') return
+    logDebug('play', 'the hold pop-up closed itself', 'its save landed: back to Play')
+    onClose()
+  }, [keep.landed])
   /* A held amp swapped for a NAM block (components/AmpToNam): the pop-up becomes that block's, and opens on its captures. */
   const swapHere = useAmpSwap(block) && typeof onSwapped === 'function'
   const openOn = useRef(null)

@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-01",
+    "day": "1 December 2026",
+    "version": "2.6.4",
+    "lines": [
+      {
+        "text": "Saving from a pedal’s quick edit pop-up now takes you straight back to Play once the save has gone through, with Saved shown under the top bar. If the save doesn’t go through, the pop-up stays up and says why.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-11-29",
     "day": "29 November 2026",
     "version": "2.5.9",

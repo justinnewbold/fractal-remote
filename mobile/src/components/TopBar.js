@@ -29,6 +29,8 @@ import { classic } from '../lib/glass'
 import Volume from './Volume'
 import { fire } from '../lib/tapped'
 import { useSaveToSlot } from './SaveToSlot'
+import { clearSaved } from '../lib/popSaved'
+import { usePopSaved } from '../lib/usePopSaved'
 import { SAVE_LATE_WORDS, SAVE_WORKING_WORDS } from '../lib/save-wait'
 import { deviceNoun } from '../lib/device-word'
 import Avatar from './Avatar'
@@ -103,6 +105,8 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   const saveTo = useSaveToSlot()
   /* Never on a VP4, which the app cannot save on: a lit Save that only says so after a tap is a promise (lib/vp4-safety VP4_NO_SAVE). */
   const saveHere = saveWanted && !saveTo.notHere
+  /* A save made in Play's hold pop-up, which closed itself as it landed (lib/popSaved): said here, where this bar's own Save says it. */
+  const popSaved = usePopSaved()
   const preset = useRig(ofPreset)
   const unsaved = useRig(ofUnsaved)
   /* Up while it saves, too: its "Saving…" is the only sign one is running. */
@@ -777,6 +781,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         />
       ) : null}
       {saveTo.said && saveHere ? <Saved said={saveTo.said} onClear={saveTo.dismiss} /> : null}
+      {popSaved && saveHere && !saveTo.said ? <Saved said={popSaved} onClear={() => clearSaved()} /> : null}
       {/*
         A save from Play runs late the same as one from Edit, and Play has no
         notes under a button to say so. The same strip, with its Cancel.
