@@ -48,7 +48,7 @@ import { logDebug } from '../lib/debugLog'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
-import { popSavedDoes, savedShort, saySaved } from '../lib/popSaved'
+import { CAPTURES_NOTE, popSavedDoes, SAVED_NOTE, saySaved } from '../lib/popSaved'
 import { sheetsUp } from '../lib/sheetsUp'
 import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
@@ -2945,8 +2945,8 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
         open={!!block && channels?.length > 1}
         onClose={onClose}
         title={name}
-        /* A save that landed is said in the small line under the title, which adds no height: a line in the head moved the captures under a thumb as it came and went, and a wrong Get fills a slot for good. What stays until it is tapped (a save that failed, or one running late with its Cancel) is in the head. */
-        note={keep.landed ? `Captures · ${savedShort(keep.landed.text)}` : 'Captures'}
+        /* A save that landed is said in the small line under the title, in one word no longer than the one it replaces, so it adds no height at any text size (lib/popSaved SAVED_NOTE): a line in the head moved the captures under a thumb as it came and went, and a wrong Get fills a slot for good. The head is for a save that failed (it stays until tapped) and for one running late, with its Cancel: that note goes as the save lands, which moves the page once, for a save more than fifteen seconds late. */
+        note={keep.landed ? SAVED_NOTE : CAPTURES_NOTE}
         head={keep.landed ? null : keep.answer}
         tall
         scrollKey="library"

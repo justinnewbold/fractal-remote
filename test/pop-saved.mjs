@@ -30,13 +30,10 @@ export async function run(test) {
     assert.equal(p.popSavedDoes({ from: 209, now: 78, busy: true }), 'stay')
     /* None up: there is nothing to be busy in, and Play says it. */
     assert.equal(p.popSavedDoes({ from: 209, now: null, busy: true }), 'said')
-    /* One sentence of a Saved line, for the small line under the captures' page's title. */
-    assert.equal(p.savedShort('Saved to slot 101.'), 'Saved to slot 101.')
-    assert.equal(p.savedShort('Saved to slot 101. The version before it is backed up: Restore preset is at the bottom of Edit.'), 'Saved to slot 101.')
-    assert.equal(p.savedShort('  Saved to slot 5 on this iPhone.  '), 'Saved to slot 5 on this iPhone.')
-    assert.equal(p.savedShort('Saved'), 'Saved')
-    assert.equal(p.savedShort('Saved v2.6.4 here. More.'), 'Saved v2.6.4 here.', 'a dot inside a word ended the sentence')
-    assert.equal(p.savedShort(null), '')
+    /* What the captures' page says of a landed save is one word, no longer than the word it takes the place of, so the small line under the title never grows to a second line where it had one. */
+    assert.equal(p.CAPTURES_NOTE, 'Captures')
+    assert.equal(p.SAVED_NOTE, 'Saved')
+    assert.ok(p.SAVED_NOTE.length <= p.CAPTURES_NOTE.length && !/\s/.test(p.SAVED_NOTE), 'the Saved word is longer than the line it replaces: it can wrap and move the captures under a thumb')
     /* Block ids of nought are ids too. */
     assert.equal(p.popSavedDoes({ from: 0, now: 0 }), 'close')
     assert.equal(p.popSavedDoes({ from: 0, now: 1 }), 'stay')
@@ -148,7 +145,9 @@ export async function run(test) {
     /* All three of the pop-up's pages say what became of the save: the two with a Save button its notes, the captures' page its answer alone. */
     assert.equal((sheet.match(/beside=\{keep\.button\}\s+head=\{keep\.notes\}/g) || []).length, 2)
     /* The captures' page says a save that landed in the small line under its title, which adds no height (a line in the head moved the captures under a thumb), and keeps the head for what stays until it is tapped. */
-    assert.match(sheet, /note=\{keep\.landed \? `Captures · \$\{savedShort\(keep\.landed\.text\)\}` : 'Captures'\}\s+head=\{keep\.landed \? null : keep\.answer\}\s+tall\s+scrollKey="library"/)
+    assert.match(sheet, /note=\{keep\.landed \? SAVED_NOTE : CAPTURES_NOTE\}\s+head=\{keep\.landed \? null : keep\.answer\}\s+tall\s+scrollKey="library"/)
+    /* And the sheet draws that line as it draws every sheet's, with nothing added round it. */
+    assert.match(shared, /\{note \? \( <Text style=\{\{ color: color\.silkDim, fontSize: font\.small \}\}>\{note\}<\/Text> \) : null\}/)
     assert.equal((sheet.match(/<Sheet\b/g) || []).length, 3, 'the pop-up has another page: does it say what became of a save?')
     /* Nothing else in the pop-up closes it for a save: one onClose in that effect, and the sheets' own. */
     assert.equal((sheet.match(/\bonClose\(\)/g) || []).length, 1)

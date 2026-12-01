@@ -53,16 +53,17 @@ export function popSavedDoes({ from = null, now = null, busy = false } = {}) {
 }
 
 /**
- * The first sentence of a Saved line ("Saved to slot 101."), for a place
- * with room for one and no more: the small line under the title of the
- * pop-up's captures' page, where a line of its own in the head would move
- * the list of captures under a thumb as it came and as it went.
+ * What the pop-up's captures' page says of a save that landed, in the small
+ * line under its title, in place of that line's own word (CAPTURES_NOTE).
+ * A line of its own in the head moved the list of captures under a thumb as
+ * it came and as it went, and a wrong Get fills a slot for good. So it is
+ * ONE WORD, AND NO LONGER THAN THE WORD IT TAKES THE PLACE OF: a longer line
+ * ("Captures · Saved to slot 101.") wrapped at large text sizes and moved
+ * the page all the same. The whole line, with the slot, is on the knobs'
+ * page for the rest of its ten seconds.
  */
-export function savedShort(text) {
-  const said = typeof text === 'string' ? text.trim() : ''
-  const end = said.search(/[.!?](\s|$)/)
-  return end < 0 ? said : said.slice(0, end + 1)
-}
+export const CAPTURES_NOTE = 'Captures'
+export const SAVED_NOTE = 'Saved'
 
 /** How much longer an entry is news, in ms: nought once it is over, or for none. */
 export function savedLeft(entry, at) {
