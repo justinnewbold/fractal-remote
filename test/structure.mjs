@@ -3575,6 +3575,27 @@ export function run(test) {
     }
   })
 
+  test('the project’s own Supabase does not need asking about', () => {
+    /*
+     * "Can you please set it up so you can always use my supabase without
+     * having to do a pop up?" (Justin, 2 December 2026.) The whole Supabase
+     * connector, and its command line and the project's own address by curl,
+     * the ways the server is read and deployed to. What still waits for his
+     * yes (a redeploy of an email, a switch that sends mail) waits in words,
+     * by CLAUDE.md, not by a pop-up.
+     */
+    const settings = JSON.parse(
+      readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8')
+    )
+    const allowed = settings.permissions?.allow || []
+    assert.ok(allowed.includes('mcp__Supabase'), 'the Supabase connector still asks tool by tool')
+    assert.ok(allowed.includes('Bash(npx supabase *)'), 'the Supabase command line still asks')
+    assert.ok(
+      allowed.some((entry) => entry.includes('https://biznwrqeckviawjuhvyg.supabase.co/')),
+      'a read of the project’s own server by curl still asks'
+    )
+  })
+
   test('the computer app can actually install what it downloads', () => {
     /*
      * Three things have to agree or the app checks for updates forever and can
