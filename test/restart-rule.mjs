@@ -50,8 +50,32 @@ function pressElements(text) {
   return out
 }
 
-/* Whether a button's own `style` prop, braces counted, says flex: 1. */
-function flexAsStyle(el) {
+/* A positive flex in a style: 1, 2, 0.5. Any of them takes the basis to nought. Not flexGrow, flexShrink or flexBasis, which are other words. */
+const FLEX = /\bflex: ?(?:[1-9]|0?\.\d*[1-9])/
+
+/* What a name stands for where the same file says `const NAME = { … }` or `[ … ]`, brackets counted; '' where it does not. */
+function constantIn(file, name) {
+  const at = file.search(new RegExp(`\\bconst ${name} = [\\[{]`))
+  if (at < 0) return ''
+  const from = file.indexOf('=', at) + 2
+  let depth = 0
+  let j = from
+  for (; j < file.length; j++) {
+    if (file[j] === '{' || file[j] === '[') depth += 1
+    else if (file[j] === '}' || file[j] === ']') {
+      depth -= 1
+      if (depth === 0) break
+    }
+  }
+  return file.slice(from, j + 1)
+}
+
+/*
+ * Whether a button's own `style` prop, braces counted, hands it a flex:
+ * written in place, inside an array, or behind a constant of the same file
+ * (`file`, where given: a third of the app's styled buttons take theirs so).
+ */
+function flexAsStyle(el, file = '') {
   let k = el.indexOf('style={')
   while (k >= 0) {
     let depth = 0
@@ -63,7 +87,11 @@ function flexAsStyle(el) {
         if (depth === 0) break
       }
     }
-    if (/\bflex: ?1\b/.test(el.slice(k, j + 1))) return true
+    const handed = el.slice(k + 6, j + 1)
+    if (FLEX.test(handed)) return true
+    for (const name of new Set(handed.match(/\b[A-Za-z_$][\w$]*\b/g) || [])) {
+      if (file && FLEX.test(constantIn(file, name))) return true
+    }
     k = el.indexOf('style={', j)
   }
   return false
@@ -103,6 +131,12 @@ export async function run(test) {
       assert.match(said, /[Cc]lose/)
       assert.ok(!/restart/i.test(said), `"${said}" offers a restart the app will not make`)
       /* The words name no kind of device: the same card is an iPad's. */
+      assert.ok(!/iPhone|iPad|phone/i.test(said))
+    }
+    /* The alerts' titles are read too: neither promises a restart or names a device. */
+    for (const said of [r.CLOSE_TO_UPDATE_TITLE, r.AFTER_RESTART_TITLE, r.closeToUpdateSaid('')]) {
+      assert.ok(said.length > 0)
+      assert.ok(!/restart/i.test(said), `"${said}" offers a restart the app will not make`)
       assert.ok(!/iPhone|iPad|phone/i.test(said))
     }
     /* What the button says: what closing is for, then how, as one alert. */
@@ -155,7 +189,7 @@ export async function run(test) {
     assert.match(up, /export function watchForUpdates\(\) \{ noteHowItBegan\(\) const first = setTimeout\(askQuietly, FIRST_ASK_MS\)/)
     assert.match(up, /const count = Number\(api\.latestContext\?\.restartCount \?\? NaN\)/)
     /* The log's line for a download says how it will go in on this device. */
-    assert.match(up, /restartsHere\(\) \? 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now' : 'a new version has downloaded; it goes in the next time the app is closed and opened'/)
+    assert.match(up, /if \(got === 'ready'\) \{ logDebug\('updates', restartsHere\(\) \? 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now' : 'a new version has downloaded; it goes in the next time the app is closed and opened'\) \}/)
 
     /* The card: where the app does not restart itself it is another card, handed the same two places, before either Restart now is reached. */
     const card = flat(read('mobile/src/components/UpdateReady.js'))
@@ -163,7 +197,8 @@ export async function run(test) {
     assert.ok(card.includes(hand), 'the card no longer asks whether the app restarts itself')
     assert.ok(card.indexOf(hand) < card.indexOf('<Toast open={open} yields>'), 'a Restart now is drawn before the card asks')
     /* And the hook that asks for the waiting version's lines runs before it hands over. */
-    assert.ok(card.indexOf('askWaiting(updates.waitingVersion)') < card.indexOf(hand))
+    const asks = card.indexOf('askWaiting(updates.waitingVersion)')
+    assert.ok(asks >= 0 && asks < card.indexOf(hand), 'the waiting version’s lines are not asked for before the card is handed over')
     const byClosing = flat(read('mobile/src/components/UpdateByClosing.js'))
     assert.ok(!/applyNow|Restart now|reloadAsync/.test(byClosing), 'the card offers a restart where the app does not make one')
     /*
@@ -262,8 +297,17 @@ export async function run(test) {
      * button's own word for sharing a row.
      */
     /* The scan itself, seen to catch what the first one missed and to leave the rest alone. */
-    const caught = (jsx) => pressElements(jsx).some(flexAsStyle)
+    const caught = (jsx) => pressElements(jsx).some((el) => flexAsStyle(el, jsx))
     assert.equal(caught('<Press label="Next" style={{ flex: 1 }} />'), true)
+    /* Any positive flex does it, not only 1; and a style behind a name of the same file is read through the name. */
+    assert.equal(caught('<Press label="Next" style={{ flex: 2 }} />'), true)
+    assert.equal(caught('<Press label="Next" style={{ flex: 0.5 }} />'), true)
+    assert.equal(caught('const FILL = { flex: 1 }\nconst x = <Press label="Next" style={FILL} />'), true, 'a style behind a constant gets past the scan')
+    assert.equal(caught('const FILL = { opacity: 1, flex: 1 }\nconst x = <Press label="Next" onPress={() => go()} style={[FILL, on && LIT]} />'), true)
+    assert.equal(caught('const CHIP = { paddingHorizontal: 8 }\nconst x = <Press label="Next" style={CHIP} />'), false)
+    assert.equal(caught('const HALF = { flex: 1 }\nconst x = <View style={HALF}><Press label="Next" grow /></View>'), false, 'a view’s own flex was taken for the button’s')
+    assert.equal(caught('<Press label="Next" style={{ flex: 0 }} />'), false)
+    assert.equal(caught('<Press label="Next" style={{ flexGrow: 1, flexShrink: 1 }} />'), false)
     assert.equal(caught('<Press label="Next" onPress={() => go()} style={{ flex: 1 }} />'), true, 'a button whose onPress comes before its style gets past the scan')
     assert.equal(caught('<Press label="Next" onPress={() => (a > b ? go() : null)} style={[ROW, { flex: 1 }]} />'), true)
     assert.equal(caught('<Press label="Next" grow style={{ marginTop: 4 }} />'), false)
@@ -279,7 +323,7 @@ export async function run(test) {
         .replace(/(^|\s)\/\/[^\n]*/g, '$1')
       const all = pressElements(text)
       buttons += all.length
-      const hit = all.find(flexAsStyle)
+      const hit = all.find((el) => flexAsStyle(el, text))
       assert.ok(!hit, `${f.replaceAll('\\', '/').split('/mobile/')[1]} hands a button flex: 1 as style: it is drawn with no width. Use grow. (${String(hit).slice(0, 120)})`)
     }
     assert.ok(buttons > 300, `the scan found only ${buttons} buttons in the whole app: it is not reading them`)
