@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 
 import { logDebug } from './debugLog'
 import { shouldApplyNow } from './update-rule'
 import { joiningNow, lastHeardAt, linkState, linkVia, subscribeLink } from './link'
-import { bluetoothPhase, subscribeBluetooth } from './bluetooth'
+import { bluetoothPhase, bluetoothSupported, subscribeBluetooth } from './bluetooth'
+import { NOT_BY_ITSELF, restartsInApp } from './restartRule'
 import { bluetoothJoining } from './bleLink'
 
 /**
@@ -144,8 +145,17 @@ export const checkNow = async () => {
   }
 }
 
-/** Restart into the update that has been downloaded. */
+/**
+ * Whether this device restarts itself into a new version at all
+ * (lib/restartRule): never an iPhone or iPad with Bluetooth MIDI, where a
+ * restart from inside the app has left Bluetooth unable to connect until
+ * the app was closed. There the version goes in at the next real open.
+ */
+export const restartsHere = () => restartsInApp({ os: Platform.OS, bluetooth: bluetoothSupported() })
+
+/** Restart into the update that has been downloaded. Nothing where the device does not restart itself. */
 export const applyNow = async () => {
+  if (!restartsHere()) return false
   const api = await load()
   if (!api) return false
   try {
@@ -203,7 +213,9 @@ const askQuietly = () => {
   lastAsked = Date.now()
   checkNow()
     .then((got) => {
-      if (got === 'ready') logDebug('updates', 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now')
+      if (got === 'ready') {
+        logDebug('updates', restartsHere() ? 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now' : 'a new version has downloaded; it goes in the next time the app is closed and opened')
+      }
     })
     .catch(() => {})
 }
@@ -257,6 +269,11 @@ const heardWhileAway = () => {
  * switching.
  */
 function switchIfDue(awayMs, left) {
+  /* Never from inside the app on an iPhone or iPad (lib/restartRule); said once a time away, with a version waiting. */
+  if (!restartsHere()) {
+    if (state.phase === 'ready') logDebug('updates', NOT_BY_ITSELF)
+    return false
+  }
   const leftAgoMs = left ? Date.now() - left.at : 0
   const decision = shouldApplyNow({ phase: state.phase, back: true, awayMs, left, leftAgoMs, now: rigNow() })
   /* Only with a version waiting: a line on every unlock that says nothing has downloaded is noise. */

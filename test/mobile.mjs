@@ -597,7 +597,7 @@ async function rigOnTheBench(over = {}) {
  * by every tell() that says connected, and by hand for an answer that came
  * with no change of word.
  */
-async function updatesOnTheBench({ available = true } = {}) {
+async function updatesOnTheBench({ available = true, os = 'android', bluetoothMidi = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'updates-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -619,7 +619,10 @@ async function updatesOnTheBench({ available = true } = {}) {
     appState: [],
     reloads: 0,
     log: [],
-    available
+    available,
+    /* The kind of device, and whether its build has Bluetooth MIDI: lib/restartRule asks both before any restart. */
+    os,
+    bluetoothMidi
   }
   globalThis.__updatesBench = bench
   const files = {
@@ -661,6 +664,7 @@ async function updatesOnTheBench({ available = true } = {}) {
     'react.js': 'export const useSyncExternalStore = (sub, get) => get()\n',
     'react-native.js': `
       const b = globalThis.__updatesBench
+      export const Platform = { get OS() { return b.os } }
       export const AppState = {
         currentState: 'active',
         addEventListener: (type, fn) => {
@@ -689,10 +693,12 @@ async function updatesOnTheBench({ available = true } = {}) {
     'bluetooth.js': `
       const b = globalThis.__updatesBench
       export const bluetoothPhase = () => b.rig.bluetooth
+      export const bluetoothSupported = () => b.bluetoothMidi === true
       export const subscribeBluetooth = (fn) => { b.listeners.add(fn); return () => b.listeners.delete(fn) }
     `,
     'bleLink.js': 'const b = globalThis.__updatesBench\nexport const bluetoothJoining = () => b.rig.btJoining\n',
     'update-rule.js': esm(lib('update-rule.js')),
+    'restartRule.js': esm(lib('restartRule.js')),
     'updates.js': clocked(esm(lib('updates.js')))
   }
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -13837,6 +13843,46 @@ export function run(test) {
       const { bench, clock } = await updatesOnTheBench()
       await clock.advance(10 * 60 * 60 * 1000)
       assert.equal(bench.reloads, 0, 'a timer restarted the app while it was on screen')
+    }
+
+    /*
+     * ON AN iPHONE OR iPAD WITH BLUETOOTH MIDI: NEVER, by itself or from a
+     * button (lib/restartRule). The same two hours away that switch an
+     * Android phone above leave it as it is, the log says why, and the
+     * restart behind every Restart now does nothing. The download's own
+     * line says how the version will go in there.
+     */
+    {
+      const { bench, clock, screen, updates } = await updatesOnTheBench({ os: 'ios' })
+      assert.equal(updates.updateState().phase, 'ready')
+      assert.equal(updates.restartsHere(), false)
+      assert.ok(bench.log.some((l) => /a new version has downloaded; it goes in the next time the app is closed and opened/.test(l)), 'the download’s line still promises a restart')
+      assert.ok(!bench.log.some((l) => /Restart now/.test(l)))
+      await screen('background')
+      await clock.advance(2 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.reloads, 0, 'an iPhone restarted itself into the new version after two hours away')
+      assert.ok(bench.log.some((l) => /^updates not switching to the new version from inside the app/.test(l)), 'why it did not switch is not in the log')
+      assert.ok(!bench.log.some((l) => /switching to the new version:/.test(l)), 'the log says it switched')
+      /* A night away, off the rig: still never. */
+      await screen('background')
+      await clock.advance(12 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.reloads, 0)
+      /* And the restart behind the buttons answers no, and restarts nothing. */
+      assert.equal(await updates.applyNow(), false)
+      assert.equal(bench.reloads, 0, 'Restart now restarted an iPhone from inside the app')
+      assert.equal(updates.updateState().phase, 'ready', 'the waiting version was let go of')
+    }
+    /* An iPhone build with no Bluetooth MIDI in it restarts as every phone did; so does Android with it. */
+    {
+      const { bench, clock, screen, updates } = await updatesOnTheBench({ os: 'ios', bluetoothMidi: false })
+      assert.equal(updates.restartsHere(), true)
+      await screen('background')
+      await clock.advance(2 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.reloads, 1)
+      assert.ok(bench.log.some((l) => /or with Restart now/.test(l)))
     }
 
     /* 1 h 59 away: not yet, and said why. */

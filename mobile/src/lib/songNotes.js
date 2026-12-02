@@ -123,6 +123,19 @@ export function notesCount(storage) {
   return n
 }
 
+/**
+ * What the iPhone Duo's Gig side says where the notes would be, with no
+ * setlist on: what the side is for and how to fill it. The Notes tool is
+ * only offered with a setlist on; Gig is offered always, so it cannot say
+ * "no setlist is on" under a Setlists button that reads Starred. `starred`:
+ * the stars are what Previous and Next step through, and a star has no
+ * song to hold notes.
+ */
+export const gigEmpty = (starred = false) =>
+  starred
+    ? 'Starred is on, and notes belong to a setlist’s songs. Tap Setlists on Play and pick a setlist: each song’s lyrics, chords or cues show here as you step through it.'
+    : 'Each song’s notes show here: lyrics, chords or cues. Tap Setlists on Play and pick a setlist, then add notes to its songs.'
+
 /** Whether an account has song notes at all: his, or everyone once the switch is on. */
 export const songNotesOn = ({ admin = false, everyone = false } = {}) => admin === true || everyone === true
 

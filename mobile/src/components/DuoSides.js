@@ -10,7 +10,7 @@ import { handsMark, playHands, watchHands } from '../lib/playHands'
 import { sync, useStored } from '../lib/store'
 import Press from './Press'
 import PresetTiles from './PresetTiles'
-import { NotesPage } from './SongNotes'
+import { GigNotes } from './SongNotes'
 
 /*
  * WHAT GOES BESIDE PLAY ON THE iPHONE DUO OPENED, AND NOWHERE ELSE
@@ -95,7 +95,7 @@ export function GigSide({ onBack }) {
         </Text>
         <Press label="Done" height={40} onPress={onBack} />
       </View>
-      <NotesPage />
+      <GigNotes />
       <View style={{ borderWidth: 1, borderColor: color.rule, borderRadius: 12, padding: space.md, gap: 2 }}>
         <Text style={{ color: color.silkFaint, fontSize: font.micro, letterSpacing: 1.5 }}>NEXT</Text>
         <Text numberOfLines={1} style={{ color: color.silk, fontSize: font.lead, fontWeight: '700' }}>
@@ -103,8 +103,9 @@ export function GigSide({ onBack }) {
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: space.md }}>
-        <Press label="‹ Previous" height={TAP + 16} style={{ flex: 1 }} disabled={!can(hands?.lastAt)} onPress={() => playHands()?.step?.(-1)} />
-        <Press label="Next ›" height={TAP + 16} tone="signal" on style={{ flex: 1 }} disabled={!can(hands?.nextAt)} onPress={() => playHands()?.step?.(1)} />
+        {/* `grow`, the button's own word for sharing a row: a `flex: 1` handed in as style gives it no width at all (the button says its own grow and basis, which win, and the flex leaves it a basis of nought), and both were drawn as blank slivers (his Duo, 1 December 2026). */}
+        <Press label="‹ Previous" height={TAP + 16} grow disabled={!can(hands?.lastAt)} onPress={() => playHands()?.step?.(-1)} />
+        <Press label="Next ›" height={TAP + 16} tone="signal" on grow disabled={!can(hands?.nextAt)} onPress={() => playHands()?.step?.(1)} />
       </View>
     </View>
   )
