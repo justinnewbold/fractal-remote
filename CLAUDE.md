@@ -5762,6 +5762,26 @@ that sends them back later than 600 ms, makes them news (a second
 "changed": the safe direction, and on an in-order path the unit really did
 take the controller's preset first and the app's after it).
 
+**A red iPhone check can be Maven, not the app.** On 2 December 2026
+watch.yml's `iphone` job failed twice running in its Pods step: pod install
+downloads React Native's core and dependencies and Hermes's engine from
+Maven Central with one plain curl each, Maven served GitHub's Macs at about
+18 KB a second, and the stream broke ("curl: (92) HTTP/2 stream 1 was not
+closed cleanly"). Since 2.6.6 every Mac job that runs pod install (watch.yml,
+duo.yml, turn-check.yml) runs .github/actions/rn-prebuilt first:
+scripts/rn-prebuilt.sh puts the six tarballs where React Native's own scripts
+look first (~/Library/Caches/ReactNative), each checked against Maven's
+SHA-1, resuming a broken or crawling try and keeping what it has through a
+429 or a 5xx; a whole, checked set goes into the Actions cache, keyed by
+React Native's and Hermes's versions; and pod install's own curls get
+retries through a .curlrc (CURL_HOME). It never fails the job. A cache made
+on a pull request is that pull request's alone, so watch.yml's `prebuilt`
+job fills it from main on a push that changes mobile/package-lock.json or
+the step. So when the iPhone check goes red, read its Pods step first; a
+download there is not this pull request's, and one re-run is the answer. A
+React Native upgrade that renames its parts fails test/structure.mjs, which
+reads React Native's own scripts.
+
 **A squash merge carries every commit message on the branch, and one
 `[skip ci]` in them stops everything on main.** On 6 November 2026 four
 merges (#800 to #803) went to main and nothing ran: no update to the

@@ -1,20 +1,28 @@
 # React Native's prebuilt iOS parts, in place before `pod install`.
 #
 # scripts/rn-prebuilt.sh says why (Maven Central serving GitHub's Macs at a
-# crawl, and pod install's own download giving up at the first broken
-# stream). This keeps the four parts in the Actions cache by React Native's
-# version, so a run that has them takes them from GitHub and asks Maven for
-# nothing but their SHA-1s.
+# crawl, and pod install's own downloads giving up at the first broken
+# stream). This keeps the six parts (React Native's core and dependencies,
+# and Hermes, each Debug and Release) in the Actions cache by their versions,
+# so this step, on a run that has them, takes them from GitHub and asks Maven
+# only for their SHA-1s.
+#
+# pod install still asks Maven itself: CocoaPods downloads the Debug core,
+# dependencies and Hermes tarballs again as those pods' sources, through its
+# own curl, and React Native asks whether its parts exist with a HEAD. The
+# last step here gives every curl that runs after it (pod install's) retries
+# on any error, a 429 or a broken stream included, through a .curlrc that
+# CURL_HOME points at; nothing after Pods in these jobs runs curl. It is
+# written after the script, whose own curls resume and need none of it.
 #
 # A cache made on a pull request is that pull request's alone; one made on
-# main is every pull request's. A run of watch.yml started by hand on main
-# fills it for all of them.
+# main is every pull request's. watch.yml's `prebuilt` job fills it from main
+# whenever the app's packages or this step change.
 #
 # Used before Pods in watch.yml (the iphone job), duo.yml and turn-check.yml,
-# after the app's packages are installed (it reads React Native's version
-# from them).
+# after the app's packages are installed (it reads the versions from them).
 name: React Native's prebuilt iOS parts
-description: Fetch React Native's prebuilt iOS tarballs with retries and resume, and keep them in the Actions cache.
+description: Fetch React Native's and Hermes's prebuilt iOS tarballs with retries and resume, keep them in the Actions cache, and give pod install's curls retries.
 inputs:
   mobile:
     description: The app's folder, relative to the checkout.
@@ -24,21 +32,39 @@ runs:
   steps:
     - id: rn
       shell: bash
-      run: echo "version=$(node -p "require('./${{ inputs.mobile }}/node_modules/react-native/package.json').version" 2>/dev/null || echo unknown)" >> "$GITHUB_OUTPUT"
+      run: |
+        rn="$(node -p "require('./${{ inputs.mobile }}/node_modules/react-native/package.json').version" 2>/dev/null || true)"
+        if [ "${RCT_HERMES_V1_ENABLED:-1}" = 0 ]; then k=HERMES_VERSION_NAME; else k=HERMES_V1_VERSION_NAME; fi
+        hermes="$(sed -n "s/^$k=//p" "${{ inputs.mobile }}/node_modules/react-native/sdks/hermes-engine/version.properties" 2>/dev/null | tr -d '[:space:]')"
+        echo "version=${rn:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "hermes=${hermes:-unknown}" >> "$GITHUB_OUTPUT"
 
     - id: restore
       uses: actions/cache/restore@v4
       with:
         path: ~/Library/Caches/ReactNative
-        key: rn-prebuilt-${{ runner.os }}-${{ steps.rn.outputs.version }}
+        key: rn-prebuilt-v2-${{ runner.os }}-${{ steps.rn.outputs.version }}-hermes-${{ steps.rn.outputs.hermes }}
 
     - id: fetch
       shell: bash
       run: bash "$GITHUB_WORKSPACE/scripts/rn-prebuilt.sh" "${{ inputs.mobile }}"
 
-    # Only a whole, checked set, and only when the cache did not have it.
-    - if: steps.fetch.outputs.complete == 'true' && steps.restore.outputs.cache-hit != 'true' && steps.rn.outputs.version != 'unknown'
+    # Only a whole set, every part checked against Maven's SHA-1, and only
+    # when the cache did not have it.
+    - if: steps.fetch.outputs.complete == 'true' && steps.restore.outputs.cache-hit != 'true' && steps.rn.outputs.version != 'unknown' && steps.rn.outputs.hermes != 'unknown'
       uses: actions/cache/save@v4
       with:
         path: ~/Library/Caches/ReactNative
         key: ${{ steps.restore.outputs.cache-primary-key }}
+
+    # Retries for pod install's own curls. `fail` keeps an error's body out of
+    # an answer read to the end (a .sha1 read after a 429 is the SHA-1, not
+    # the error page and then the SHA-1). No speed floor and no resume here:
+    # CocoaPods asks for two retries itself, so a crawl dropped by a floor
+    # would start over from nothing, and a resume would put a Range header on
+    # React Native's HEAD, whose answer must read 200.
+    - shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/rn-curl"
+        printf '%s\n' 'fail' 'connect-timeout = 30' 'retry = 5' 'retry-delay = 5' 'retry-all-errors' > "$RUNNER_TEMP/rn-curl/.curlrc"
+        echo "CURL_HOME=$RUNNER_TEMP/rn-curl" >> "$GITHUB_ENV"

@@ -3599,13 +3599,15 @@ export function run(test) {
   test('a Mac build fetches React Native’s parts itself, with retries, before pod install', () => {
     /*
      * 2 December 2026: the iPhone check went red twice running on a download,
-     * not the app. pod install fetches React Native's four prebuilt tarballs
-     * from Maven with one plain curl each, and Maven served GitHub's Macs at
-     * 18 KB a second until the stream broke. scripts/rn-prebuilt.sh puts
-     * them where React Native's own scripts look first, picked up where a
-     * broken try stopped, and .github/actions/rn-prebuilt keeps them in the
-     * Actions cache. Every Mac job that runs pod install has it, after the
-     * packages are in (it reads React Native's version from them).
+     * not the app. pod install fetches React Native's core and dependencies
+     * and Hermes's engine from Maven with one plain curl each, and Maven
+     * served GitHub's Macs at 18 KB a second until the stream broke.
+     * scripts/rn-prebuilt.sh puts the six where React Native's own scripts
+     * look first, picked up where a broken try stopped, and
+     * .github/actions/rn-prebuilt keeps them in the Actions cache (filled
+     * from main by watch.yml's `prebuilt` job) and gives pod install's own
+     * curls retries. Every Mac job that runs pod install has it, after the
+     * packages are in (it reads the versions from them).
      */
     const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
     for (const path of ['.github/workflows/watch.yml', '.github/workflows/duo.yml', '.github/workflows/turn-check.yml']) {
@@ -3621,10 +3623,19 @@ export function run(test) {
     for (const path of ["'.github/actions/rn-prebuilt/**'", "'scripts/rn-prebuilt.sh'"]) {
       assert.ok(watch.includes(path), `a pull request that changes ${path} does not run the iPhone build that uses it`)
     }
+    /* A cache made on a pull request is that pull request's alone: main fills it for all of them, and a push to main builds nothing else. */
+    assert.match(watch, /\n  push:\n    branches: \[main\]\n    paths:\n      - 'mobile\/package-lock\.json'\n      - '\.github\/actions\/rn-prebuilt\/\*\*'\n      - 'scripts\/rn-prebuilt\.sh'\n/, 'main never fills the cache, so every new pull request starts from Maven')
+    assert.match(watch, /\n  prebuilt:\n    if: github\.event_name == 'push'\n[\s\S]*run: npm ci\n\n      - name: React Native's prebuilt parts\n        uses: \.\/\.github\/actions\/rn-prebuilt\n?$/, 'the job that fills the cache from main is not the fetch alone')
+    for (const job of ['watch', 'iphone']) {
+      const at = watch.indexOf(`\n  ${job}:\n`)
+      const head = watch.slice(at, watch.indexOf('steps:', at))
+      assert.ok(at > 0 && head.includes("if: github.event_name != 'push'"), `the ${job} job runs on every push to main that changes the app’s packages`)
+    }
 
     const action = read('.github/actions/rn-prebuilt/action.yml')
     assert.match(action, /using: composite/)
     assert.match(action, /uses: actions\/cache\/restore@v4[\s\S]*path: ~\/Library\/Caches\/ReactNative/, 'the parts are not restored from the cache')
+    assert.match(action, /key: rn-prebuilt-v2-\$\{\{ runner\.os \}\}-\$\{\{ steps\.rn\.outputs\.version \}\}-hermes-\$\{\{ steps\.rn\.outputs\.hermes \}\}/, 'the cache is not keyed by both versions, so a set without Hermes is found and never replaced')
     assert.match(action, /scripts\/rn-prebuilt\.sh/)
     /* Saved only as a whole, checked set, and only when the cache did not have it already. */
     assert.match(
@@ -3632,34 +3643,63 @@ export function run(test) {
       /- if: steps\.fetch\.outputs\.complete == 'true' && steps\.restore\.outputs\.cache-hit != 'true'[^\n]*\n\s*uses: actions\/cache\/save@v4/,
       'a partial or unchecked set of parts can be saved to the cache'
     )
+    /*
+     * pod install's own curls (CocoaPods downloads the Debug tarballs again
+     * as the pods' sources) get retries on any error, written after the
+     * script so its own resuming curls are untouched; never a speed floor
+     * or a resume there (CocoaPods' two retries would start a crawl over,
+     * and a Range header would change React Native's HEAD answer from 200).
+     */
+    const curlrc = action.indexOf('.curlrc')
+    assert.ok(curlrc > action.indexOf('scripts/rn-prebuilt.sh'), 'the .curlrc is written before the script, whose curls it would change')
+    const rc = action.slice(curlrc - 400, action.indexOf('GITHUB_ENV', curlrc))
+    for (const line of ["'fail'", "'retry-all-errors'", "'retry = 5'"]) assert.ok(rc.includes(line), `pod install’s curls do not get ${line}`)
+    assert.doesNotMatch(rc, /speed-limit|continue-at|speed-time/, 'pod install’s curls get a speed floor or a resume')
+    assert.match(action, /echo "CURL_HOME=\$RUNNER_TEMP\/rn-curl" >> "\$GITHUB_ENV"/, 'the .curlrc is written where no curl reads it')
 
     const script = read('scripts/rn-prebuilt.sh')
     assert.match(script, /-C - -o "\$tmp" "\$url"/, 'a broken download starts again from nothing instead of where it stopped')
-    assert.match(script, /--speed-limit \d+ --speed-time \d+/, 'a crawling download is never dropped and picked up again')
+    assert.match(script, /--speed-limit \d+ --speed-time \d+ --max-time \$\(\(DEADLINE - SECONDS\)\)/, 'a crawling download is never dropped and picked up again, or one try outlives the deadline')
+    assert.match(script, /while \[ \$tries -lt 5 \] && \[ \$SECONDS -lt \$DEADLINE \]; do/, 'Maven’s SHA-1 is still asked for after the deadline')
     assert.match(script, /shasum -a 1/, 'a fetched part is not checked against Maven’s SHA-1')
     assert.match(script, /\.sha1"/, 'Maven’s SHA-1 is not read')
     assert.match(script, /CACHE="\$HOME\/Library\/Caches\/ReactNative"/)
-    assert.match(script, /if \[ \$ready -eq 4 \]; then[\s\S]*done_with true/, 'complete=true is written for fewer than all four parts')
+    /* An error that passes keeps what was fetched; a file Maven does not have is given up at once. */
+    assert.match(script, /if \[ \$code -eq 22 \] && \{ \[ "\$http" = 404 \] \|\| \[ "\$http" = 410 \]; \}; then[^\n]*\n[^\n]*\n\s*break\n/, 'a file Maven does not have is asked for until the deadline')
+    assert.match(script, /if \[ \$code -eq 0 \] \|\| \[ \$code -eq 33 \] \|\| \[ \$code -eq 36 \]; then/, 'an HTTP error (a 429, a 5xx) throws away what was fetched')
+    assert.match(script, /if \[ \$ready -eq \$WANTED \] && \[ \$checked -eq \$WANTED \] && \[ -n "\$HERMES" \]; then[\s\S]*done_with true/, 'complete=true is written for a set that is not whole, or not every part checked against Maven’s SHA-1')
+    assert.match(script, /\[ -n "\$want" \] && checked=\$\(\(checked \+ 1\)\)/, 'a part fetched with no SHA-1 to check is counted as checked')
     assert.doesNotMatch(script, /\bexit [1-9]/, 'the fetch can fail the job, where pod install could still have tried for itself')
-    assert.ok(script.includes('for part in dependencies-debug dependencies-release core-debug core-release; do'))
+    assert.ok(script.includes('PARTS="dependencies-debug dependencies-release core-debug core-release"'))
+    assert.ok(script.includes('[ -n "$HERMES" ] && PARTS="$PARTS hermes-debug hermes-release"'), 'Hermes’s two parts are not fetched')
     assert.ok(script.includes('file="reactnative-$kind-$VERSION-$conf.tar.gz"'))
-    assert.ok(script.includes('url="$BASE/react-native-artifacts-$VERSION-reactnative-$part.tar.gz"'))
+    assert.ok(script.includes('url="$ROOT/com/facebook/react/react-native-artifacts/$VERSION/react-native-artifacts-$VERSION-reactnative-$part.tar.gz"'))
+    assert.ok(script.includes('file="hermes-ios-$HERMES-$conf.tar.gz"'))
+    assert.ok(script.includes('url="$ROOT/com/facebook/hermes/hermes-ios/$HERMES/hermes-ios-$HERMES-hermes-ios-$conf.tar.gz"'))
+    assert.ok(script.includes(`if [ "\${RCT_HERMES_V1_ENABLED:-1}" = 0 ]; then HKEY=HERMES_VERSION_NAME; else HKEY=HERMES_V1_VERSION_NAME; fi`), 'Hermes’s version is not read the way its podspec reads it')
 
     /*
      * And the names are React Native's own, where its scripts are here to ask:
      * a version that renamed them would leave the parts where nothing looks,
      * and pod install would download them again as it always did.
      */
-    const rn = new URL('../mobile/node_modules/react-native/scripts/cocoapods/', import.meta.url)
-    if (existsSync(rn)) {
-      const utils = readFileSync(new URL('utils.rb', rn), 'utf8')
-      const core = readFileSync(new URL('rncore.rb', rn), 'utf8')
-      const deps = readFileSync(new URL('rndependencies.rb', rn), 'utf8')
+    const rnRoot = new URL('../mobile/node_modules/react-native/', import.meta.url)
+    if (existsSync(rnRoot)) {
+      const rn = (path) => readFileSync(new URL(path, rnRoot), 'utf8')
+      const utils = rn('scripts/cocoapods/utils.rb')
+      const core = rn('scripts/cocoapods/rncore.rb')
+      const deps = rn('scripts/cocoapods/rndependencies.rb')
+      const hermes = rn('sdks/hermes-engine/hermes-utils.rb')
+      const podspec = rn('sdks/hermes-engine/hermes-engine.podspec')
       assert.ok(utils.includes('File.join(Dir.home, "Library", "Caches", "ReactNative")'), 'React Native keeps its parts somewhere else now')
       assert.ok(core.includes('"reactnative-core-#{version}#{dsyms ? "-dSYM" : ""}-#{configuration}.tar.gz"'), 'React Native names its core part another way now')
       assert.ok(deps.includes('"reactnative-dependencies-#{version}-#{configuration}.tar.gz"'), 'React Native names its dependencies part another way now')
       assert.ok(core.includes('react-native-artifacts-#{version}-reactnative-core-#{dsyms ? "dSYM-" : ""}#{build_type.to_s}.tar.gz'), 'React Native fetches its core part from another address now')
       assert.ok(deps.includes('react-native-artifacts-#{version}-reactnative-dependencies-#{build_type.to_s}.tar.gz'), 'React Native fetches its dependencies part from another address now')
+      assert.ok(hermes.includes('"hermes-ios-#{version}-#{configuration}.tar.gz"'), 'Hermes’s part is named another way now')
+      assert.ok(hermes.includes('hermes-ios/#{version}/hermes-ios-#{version}-hermes-ios-#{build_type.to_s}.tar.gz'), 'Hermes’s part is fetched from another address now')
+      assert.match(hermes, /def shared_cache_dir\(\)\n\s*return File\.join\(Dir\.home, "Library", "Caches", "ReactNative"\)/, 'Hermes keeps its parts somewhere else now')
+      assert.match(podspec, /if ENV\['RCT_HERMES_V1_ENABLED'\] == "0"\n\s*version = versionProperties\['HERMES_VERSION_NAME'\]\nelse\n\s*version = versionProperties\['HERMES_V1_VERSION_NAME'\]/, 'Hermes’s podspec picks its version another way now')
     }
   })
 
