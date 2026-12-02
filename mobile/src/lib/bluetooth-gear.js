@@ -1452,11 +1452,11 @@ export const FIX_STEP_BY_STEP = 'Fix it step by step'
 
 /* The steps by name, in the order the card shows them: the log says them by these keys, and a report by these titles. */
 export const RESET_TITLES = Object.freeze({
+  nearby: 'Another device may have it',
   restart: 'Restart the adapter',
   bluetooth: 'Turn Bluetooth off and on',
   forget: 'Forget it and pair it again',
   reopen: 'Close the app and open it again',
-  nearby: 'Switch off other Bluetooth gear nearby',
   plugs: 'Check the plugs',
   report: 'Send us a report'
 })
@@ -1524,6 +1524,26 @@ export function resetSteps({ unit, kind = null, adapter = null, os = 'ios', noun
   const ios = os === 'ios'
   const steps = []
   /*
+   * 0. ANOTHER DEVICE HAS IT, FIRST. "The Bluetooth device is actually
+   * connected to another phone, so it's not showing up, but that isn't listed
+   * as something to check at all", and "As for iPhones, that's probably one of
+   * the biggest things, is they don't auto disconnect. And clicking disconnect
+   * doesn't work a lot of times" (Justin, 2 December 2026, report 544decf5).
+   * An adapter talks to one device at a time, and an iPhone or iPad holds on
+   * to one it has used: Bluetooth off in its Settings is what lets go. Said
+   * of the OTHER device, whatever this one is. CME's WIDI app only under a
+   * WIDI adapter.
+   */
+  steps.push({
+    key: 'nearby',
+    lines: [
+      `An adapter connects to one device at a time. If another phone, tablet or computer has used ${it}, turn Bluetooth off on that one.`,
+      `On an iPhone or iPad, turn it off in Settings → Bluetooth: Disconnect and Control Center often don’t let go of it.`,
+      widi ? 'Close CME’s WIDI app wherever it is open.' : null,
+      card ? 'Then tap Reconnect.' : null
+    ]
+  })
+  /*
    * 1. THE ADAPTER RESTARTED, with the plugs first where it is not known to
    * have answered here, and one plug line where it was just moved here.
    * Not known is not "never": the record starts empty on every device (lib/bluetooth
@@ -1538,15 +1558,15 @@ export function resetSteps({ unit, kind = null, adapter = null, os = 'ios', noun
       !answered ? `${from ? `It was just moved here from your ${from}, so check its plugs first.` : `First time with ${it} on your ${name}? Check its plugs first.`} ${plugs}${thru ? ` ${thru}` : ''}` : null,
       restart.long,
       answered && from ? `It was just moved here from your ${from}, so check its plugs too. ${plugs}` : null,
-      `It should connect again by itself. ${back('restart')}`
+      back('restart')
     ]
   })
   /* 2. THE DEVICE'S OWN BLUETOOTH, off and on: CME's own first step for a stale Bluetooth cache, and cheaper than forgetting a pairing. */
   steps.push({
     key: 'bluetooth',
     lines: ios
-      ? [`Open the ${noun}’s Settings → Bluetooth, turn Bluetooth off, wait 5 seconds, and turn it back on. Use Settings for this, not Control Center, which doesn’t turn Bluetooth all the way off.`, card ? `Then come back here. ${back('bluetooth')}` : back('bluetooth')]
-      : [`Open Android’s Bluetooth settings, turn Bluetooth off, wait 5 seconds, and turn it back on.`, card ? `Then come back here. ${back('bluetooth')}` : back('bluetooth')]
+      ? [`In the ${noun}’s Settings → Bluetooth (not Control Center), turn Bluetooth off, wait 5 seconds, and turn it back on.`, card ? `Then come back here. ${back('bluetooth')}` : back('bluetooth')]
+      : [`In Android’s Bluetooth settings, turn Bluetooth off, wait 5 seconds, and turn it back on.`, card ? `Then come back here. ${back('bluetooth')}` : back('bluetooth')]
   })
   /*
    * 3. FORGET IT AND PAIR IT AGAIN: what cured it on 16 November 2026, with
@@ -1572,21 +1592,22 @@ export function resetSteps({ unit, kind = null, adapter = null, os = 'ios', noun
   }
   /* 4. The app closed completely: what cured the 26 October case, where the app's own MIDI connection was the stale part. */
   steps.push({ key: 'reopen', lines: ['Close the app completely (swipe it away) and open it again.', card ? 'These steps pick up where you left off.' : null] })
-  /* 5. Something else holding the adapter. CME's WIDI app only under a WIDI adapter. */
-  steps.push({
-    key: 'nearby',
-    lines: [
-      `Switch off any other Bluetooth MIDI adapter nearby, and turn Bluetooth off on any other phone, tablet or computer that has used ${it}: one of them may be holding on to it.`,
-      widi ? 'Close CME’s WIDI app wherever it is open.' : null,
-      card ? 'Then tap Reconnect.' : null
-    ]
-  })
   /* 6. The plugs and MIDI Thru, last, where this adapter has answered this unit before (above, under 1, where it has not). */
   if (card && answered) steps.push({ key: 'plugs', lines: [plugs, thru] })
   /* 7. The report, which carries the steps done in the log and on its first line. */
   if (card) steps.push({ key: 'report', lines: ['Still nothing? Send us a report. It says which of these steps you did, so we can look into it.'] })
   return steps.map((s) => ({ ...s, title: RESET_TITLES[s.key], lines: s.lines.filter(Boolean) }))
 }
+
+/*
+ * TROUBLESHOOTING, SHORT FIRST. "The troubleshooting underneath is way too
+ * long. We need to make it simple and short, easy." (Justin, 2 December 2026,
+ * report 544decf5.) The page shows the fixes that cure most cases, another
+ * device holding the adapter first, and the rest one tap away.
+ */
+export const MORE_FIXES = 'More fixes'
+export const FEWER_FIXES = 'Fewer fixes'
+export const moreFixesSub = (n) => `${n} more things to check`
 
 /** Troubleshooting's first line: its plug checks come after the resets, so a first setup is sent to them first. */
 export const firstTimeLine = (unit) => `First time with this adapter on your ${UNITS[unit] || 'unit'}, or just moved it here from another unit? Check its plugs first: they are further down this list.`

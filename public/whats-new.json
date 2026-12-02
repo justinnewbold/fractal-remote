@@ -3,8 +3,12 @@
     {
       "date": "2026-12-02",
       "day": "2 December 2026",
-      "version": "2.6.5",
+      "version": "2.6.6",
       "lines": [
+        {
+          "text": "Troubleshooting Bluetooth now starts with the most common cause: another phone, tablet or computer still connected to the adapter, and how to make it let go. The list is shorter too, with More fixes for the rest.",
+          "only": null
+        },
         {
           "text": "On an iPhone or iPad the app no longer restarts itself to take a new version. A restart from inside the app could leave Bluetooth unable to connect until the app was closed. When a new version is ready the app says so: close the app completely and open it again to use it.",
           "only": "ios"

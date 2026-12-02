@@ -218,7 +218,7 @@ export function run(test) {
           const at = `${unit} ${key} ${os}`
           const trouble = g.resetSteps({ unit, kind: key, os, noun, answered: true, where: 'trouble' })
           /* The resets, in the card's order; no plugs among them (they are the list's own, after them) and no report (the page's button). */
-          assert.deepEqual(trouble.map((s) => s.key), ['restart', 'bluetooth', 'forget', 'reopen', 'nearby'], at)
+          assert.deepEqual(trouble.map((s) => s.key), ['nearby', 'restart', 'bluetooth', 'forget', 'reopen'], at)
           const said = trouble.flatMap((s) => s.lines).join(' ')
           for (const [other, names] of Object.entries(SAYS)) {
             if (other !== key) assert.equal(said.match(names)?.[0] ?? null, null, `${at}: another adapter is named`)
@@ -264,10 +264,19 @@ export function run(test) {
      * know whether this adapter has answered this unit, so the plugs follow
      * the resets, with the first line for whoever has never seen it work.
      */
+    /*
+     * SHORT FIRST since 2 December 2026 ("way too long", report 544decf5):
+     * another device holding the adapter, the first-setup line, the resets
+     * and the plugs; everything else under More fixes, every line kept.
+     */
+    assert.match(trouble, /: \[fix\('nearby'\), firstTimeLine\(b\.unit\), fix\('restart'\), fix\('bluetooth'\), fix\('forget'\), fix\('reopen'\), own\.plugs\]\.filter\(Boolean\)/)
     assert.match(
       trouble,
-      /: \[ firstTimeLine\(b\.unit\), own\.lit, `Check Bluetooth is on, and allowed for Fractal Remote in the \$\{deviceNoun\(\)\}’s Settings\.`, fix\('restart'\), fix\('bluetooth'\), fix\('forget'\), fix\('reopen'\), own\.plugs, own\.typeA, settings, midi, own\.before, ONE_AT_A_TIME, fix\('nearby'\), ios \?/
+      /const rest = cableWay \? \[\] : \[ own\.lit, `Check Bluetooth is on, and allowed for Fractal Remote in the \$\{deviceNoun\(\)\}’s Settings\.`, own\.typeA, settings, midi, own\.before, ONE_AT_A_TIME, ios \?/
     )
+    assert.match(trouble, /const \[more, setMore\] = useState\(false\) const shown = more \? \[\.\.\.steps, \.\.\.rest\] : steps/)
+    assert.match(trouble, /\{shown\.map\(\(line, i\) =>/)
+    assert.match(trouble, /\{rest\.length \? <Press label=\{more \? FEWER_FIXES : MORE_FIXES\} sub=\{more \? undefined : moreFixesSub\(rest\.length\)\} height=\{52\} onPress=\{\(\) => setMore\(\(m\) => !m\)\} \/> : null\}/)
     /* In the card's own words, for the tab's adapter, with the plugs not among them (they are the list's own, above). */
     assert.match(trouble, /const fixes = resetSteps\(\{ unit: b\.unit, kind: tab \|\| 'other', os: Platform\.OS, noun: deviceNoun\(\), answered: true, canPair: !pairScreenShut\(\), where: 'trouble' \}\)/)
     assert.match(trouble, /ANOTHER_UNIT, fm3 \]\.filter\(Boolean\)/)
@@ -285,7 +294,7 @@ export function run(test) {
     }
     assert.ok(at('<Heading>Your unit</Heading>') < at('<Heading>Your adapter</Heading>'))
     assert.ok(at('<Heading>Your adapter</Heading>') < at('{!cableWay && warningFor(b.unit) ? <Note tone="fault">{warningFor(b.unit)}</Note> : null}'))
-    assert.ok(at('{!cableWay && warningFor(b.unit) ? <Note tone="fault">{warningFor(b.unit)}</Note> : null}') < at('{steps.map('))
+    assert.ok(at('{!cableWay && warningFor(b.unit) ? <Note tone="fault">{warningFor(b.unit)}</Note> : null}') < at('{shown.map('))
     /* A unit on a USB cable keeps the cable's own list, with no unit or adapter tabs over it and no adapter's heat warning. */
     assert.match(trouble, /const steps = cableWay \? \[\.\.\.cableSteps\(deviceNoun\(\), \{ jacks \}\)/)
 

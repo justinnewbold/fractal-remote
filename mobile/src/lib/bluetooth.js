@@ -347,11 +347,19 @@ const resetHere = () => {
   const r = now.reset
   return r && r.unit === saved.unit && r.adapter === saved.adapter?.id && Date.now() - r.at < RESET_KEEP_MS ? r : null
 }
-/** The reset card's step now, of `keys` (its steps, in order): where it was left, or the first. */
+/**
+ * The reset card's step now, of `keys` (its steps, in order): where it was
+ * left; where that step is not one of these (the plugs, which a card shows
+ * only for an adapter that has answered here, or Forget where Apple's screen
+ * is kept shut), the first of them that comes after it in the steps' own
+ * order (RESET_TITLES); else the first.
+ */
 export function resetStepNow(keys) {
   const list = Array.isArray(keys) ? keys : []
   const r = resetHere()
-  return r && list.includes(r.step) ? r.step : (list[0] ?? null)
+  if (!r) return list[0] ?? null
+  if (list.includes(r.step)) return r.step
+  return RESET_STEPS.slice(RESET_STEPS.indexOf(r.step) + 1).find((k) => list.includes(k)) ?? list[0] ?? null
 }
 /** The steps done before the one showing, in order: for the report's first line. */
 export const resetDone = () => resetHere()?.done || []
@@ -926,13 +934,16 @@ export async function restoreBluetooth() {
     /*
      * CLOSING THE APP WAS THE STEP IT WAS ON ("Close the app and open it
      * again"): opening it is that step done, so the card goes on to the one
-     * after it (resetSteps puts 'nearby' straight after 'reopen'), never the
-     * same step again under "These steps pick up where you left off". Saved
-     * so, so the next launch does not count the same opening again.
+     * after it, never the same step again under "These steps pick up where
+     * you left off". Which one that is the card's own list says (the plugs
+     * where this adapter has answered here, else the report): the next step
+     * in the steps' own order is written, and resetStepNow goes on from it
+     * to the first of the card's. Saved so, so the next launch does not count
+     * the same opening again.
      */
     if (r && r.step === 'reopen') {
-      keepReset({ ...r, step: 'nearby', done: [...r.done.filter((k) => k !== 'reopen'), 'reopen'] })
-      logDebug('ble', `reset steps: the app was opened again; next, “${RESET_TITLES.nearby}”`)
+      keepReset({ ...r, step: RESET_STEPS[RESET_STEPS.indexOf('reopen') + 1], done: [...r.done.filter((k) => k !== 'reopen'), 'reopen'] })
+      logDebug('ble', `reset steps: the app was opened again; on to the step after “${RESET_TITLES.reopen}”`)
     } else now = { ...now, reset: r }
   } catch {
     now = { ...now, reset: null }
