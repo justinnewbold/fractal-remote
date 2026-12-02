@@ -98,6 +98,8 @@ export function run(test) {
     /* One in the preset, by name or by number (a NAM block an older computer app sent with no name): no pin, and the list as it was. */
     assert.equal(m.namOnTop([drive, nam2], [{ slug: 'nam', effectId: 206 }], list, [206]), null)
     assert.equal(m.namOnTop([drive, nam2], [{ slug: '', effectId: 206 }], list, new Set([206])), null)
+    /* By name alone (a NAM block whose number the list does not have): still no pin. */
+    assert.equal(m.namOnTop([drive, nam1], [{ slug: 'nam', effectId: 0xd2 }], [drive, nam1], []), null)
     assert.deepEqual(m.withoutPinned([drive, nam2], null), [drive, nam2])
     /* A unit that adds no NAM block: nothing pinned. */
     assert.equal(m.namOnTop([drive], [], [drive], []), null)
@@ -119,6 +121,13 @@ export function run(test) {
     assert.ok(door.includes('const nam = namOnTop(all, blocks, palette, used) const list = withoutPinned(all, nam)'))
     assert.ok(door.includes('const pinned = nam ? { block: nam, label: SWAP_NAM_LABEL, sub: swapNamSub(name), ink: color.live, shows: (find) => pinShows(nam, find) } : null'))
     assert.ok(door.includes('pinned={pinned}'))
+    /* The search sees every block but the pinned one, so "NAM 2" is still found; the rows with nothing typed leave NAM out. */
+    assert.ok(door.includes('palette={nam ? all.filter((b) => b !== nam) : all} kinds={swapKinds(list, used)}'))
+    const menu = await import('../mobile/src/lib/blockMenu.js')
+    const all = [drive, nam1, nam2]
+    const kinds = m.swapKinds(m.withoutPinned(all, nam1), [])
+    assert.deepEqual(menu.blocksListed(all.filter((b) => b !== nam1), kinds, '').map((b) => b.name), ['Drive 1'])
+    assert.deepEqual(menu.blocksListed(all.filter((b) => b !== nam1), kinds, 'nam 2').map((b) => b.name), ['NAM 2'])
     assert.ok(door.includes("onSwapped(r.id, r.note || '', { captures: isNam(pick) })"))
     const stage = flat(read('mobile/src/screens/Stage.js'))
     assert.ok(stage.includes('onSwapped={(id, note, how) => { if (how?.captures) openOn.current = id onSwapped(id, note) }}'), 'the pop-up does not open the new NAM block’s captures')

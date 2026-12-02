@@ -35,6 +35,8 @@ export async function run(test) {
     assert.deepEqual(a.ampOnOffWords(amp()), { label: 'Amp on', a11y: 'Amp 1 is on in this scene. Turn it off' })
     assert.deepEqual(a.ampOnOffWords(amp({ bypassed: true })), { label: 'Amp off', a11y: 'Amp 1 is off in this scene. Turn it on' })
     assert.equal(a.ampOnOffWords(amp({ name: '' })).a11y, 'The amp is on in this scene. Turn it off')
+    /* An AM4's amp through a computer comes as "amp": said with its capital, as the title is. */
+    assert.equal(a.ampOnOffWords(amp({ name: 'amp' })).a11y, 'Amp is on in this scene. Turn it off')
     /* The same word the boost pedal's tile says while the amp is off. */
     const boost = read('mobile/src/lib/am4-boost.js')
     assert.match(boost, /export const AMP_OFF = 'Amp off'/)
@@ -61,6 +63,11 @@ export async function run(test) {
     const doors = flat(read('mobile/src/components/PanelDoors.js'))
     assert.match(doors, /const ampOnOff = useAmpOnOff\(block\)/)
     assert.match(doors, /over: ampOnOff \|\| ampSwap \|\| library\.offered \? \( <> \{ampOnOff \? <AmpOnOff block=\{block\} height=\{44\} \/> : null\}/)
+    /* The swap's "open on its captures" is let go of once it cannot apply, in the pop-up and the panel (an independent read). */
+    assert.match(stage, /useEffect\(\(\) => \{ if \(openOn\.current !== null && \(here !== openOn\.current \|\| \(block && library\.id === null\)\)\) openOn\.current = null \}, \[here, block, library\.id\]\)/)
+    assert.ok(stage.indexOf('openOn.current = null }, [here, block, library.id])') > stage.indexOf('setBrowsing(straight)'), 'the swap’s flag is let go of before the block is opened on its captures')
+    assert.match(doors, /useEffect\(\(\) => \{ if \(straight !== null && block && \(idOf\(block\) !== straight \|\| library\.id === null\)\) straight = null \}, \[block, library\.id\]\)/)
+    assert.ok(doors.indexOf('straight = null }, [block, library.id])') > doors.indexOf('setBrowsing(open)'))
   })
 
   test('amp on and off: the pop-up’s title takes its capital where it came in small letters, by the panel’s own rule', async () => {

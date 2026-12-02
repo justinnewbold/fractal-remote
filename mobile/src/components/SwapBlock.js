@@ -79,7 +79,8 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
         <Note tone="warn">{SWAP_BLOCK_NO_LIST}</Note>
       ) : (
         <BlockMenu
-          palette={list}
+          /* The search sees every block but the pinned one ("nam 2" finds NAM 2); with nothing typed the rows leave NAM out, the pin being its one place (an independent read, 2 December 2026). */
+          palette={nam ? all.filter((b) => b !== nam) : all}
           kinds={swapKinds(list, used)}
           title={swapBlockTitle(name)}
           note={SWAP_BLOCK_NOTE}

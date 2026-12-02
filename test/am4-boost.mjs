@@ -208,7 +208,10 @@ export function run(test) {
     assert.match(stage, /const boost = pedalBoost\(pedalUnit\(device, lastUnit\), block, boostKept, boostKey\(\)\)/)
     /* Its tap is the boost's own toggle (rig.tapBoost); every other pedal's is the pedal's tap; never the block's own switch. */
     assert.match(stage, /if \(boost\) tapBoost\(idOf\(block\)\) else writeBypass\(idOf\(block\), !block\.bypassed\)/)
+    /* The amp's own on and off from Play is the hold pop-up's button alone (components/AmpOnOff, test/amp-on-off.mjs), never the tile. */
     assert.ok(!/writeBlockBypass/.test(stage), 'Play switches an AM4 amp itself')
+    assert.equal(stage.split('<AmpOnOff ').length - 1, 2, 'the amp’s own on and off is drawn somewhere on Play besides the two hold pop-ups')
+    assert.ok(stage.indexOf('<AmpOnOff ') > stage.indexOf('function ChannelSheet('), 'the amp’s own on and off is on Play outside the hold pop-up')
     assert.match(stage, /const engaged = boost \? boost === BOOST\.on : !unknown && !block\.bypassed/, 'the phone’s boost pedal is lit for anything but Boost on')
     assert.match(stage, /const state = boost \? boostWord\(boost\) \|\| '\\u00a0' : unknown \? '\\u00a0' : engaged \? 'On' : 'Off'/)
     /* Always seen, said to a screen reader in words, and dashed while unread (components/Tile). */

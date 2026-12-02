@@ -69,7 +69,8 @@ export const popKnobsFor = (on, block) => on === true && Boolean(block) && block
  * `bare`), his "the knobs only": the name and Color (the pop-up has the
  * name for its title), the channels (the pop-up's own are under the knobs,
  * always on screen), Copy channel, the on/off button (one tap on the block
- * does it), the read-only Level, the model and the IR. A block's own knob
+ * does it; on an AM4's amp, whose tap is its boost, the pop-up has a button
+ * of its own for it over the channels, components/AmpOnOff), the read-only Level, the model and the IR. A block's own knob
  * pages stay: they are how its other knobs are reached.
  */
 export const POP_LEAVES_OUT = ['name', 'colour', 'channels', 'copy', 'engaged', 'level', 'model', 'ir']

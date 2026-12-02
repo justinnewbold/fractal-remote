@@ -19,6 +19,7 @@
  * button is components/AmpOnOff.js.
  */
 import { ampPedal } from './am4-boost.js'
+import { titled } from './blockTitle.js'
 
 /* The words on the button: what the amp is now, as the tile says "Amp off" (lib/am4-boost AMP_OFF). Lit while it is on. */
 export const AMP_IS_ON = 'Amp on'
@@ -39,7 +40,7 @@ export function ampOnOffFor({ open = false, slug = '', block = null } = {}) {
 /** The button's words and what a screen reader hears, for the amp as it is now. */
 export function ampOnOffWords(block) {
   const on = block?.bypassed === false
-  const name = block?.name || 'The amp'
+  const name = titled(block?.name || '') || 'The amp'
   return {
     label: on ? AMP_IS_ON : AMP_IS_OFF,
     a11y: `${name} is ${on ? 'on' : 'off'} in this scene. Turn it ${on ? 'off' : 'on'}`

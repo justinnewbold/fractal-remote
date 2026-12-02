@@ -2963,6 +2963,17 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
     setBrowsing(straight)
     setCame('')
   }, [library.id])
+  /*
+   * AND LET GO OF WHEN IT CAN NO LONGER APPLY: another pedal (or none) held,
+   * or the block swapped in on screen and not offered its captures (a
+   * computer app too old to name it, say). Left set, the next hold of that
+   * block, once it was named, opened straight on its captures (an
+   * independent read, 2 December 2026). After the effect above, so a block
+   * that is offered them is opened first.
+   */
+  useEffect(() => {
+    if (openOn.current !== null && (here !== openOn.current || (block && library.id === null))) openOn.current = null
+  }, [here, block, library.id])
   if (browsing && library.offered) {
     return (
       <Sheet

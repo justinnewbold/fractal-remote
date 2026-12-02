@@ -56,6 +56,10 @@ export function usePanelDoors(block, { blocks = null, elsewhere = false, onMove 
     setBrowsing(open)
     setCame('')
   }, [library.id])
+  /* And let go of when it can no longer apply: another block on the panel, or the block swapped in not offered its captures (see screens/Stage ChannelSheet). */
+  useEffect(() => {
+    if (straight !== null && block && (idOf(block) !== straight || library.id === null)) straight = null
+  }, [block, library.id])
   /* A Get changed what the block plays: the preset is marked changed, so the panel's own Save comes up. */
   useEffect(() => {
     if (came) noteEdited()
