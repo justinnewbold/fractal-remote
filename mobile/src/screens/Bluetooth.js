@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard'
 import { color, font, mono, radius, space } from '../lib/theme'
 import { classic } from '../lib/glass'
 import { APP_VERSION } from '../lib/version'
+import { pageShown } from '../lib/bluetoothPage'
 import { BLE_UNITS, WAYS } from '../lib/bleWire'
 import {
   ALLOW_WORDS,
@@ -416,6 +417,8 @@ export default function BluetoothPage({ purchase, admin = false, onReport = null
   const b = useBluetooth()
   /* A Connect's search is going, from its tap to what it found (lib/bluetooth findAdapters `finding`, and the ten-second look's `looking`): said under Connect, and nothing that starts another is pressed meanwhile. */
   const searching = b.finding || b.looking
+  /* The page is on screen: the card for a copy the app restarted itself into is said here with Bluetooth still off too (lib/bluetoothPage, lib/restartRule saysAfterRestart). */
+  useEffect(() => pageShown(), [])
   const unitState = useRig((s) => s.unit)
   const said = status(b, unitState)
   /*

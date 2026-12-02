@@ -381,6 +381,24 @@ export function run(test) {
     assert.ok(!app.slice(box, screensAt).includes('</View>'), 'the box closes before the screens, so the frame is not the screens’ own room any more')
     /* The top bar is not in it. */
     assert.ok(app.indexOf('<TopBar') < box)
+    /*
+     * AND NO OTHER CARD IS LEFT OUTSIDE IT. The note that says what the
+     * account just handed this device comes for eight seconds and takes 52
+     * points: above the box it shortened the frame like any other (a second
+     * read, of the box itself). It is in the box. Between the top bar and
+     * the box there are only pop-ups, which take no room, and nothing is
+     * drawn in the column under the box: a card there shortens a flex box
+     * just the same. A new card goes inside the box, and this fails on one
+     * that does not.
+     */
+    const arrivedAt = app.indexOf('{picked ? <Arrived picked={picked} /> : null}')
+    assert.ok(frameAt < arrivedAt && arrivedAt < cardAt, 'the note for what the account handed over is drawn outside the frame’s box')
+    assert.deepEqual(
+      [...app.slice(app.indexOf('<TopBar'), box).matchAll(/<([A-Z]\w*)/g)].map((m) => m[1]),
+      ['TopBar', 'DemoUnit', 'LiveUnit', 'Paywall'],
+      'something other than a pop-up is drawn between the top bar and the frame’s box'
+    )
+    assert.match(app.slice(screensAt), /<\/EdgeBack>\n            <\/View>\n          <\/>/, 'something is drawn in the column under the frame’s box')
   })
 
   test('a hidden Play sleeps: its pop-ups wait, the watch goes down, and Edit and Play keep today’s own handlers', () => {

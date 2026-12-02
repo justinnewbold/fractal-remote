@@ -30,32 +30,38 @@ function walk(dir, out = []) {
  */
 function pressElements(text) {
   const out = []
-  let at = 0
-  for (;;) {
-    const i = text.indexOf('<Press', at)
-    if (i < 0) break
-    at = i + 6
-    if (/\w/.test(text[at] || '')) continue
+  /* Press and the app's own buttons that hand their style on to it (SetlistsPress, RoomPress and the like); never Pressable, which is not one. */
+  const opens = /<((?:[A-Z]\w*)?Press)(?![\w])/g
+  let m
+  while ((m = opens.exec(text))) {
+    const i = m.index
     let depth = 0
-    let j = at
+    let quote = null
+    let j = i + m[0].length
     for (; j < text.length; j++) {
       const c = text[j]
-      if (c === '{') depth += 1
+      if (quote) {
+        if (c === '\\') j += 1
+        else if (c === quote) quote = null
+        continue
+      }
+      if (c === '"' || c === "'" || c === '`') quote = c
+      else if (c === '{') depth += 1
       else if (c === '}') depth -= 1
       else if (c === '>' && depth === 0) break
     }
     out.push(text.slice(i, j + 1))
-    at = j
+    opens.lastIndex = j
   }
   return out
 }
 
-/* A positive flex in a style: 1, 2, 0.5. Any of them takes the basis to nought. Not flexGrow, flexShrink or flexBasis, which are other words. */
-const FLEX = /\bflex: ?(?:[1-9]|0?\.\d*[1-9])/
+/* A flex in a style that is not nought: 1, 2, 0.5, or one picked by a condition (`flex: wide ? 1 : undefined`). Any of them takes the basis to nought. Not flexGrow, flexShrink or flexBasis, which are other words. */
+const FLEX = /\bflex: ?(?!0(?:\.0+)?(?![\w.]))\S/
 
-/* What a name stands for where the same file says `const NAME = { … }` or `[ … ]`, brackets counted; '' where it does not. */
+/* What a name stands for where the same file says `const NAME = { … }` or `[ … ]` (or let, or var), brackets counted; '' where it does not. */
 function constantIn(file, name) {
-  const at = file.search(new RegExp(`\\bconst ${name} = [\\[{]`))
+  const at = file.search(new RegExp(`\\b(?:const|let|var) ${name} = [\\[{]`))
   if (at < 0) return ''
   const from = file.indexOf('=', at) + 2
   let depth = 0
@@ -76,6 +82,10 @@ function constantIn(file, name) {
  * (`file`, where given: a third of the app's styled buttons take theirs so).
  */
 function flexAsStyle(el, file = '') {
+  /* A style handed in a spread (`{...FILL}` where FILL holds a style). */
+  for (const [, name] of el.matchAll(/\{\.\.\.([A-Za-z_$][\w$]*)\}/g)) {
+    if (file && /\bstyle:/.test(constantIn(file, name)) && FLEX.test(constantIn(file, name))) return true
+  }
   let k = el.indexOf('style={')
   while (k >= 0) {
     let depth = 0
@@ -99,6 +109,7 @@ function flexAsStyle(el, file = '') {
 
 export async function run(test) {
   const r = await import('../mobile/src/lib/restartRule.js')
+  const page = await import('../mobile/src/lib/bluetoothPage.js')
 
   test('restart rule: an iPhone or iPad with Bluetooth MIDI never restarts itself for a new version; everything else does as before', () => {
     assert.equal(r.restartsInApp({ os: 'ios', bluetooth: true }), false)
@@ -141,7 +152,9 @@ export async function run(test) {
     }
     /* What the button says: what closing is for, then how, as one alert. */
     assert.equal(r.closeToUpdateSaid('To close it: swipe.'), 'The app takes it the next time it is opened from closed. To close it: swipe.')
-    assert.match(r.afterRestartSaid('To close it: swipe.'), /^The app restarted itself to take a new version\. .*Bluetooth can fail to connect until the app is closed\. To close it: swipe\.$/)
+    assert.equal(r.afterRestartSaid('To close it: swipe.'), 'The app restarted itself without being closed. After a restart like that, Bluetooth can fail to connect until the app is closed. To close it: swipe.')
+    /* It names no reason for the restart: a new version is the usual one, the app's own recovery from a fault the other. */
+    assert.ok(!/new version/.test(r.afterRestartSaid('')))
     assert.match(r.NOT_BY_ITSELF, /^not switching to the new version from inside the app/)
   })
 
@@ -152,24 +165,72 @@ export async function run(test) {
     assert.equal(r.beganWithRestart(3), true)
     for (const not of [NaN, undefined, null, '1', -1, Infinity]) assert.equal(r.beganWithRestart(not), false, `${String(not)} was taken for a restart`)
 
-    const yes = { restarts: false, restarted: true, bluetoothOn: true, phase: 'connecting', dismissed: false }
+    /*
+     * WHO IT IS SAID TO. With Bluetooth switched on: while the adapter is
+     * being looked for, or none is chosen. With it off: on the Bluetooth
+     * page, which is where a first setup is (the switch stays off until an
+     * adapter has been chosen, the step a stuck copy cannot make).
+     */
+    const yes = { restarts: false, restarted: true, bluetoothOn: true, phase: 'connecting', cable: false, pageUp: false, dismissed: false }
     assert.equal(r.saysAfterRestart(yes), true)
-    for (const phase of ['off', 'idle', 'connecting', '', 'failed']) assert.equal(r.saysAfterRestart({ ...yes, phase }), true, phase)
+    assert.equal(r.saysAfterRestart({ ...yes, phase: 'no-adapter' }), true)
     /* Connected, it is not stuck: nothing to say. */
     assert.equal(r.saysAfterRestart({ ...yes, phase: 'connected' }), false)
-    /* Somebody who does not use Bluetooth is asked nothing. */
+    /* Locked, no unit picked, held, off, or a word nobody knows: the Bluetooth page says what is wrong there, and closing the app is not it. */
+    for (const phase of ['locked', 'no-unit', 'held', 'off', '', 'failed', undefined]) assert.equal(r.saysAfterRestart({ ...yes, phase }), false, `said in phase ${String(phase)}`)
+    /* The page being up adds nothing where Bluetooth is on: the phase decides. */
+    assert.equal(r.saysAfterRestart({ ...yes, phase: 'locked', pageUp: true }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, phase: 'connected', pageUp: true }), false)
+    /* Bluetooth off: somebody who does not use it is asked nothing, except on the Bluetooth page, whatever the phase reads there. */
     assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: false }), false)
+    for (const phase of ['off', 'connecting', '', 'connected']) assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: false, pageUp: true, phase }), true, `not said on the Bluetooth page with Bluetooth off (${phase})`)
+    /* Bluetooth's own trouble in the way (switched off on the device, the app not allowed it): the page says it, and closing the app is not the cure. */
+    for (const trouble of ['bluetooth-off', 'permission', 'restricted']) {
+      assert.equal(r.saysAfterRestart({ ...yes, trouble }), false, `said over ${trouble}`)
+      assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: false, pageUp: true, trouble }), false, `said on the page over ${trouble}`)
+    }
+    assert.equal(r.saysAfterRestart({ ...yes, trouble: null }), true)
+    /* A unit on a USB cable waits for a plug, not for the app: never, on or off, page or not. */
+    assert.equal(r.saysAfterRestart({ ...yes, cable: true }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, cable: true, bluetoothOn: false, pageUp: true }), false)
     /* A copy opened from closed has nothing to cure. */
     assert.equal(r.saysAfterRestart({ ...yes, restarted: false }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, restarted: false, bluetoothOn: false, pageUp: true }), false)
     /* Where the app still restarts itself (Android) the restart is its ordinary way in, never a fault. */
     assert.equal(r.saysAfterRestart({ ...yes, restarts: true }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, restarts: true, bluetoothOn: false, pageUp: true }), false)
     /* Put away with its ✕. */
     assert.equal(r.saysAfterRestart({ ...yes, dismissed: true }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, dismissed: true, bluetoothOn: false, pageUp: true }), false)
     assert.equal(r.saysAfterRestart(), false)
-    assert.equal(r.saysAfterRestart({ restarted: true, bluetoothOn: true }), false, 'said without being told the app no longer restarts itself')
+    assert.equal(r.saysAfterRestart({ restarted: true, bluetoothOn: true, phase: 'connecting' }), false, 'said without being told the app no longer restarts itself')
+    /* Only a plain yes counts, for each. */
+    assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: 'yes' }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: false, pageUp: 1 }), false)
+
+    /* The page's own marker: up while any showing of it is, and each showing counted out once however often it says it has gone. */
+    assert.equal(page.pageIsUp(), false)
+    let told = 0
+    const stop = page.watchPage(() => (told += 1))
+    const gone = page.pageShown()
+    assert.equal(page.pageIsUp(), true)
+    assert.equal(told, 1)
+    const goneToo = page.pageShown()
+    gone()
+    gone()
+    assert.equal(page.pageIsUp(), true, 'one showing going twice took the other with it')
+    goneToo()
+    assert.equal(page.pageIsUp(), false)
+    assert.equal(told, 4)
+    stop()
+    page.pageShown()()
+    assert.equal(told, 4, 'told after it stopped watching')
+    assert.ok(!/\bimport\b|require\(/.test(code(read('mobile/src/lib/bluetoothPage.js'))))
+    /* And the page says so for as long as it is drawn, with the going handed back to React. */
+    assert.match(flat(read('mobile/src/screens/Bluetooth.js')), /export default function BluetoothPage\([^)]*\) \{ const b = useBluetooth\(\) const searching = b\.finding \|\| b\.looking useEffect\(\(\) => pageShown\(\), \[\]\)/)
   })
 
-  test('restart rule: nothing restarts the app where the rule says no, by itself or from a button, and the card says how the version goes in', () => {
+  test('restart rule: nothing restarts the app where the rule says no, by itself or from a button, and the card says how the version goes in', async () => {
     const up = flat(read('mobile/src/lib/updates.js'))
     assert.match(up, /export const restartsHere = \(\) => restartsInApp\(\{ os: Platform\.OS, bluetooth: bluetoothSupported\(\) \}\)/)
     /* The restart itself asks first, so no caller can get past it. */
@@ -177,7 +238,7 @@ export async function run(test) {
     /* And the switch the app makes by itself stands back, whatever its rule says: at a yes it puts the card back and marks the version due, and never reaches the restart. */
     assert.match(
       up,
-      /function switchIfDue\(awayMs, left\) \{ const leftAgoMs = left \? Date\.now\(\) - left\.at : 0 const decision = shouldApplyNow\(\{ phase: state\.phase, back: true, awayMs, left, leftAgoMs, now: rigNow\(\) \}\) if \(!restartsHere\(\)\) \{ if \(state\.phase === 'ready'\) logDebug\('updates', decision\.yes \? `\$\{NOT_BY_ITSELF\}; the card says so again \(\$\{decision\.why\}\)` : NOT_BY_ITSELF\) if \(decision\.yes\) set\(\{ dismissed: false, due: true \}\) return false \}/
+      /function switchIfDue\(awayMs, left\) \{ const leftAgoMs = left \? Date\.now\(\) - left\.at : 0 const decision = shouldApplyNow\(\{ phase: state\.phase, back: true, awayMs, left, leftAgoMs, now: rigNow\(\) \}\) if \(!restartsHere\(\)\) \{ if \(state\.phase === 'ready'\) logDebug\('updates', decision\.yes \? `\$\{NOT_BY_ITSELF\}; the card says so again \(\$\{decision\.why\}\)` : `\$\{NOT_BY_ITSELF\} \(\$\{decision\.why\}\)`\) if \(decision\.yes\) set\(\{ dismissed: false, due: true \}\) return false \}/
     )
     /* With a version waiting there, the half-hourly ask looks for a newer one, and never touches the phase. */
     assert.match(up, /const askQuietly = \(\) => \{ if \(state\.phase === 'ready' && !restartsHere\(\)\) \{ refreshWaiting\(\) return \} if \(\['checking', 'downloading', 'ready', 'off'\]\.includes\(state\.phase\)\) return/)
@@ -185,6 +246,30 @@ export async function run(test) {
     assert.ok(refresh.length > 100)
     assert.ok(!/phase:/.test(refresh), 'looking for a newer version changes the phase, so the card goes away while it looks')
     assert.ok(!/reloadAsync|applyNow/.test(refresh))
+    /* The half hour is counted from before anything is awaited, which is what keeps two looks from running at once. */
+    assert.match(refresh, /^const refreshWaiting = async \(\) => \{ lastAsked = Date\.now\(\) try \{/)
+    /* The two cards' ✕ are two words. */
+    assert.match(up, /export const dismissReady = \(\) => set\(\{ dismissed: true \}\)/)
+    assert.match(up, /export const dismissAfterRestart = \(\) => set\(\{ afterDismissed: true \}\)/)
+    /*
+     * HOW THE COPY BEGAN IS IN EVERY LOG'S HEAD (lib/howItBegan, read by
+     * lib/logHead), not only a line in the run: a run keeps its newest lines,
+     * and a stuck copy's first ones were gone by the time it was read.
+     */
+    const began = await import('../mobile/src/lib/howItBegan.js')
+    assert.equal(began.beganWords(), undefined, 'the head says how a copy began before anything asked')
+    began.noteBegan('closed')
+    assert.equal(began.beganWords(), 'opened from closed')
+    began.noteBegan(2)
+    assert.equal(began.beganWords(), 'by a restart from inside the app (2 since it was opened from closed)')
+    began.noteBegan('unknown')
+    assert.match(began.beganWords(), /^not known/)
+    assert.ok(!/\bimport\b|require\(/.test(code(read('mobile/src/lib/howItBegan.js'))))
+    assert.match(flat(read('mobile/src/lib/logHead.js')), /platform: `\$\{Platform\.OS\} \$\{Platform\.Version\}`, began: beganWords\(\),/)
+    /* lib/updates writes it at each of the three answers, beside its log line. */
+    assert.match(up, /if \(!Number\.isFinite\(count\)\) \{ noteBegan\('unknown'\) logDebug/)
+    assert.match(up, /if \(!beganWithRestart\(count\)\) \{ noteBegan\('closed'\) logDebug/)
+    assert.match(up, /noteBegan\(count\) set\(\{ restarted: true \}\)/)
     /* How the copy began is asked at the start, before the first ask. */
     assert.match(up, /export function watchForUpdates\(\) \{ noteHowItBegan\(\) const first = setTimeout\(askQuietly, FIRST_ASK_MS\)/)
     assert.match(up, /const count = Number\(api\.latestContext\?\.restartCount \?\? NaN\)/)
@@ -210,15 +295,22 @@ export async function run(test) {
      */
     const body = byClosing.slice(byClosing.indexOf('export default function UpdateByClosing'), byClosing.indexOf('export function UpdateDue'))
     assert.match(body, /const row = \( <View style=\{ROW\}> <Press label=\{HOW_TO_CLOSE\} height=\{over \? 44 : undefined\} grow onPress=\{\(\) => sayHowToClose\(after\)\} \/> \{onWhatsNew && !after \? <WhatsNewLink onPress=\{onWhatsNew\} \/> : null\} <\/View> \)/)
-    assert.match(body, /if \(over\) \{ return \( <Toast open=\{shown\} yields> <Note tone="warn" onDismiss=\{dismissReady\}> \{words\} <\/Note> \{row\} <\/Toast> \) \}/)
-    assert.match(body, /if \(!shown\) return null return \( <View style=\{\{ paddingHorizontal: space\.lg, paddingTop: space\.sm, gap: space\.sm \}\}> <Note tone="warn" onDismiss=\{dismissReady\}> \{words\} <\/Note> \{row\} <\/View> \) \}/)
+    assert.match(body, /if \(over\) \{ return \( <Toast open=\{shown\} yields> <Note tone="warn" onDismiss=\{away\}> \{words\} <\/Note> \{row\} <\/Toast> \) \}/)
+    assert.match(body, /if \(!shown\) return null return \( <View style=\{\{ paddingHorizontal: space\.lg, paddingTop: space\.sm, gap: space\.sm \}\}> <Note tone="warn" onDismiss=\{away\}> \{words\} <\/Note> \{row\} <\/View> \) \}/)
+    /* EACH CARD HAS ITS OWN ✕: the after-restart card's never hides the next new version (on an iPhone that card is the only way one gets in), and the new-version card's never hides the cure. */
+    assert.match(body, /const away = after \? dismissAfterRestart : dismissReady/)
     assert.equal((body.match(/<Note\b/g) || []).length, 2, 'a second note makes the card taller than the one it stands in for')
     assert.equal((body.match(/<Press\b/g) || []).length, 1)
     assert.equal((body.match(/<WhatsNewLink\b/g) || []).length, 1)
     /* The column's padding and gap are the old card's own. */
     assert.ok(card.includes("<View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm }}>"))
     /* Which words: a waiting version's own first, and the after-restart ones only with none waiting. */
-    assert.match(body, /const after = restart && !open && saysAfterRestart\(\{ restarts: restartsHere\(\), restarted: updates\.restarted, bluetoothOn, phase, dismissed: updates\.dismissed \}\)/)
+    assert.match(body, /const after = restart && !open && saysAfterRestart\(\{ restarts: restartsHere\(\), restarted: updates\.restarted, bluetoothOn, phase, cable, trouble, pageUp, dismissed: updates\.afterDismissed \}\)/)
+    assert.match(body, /const bluetoothOn = useBluetoothOn\(\) const phase = useSyncExternalStore\(subscribeBluetooth, bluetoothPhase, bluetoothPhase\) const cable = useCableNow\(\) const trouble = useBluetoothTrouble\(\) const pageUp = useSyncExternalStore\(watchPage, pageIsUp, pageIsUp\)/)
+    /* The row is a row, the old card's own: a row that stacks its button over What's new is a taller card. */
+    const rowOf = (src) => (code(src).match(/const ROW = \{[^}]*\}/) || [''])[0]
+    assert.equal(rowOf(read('mobile/src/components/UpdateByClosing.js')), "const ROW = { flexDirection: 'row', alignItems: 'center', gap: space.sm }")
+    assert.equal(rowOf(read('mobile/src/components/UpdateByClosing.js')), rowOf(read('mobile/src/components/UpdateReady.js')), 'the card’s row is not the old card’s row')
     assert.match(body, /const shown = open \|\| after const words = after \? \(over \? AFTER_RESTART_SHORT : AFTER_RESTART\) : over \? CLOSE_TO_UPDATE_SHORT : CLOSE_TO_UPDATE/)
     /* What the button says, for the device in hand. */
     assert.match(byClosing, /export const sayHowToClose = \(after = false\) => after \? Alert\.alert\(AFTER_RESTART_TITLE, afterRestartSaid\(howToClose\(Platform\.OS\)\)\) : Alert\.alert\(CLOSE_TO_UPDATE_TITLE, closeToUpdateSaid\(howToClose\(Platform\.OS\)\)\)/)
@@ -308,6 +400,16 @@ export async function run(test) {
     assert.equal(caught('const HALF = { flex: 1 }\nconst x = <View style={HALF}><Press label="Next" grow /></View>'), false, 'a view’s own flex was taken for the button’s')
     assert.equal(caught('<Press label="Next" style={{ flex: 0 }} />'), false)
     assert.equal(caught('<Press label="Next" style={{ flexGrow: 1, flexShrink: 1 }} />'), false)
+    /* The second read's ways past the scan, each caught now. */
+    assert.equal(caught('<Press label="Next" accessibilityLabel="Louder > quieter" style={{ flex: 1 }} />'), true, 'a > inside a quoted word ended the button early')
+    assert.equal(caught('<SetlistsPress height={56} style={{ flex: 1 }} />'), true, 'a button of the app’s own that hands its style to Press was not read')
+    assert.equal(caught('const FILL = { style: { flex: 1 } }\nconst x = <Press label="Next" {...FILL} />'), true, 'a style handed in a spread was not read')
+    assert.equal(caught('<Press label="Next" style={{ flex: wide ? 1 : undefined }} />'), true, 'a flex picked by a condition was not read')
+    assert.equal(caught('let FILL = { flex: 1 }\nconst x = <Press label="Next" style={FILL} />'), true)
+    /* And it still leaves alone what it must. */
+    assert.equal(caught('<Pressable style={{ flex: 1 }} />'), false)
+    assert.equal(caught('<Press label="Next" style={{ flex: 0.0 }} />'), false)
+    assert.equal(caught('const FILL = { onPress: go }\nconst x = <Press label="Next" {...FILL} style={{ flex: 0 }} />'), false)
     assert.equal(caught('<Press label="Next" onPress={() => go()} style={{ flex: 1 }} />'), true, 'a button whose onPress comes before its style gets past the scan')
     assert.equal(caught('<Press label="Next" onPress={() => (a > b ? go() : null)} style={[ROW, { flex: 1 }]} />'), true)
     assert.equal(caught('<Press label="Next" grow style={{ marginTop: 4 }} />'), false)

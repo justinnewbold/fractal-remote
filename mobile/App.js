@@ -2129,11 +2129,12 @@ export default function App() {
                 onBack={() => setBuying(false)}
               />
             ) : null}
-            {picked ? <Arrived picked={picked} /> : null}
             {/*
               EVERYTHING UNDER THE TOP BAR, AND THE FRAME THE TWO SIDES ARE
-              MEASURED IN: the cards that come and go over the screens, and
-              the screens. The frame used to be measured inside the screens'
+              MEASURED IN: the cards that come and go over the screens (what
+              the account just handed this device, a new version, a computer
+              on another account), and the screens. Nothing that takes room
+              is drawn between the top bar and this box, or under it. The frame used to be measured inside the screens'
               own box, under those cards, so a card coming up made it shorter,
               and on a window near the line (an iPhone on its side, an iPhone
               Duo opened) that let the two sides go. With one side the card
@@ -2149,6 +2150,7 @@ export default function App() {
             <View style={{ flex: 1 }}>
             {/* The frame under the top bar, measured for the two sides: nothing drawn, nothing moved. */}
             {sidesAllowed ? <SidesFrame onFrame={setFrame} /> : null}
+            {picked ? <Arrived picked={picked} /> : null}
             {/* A downloaded update, offered as a restart. Here, in the column,
                 on every screen but Play; on Play it floats (below). When the
                 app takes it by itself instead, see lib/update-rule.js. */}

@@ -7,6 +7,7 @@ import { joiningNow, lastHeardAt, linkState, linkVia, subscribeLink } from './li
 import { bluetoothPhase, bluetoothSupported, subscribeBluetooth } from './bluetooth'
 import { NOT_BY_ITSELF, beganWithRestart, restartsInApp } from './restartRule'
 import { bluetoothJoining } from './bleLink'
+import { noteBegan } from './howItBegan'
 
 /**
  * Whether this app is running the newest code, and a way to make it so.
@@ -55,6 +56,8 @@ let state = {
   due: false,
   /** This copy began with a restart from inside the app, not from closed (noteHowItBegan). */
   restarted: false,
+  /** The card for such a copy was put away with its ✕. Its own word: the new-version card's ✕ does not hide it, nor its ✕ the next new version. */
+  afterDismissed: false,
   /** The version the downloaded update was made at, from its manifest, or null: What's new shows its lines up to it (lib/whats-new-rule.js). */
   waitingVersion: null,
   /** When a check last said there is nothing new (ms), for "checked 9:41" under Updates. */
@@ -175,6 +178,15 @@ export const applyNow = async () => {
 /** Put the ready banner away. The Updates row in Settings still offers the restart. */
 export const dismissReady = () => set({ dismissed: true })
 
+/**
+ * Put away the card for a copy that began with the app's own restart
+ * (components/UpdateByClosing). Not `dismissed`: on an iPhone the
+ * new-version card is the only way a version gets in, and one ✕ on this
+ * card would have hidden the next of those for as long as the copy lived
+ * (an independent read, 2 December 2026).
+ */
+export const dismissAfterRestart = () => set({ afterDismissed: true })
+
 /*
  * ASKED WITHOUT BEING ASKED, AND TAKEN ONLY WHEN NOBODY CAN BE PLAYING.
  *
@@ -219,15 +231,26 @@ let lastAsked = 0
  * which can be days, and nothing asked again while one waited. So a player
  * who closed the app as the card asked got the version that had waited, and
  * five seconds later the card again, for whatever had come out since (an
- * independent read, before it went out). The half-hourly ask now looks for a
- * newer one there and downloads it in place of the one waiting, without
- * touching the phase: the card and the Updates row stay exactly as they are
- * while it runs and if it fails. One close is then enough.
+ * independent read, before it went out). So with one waiting there the
+ * half-hourly ask, made as the app comes back to the front, looks for a
+ * newer one and downloads it in place of the one waiting, without touching
+ * the phase: the card and the Updates row stay exactly as they are while it
+ * runs and if it fails. One close is then USUALLY enough, not always. An
+ * app that never leaves the screen does not ask (nothing in this file runs
+ * on a clock, which is what keeps a timer from ever reaching the restart:
+ * a test holds that, and a look every half hour was tried and taken back
+ * out for it), and a close made in the seconds a newer one is still
+ * downloading lands on the one that had waited.
+ *
+ * With one waiting the library answers "available" every time (it compares
+ * the newest with the version RUNNING, not with the one stored), and the
+ * download then hands back the one already there. So the same version back
+ * is the ordinary answer, and says and changes nothing.
+ *
+ * Never two at once: lastAsked is set before anything is awaited, and the
+ * one caller waits a half hour from it.
  */
-let refreshing = false
 const refreshWaiting = async () => {
-  if (refreshing) return
-  refreshing = true
   lastAsked = Date.now()
   try {
     const api = await load()
@@ -242,8 +265,6 @@ const refreshWaiting = async () => {
     }
   } catch (err) {
     logDebug(`updates: could not look for a version newer than the one waiting (${err?.message || err})`)
-  } finally {
-    refreshing = false
   }
 }
 
@@ -324,7 +345,7 @@ function switchIfDue(awayMs, left) {
    * who lives on Play with the rig connected was never told at all.
    */
   if (!restartsHere()) {
-    if (state.phase === 'ready') logDebug('updates', decision.yes ? `${NOT_BY_ITSELF}; the card says so again (${decision.why})` : NOT_BY_ITSELF)
+    if (state.phase === 'ready') logDebug('updates', decision.yes ? `${NOT_BY_ITSELF}; the card says so again (${decision.why})` : `${NOT_BY_ITSELF} (${decision.why})`)
     if (decision.yes) set({ dismissed: false, due: true })
     return false
   }
@@ -348,13 +369,16 @@ const noteHowItBegan = async () => {
   if (!api) return
   const count = Number(api.latestContext?.restartCount ?? NaN)
   if (!Number.isFinite(count)) {
+    noteBegan('unknown')
     logDebug('updates', 'how this copy of the app began is not known: the build does not say')
     return
   }
   if (!beganWithRestart(count)) {
+    noteBegan('closed')
     logDebug('updates', 'this copy of the app was opened from closed')
     return
   }
+  noteBegan(count)
   set({ restarted: true })
   logDebug('updates', `this copy of the app began with a restart from inside the app (${count} since it was opened from closed)`)
 }

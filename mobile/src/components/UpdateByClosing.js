@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Alert, Platform, View } from 'react-native'
 
-import { dismissReady, restartsHere, useUpdates } from '../lib/updates'
+import { dismissAfterRestart, dismissReady, restartsHere, useUpdates } from '../lib/updates'
 import {
   AFTER_RESTART,
   AFTER_RESTART_SHORT,
@@ -14,7 +14,8 @@ import {
   closeToUpdateSaid,
   saysAfterRestart
 } from '../lib/restartRule'
-import { bluetoothPhase, subscribeBluetooth, useBluetoothOn } from '../lib/bluetooth'
+import { bluetoothPhase, subscribeBluetooth, useBluetoothOn, useBluetoothTrouble, useCableNow } from '../lib/bluetooth'
+import { pageIsUp, watchPage } from '../lib/bluetoothPage'
 import { askWaiting } from '../lib/whatsNewWaiting'
 import { howToClose } from '../lib/closeApp'
 import { space } from '../lib/theme'
@@ -32,15 +33,19 @@ import WhatsNewLink from './WhatsNewLink'
  * places: one note over one row, a button where Restart now was and What's
  * new beside it. Floating over Play (`over`) the button is 44 tall as that
  * one was; in the column under the bar it is a button's usual height. The
- * column's card sits over the frame the two sides are measured in, so a
- * taller one closed an iPhone Duo's second half under it. How to close an
+ * column's card sat over the frame the two sides are measured in, so a
+ * taller one closed an iPhone Duo's second half under it (the frame is
+ * measured over the cards now, App.js, but the halves under a card are
+ * still that much shorter while it is up). How to close an
  * app is what the button says when tapped, for whoever has never had to.
  *
  * AND FOR A COPY THAT BEGAN WITH THE APP'S OWN RESTART (`restart`, on unless
  * told not): with no version waiting, where Bluetooth is switched on and not
  * connected, the same card says the cure for what that restart can leave
  * behind. The version before this one still restarts itself, so the first
- * run of this code on a phone can be such a copy.
+ * run of this code on a phone can be such a copy. On the Bluetooth page it
+ * is said with Bluetooth still off as well (lib/bluetoothPage), which is
+ * where a first setup is. Its ✕ is its own (lib/updates dismissAfterRestart).
  */
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: space.sm }
 
@@ -52,8 +57,12 @@ export default function UpdateByClosing({ over = false, open = false, restart = 
   const updates = useUpdates()
   const bluetoothOn = useBluetoothOn()
   const phase = useSyncExternalStore(subscribeBluetooth, bluetoothPhase, bluetoothPhase)
-  /* A version waiting says its own card: closing the app for it is the same cure. */
-  const after = restart && !open && saysAfterRestart({ restarts: restartsHere(), restarted: updates.restarted, bluetoothOn, phase, dismissed: updates.dismissed })
+  const cable = useCableNow()
+  const trouble = useBluetoothTrouble()
+  const pageUp = useSyncExternalStore(watchPage, pageIsUp, pageIsUp)
+  /* A version waiting says its own card: closing the app for it is the same cure. Each card has its own ✕. */
+  const after = restart && !open && saysAfterRestart({ restarts: restartsHere(), restarted: updates.restarted, bluetoothOn, phase, cable, trouble, pageUp, dismissed: updates.afterDismissed })
+  const away = after ? dismissAfterRestart : dismissReady
   const shown = open || after
   const words = after ? (over ? AFTER_RESTART_SHORT : AFTER_RESTART) : over ? CLOSE_TO_UPDATE_SHORT : CLOSE_TO_UPDATE
   const row = (
@@ -65,7 +74,7 @@ export default function UpdateByClosing({ over = false, open = false, restart = 
   if (over) {
     return (
       <Toast open={shown} yields>
-        <Note tone="warn" onDismiss={dismissReady}>
+        <Note tone="warn" onDismiss={away}>
           {words}
         </Note>
         {row}
@@ -75,7 +84,7 @@ export default function UpdateByClosing({ over = false, open = false, restart = 
   if (!shown) return null
   return (
     <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm }}>
-      <Note tone="warn" onDismiss={dismissReady}>
+      <Note tone="warn" onDismiss={away}>
         {words}
       </Note>
       {row}

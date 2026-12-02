@@ -41,11 +41,13 @@ export const restartsInApp = ({ os = '', bluetooth = false } = {}) => !(os === '
  * THE WORDS. The card stands in for the one with Restart now, in its two
  * places, and is never bigger than it: the same one note over the same one
  * row of a button and What's new. The frame the two sides are measured in
- * (App.js SidesFrame) is under the column's card, so a taller card there took
- * the second half away from an iPhone Duo and from a phone on its side (an
- * independent read found the first cut doing exactly that). So each sentence
- * is no longer than the one it replaces, a test holds both lengths, and how
- * to close an app is behind the button, not on the card.
+ * (App.js SidesFrame) was under the column's card, so a taller card there
+ * took the second half away from an iPhone Duo and from a phone on its side
+ * (an independent read found the first cut doing exactly that). The frame
+ * is measured over the cards now; the halves under a card are still that
+ * much shorter while it is up. So each sentence is no longer than the one
+ * it replaces, a test holds both lengths, and how to close an app is behind
+ * the button, not on the card.
  */
 
 /** The card in the column under the top bar. No longer than "A new version of the app is ready. Restart to use it — it takes a second." (73). */
@@ -86,13 +88,31 @@ export const closeToUpdateSaid = (how = '') => `The app takes it the next time i
 export const beganWithRestart = (count) => Number.isFinite(count) && count > 0
 
 /**
- * Whether the card for such a copy is shown: only where the app no longer
- * restarts itself (an iPhone or iPad with Bluetooth MIDI), only with
- * Bluetooth switched on and not connected (connected, it is not stuck), and
- * not once it has been put away.
+ * Whether the card for such a copy is shown. Only where the app no longer
+ * restarts itself (an iPhone or iPad with Bluetooth MIDI), and only to
+ * somebody for whom closing the app can be the cure:
+ *
+ * - with Bluetooth switched on, while its adapter is being looked for or
+ *   none is chosen (`phase` 'connecting' or 'no-adapter', lib/bleLink).
+ *   Connected, nothing is stuck. Locked, or no unit picked, the Bluetooth
+ *   page says what is wrong and closing the app is not it;
+ * - with it switched off, while the Bluetooth page is on screen (`pageUp`,
+ *   lib/bluetoothPage). On a first setup the switch stays off until an
+ *   adapter has been chosen, which is the step a stuck copy cannot make, so
+ *   the switch alone left out the player the card is for;
+ * - never for a unit on a USB cable (`cable`), which is not Bluetooth and
+ *   waits for a plug, not for the app;
+ * - never while Bluetooth's own trouble is what is in the way (`trouble`:
+ *   Bluetooth switched off on the device, the app not allowed it), which
+ *   the page under the card says and closing the app does not cure;
+ * - and not once it has been put away with its own ✕ (`dismissed`: its own,
+ *   never the new-version card's, lib/updates `afterDismissed`).
  */
-export const saysAfterRestart = ({ restarts = true, restarted = false, bluetoothOn = false, phase = '', dismissed = false } = {}) =>
-  restarts === false && restarted === true && bluetoothOn === true && phase !== 'connected' && dismissed !== true
+export const saysAfterRestart = ({ restarts = true, restarted = false, bluetoothOn = false, phase = '', cable = false, trouble = null, pageUp = false, dismissed = false } = {}) => {
+  if (!(restarts === false && restarted === true) || dismissed === true || cable === true || trouble) return false
+  if (bluetoothOn === true) return phase === 'connecting' || phase === 'no-adapter'
+  return pageUp === true
+}
 
 /** In the column: no longer than the sentence it shares the place with. */
 export const AFTER_RESTART = 'Bluetooth not connecting? Close the app completely and open it again.'
@@ -102,8 +122,9 @@ export const AFTER_RESTART_SHORT = 'Not connecting? Close and reopen the app.'
 
 export const AFTER_RESTART_TITLE = 'Close the app and open it again'
 
+/** What its button says. (A restart from inside the app is nearly always for a new version; the app's own recovery from a fault is the other, so the words name neither.) */
 export const afterRestartSaid = (how = '') =>
-  `The app restarted itself to take a new version. After a restart like that, Bluetooth can fail to connect until the app is closed. ${how}`.trim()
+  `The app restarted itself without being closed. After a restart like that, Bluetooth can fail to connect until the app is closed. ${how}`.trim()
 
 /** The log's line where the app would have switched by itself. */
 export const NOT_BY_ITSELF =

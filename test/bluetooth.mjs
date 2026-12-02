@@ -12001,7 +12001,8 @@ export function run(test) {
         ["from './bluetooth'", "from './state.js'"],
         ["from './bleReport'", `from '${real('../mobile/src/lib/bleReport.js')}'`],
         ["from './demo'", "from './state.js'"],
-        ["from './report-rules'", `from '${real('../shared/report-rules.mjs')}'`]
+        ["from './report-rules'", `from '${real('../shared/report-rules.mjs')}'`],
+        ["from './howItBegan'", `from '${real('../mobile/src/lib/howItBegan.js')}'`]
       ]
       for (const [from, to] of swaps) {
         assert.ok(head.includes(from), `lib/logHead no longer imports ${from}: the bench needs telling`)
@@ -19177,7 +19178,8 @@ export function run(test) {
         ["from './bluetooth'", "from './state.js'"],
         ["from './bleReport'", `from '${real('../mobile/src/lib/bleReport.js')}'`],
         ["from './demo'", "from './state.js'"],
-        ["from './report-rules'", `from '${real('../shared/report-rules.mjs')}'`]
+        ["from './report-rules'", `from '${real('../shared/report-rules.mjs')}'`],
+        ["from './howItBegan'", `from '${real('../mobile/src/lib/howItBegan.js')}'`]
       ]) {
         assert.ok(head.includes(from), `lib/logHead no longer imports ${from}`)
         head = head.replace(from, to)

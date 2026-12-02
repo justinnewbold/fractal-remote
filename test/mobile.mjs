@@ -706,6 +706,7 @@ async function updatesOnTheBench({ available = true, os = 'android', bluetoothMi
     'bleLink.js': 'const b = globalThis.__updatesBench\nexport const bluetoothJoining = () => b.rig.btJoining\n',
     'update-rule.js': esm(lib('update-rule.js')),
     'restartRule.js': esm(lib('restartRule.js')),
+    'howItBegan.js': esm(lib('howItBegan.js')),
     'updates.js': clocked(esm(lib('updates.js')))
   }
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -13903,6 +13904,8 @@ export function run(test) {
       assert.equal(updates.updateState().due, true, 'back after two hours off the rig, and the card is not due')
       assert.equal(updates.updateState().dismissed, false, 'the ✕ from before still hides the card for good')
       assert.ok(bench.log.some((l) => /^updates not switching to the new version from inside the app.*; the card says so again \(away 2 h 0 min/.test(l)), 'the log does not say the card was put back, and why')
+      /* And a no is in the log with its reason, as on every other phone. */
+      assert.ok(bench.log.some((l) => /^updates not switching to the new version from inside the app.* \(away 1 h 59 min, under 2 h\)$/.test(l)), 'a no is in the log with no reason')
       assert.equal(bench.reloads, 0)
       /* On the rig when it went away, and back within the night: not yet, as for a switch. */
       updates.dismissReady()
@@ -13911,6 +13914,33 @@ export function run(test) {
       await clock.advance(3 * 60 * 60 * 1000)
       await screen('active')
       assert.equal(updates.updateState().dismissed, true, 'the card came back over a rig it was connected to')
+    }
+    /*
+     * THE RIG THEN AND NOW, EACH ON ITS OWN (the case above has it connected
+     * at both, so a rule that read only one of them passed it): on the rig
+     * when it went away and off it on return, within the night, is not yet;
+     * off it then and on it now is not yet either.
+     */
+    {
+      const { clock, screen, tell, updates } = await updatesOnTheBench({ os: 'ios' })
+      updates.dismissReady()
+      await tell({ link: 'connected' })
+      await screen('background')
+      await tell({ link: 'no-answer', heardAt: 0 })
+      await clock.advance(3 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(updates.updateState().due, false, 'the card was put back though the phone was on the rig when it went away, three hours before')
+      assert.equal(updates.updateState().dismissed, true)
+    }
+    {
+      const { clock, screen, tell, updates } = await updatesOnTheBench({ os: 'ios' })
+      updates.dismissReady()
+      await screen('background')
+      await clock.advance(3 * 60 * 60 * 1000)
+      await tell({ link: 'connected' })
+      await screen('active')
+      assert.equal(updates.updateState().due, false, 'the card was put back over a rig the phone is on now')
+      assert.equal(updates.updateState().dismissed, true)
     }
     /* Android never has the word: it switches. */
     {
@@ -13945,24 +13975,49 @@ export function run(test) {
       assert.equal(updates.updateState().waitingVersion, '9.9.9')
       assert.ok(bench.log.some((l) => /^updates a newer version \(9\.9\.9\) has downloaded in place of the one that was waiting/.test(l)))
       assert.equal(bench.reloads, 0)
-      /* Nothing newer the next time: asked, and nothing said or changed. */
+      /* That look starts the half hour again: back a minute later, nothing is asked. */
+      await screen('background')
+      await clock.advance(60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 2, 'a look for a newer version did not start the half hour again')
+      /*
+       * NOTHING NEWER THE NEXT TIME, AS THE LIBRARY REALLY SAYS IT: with a
+       * version waiting it answers "available" every time (it compares the
+       * newest with the version running), and the download hands back the
+       * one already stored. So the same version back is the ordinary
+       * answer: asked, downloaded, and nothing said or changed.
+       */
       const lines = bench.log.length
-      bench.available = false
       await screen('background')
       await clock.advance(31 * 60 * 1000)
       await screen('active')
       assert.equal(bench.checks, 3)
-      assert.equal(bench.fetches, 2)
+      assert.equal(bench.fetches, 3)
       assert.equal(updates.updateState().phase, 'ready')
       assert.equal(updates.updateState().waitingVersion, '9.9.9')
-      assert.equal(bench.log.slice(lines).filter((l) => /newer version/.test(l)).length, 0)
-    }
-    {
-      const { bench, clock, screen } = await updatesOnTheBench()
+      assert.equal(bench.log.slice(lines).filter((l) => /newer version/.test(l)).length, 0, 'the version already waiting was announced as a newer one')
+      /* A manifest that names no version changes nothing either. */
+      bench.manifest = null
       await screen('background')
       await clock.advance(31 * 60 * 1000)
       await screen('active')
-      assert.equal(bench.checks, 1, 'Android asked again with a version waiting')
+      assert.equal(bench.checks, 4)
+      assert.equal(updates.updateState().waitingVersion, '9.9.9')
+      /* And a library that does say "nothing available" is not asked to download. */
+      bench.available = false
+      await screen('background')
+      await clock.advance(31 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 5)
+      assert.equal(bench.fetches, 4)
+      assert.equal(updates.updateState().phase, 'ready')
+    }
+    /* On screen for six hours with a version waiting: nothing is asked on a clock, on either kind of phone (nothing in lib/updates runs on one). */
+    for (const os of ['ios', 'android']) {
+      const { bench, clock } = await updatesOnTheBench({ os })
+      await clock.advance(6 * 60 * 60 * 1000)
+      assert.equal(bench.checks, 1, `${os} asked on a timer with a version waiting`)
+      assert.equal(bench.reloads, 0)
     }
     /*
      * HOW THE COPY BEGAN is asked of the update library at the start and
