@@ -123,6 +123,9 @@ export function notesCount(storage) {
   return n
 }
 
+/** Over the setlists the Gig side offers. */
+export const GIG_PICK = 'Pick a setlist to step through:'
+
 /**
  * What the iPhone Duo's Gig side says where the notes would be, with no
  * setlist on: what the side is for and how to fill it. The Notes tool is
@@ -130,11 +133,22 @@ export function notesCount(storage) {
  * "no setlist is on" under a Setlists button that reads Starred. `starred`:
  * the stars are what Previous and Next step through, and a star has no
  * song to hold notes.
+ *
+ * `lists`: how many setlists this unit has. With any, the side lists them
+ * under these words and a tap switches one on there and then (GIG_PICK),
+ * because Setlists itself opens in this side's place and its Done does not
+ * bring Gig back: words that sent him there cost a step they did not say.
+ * With none there is nothing to pick, so the words say where one is made
+ * and how to come back.
  */
-export const gigEmpty = (starred = false) =>
-  starred
-    ? 'Starred is on, and notes belong to a setlist’s songs. Tap Setlists on Play and pick a setlist: each song’s lyrics, chords or cues show here as you step through it.'
-    : 'Each song’s notes show here: lyrics, chords or cues. Tap Setlists on Play and pick a setlist, then add notes to its songs.'
+export const gigEmpty = ({ starred = false, lists = 0 } = {}) => {
+  const what = starred
+    ? 'Starred is on, and notes belong to a setlist’s songs: lyrics, chords or cues.'
+    : 'Each song’s notes show here: lyrics, chords or cues.'
+  return lists > 0
+    ? `${what} ${GIG_PICK}`
+    : `${what} Make a setlist first: tap Setlists on Play. Then tap this side’s name in the top bar and choose Gig again.`
+}
 
 /** Whether an account has song notes at all: his, or everyone once the switch is on. */
 export const songNotesOn = ({ admin = false, everyone = false } = {}) => admin === true || everyone === true

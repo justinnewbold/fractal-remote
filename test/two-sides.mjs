@@ -357,7 +357,30 @@ export function run(test) {
     assert.match(sides, /export function SidesFrame\(\{ onFrame \}\)/)
     assert.match(sides, /const \{ left, right \} = useSafeAreaInsets\(\)/)
     assert.match(sides, /pointerEvents="none"/)
-    assert.ok(app.indexOf('<EdgeBack onBack={backFrom}>') < app.indexOf('<SidesFrame') && app.indexOf('<SidesFrame') < app.indexOf("{settling && screen === 'stage'"), 'the frame is not measured inside the screens’ own frame')
+    /*
+     * UNDER THE TOP BAR, AND OVER THE CARDS THAT COME AND GO THERE: one box
+     * holds the new-version card, the wrong-account card and the screens,
+     * and the frame is that box. It was measured inside the screens' own
+     * box, under the cards, so a card coming up shortened it, and on a
+     * window near the line the two sides let go, the card went with them,
+     * and they came back: without end (an independent read, 2 December
+     * 2026). Nothing may be drawn between the box's opening and the frame
+     * that could push it down, and the box closes after the screens.
+     */
+    /* (`app` has its comments taken out: one leaves an empty `{ }` behind.) The frame is the first thing in its box. */
+    const opens = app.match(/<View style=\{\{ flex: 1 \}\}>\s*(?:\{\s*\}\s*)*\{sidesAllowed \? <SidesFrame onFrame=\{setFrame\} \/> : null\}/)
+    assert.ok(opens, 'the frame has no box of its own under the top bar, or is not the first thing in it')
+    const box = opens.index
+    const frameAt = app.indexOf('{sidesAllowed ? <SidesFrame onFrame={setFrame} /> : null}')
+    const cardAt = app.indexOf('{playOnScreen || stageViewUp ? null : <UpdateReady onWhatsNew={openWhatsNew} />}')
+    const wrongAt = app.indexOf('<WrongAccount')
+    const screensAt = app.indexOf('<EdgeBack onBack={backFrom}>')
+    assert.ok(box < frameAt && frameAt < cardAt && cardAt < wrongAt && wrongAt < screensAt, 'the frame is measured under a card that comes and goes: the card can take the two sides away')
+    assert.equal((app.match(/<SidesFrame\b/g) || []).length, 1)
+    assert.match(app.slice(screensAt), /<\/EdgeBack>\n            <\/View>\n/, 'the box does not close after the screens')
+    assert.ok(!app.slice(box, screensAt).includes('</View>'), 'the box closes before the screens, so the frame is not the screens’ own room any more')
+    /* The top bar is not in it. */
+    assert.ok(app.indexOf('<TopBar') < box)
   })
 
   test('a hidden Play sleeps: its pop-ups wait, the watch goes down, and Edit and Play keep today’s own handlers', () => {

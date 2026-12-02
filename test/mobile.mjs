@@ -597,7 +597,7 @@ async function rigOnTheBench(over = {}) {
  * by every tell() that says connected, and by hand for an answer that came
  * with no change of word.
  */
-async function updatesOnTheBench({ available = true, os = 'android', bluetoothMidi = true } = {}) {
+async function updatesOnTheBench({ available = true, os = 'android', bluetoothMidi = true, restarts = 0 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'updates-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -622,7 +622,13 @@ async function updatesOnTheBench({ available = true, os = 'android', bluetoothMi
     available,
     /* The kind of device, and whether its build has Bluetooth MIDI: lib/restartRule asks both before any restart. */
     os,
-    bluetoothMidi
+    bluetoothMidi,
+    /* How many times the app has restarted itself since it was opened from closed, as the update library counts them (null: a library that does not say). */
+    restarts,
+    /* Every ask and every download, counted, and the manifest a download comes with. */
+    checks: 0,
+    fetches: 0,
+    manifest: null
   }
   globalThis.__updatesBench = bench
   const files = {
@@ -675,9 +681,10 @@ async function updatesOnTheBench({ available = true, os = 'android', bluetoothMi
     `,
     'expo-updates.js': `
       const b = globalThis.__updatesBench
-      export const checkForUpdateAsync = async () => ({ isAvailable: b.available })
-      export const fetchUpdateAsync = async () => ({})
+      export const checkForUpdateAsync = async () => { b.checks += 1; return { isAvailable: b.available } }
+      export const fetchUpdateAsync = async () => { b.fetches += 1; return { manifest: b.manifest } }
       export const reloadAsync = async () => { b.reloads += 1 }
+      export const latestContext = b.restarts === null ? undefined : { restartCount: b.restarts }
       export const isEmbeddedLaunch = false
       export const createdAt = null
     `,
@@ -13873,6 +13880,109 @@ export function run(test) {
       assert.equal(await updates.applyNow(), false)
       assert.equal(bench.reloads, 0, 'Restart now restarted an iPhone from inside the app')
       assert.equal(updates.updateState().phase, 'ready', 'the waiting version was let go of')
+    }
+    /*
+     * AND AT THE MOMENT IT WOULD HAVE SWITCHED, THE CARD IS SAID AGAIN, over
+     * Play on the rig too (`due`): a ✕ from before is undone, once, as the
+     * app comes back from the same two hours off the rig that switch an
+     * Android phone. Not before them, and not while it is on the rig.
+     */
+    {
+      const { bench, clock, screen, tell, updates } = await updatesOnTheBench({ os: 'ios' })
+      updates.dismissReady()
+      assert.equal(updates.updateState().dismissed, true)
+      assert.equal(updates.updateState().due, false)
+      await screen('background')
+      await clock.advance(2 * 60 * 60 * 1000 - 60 * 1000)
+      await screen('active')
+      assert.equal(updates.updateState().due, false, 'the card was put back before the two hours')
+      assert.equal(updates.updateState().dismissed, true)
+      await screen('background')
+      await clock.advance(2 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(updates.updateState().due, true, 'back after two hours off the rig, and the card is not due')
+      assert.equal(updates.updateState().dismissed, false, 'the ✕ from before still hides the card for good')
+      assert.ok(bench.log.some((l) => /^updates not switching to the new version from inside the app.*; the card says so again \(away 2 h 0 min/.test(l)), 'the log does not say the card was put back, and why')
+      assert.equal(bench.reloads, 0)
+      /* On the rig when it went away, and back within the night: not yet, as for a switch. */
+      updates.dismissReady()
+      await tell({ link: 'connected' })
+      await screen('background')
+      await clock.advance(3 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(updates.updateState().dismissed, true, 'the card came back over a rig it was connected to')
+    }
+    /* Android never has the word: it switches. */
+    {
+      const { clock, screen, updates } = await updatesOnTheBench()
+      await screen('background')
+      await clock.advance(2 * 60 * 60 * 1000)
+      await screen('active')
+      assert.equal(updates.updateState().due, false)
+    }
+    /*
+     * WHAT WAITS IS KEPT THE NEWEST THERE. With a version waiting an iPhone
+     * asks again at the half-hourly ask and downloads a newer one in its
+     * place, the card untouched throughout; so the close the card asked for
+     * lands on the newest, not on what had waited, with the card back five
+     * seconds later. Android does not ask with one waiting, as before.
+     */
+    {
+      const { bench, clock, screen, updates } = await updatesOnTheBench({ os: 'ios' })
+      assert.equal(bench.checks, 1)
+      assert.equal(bench.fetches, 1)
+      await screen('background')
+      await clock.advance(10 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 1, 'asked again inside the half hour')
+      bench.manifest = { extra: { expoClient: { version: '9.9.9' } } }
+      await screen('background')
+      await clock.advance(31 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 2, 'with a version waiting, an iPhone never looked for a newer one')
+      assert.equal(bench.fetches, 2, 'the newer version was not downloaded')
+      assert.equal(updates.updateState().phase, 'ready', 'the card went away while it looked')
+      assert.equal(updates.updateState().waitingVersion, '9.9.9')
+      assert.ok(bench.log.some((l) => /^updates a newer version \(9\.9\.9\) has downloaded in place of the one that was waiting/.test(l)))
+      assert.equal(bench.reloads, 0)
+      /* Nothing newer the next time: asked, and nothing said or changed. */
+      const lines = bench.log.length
+      bench.available = false
+      await screen('background')
+      await clock.advance(31 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 3)
+      assert.equal(bench.fetches, 2)
+      assert.equal(updates.updateState().phase, 'ready')
+      assert.equal(updates.updateState().waitingVersion, '9.9.9')
+      assert.equal(bench.log.slice(lines).filter((l) => /newer version/.test(l)).length, 0)
+    }
+    {
+      const { bench, clock, screen } = await updatesOnTheBench()
+      await screen('background')
+      await clock.advance(31 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 1, 'Android asked again with a version waiting')
+    }
+    /*
+     * HOW THE COPY BEGAN is asked of the update library at the start and
+     * written in the log: opened from closed, or by the app's own restart
+     * (`restarted`, which the card for such a copy reads), or not known.
+     */
+    {
+      const { bench, updates } = await updatesOnTheBench({ os: 'ios' })
+      assert.equal(updates.updateState().restarted, false)
+      assert.ok(bench.log.some((l) => /^updates this copy of the app was opened from closed$/.test(l)), 'the log does not say how the copy began')
+    }
+    {
+      const { bench, updates } = await updatesOnTheBench({ os: 'ios', restarts: 2 })
+      assert.equal(updates.updateState().restarted, true, 'a copy the app restarted itself into does not know it')
+      assert.ok(bench.log.some((l) => /^updates this copy of the app began with a restart from inside the app \(2 since it was opened from closed\)$/.test(l)))
+    }
+    {
+      const { bench, updates } = await updatesOnTheBench({ os: 'ios', restarts: null })
+      assert.equal(updates.updateState().restarted, false, 'a library that does not count restarts was taken to have counted one')
+      assert.ok(bench.log.some((l) => /^updates how this copy of the app began is not known/.test(l)))
     }
     /* An iPhone build with no Bluetooth MIDI in it restarts as every phone did; so does Android with it. */
     {

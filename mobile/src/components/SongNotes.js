@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color, font, radius, space, TAP } from '../lib/theme'
 import { ANY_WAY_UP, clearSides } from '../lib/screenShape'
 import { deviceNoun } from '../lib/device-word'
-import { STARRED, listsFor, sourceFor } from '../lib/lists'
+import { STARRED, listsFor, setSource, sourceFor } from '../lib/lists'
 import { nameOf, useNamesHeard } from '../lib/presetNames'
 import { useStored } from '../lib/store'
 import { useRig } from '../lib/rig'
@@ -209,10 +209,16 @@ export function GigNotes() {
   useStored()
   const device = useRig(ofSlug)
   const source = sourceFor(device)
-  if (setlistOn(source, listsFor(device)) !== null) return <NotesPage />
+  const lists = listsFor(device)
+  if (setlistOn(source, lists) !== null) return <NotesPage />
+  /* His setlists, to switch one on from here: the same call a tap on one in Setlists makes (lib/lists setSource), and nothing else. */
+  const named = (Array.isArray(lists) ? lists : []).filter((l) => l && l.id)
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: color.silkDim, fontSize: font.lead, textAlign: 'center' }}>{gigEmpty(source === STARRED)}</Text>
-    </View>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingVertical: space.lg }}>
+      <Text style={{ color: color.silkDim, fontSize: font.lead, textAlign: 'center' }}>{gigEmpty({ starred: source === STARRED, lists: named.length })}</Text>
+      {named.map((l) => (
+        <Press key={l.id} label={l.name || 'Setlist'} onPress={() => setSource(device, l.id)} />
+      ))}
+    </ScrollView>
   )
 }

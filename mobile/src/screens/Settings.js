@@ -11,8 +11,8 @@ import { getDebugLog } from '../lib/debugLog'
 import { tick } from '../lib/feedback'
 import { NOT_ACROSS, NOT_ACROSS_SIGNED_OUT, ONLY_HERE, unlockedFrom, usePurchase } from '../lib/purchases'
 import { applyNow, checkNow, describeRunning, restartsHere, useUpdates } from '../lib/updates'
-import { CLOSE_TO_UPDATE_ROW, CLOSE_TO_UPDATE_TITLE } from '../lib/restartRule'
-import { howToClose } from '../lib/closeApp'
+import { CLOSE_TO_UPDATE_ROW } from '../lib/restartRule'
+import { sayHowToClose } from '../components/UpdateByClosing'
 
 /** How long Checking… stays up after a tap on Updates, however quick the answer. */
 const CHECK_SHOWN_MS = 1200
@@ -1006,7 +1006,7 @@ export default function Settings({
               }
               onPress={() => {
                 /* Where the app does not restart itself (an iPhone or iPad: lib/restartRule), a tap says how the version goes in. */
-                if (updates.phase === 'ready' && !restartsHere()) return Alert.alert(CLOSE_TO_UPDATE_TITLE, howToClose(Platform.OS))
+                if (updates.phase === 'ready' && !restartsHere()) return sayHowToClose()
                 if (updates.phase === 'ready') return applyNow()
                 showCheck()
                 return checkNow()

@@ -37,8 +37,19 @@
  */
 export const restartsInApp = ({ os = '', bluetooth = false } = {}) => !(os === 'ios' && bluetooth === true)
 
-/** The card in the column under the top bar, where there is room for the whole of it. */
-export const CLOSE_TO_UPDATE = 'A new version of the app is ready. Close the app completely and open it again to use it.'
+/*
+ * THE WORDS. The card stands in for the one with Restart now, in its two
+ * places, and is never bigger than it: the same one note over the same one
+ * row of a button and What's new. The frame the two sides are measured in
+ * (App.js SidesFrame) is under the column's card, so a taller card there took
+ * the second half away from an iPhone Duo and from a phone on its side (an
+ * independent read found the first cut doing exactly that). So each sentence
+ * is no longer than the one it replaces, a test holds both lengths, and how
+ * to close an app is behind the button, not on the card.
+ */
+
+/** The card in the column under the top bar. No longer than "A new version of the app is ready. Restart to use it — it takes a second." (73). */
+export const CLOSE_TO_UPDATE = 'A new version is ready. Close the app completely and open it again.'
 
 /**
  * The card floating over Play: no longer than the line it stands in for
@@ -48,11 +59,51 @@ export const CLOSE_TO_UPDATE = 'A new version of the app is ready. Close the app
  */
 export const CLOSE_TO_UPDATE_SHORT = 'New version ready. Close and reopen app.'
 
+/** The card's one button, where Restart now was. */
+export const HOW_TO_CLOSE = 'How to close the app'
+
 /** Settings → About → Updates, with a version waiting. */
 export const CLOSE_TO_UPDATE_ROW = 'Ready — close the app and open it again'
 
-/** The same, as the title of what a tap on that row says. */
+/** The title of what the button, and a tap on that row, say. */
 export const CLOSE_TO_UPDATE_TITLE = 'A new version is ready'
+
+/** And its words: what closing is for, then how (lib/closeApp's own sentence for the device). */
+export const closeToUpdateSaid = (how = '') => `The app takes it the next time it is opened from closed. ${how}`.trim()
+
+/*
+ * A COPY THAT BEGAN WITH THE APP'S OWN RESTART. The fix above cannot reach
+ * the restart that brings it: the version before it, and the copy built into
+ * a store build made before it, still restart themselves into a new version,
+ * so the first run of this code on a phone can itself be such a copy. The
+ * update library counts those restarts since the app was opened from closed
+ * (expo-updates `latestContext.restartCount`), so the copy can tell, and
+ * where Bluetooth is switched on and not connected it says the cure before
+ * anybody has to find it: close the app and open it again.
+ */
+
+/** Whether the update library's count says this copy began with a restart from inside the app. */
+export const beganWithRestart = (count) => Number.isFinite(count) && count > 0
+
+/**
+ * Whether the card for such a copy is shown: only where the app no longer
+ * restarts itself (an iPhone or iPad with Bluetooth MIDI), only with
+ * Bluetooth switched on and not connected (connected, it is not stuck), and
+ * not once it has been put away.
+ */
+export const saysAfterRestart = ({ restarts = true, restarted = false, bluetoothOn = false, phase = '', dismissed = false } = {}) =>
+  restarts === false && restarted === true && bluetoothOn === true && phase !== 'connected' && dismissed !== true
+
+/** In the column: no longer than the sentence it shares the place with. */
+export const AFTER_RESTART = 'Bluetooth not connecting? Close the app completely and open it again.'
+
+/** Floating over Play: two lines at most, as above. */
+export const AFTER_RESTART_SHORT = 'Not connecting? Close and reopen the app.'
+
+export const AFTER_RESTART_TITLE = 'Close the app and open it again'
+
+export const afterRestartSaid = (how = '') =>
+  `The app restarted itself to take a new version. After a restart like that, Bluetooth can fail to connect until the app is closed. ${how}`.trim()
 
 /** The log's line where the app would have switched by itself. */
 export const NOT_BY_ITSELF =
