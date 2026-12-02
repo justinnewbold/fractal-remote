@@ -114,7 +114,7 @@ export function run(test) {
     assert.match(sheet, /if \(browsing && library\.offered\) \{/)
     /* Twice: over the knobs, and over the channels of the pop-up that has no knobs, where only an AM4's NAM block is offered it (lib/tone3000Quick doorBlock). */
     assert.equal((sheet.match(/\{libraryDoor\}/g) || []).length, 2)
-    assert.match(sheet, /note="Channel" beside=\{keep\.button\} head=\{keep\.notes\}> \{ampDoor\} \{libraryDoor\} <View/)
+    assert.match(sheet, /note="Channel" beside=\{keep\.button\} head=\{keep\.notes\}> \{ampDoor\} \{libraryDoor\} \{ampOnOff \? <AmpOnOff block=\{block\} height=\{AMP_ON_OFF_TALL\} \/> : null\} <View/)
     /* Over the knobs, in the pop-up that has them: "on top of it have it say tone 3000". */
     assert.match(sheet, /\{libraryDoor\} <PopKnobs block=\{block\} onScrollLock=\{holdStill\} \/>/)
     /* The page is in the SAME pop-up (same title, same way out, open on the same condition), with the channels put away while it is up. */

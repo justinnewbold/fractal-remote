@@ -5,13 +5,19 @@
  * since the held block and its settings leave the preset, says what the
  * unit did, and hands the new block's id back so the pop-up becomes that
  * block's.
+ *
+ * WITH NAM PINNED OVER THE LIST as the amp's own blue button, where the
+ * preset holds no NAM block (lib/swapBlock namOnTop says why), and a NAM
+ * block swapped in hands back `{ captures: true }`, so the pop-up opens on
+ * its captures, as the amp's swap does.
  */
 import { useEffect, useState } from 'react'
 import { Alert, View } from 'react-native'
 
 import { color, font, radius, space, TAP } from '../lib/theme'
 import { idOf } from '../lib/device'
-import { SWAP_BLOCK_LABEL, SWAP_BLOCK_NO_LIST, SWAP_BLOCK_NOTE, SWAP_BLOCK_READING, SWAPPING_BLOCK, swapBlockAsk, swapBlockTitle, swapKinds, swapList } from '../lib/swapBlock'
+import { isNam, namOnTop, pinShows, SWAP_BLOCK_LABEL, SWAP_BLOCK_NO_LIST, SWAP_BLOCK_NOTE, SWAP_BLOCK_READING, SWAP_NAM_LABEL, SWAPPING_BLOCK, swapBlockAsk, swapBlockTitle, swapKinds, swapList, swapNamSub, withoutPinned } from '../lib/swapBlock'
+import { titled } from '../lib/blockTitle'
 import { swapBlockNow, swapPalette } from '../lib/swapBlockHere'
 import { sheetUp } from '../lib/sheetsUp'
 import BlockMenu from './BlockMenu'
@@ -22,7 +28,7 @@ export { useSwapBlock } from '../lib/swapBlockHere'
 /**
  * @param {object} block        the held block
  * @param {object[]} blocks     the preset's blocks as Play has them: what the list leaves out
- * @param {(id: number, note: string) => void} onSwapped
+ * @param {(id: number, note: string, how?: { captures: boolean }) => void} onSwapped
  */
 export function SwapBlockDoor({ block, blocks, onSwapped }) {
   const [palette, setPalette] = useState(null)
@@ -37,7 +43,7 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
       stop = true
     }
   }, [])
-  const name = block?.name || block?.slug || ''
+  const name = titled(block?.name || block?.slug || '')
   const used = new Set((blocks || []).map((b) => idOf(b)).filter(Number.isInteger))
   const go = async (pick) => {
     setBusy(true)
@@ -52,7 +58,7 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
     }
     setBusy(false)
     if (!r.ok) return setSaid(r.words)
-    onSwapped(r.id, r.note || '')
+    onSwapped(r.id, r.note || '', { captures: isNam(pick) })
   }
   const ask = (pick) => {
     const w = swapBlockAsk(name, pick?.name)
@@ -61,16 +67,20 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
       { text: w.yes, style: 'destructive', onPress: () => go(pick) }
     ])
   }
-  const list = swapList(palette, used)
+  const all = swapList(palette, used)
+  const nam = namOnTop(all, blocks, palette, used)
+  const list = withoutPinned(all, nam)
+  const pinned = nam ? { block: nam, label: SWAP_NAM_LABEL, sub: swapNamSub(name), ink: color.live, shows: (find) => pinShows(nam, find) } : null
   return (
     <View style={{ gap: space.sm }}>
       {palette === null ? (
         <Note>{SWAP_BLOCK_READING}</Note>
-      ) : !list.length ? (
+      ) : !list.length && !pinned ? (
         <Note tone="warn">{SWAP_BLOCK_NO_LIST}</Note>
       ) : (
         <BlockMenu
-          palette={list}
+          /* The search sees every block but the pinned one ("nam 2" finds NAM 2); with nothing typed the rows leave NAM out, the pin being its one place (an independent read, 2 December 2026). */
+          palette={nam ? all.filter((b) => b !== nam) : all}
           kinds={swapKinds(list, used)}
           title={swapBlockTitle(name)}
           note={SWAP_BLOCK_NOTE}
@@ -78,6 +88,7 @@ export function SwapBlockDoor({ block, blocks, onSwapped }) {
           fieldLook={{ minHeight: TAP, paddingHorizontal: space.md, borderWidth: 1, borderColor: color.live, borderRadius: radius.md, backgroundColor: color.chassis, color: color.silk, fontSize: font.body }}
           disabled={busy}
           onPick={ask}
+          pinned={pinned}
         />
       )}
       {said ? <Note tone="warn">{said}</Note> : null}

@@ -987,3 +987,12 @@ export const AX3_NAME_COLORS_FOR_EVERYONE = false
  * channel tap (lib/popNow, 30 November 2026). His account until he says.
  */
 export const POP_NOW_PLAYING_FOR_EVERYONE = false
+
+/**
+ * The amp's own on and off in the hold pop-up and the knobs panel, where its
+ * pedal on Play is its boost (an AM4's amp; lib/ampOnOff, components/AmpOnOff,
+ * 2 December 2026): "can you add a button in the hold to edit menu on the amp
+ * only where you can turn the amp block on and off". His account until he
+ * says, as every new thing is; it opens with a What's new line then.
+ */
+export const AMP_ON_OFF_FOR_EVERYONE = false

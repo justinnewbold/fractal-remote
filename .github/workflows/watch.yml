@@ -30,6 +30,8 @@ on:
       - 'mobile/package-lock.json'
       - 'shared/watch-link.mjs'
       - '.github/workflows/watch.yml'
+      - '.github/actions/rn-prebuilt/**'
+      - 'scripts/rn-prebuilt.sh'
   workflow_dispatch:
     inputs:
       # A watch change that waits for a build lives in docs/pending as a
@@ -158,6 +160,12 @@ jobs:
         run: |
           grep -q 'cloud.newbold.fractalremote.watchkitapp' *.xcodeproj/project.pbxproj
           grep -q 'Embed Watch Content' *.xcodeproj/project.pbxproj
+
+      # React Native's prebuilt parts, with retries and resume, and kept in
+      # the Actions cache: pod install's own download gives up at the first
+      # broken stream (scripts/rn-prebuilt.sh).
+      - name: React Native's prebuilt parts
+        uses: ./.github/actions/rn-prebuilt
 
       - name: Pods
         working-directory: mobile/ios

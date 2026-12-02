@@ -105,6 +105,12 @@ jobs:
           grep -q 'hasItemConformingToTypeIdentifier(UTType.livePhoto.identifier)' node_modules/expo-image-picker/ios/MediaHandler.swift \
             || { echo "::error::The picker's iOS 27.1 fix is not in node_modules: mobile/patches was not applied."; exit 1; }
 
+      # React Native's prebuilt parts, with retries and resume, and kept in
+      # the Actions cache: pod install's own download gives up at the first
+      # broken stream (scripts/rn-prebuilt.sh).
+      - name: React Native's prebuilt parts
+        uses: ./.github/actions/rn-prebuilt
+
       - name: Pods
         working-directory: mobile/ios
         run: pod install

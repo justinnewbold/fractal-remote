@@ -125,7 +125,10 @@ export function run(test) {
     /* The rows: the blocks the lib lists, a button each with its name, the one picked lit; a tap shuts the list and hands the block over. */
     assert.match(menu, /const rows = blocksListed\(palette, kinds, find\)/)
     assert.match(menu, /\{rows\.map\(\(b\) => \( <Press key=\{b\.page\} label=\{b\.name\} tone="signal" on=\{!!picked && b\.page === picked\.page\} disabled=\{disabled\} onPress=\{\(\) => \{ close\(\) onPick\(b\) \}\} \/> \)\)\}/)
-    assert.match(menu, /\{!rows\.length \? <Note>\{NOTHING_FOUND\}<\/Note> : null\}/)
+    assert.match(menu, /\{!rows\.length && !\(pinned && pinned\.shows\(find\)\) \? <Note>\{NOTHING_FOUND\}<\/Note> : null\}/)
+    /* One block may be pinned over the rows as a button of its own (the swap list's NAM block, test/swap-block.mjs), picked as a row is. None in the chain editor. */
+    assert.match(menu, /\{pinned && pinned\.shows\(find\) \? \( <Press label=\{pinned\.label\} sub=\{pinned\.sub\} tone="live" inkColor=\{pinned\.ink\} subInk=\{pinned\.ink\} height=\{56\} disabled=\{disabled\} onPress=\{\(\) => \{ close\(\) onPick\(pinned\.block\) \}\} \/> \) : null\} \{rows\.map/)
+    assert.doesNotMatch(flat(code(read('mobile/src/screens/Edit.js'))), /pinned=/, 'the chain editor’s list pins a block')
     /* Shutting it empties the find box: the next time it opens on the whole list. */
     assert.match(menu, /const close = \(\) => \{ setOpen\(false\) setFind\(''\) \}/)
     /* No row of wrapped buttons drawn into the page any more, here or in the editor. */
@@ -140,7 +143,7 @@ export function run(test) {
     const menu = flat(code(read('mobile/src/components/BlockMenu.js')))
 
     /* WHETHER THE LIST IS UP is kept by whoever draws the menu, when they say so; else by the menu, which then opens on its button alone. */
-    assert.match(menu, /export default function BlockMenu\(\{ palette, kinds, chosen = null, title, note = null, label = BLOCK_TO_ADD, fieldLook, disabled = false, up = false, onUp = null, onPick \}\)/)
+    assert.match(menu, /export default function BlockMenu\(\{ palette, kinds, chosen = null, title, note = null, label = BLOCK_TO_ADD, fieldLook, disabled = false, up = false, onUp = null, onPick, pinned = null \}\)/)
     assert.match(menu, /const \[own, setOwn\] = useState\(false\) const open = onUp \? !!up : own const setOpen = onUp \|\| setOwn/)
     /* Never up because it was drawn: nothing starts it open. */
     assert.ok(!/startOpen|useState\(true\)|useState\(!!/.test(menu), 'a menu comes up by being drawn')

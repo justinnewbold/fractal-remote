@@ -134,6 +134,12 @@ jobs:
           echo "== Scene manifest"
           plutil -extract UIApplicationSceneManifest json -o - FractalRemote/Info.plist; echo
 
+      # React Native's prebuilt parts, with retries and resume, and kept in
+      # the Actions cache: pod install's own download gives up at the first
+      # broken stream (scripts/rn-prebuilt.sh).
+      - name: React Native's prebuilt parts
+        uses: ./.github/actions/rn-prebuilt
+
       - name: Pods
         working-directory: mobile/ios
         run: pod install

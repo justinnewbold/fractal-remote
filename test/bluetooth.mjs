@@ -24618,8 +24618,9 @@ export function run(test) {
       assert.deepEqual(b.resetDone(), ['restart', 'bluetooth'])
       assert.equal(JSON.parse(one.disk.get('fractal.bluetooth.reset')).step, 'forget')
       assert.ok(one.log.includes('ble reset steps: still nothing after “Turn Bluetooth off and on”; next, “Forget it and pair it again”'), one.log.join(' | '))
-      /* A list without the step it was on starts at its own first. */
-      assert.equal(b.resetStepNow(['restart', 'report']), 'restart')
+      /* A list without the step it was on goes on to the first of its own that comes after it (the plugs, shown only where the adapter has answered here, are skipped so after Close the app), and starts at its own first where none does. */
+      assert.equal(b.resetStepNow(['restart', 'report']), 'report')
+      assert.equal(b.resetStepNow(['nearby', 'restart']), 'nearby')
       /* The unit answers: the record says so, it is no longer "just moved", nothing back is over, and the card says it is back. */
       b.unitAnswered()
       const s = b.useBluetooth()
@@ -24772,8 +24773,8 @@ export function run(test) {
               const noun = os === 'ios' ? 'iPad' : 'tablet'
               const steps = g.resetSteps({ unit, kind: kind === 'other' ? null : kind, adapter: NAMES[kind], os, noun, answered, movedFrom })
               const keys = steps.map((s) => s.key)
-              /* THE ORDER: the adapter restarted, the device's Bluetooth off and on, forgotten and paired again, the app closed, other gear, the plugs (only where it has answered here), the report. */
-              assert.deepEqual(keys, ['restart', 'bluetooth', 'forget', 'reopen', 'nearby', ...(answered ? ['plugs'] : []), 'report'], at)
+              /* THE ORDER: another device holding the adapter first (2 December 2026, report 544decf5), the adapter restarted, the device's Bluetooth off and on, forgotten and paired again, the app closed, the plugs (only where it has answered here), the report. */
+              assert.deepEqual(keys, ['nearby', 'restart', 'bluetooth', 'forget', 'reopen', ...(answered ? ['plugs'] : []), 'report'], at)
               for (const s of steps) {
                 assert.equal(s.title, g.RESET_TITLES[s.key], at)
                 assert.ok(s.lines.length && s.lines.every((l) => typeof l === 'string' && l.length), `${at}: ${s.key} has an empty line`)
@@ -24782,9 +24783,13 @@ export function run(test) {
               /* Plain words: never beta, never tried, never this phone, the device in hand by its name, and no Done (Apple's screen has none from iOS 26: appleScreenOpens says how it closes, under Reconnect). */
               assert.doesNotMatch(all, /\bbeta\b|\btried\b|\btested\b|\bworks\b|this phone|your phone|\bDone\b|colour|whilst/i, at)
               if (os === 'ios') assert.match(all, /the iPad’s Settings → Bluetooth/, at)
-              else assert.doesNotMatch(all, /iPad|iPhone|Apple/, `${at}: an Android device is told of Apple`)
+              /* On Android, Apple only where the OTHER device holding the adapter may be an iPhone or iPad (the first step), never of the device in hand. */
+              else assert.doesNotMatch(steps.filter((s) => s.key !== 'nearby').flatMap((s) => s.lines).join(' '), /iPad|iPhone|Apple/, `${at}: an Android device is told of Apple`)
+              /* ANOTHER DEVICE MAY HAVE IT, FIRST, on every device: one at a time, Bluetooth off on that one, and on an iPhone or iPad in Settings, since Disconnect often does not let go. */
+              const other = steps[0].lines.join(' ')
+              assert.match(other, /^An adapter connects to one device at a time\. If another phone, tablet or computer has used .+, turn Bluetooth off on that one\. On an iPhone or iPad, turn it off in Settings → Bluetooth: Disconnect and Control Center often don’t let go of it\. Switch off any other Bluetooth MIDI adapter nearby too\./, at)
               const plugs = g.troubleFor(unit, kind === 'other' ? null : kind, noun).plugs
-              const restart = steps[0].lines
+              const restart = steps.find((s) => s.key === 'restart').lines
               /* THE PLUGS: first, inside the restart, where it has never answered here; last, their own step, where it has; and one plug line beside the restart where it was just moved here. */
               const plugAt = restart.findIndex((l) => l.includes(plugs))
               const restartAt = restart.findIndex((l) => /10 seconds/.test(l))
@@ -24823,7 +24828,7 @@ export function run(test) {
               } else assert.match(forget, /^If .+ is listed in Android’s Bluetooth settings, tap the gear beside it, then Forget \(on some phones, Unpair\)\. Then .+\. Come back here and tap Reconnect\. If Android asks to pair, accept\.$/, at)
               /* Bluetooth off and on in Settings, on an iPhone or iPad not Control Center's button. */
               const bt = steps.find((s) => s.key === 'bluetooth').lines.join(' ')
-              assert.match(bt, os === 'ios' ? /^Open the iPad’s Settings → Bluetooth, turn Bluetooth off, wait 5 seconds, and turn it back on\. Use Settings for this, not Control Center/ : /^Open Android’s Bluetooth settings, turn Bluetooth off, wait 5 seconds, and turn it back on\./, at)
+              assert.match(bt, os === 'ios' ? /^In the iPad’s Settings → Bluetooth \(not Control Center\), turn Bluetooth off, wait 5 seconds, and turn it back on\./ : /^In Android’s Bluetooth settings, turn Bluetooth off, wait 5 seconds, and turn it back on\./, at)
               /* CME's WIDI app only under a WIDI adapter. */
               assert.equal(/WIDI app/.test(all), ['master', 'jack', 'uhost'].includes(kind), `${at}: the WIDI app`)
               /* No other adapter named. */
@@ -24840,8 +24845,8 @@ export function run(test) {
     assert.ok(g.resetSteps({ unit: 'fm3', kind: 'uhost', os: 'android', canPair: false }).some((s) => s.key === 'forget'))
     /* The words Justin's case would have seen: the FM3, the WIDI Uhost just moved from the Axe-Fx III, an iPhone. */
     const his = g.resetSteps({ unit: 'fm3', kind: 'uhost', adapter: 'WIDI Uhost', os: 'ios', noun: 'phone', answered: false, movedFrom: 'axefx3' })
-    assert.equal(his[0].lines[0], 'It was just moved here from your Axe-Fx III, so check its plugs first. With the U2MIDI Pro, the black plug goes in the FM3’s MIDI IN and the white one in MIDI OUT/THRU. Swapped, nothing gets through. On the FM3, open Setup → MIDI/Remote and set MIDI Thru to Off.')
-    assert.equal(his[2].lines[0], 'If the WIDI Uhost is listed in the phone’s Settings → Bluetooth, tap ⓘ beside it, then Forget This Device.')
+    assert.equal(his[1].lines[0], 'It was just moved here from your Axe-Fx III, so check its plugs first. With the U2MIDI Pro, the black plug goes in the FM3’s MIDI IN and the white one in MIDI OUT/THRU. Swapped, nothing gets through. On the FM3, open Setup → MIDI/Remote and set MIDI Thru to Off.')
+    assert.equal(his[3].lines[0], 'If the WIDI Uhost is listed in the phone’s Settings → Bluetooth, tap ⓘ beside it, then Forget This Device.')
     /* The lines around the card, and the report's first line with the steps done. */
     assert.equal(g.nothingBackLine('fm3', 'WIDI Uhost'), 'Nothing is coming back from WIDI Uhost, so the app can’t hear the FM3.')
     assert.equal(g.nothingBackLine('axefx3', 'WIDI Master Bluetooth'), 'Nothing is coming back from WIDI Master, so the app can’t hear the Axe-Fx III.')
@@ -25260,7 +25265,7 @@ export function run(test) {
   /* The pieces of lib/bluetooth the card stands on, run on the bench (bluetoothOnABench): an FM3 whose WIDI Uhost is u1. */
   const BT_DRIVER = 'com.apple.AppleMIDIBluetoothDriver'
   const U1 = { id: 'u1', name: 'WIDI Uhost', driver: BT_DRIVER, offline: false }
-  const CARD_KEYS = ['restart', 'bluetooth', 'forget', 'reopen', 'nearby', 'report']
+  const CARD_KEYS = ['nearby', 'restart', 'bluetooth', 'forget', 'reopen', 'report']
   const keptFm3 = (adapter = U1) => ({ 'fractal.bluetooth': JSON.stringify({ on: false, unit: 'fm3', adapter: { id: adapter.id, name: adapter.name, driver: BT_DRIVER } }) })
   const cardAt = (step, done, at = Date.now(), adapter = 'u1') => ({ 'fractal.bluetooth.reset': JSON.stringify({ unit: 'fm3', adapter, step, done, at }) })
   /* A pretend iPhone module whose list moves (`list`), Apple's screen (`pair`) putting `paired` in it, and its listeners kept (`on`). */
@@ -25294,13 +25299,13 @@ export function run(test) {
     const carried = (b, why) => {
       assert.equal(b.bluetoothSettings().adapter.id, 'u2', why)
       assert.equal(b.resetStepNow(CARD_KEYS), 'forget', `${why}: the card started again at its first step`)
-      assert.deepEqual(b.resetDone(), ['restart', 'bluetooth'], why)
+      assert.deepEqual(b.resetDone(), ['nearby', 'restart', 'bluetooth'], why)
       assert.deepEqual(b.adapterHeard('fm3', 'u2'), { answered: '2026-11-16', movedFrom: 'axefx3' }, `${why}: what it answered, or where it was moved from, was lost under its new id`)
       assert.equal(b.adapterCameBack('u1', 'u2'), true, `${why}: the link is not told it is the same adapter`)
     }
     const fresh = (b, why) => {
       assert.equal(b.bluetoothSettings().adapter.id, 'u2', why)
-      assert.equal(b.resetStepNow(CARD_KEYS), 'restart', `${why}: another adapter opened on the old one’s step`)
+      assert.equal(b.resetStepNow(CARD_KEYS), 'nearby', `${why}: another adapter opened on the old one’s step`)
       assert.deepEqual(b.adapterHeard('fm3', 'u2'), { answered: null, movedFrom: null }, `${why}: another adapter took the old one’s record`)
       assert.equal(b.adapterCameBack('u1', 'u2'), false, why)
     }
@@ -25308,7 +25313,7 @@ export function run(test) {
     {
       const m = movingModule([{ ...U1, offline: true }])
       m.paired = [{ ...U1, offline: true }, U2]
-      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['restart', 'bluetooth']) } })
+      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['nearby', 'restart', 'bluetooth']) } })
       try {
         await p.ble.findAdapters({ cableFirst: false })
         carried(p.ble, 'Reconnect through Apple’s screen')
@@ -25322,7 +25327,7 @@ export function run(test) {
     {
       const m = movingModule([{ ...U1, offline: true }])
       m.paired = [{ ...U1, offline: true }, U2]
-      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['restart', 'bluetooth']) } })
+      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['nearby', 'restart', 'bluetooth']) } })
       try {
         p.ble.forgetAdapter()
         await p.ble.findAdapters({ cableFirst: false })
@@ -25335,7 +25340,7 @@ export function run(test) {
     {
       const m = movingModule([{ ...U1, offline: true }])
       m.paired = [{ ...U1, offline: true }, U2]
-      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['restart', 'bluetooth']) } })
+      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['nearby', 'restart', 'bluetooth']) } })
       try {
         assert.equal(p.ble.letGoOfKeptAdapter(), true)
         await p.ble.findAdapters({ cableFirst: false })
@@ -25347,7 +25352,7 @@ export function run(test) {
     /* FORGOTTEN FOR ANOTHER UNIT (what was forgotten is the unit's own): the FM3's Uhost forgotten by Connect, the AM4 picked, a Uhost chosen for it. */
     {
       const m = movingModule([{ ...U1, offline: true }, U2])
-      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['restart', 'bluetooth']) } })
+      const p = await onBench({ mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['nearby', 'restart', 'bluetooth']) } })
       try {
         p.ble.forgetAdapter()
         p.ble.setBluetoothUnit('am4')
@@ -25386,11 +25391,11 @@ export function run(test) {
     ]
     for (const [why, os, list, pick, more] of cases) {
       const m = movingModule(list)
-      const p = await onBench({ os, version: os === 'ios' ? 18 : 34, mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['restart', 'bluetooth']), ...more } })
+      const p = await onBench({ os, version: os === 'ios' ? 18 : 34, mod: m.mod, disk: { ...keptFm3(), ...heardDisk, ...cardAt('forget', ['nearby', 'restart', 'bluetooth']), ...more } })
       try {
         p.ble.chooseAdapter(pick)
         assert.equal(p.ble.bluetoothSettings().adapter.id, 'u2', why)
-        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'restart', `${why}: taken for the same adapter, the card on the old one’s step`)
+        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby', `${why}: taken for the same adapter, the card on the old one’s step`)
         assert.equal(p.ble.adapterHeard('fm3', 'u2').answered, null, `${why}: taken for the same adapter, with its record`)
         assert.equal(p.ble.adapterCameBack('u1', 'u2'), false, why)
       } finally {
@@ -25403,27 +25408,27 @@ export function run(test) {
     /* Another adapter chosen starts at its own first step, with none done. */
     {
       const OTHER = { id: 'u9', name: 'WIDI Jack', driver: BT_DRIVER, offline: false }
-      const p = await onBench({ mod: movingModule([U1, OTHER]).mod, disk: { ...keptFm3(), ...cardAt('forget', ['restart', 'bluetooth']) } })
+      const p = await onBench({ mod: movingModule([U1, OTHER]).mod, disk: { ...keptFm3(), ...cardAt('forget', ['nearby', 'restart', 'bluetooth']) } })
       try {
         assert.equal(p.ble.resetStepNow(CARD_KEYS), 'forget')
         p.ble.chooseAdapter(OTHER)
-        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'restart', 'another adapter opened on the old one’s step')
+        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby', 'another adapter opened on the old one’s step')
         assert.deepEqual(p.ble.resetDone(), [], 'another adapter carried the old one’s steps')
       } finally {
         p.done()
       }
     }
     /* RESET_KEEP_MS: one left 31 minutes ago starts again; 29 minutes ago keeps its place, and is the FM3's alone when its adapter goes to the Axe-Fx III. */
-    for (const [ago, want] of [[31 * 60 * 1000, 'restart'], [29 * 60 * 1000, 'forget']]) {
-      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('forget', ['restart', 'bluetooth'], Date.now() - ago) } })
+    for (const [ago, want] of [[31 * 60 * 1000, 'nearby'], [29 * 60 * 1000, 'forget']]) {
+      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('forget', ['nearby', 'restart', 'bluetooth'], Date.now() - ago) } })
       try {
         const b = p.ble
         assert.equal(b.RESET_KEEP_MS, 30 * 60 * 1000)
-        assert.equal(b.resetStepNow(CARD_KEYS), want, want === 'restart' ? 'a card left over half an hour ago opened part-way' : 'a card left a moment ago lost its place')
+        assert.equal(b.resetStepNow(CARD_KEYS), want, want === 'nearby' ? 'a card left over half an hour ago opened part-way' : 'a card left a moment ago lost its place')
         if (want === 'forget') {
           assert.equal(b.setBluetoothUnit('axefx3', { carry: true }), 'axefx3')
           assert.equal(b.bluetoothSettings().adapter.id, 'u1')
-          assert.equal(b.resetStepNow(CARD_KEYS), 'restart', 'the FM3’s place followed its adapter to the Axe-Fx III')
+          assert.equal(b.resetStepNow(CARD_KEYS), 'nearby', 'the FM3’s place followed its adapter to the Axe-Fx III')
         }
       } finally {
         p.done()
@@ -25432,7 +25437,7 @@ export function run(test) {
     /* "Close the app and open it again": Still nothing on Forget puts the card there; opening the app again is that step done, so the next launch is on the step after it. */
     let kept
     {
-      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('forget', ['restart', 'bluetooth']) } })
+      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('forget', ['nearby', 'restart', 'bluetooth']) } })
       try {
         p.ble.noteBluetooth({ nothingBack: true })
         assert.equal(p.ble.resetStillNothing(CARD_KEYS), 'reopen')
@@ -25445,15 +25450,15 @@ export function run(test) {
     {
       const p = await onBench({ mod: movingModule([U1]).mod, disk: kept })
       try {
-        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby', 'after the app was closed and opened, the card is on “Close the app and open it again” again')
-        assert.deepEqual(p.ble.resetDone(), ['restart', 'bluetooth', 'forget', 'reopen'], 'closing the app is not counted among the steps done')
-        assert.ok(p.log.includes('ble reset steps: the app was opened again; next, “Switch off other Bluetooth gear nearby”'), p.log.join(' | '))
+        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'report', 'after the app was closed and opened, the card is on “Close the app and open it again” again')
+        assert.deepEqual(p.ble.resetDone(), ['nearby', 'restart', 'bluetooth', 'forget', 'reopen'], 'closing the app is not counted among the steps done')
+        assert.ok(p.log.includes('ble reset steps: the app was opened again; next, “Send us a report”'), p.log.join(' | '))
         /* And the unit answering now says so in the log, with closing the app among the steps done. */
         /* Saved so: the next launch does not count the same opening again. */
-        assert.equal(JSON.parse(p.disk.get('fractal.bluetooth.reset')).step, 'nearby', 'the step after “Close the app” was not written down')
+        assert.equal(JSON.parse(p.disk.get('fractal.bluetooth.reset')).step, 'report', 'the step after “Close the app” was not written down, or not as the card shows it (no plugs step for an adapter that has not answered here)')
         kept = Object.fromEntries(p.disk)
         p.ble.unitAnswered()
-        assert.ok(p.log.some((l) => l.includes('the FM3 answers again, with the reset steps on “Switch off other Bluetooth gear nearby” (done before it: “Restart the adapter”, “Turn Bluetooth off and on”, “Forget it and pair it again”, “Close the app and open it again”)')), p.log.join(' | '))
+        assert.ok(p.log.some((l) => l.includes('the FM3 answers again, with the reset steps on “Send us a report” (done before it: “Another device may have it”, “Restart the adapter”, “Turn Bluetooth off and on”, “Forget it and pair it again”, “Close the app and open it again”)')), p.log.join(' | '))
       } finally {
         p.done()
       }
@@ -25461,7 +25466,7 @@ export function run(test) {
     {
       const p = await onBench({ mod: movingModule([U1]).mod, disk: kept })
       try {
-        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby')
+        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'report')
         assert.ok(!p.log.some((l) => l.includes('the app was opened again')), 'one opening of the app counted twice')
       } finally {
         p.done()
@@ -25474,7 +25479,7 @@ export function run(test) {
         const p = await onBench({ mod: movingModule([U1]).mod, disk })
         try {
           assert.ok(!p.log.some((l) => l.includes('the app was opened again')), `launch ${launch}: a reset two days old said to be under way`)
-          assert.equal(p.ble.resetStepNow(CARD_KEYS), 'restart', `launch ${launch}`)
+          assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby', `launch ${launch}`)
           assert.equal(JSON.parse(p.disk.get('fractal.bluetooth.reset') ?? 'null'), null, `launch ${launch}: a place two days old kept on the phone`)
           disk = Object.fromEntries(p.disk)
         } finally {
@@ -25484,9 +25489,48 @@ export function run(test) {
     }
     /* Any other step is restored as it was. */
     {
+      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('restart', ['nearby']) } })
+      try {
+        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'restart')
+      } finally {
+        p.done()
+      }
+    }
+    /*
+     * A PLACE SAVED BY AN OLDER COPY, in the old order (another device came
+     * fifth, after Close the app), read by this one, as when the update goes
+     * in at the card's own Close the app step (an independent read, 2
+     * December 2026). (a) Left on Close the app: next is Another device may
+     * have it, not done yet, never the report over it. (b) Already moved on
+     * to it: shown, and Still nothing then goes on to the report, never back
+     * through the four steps done.
+     */
+    {
+      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('reopen', ['restart', 'bluetooth', 'forget']) } })
+      try {
+        assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby', 'a card left on Close the app by an older copy skipped Another device may have it')
+        assert.ok(p.log.includes('ble reset steps: the app was opened again; next, “Another device may have it”'), p.log.join(' | '))
+      } finally {
+        p.done()
+      }
+    }
+    {
       const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), ...cardAt('nearby', ['restart', 'bluetooth', 'forget', 'reopen']) } })
       try {
         assert.equal(p.ble.resetStepNow(CARD_KEYS), 'nearby')
+        p.ble.noteBluetooth({ nothingBack: true })
+        assert.equal(p.ble.resetStillNothing(CARD_KEYS), 'report', 'a card left on the old fifth step walked the steps already done again')
+        assert.deepEqual(p.ble.resetDone(), ['restart', 'bluetooth', 'forget', 'reopen', 'nearby'])
+      } finally {
+        p.done()
+      }
+    }
+    /* And where this adapter HAS answered this unit, the plugs, which that card shows, come after Close the app. */
+    {
+      const p = await onBench({ mod: movingModule([U1]).mod, disk: { ...keptFm3(), 'fractal.bluetooth.heard': JSON.stringify({ answered: { fm3: { u1: '2026-11-16' } }, moved: {} }), ...cardAt('reopen', ['nearby', 'restart', 'bluetooth', 'forget']) } })
+      try {
+        assert.equal(JSON.parse(p.disk.get('fractal.bluetooth.reset')).step, 'plugs')
+        assert.equal(p.ble.resetStepNow([...CARD_KEYS.slice(0, 5), 'plugs', 'report']), 'plugs')
       } finally {
         p.done()
       }

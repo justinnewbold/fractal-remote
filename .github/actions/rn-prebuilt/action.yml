@@ -1,0 +1,44 @@
+# React Native's prebuilt iOS parts, in place before `pod install`.
+#
+# scripts/rn-prebuilt.sh says why (Maven Central serving GitHub's Macs at a
+# crawl, and pod install's own download giving up at the first broken
+# stream). This keeps the four parts in the Actions cache by React Native's
+# version, so a run that has them takes them from GitHub and asks Maven for
+# nothing but their SHA-1s.
+#
+# A cache made on a pull request is that pull request's alone; one made on
+# main is every pull request's. A run of watch.yml started by hand on main
+# fills it for all of them.
+#
+# Used before Pods in watch.yml (the iphone job), duo.yml and turn-check.yml,
+# after the app's packages are installed (it reads React Native's version
+# from them).
+name: React Native's prebuilt iOS parts
+description: Fetch React Native's prebuilt iOS tarballs with retries and resume, and keep them in the Actions cache.
+inputs:
+  mobile:
+    description: The app's folder, relative to the checkout.
+    default: mobile
+runs:
+  using: composite
+  steps:
+    - id: rn
+      shell: bash
+      run: echo "version=$(node -p "require('./${{ inputs.mobile }}/node_modules/react-native/package.json').version" 2>/dev/null || echo unknown)" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/Library/Caches/ReactNative
+        key: rn-prebuilt-${{ runner.os }}-${{ steps.rn.outputs.version }}
+
+    - id: fetch
+      shell: bash
+      run: bash "$GITHUB_WORKSPACE/scripts/rn-prebuilt.sh" "${{ inputs.mobile }}"
+
+    # Only a whole, checked set, and only when the cache did not have it.
+    - if: steps.fetch.outputs.complete == 'true' && steps.restore.outputs.cache-hit != 'true' && steps.rn.outputs.version != 'unknown'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/Library/Caches/ReactNative
+        key: ${{ steps.restore.outputs.cache-primary-key }}

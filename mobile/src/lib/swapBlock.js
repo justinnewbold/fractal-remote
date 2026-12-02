@@ -57,7 +57,45 @@ export const swapList = (palette, used) => {
   return (palette || []).filter((b) => Number.isInteger(b?.page) && !held.has(b.page))
 }
 
+/*
+ * NAM AT THE TOP OF THE LIST, AS ITS OWN BUTTON. "On the SWAP for Block
+ * page, put NAM at the top with the blue SWAP for a NAM block Button, like
+ * we do on the AMPS page, just to make it easily clear. Because a lot of NAM
+ * blocks aren't just amps, they're effects pedals ... Obviously, only if
+ * they don't already have another NAM block on their grid." (Justin, 2
+ * December 2026.) So where the preset holds no NAM block and the unit can
+ * add one, the first NAM block on offer is pinned over the list as the
+ * amp's own blue button, and the list itself leaves NAM out; a pick of it
+ * then opens the new block's captures, as the amp's swap does.
+ */
+export const isNam = (b) => String(b?.slug || '').toLowerCase() === 'nam' || String(b?.family || '').toLowerCase() === 'nam'
+
+/**
+ * The NAM block the list pins at its top, or null: the first one on offer,
+ * only where the preset holds no NAM block at all. Asked two ways, since a
+ * NAM block can come with no name of its own (an older computer app): by
+ * name in Play's blocks (`blocks`), and by number, a NAM block of the unit's
+ * list (`palette`) whose number the preset holds (`used`).
+ */
+export function namOnTop(list, blocks, palette = [], used = []) {
+  if ((blocks || []).some(isNam)) return null
+  const held = used instanceof Set ? used : new Set(used || [])
+  if ((palette || []).some((b) => isNam(b) && held.has(b.page))) return null
+  return (list || []).find(isNam) || null
+}
+
+/** The list under the pinned button: every block but NAM where NAM is pinned, so it is offered once, at the top. */
+export const withoutPinned = (list, pinned) => (pinned ? (list || []).filter((b) => !isNam(b)) : list || [])
+
+/** Whether the pinned button shows for what is typed in the find box: with nothing typed, or where its name has the words typed. */
+export const pinShows = (pinned, find = '') => {
+  const needle = String(find || '').trim().toLowerCase()
+  return !!pinned && (!needle || String(pinned.name || 'NAM').toLowerCase().includes(needle))
+}
+
 /* The words. */
+export const SWAP_NAM_LABEL = 'Swap for a NAM block'
+export const swapNamSub = (name) => `Puts a NAM block in ${name ? `${name}’s` : 'this block’s'} place, then opens the captures to choose one`
 export const SWAP_BLOCK_LABEL = 'Swap for another pedal'
 export const swapBlockSub = (name) => `Puts another block in ${name || 'this block'}’s place`
 export const swapBlockTitle = (name) => `Swap ${name || 'this block'} for…`

@@ -82,6 +82,9 @@ import {
   FM3_WARNING,
   GUIDE_URL,
   ONE_AT_A_TIME,
+  MORE_FIXES,
+  FEWER_FIXES,
+  moreFixesSub,
   OPEN_BLUETOOTH_SETTINGS,
   PARTS,
   PLUGS_CHECK,
@@ -1426,23 +1429,26 @@ export function BluetoothTrouble({ onReport = null, way = null }) {
    */
   const fixes = resetSteps({ unit: b.unit, kind: tab || 'other', os: Platform.OS, noun: deviceNoun(), answered: true, canPair: !pairScreenShut(), where: 'trouble' })
   const fix = (key) => fixes.find((s) => s.key === key)?.lines.join(' ') || null
+  /*
+   * SHORT FIRST (shared/bluetooth-gear MORE_FIXES): "The Bluetooth device is
+   * actually connected to another phone ... that isn't listed as something to
+   * check at all", and "the troubleshooting underneath is way too long"
+   * (Justin, 2 December 2026). The fixes that cure most cases, another device
+   * holding the adapter first, then the rest one tap away, every line kept.
+   */
   const steps = cableWay
     ? [...cableSteps(deviceNoun(), { jacks }), ...(jacks ? [settings, midi] : []), fm3, ANOTHER_UNIT].filter(Boolean)
+    : [fix('nearby'), firstTimeLine(b.unit), fix('restart'), fix('bluetooth'), fix('forget'), fix('reopen'), own.plugs].filter(Boolean)
+  const rest = cableWay
+    ? []
     : [
-        firstTimeLine(b.unit),
         own.lit,
         `Check Bluetooth is on, and allowed for Fractal Remote in the ${deviceNoun()}’s Settings.`,
-        fix('restart'),
-        fix('bluetooth'),
-        fix('forget'),
-        fix('reopen'),
-        own.plugs,
         own.typeA,
         settings,
         midi,
         own.before,
         ONE_AT_A_TIME,
-        fix('nearby'),
         ios
           ? `An iPhone or iPad lets an adapter nobody is using go after a few minutes. Tap Reconnect, or Stop and then Connect, and connect it again in Apple’s screen.`
           : `Android needs Nearby devices allowed for Fractal Remote, and on Android 11 and older Location turned on, to find the adapter.`,
@@ -1450,6 +1456,8 @@ export function BluetoothTrouble({ onReport = null, way = null }) {
         ANOTHER_UNIT,
         fm3
       ].filter(Boolean)
+  const [more, setMore] = useState(false)
+  const shown = more ? [...steps, ...rest] : steps
   return (
     <View style={{ gap: space.lg }}>
       {cableWay ? null : (
@@ -1468,12 +1476,13 @@ export function BluetoothTrouble({ onReport = null, way = null }) {
       ) : null}
       {/* An FM3's adapter may be hot: its warning, red, over the fixes for one, as on the Bluetooth page and How to connect. */}
       {!cableWay && warningFor(b.unit) ? <Note tone="fault">{warningFor(b.unit)}</Note> : null}
-      {steps.map((line, i) => (
+      {shown.map((line, i) => (
         <View key={line} style={{ flexDirection: 'row', gap: space.sm }}>
           <Text style={{ color: color.silkDim, fontSize: font.body, lineHeight: 22, minWidth: 22 }}>{`${i + 1}.`}</Text>
           <Text style={{ flex: 1, color: color.silk, fontSize: font.body, lineHeight: 22 }}>{line}</Text>
         </View>
       ))}
+      {rest.length ? <Press label={more ? FEWER_FIXES : MORE_FIXES} sub={more ? undefined : moreFixesSub(rest.length)} height={52} onPress={() => setMore((m) => !m)} /> : null}
       <View style={{ gap: space.sm }}>
         <OpenSettings />
         {/*

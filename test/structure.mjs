@@ -3575,6 +3575,94 @@ export function run(test) {
     }
   })
 
+  test('the project’s own Supabase does not need asking about', () => {
+    /*
+     * "Can you please set it up so you can always use my supabase without
+     * having to do a pop up?" (Justin, 2 December 2026.) The whole Supabase
+     * connector, and its command line and the project's own address by curl,
+     * the ways the server is read and deployed to. What still waits for his
+     * yes (a redeploy of an email, a switch that sends mail) waits in words,
+     * by CLAUDE.md, not by a pop-up.
+     */
+    const settings = JSON.parse(
+      readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8')
+    )
+    const allowed = settings.permissions?.allow || []
+    assert.ok(allowed.includes('mcp__Supabase'), 'the Supabase connector still asks tool by tool')
+    assert.ok(allowed.includes('Bash(npx supabase *)'), 'the Supabase command line still asks')
+    assert.ok(
+      allowed.some((entry) => entry.includes('https://biznwrqeckviawjuhvyg.supabase.co/')),
+      'a read of the project’s own server by curl still asks'
+    )
+  })
+
+  test('a Mac build fetches React Native’s parts itself, with retries, before pod install', () => {
+    /*
+     * 2 December 2026: the iPhone check went red twice running on a download,
+     * not the app. pod install fetches React Native's four prebuilt tarballs
+     * from Maven with one plain curl each, and Maven served GitHub's Macs at
+     * 18 KB a second until the stream broke. scripts/rn-prebuilt.sh puts
+     * them where React Native's own scripts look first, picked up where a
+     * broken try stopped, and .github/actions/rn-prebuilt keeps them in the
+     * Actions cache. Every Mac job that runs pod install has it, after the
+     * packages are in (it reads React Native's version from them).
+     */
+    const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+    for (const path of ['.github/workflows/watch.yml', '.github/workflows/duo.yml', '.github/workflows/turn-check.yml']) {
+      const wf = read(path)
+      const pods = wf.indexOf('run: pod install')
+      const fetch = wf.indexOf('uses: ./.github/actions/rn-prebuilt')
+      assert.ok(pods > 0, `${path} no longer runs pod install`)
+      assert.ok(fetch > 0 && fetch < pods, `${path} runs pod install without fetching React Native’s parts first`)
+      assert.ok(wf.indexOf('run: npm ci') < fetch, `${path} fetches React Native’s parts before its packages say which version`)
+      assert.equal(wf.split('run: pod install').length, 2, `${path} has a second pod install the fetch is not in front of`)
+    }
+    const watch = read('.github/workflows/watch.yml')
+    for (const path of ["'.github/actions/rn-prebuilt/**'", "'scripts/rn-prebuilt.sh'"]) {
+      assert.ok(watch.includes(path), `a pull request that changes ${path} does not run the iPhone build that uses it`)
+    }
+
+    const action = read('.github/actions/rn-prebuilt/action.yml')
+    assert.match(action, /using: composite/)
+    assert.match(action, /uses: actions\/cache\/restore@v4[\s\S]*path: ~\/Library\/Caches\/ReactNative/, 'the parts are not restored from the cache')
+    assert.match(action, /scripts\/rn-prebuilt\.sh/)
+    /* Saved only as a whole, checked set, and only when the cache did not have it already. */
+    assert.match(
+      action,
+      /- if: steps\.fetch\.outputs\.complete == 'true' && steps\.restore\.outputs\.cache-hit != 'true'[^\n]*\n\s*uses: actions\/cache\/save@v4/,
+      'a partial or unchecked set of parts can be saved to the cache'
+    )
+
+    const script = read('scripts/rn-prebuilt.sh')
+    assert.match(script, /-C - -o "\$tmp" "\$url"/, 'a broken download starts again from nothing instead of where it stopped')
+    assert.match(script, /--speed-limit \d+ --speed-time \d+/, 'a crawling download is never dropped and picked up again')
+    assert.match(script, /shasum -a 1/, 'a fetched part is not checked against Maven’s SHA-1')
+    assert.match(script, /\.sha1"/, 'Maven’s SHA-1 is not read')
+    assert.match(script, /CACHE="\$HOME\/Library\/Caches\/ReactNative"/)
+    assert.match(script, /if \[ \$ready -eq 4 \]; then[\s\S]*done_with true/, 'complete=true is written for fewer than all four parts')
+    assert.doesNotMatch(script, /\bexit [1-9]/, 'the fetch can fail the job, where pod install could still have tried for itself')
+    assert.ok(script.includes('for part in dependencies-debug dependencies-release core-debug core-release; do'))
+    assert.ok(script.includes('file="reactnative-$kind-$VERSION-$conf.tar.gz"'))
+    assert.ok(script.includes('url="$BASE/react-native-artifacts-$VERSION-reactnative-$part.tar.gz"'))
+
+    /*
+     * And the names are React Native's own, where its scripts are here to ask:
+     * a version that renamed them would leave the parts where nothing looks,
+     * and pod install would download them again as it always did.
+     */
+    const rn = new URL('../mobile/node_modules/react-native/scripts/cocoapods/', import.meta.url)
+    if (existsSync(rn)) {
+      const utils = readFileSync(new URL('utils.rb', rn), 'utf8')
+      const core = readFileSync(new URL('rncore.rb', rn), 'utf8')
+      const deps = readFileSync(new URL('rndependencies.rb', rn), 'utf8')
+      assert.ok(utils.includes('File.join(Dir.home, "Library", "Caches", "ReactNative")'), 'React Native keeps its parts somewhere else now')
+      assert.ok(core.includes('"reactnative-core-#{version}#{dsyms ? "-dSYM" : ""}-#{configuration}.tar.gz"'), 'React Native names its core part another way now')
+      assert.ok(deps.includes('"reactnative-dependencies-#{version}-#{configuration}.tar.gz"'), 'React Native names its dependencies part another way now')
+      assert.ok(core.includes('react-native-artifacts-#{version}-reactnative-core-#{dsyms ? "dSYM-" : ""}#{build_type.to_s}.tar.gz'), 'React Native fetches its core part from another address now')
+      assert.ok(deps.includes('react-native-artifacts-#{version}-reactnative-dependencies-#{build_type.to_s}.tar.gz'), 'React Native fetches its dependencies part from another address now')
+    }
+  })
+
   test('the computer app can actually install what it downloads', () => {
     /*
      * Three things have to agree or the app checks for updates forever and can
