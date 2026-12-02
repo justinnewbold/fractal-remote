@@ -8,8 +8,10 @@
  * On a phone a hold opens the pop-up (screens/Stage ChannelSheet), which
  * has, over and under the knobs: Swap for a NAM block on an amp
  * (components/AmpToNam), TONE3000 on a NAM block (components/Tone3000Quick)
- * and Swap for another pedal (components/SwapBlock). On a big screen a hold
- * opens the panel instead (components/BlockSide, lib/twoSides holdGoes),
+ * and Swap for another pedal (components/SwapBlock), and the amp's own on and
+ * off where its pedal is its boost (components/AmpOnOff, 2 December 2026).
+ * On a big screen a hold opens the panel instead (components/BlockSide,
+ * lib/twoSides holdGoes),
  * which is Edit's block view and had none of the three, so on an iPad, a
  * fold opened or any wide window there was no way to them from Play.
  *
@@ -30,6 +32,7 @@ import { useEffect, useState } from 'react'
 
 import { idOf } from '../lib/device'
 import { noteEdited } from '../lib/rig'
+import AmpOnOff, { useAmpOnOff } from './AmpOnOff'
 import { AmpSwapDoor, useAmpSwap } from './AmpToNam'
 import { NowPlayingCard } from './SentCard'
 import { SwapBlockDoor, useSwapBlock } from './SwapBlock'
@@ -45,6 +48,8 @@ export function usePanelDoors(block, { blocks = null, elsewhere = false, onMove 
   const [came, setCame] = useState('')
   const ampSwap = useAmpSwap(block) && moves
   const anySwap = useSwapBlock(block, elsewhere) && moves
+  /* The amp's own on and off, where its pedal on Play is its boost (components/AmpOnOff): the panel, like the pop-up, has no other. */
+  const ampOnOff = useAmpOnOff(block)
   useEffect(() => {
     const open = straight !== null && straight === library.id
     if (library.id !== null) straight = null
@@ -75,8 +80,9 @@ export function usePanelDoors(block, { blocks = null, elsewhere = false, onMove 
   return {
     page: null,
     over:
-      ampSwap || library.offered ? (
+      ampOnOff || ampSwap || library.offered ? (
         <>
+          {ampOnOff ? <AmpOnOff block={block} height={44} /> : null}
           {ampSwap ? (
             <AmpSwapDoor
               block={block}
@@ -90,6 +96,17 @@ export function usePanelDoors(block, { blocks = null, elsewhere = false, onMove 
           {library.offered && came ? <NowPlayingCard line={came} unit={library.unit} /> : null}
         </>
       ) : null,
-    under: anySwap ? <SwapBlockDoor key={block ? idOf(block) : 'none'} block={block} blocks={blocks} onSwapped={(id) => onMove(id)} /> : null
+    under: anySwap ? (
+      <SwapBlockDoor
+        key={block ? idOf(block) : 'none'}
+        block={block}
+        blocks={blocks}
+        onSwapped={(id, note, how) => {
+          /* A NAM block swapped in: its panel opens on its captures, as after the amp's swap. */
+          if (how?.captures) straight = id
+          onMove(id)
+        }}
+      />
+    ) : null
   }
 }

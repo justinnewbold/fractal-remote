@@ -23,7 +23,7 @@ export function run(test) {
     /* A swap hands the new block to the app's own hold, and an amp's opens on the NAM block's captures. */
     assert.match(doors, /onSwapped=\{\(id\) => \{ straight = id onMove\(id\) \}\}/)
     assert.match(doors, /const open = straight !== null && straight === library\.id if \(library\.id !== null\) straight = null setBrowsing\(open\)/)
-    assert.match(doors, /<SwapBlockDoor key=\{block \? idOf\(block\) : 'none'\} block=\{block\} blocks=\{blocks\} onSwapped=\{\(id\) => onMove\(id\)\} \/>/)
+    assert.match(doors, /<SwapBlockDoor key=\{block \? idOf\(block\) : 'none'\} block=\{block\} blocks=\{blocks\} onSwapped=\{\(id, note, how\) => \{ if \(how\?\.captures\) straight = id onMove\(id\) \}\} \/>/)
     /* Nothing of its own reaches a unit. */
     assert.doesNotMatch(doors, /setParam|setEnum|placeBlock|clearCell|setCable|remoteRequest|namPickHere|writeChannel/)
   })
@@ -36,7 +36,8 @@ export function run(test) {
     assert.match(flat(read('mobile/App.js')), /<BlockSide eid=\{blockAt\} onClose=\{closeBlock\} onMove=\{holdBlock\} \/>/)
     assert.match(flat(read('mobile/src/screens/Stage.js')), /<BlockSide eid=\{knobsAt\} onClose=\{onCloseKnobs\} onScrollLock=\{setKnobHeld\} onMove=\{onHoldBlock\} \/>/)
     /* A name in small letters gets its capital; any other is left as it came. */
-    const m = read('mobile/src/components/BlockSide.js').match(/const titled = (\(name\) => .*)\n/)
+    assert.match(read('mobile/src/components/BlockSide.js'), /import \{ titled \} from '\.\.\/lib\/blockTitle'/)
+    const m = read('mobile/src/lib/blockTitle.js').match(/const titled = (\(name\) => .*)\n/)
     assert.ok(m, 'the panel’s title rule moved')
     // eslint-disable-next-line no-new-func
     const titled = new Function(`return ${m[1]}`)()

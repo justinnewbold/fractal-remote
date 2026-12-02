@@ -217,14 +217,15 @@ export async function run(test) {
      * whatever becomes of it: it asks with the phone's own alert, which is
      * no sheet, and says how it went on the pop-up that asked.
      */
-    for (const [f, call, lib] of [
+    for (const [f, call, lib, how = ''] of [
       ['mobile/src/components/AmpToNam.js', 'swapAmpForNam\\(block\\)', 'mobile/src/lib/ampToNamHere.js'],
-      ['mobile/src/components/SwapBlock.js', 'swapBlockNow\\(block, pick\\)', 'mobile/src/lib/swapBlockHere.js']
+      /* A NAM block swapped in says so, which opens its captures (test/swap-block.mjs). */
+      ['mobile/src/components/SwapBlock.js', 'swapBlockNow\\(block, pick\\)', 'mobile/src/lib/swapBlockHere.js', ', \\{ captures: isNam\\(pick\\) \\}']
     ]) {
       const door = flat(read(f))
       assert.match(
         door,
-        new RegExp(`setBusy\\(true\\) setSaid\\(''\\) const over = sheetUp\\(\\) let r try \\{ r = await ${call} \\} finally \\{ over\\(\\) \\} setBusy\\(false\\) if \\(!r\\.ok\\) return setSaid\\(r\\.words\\) onSwapped\\(r\\.id, r\\.note \\|\\| ''\\) \\}`),
+        new RegExp(`setBusy\\(true\\) setSaid\\(''\\) const over = sheetUp\\(\\) let r try \\{ r = await ${call} \\} finally \\{ over\\(\\) \\} setBusy\\(false\\) if \\(!r\\.ok\\) return setSaid\\(r\\.words\\) onSwapped\\(r\\.id, r\\.note \\|\\| ''${how}\\) \\}`),
         `${f} does not count its swap over the pop-up, or can leave it counted`
       )
       assert.equal((door.match(/sheetUp\(/g) || []).length, 1)

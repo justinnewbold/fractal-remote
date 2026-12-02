@@ -42,10 +42,12 @@ import { sayPlayHead } from '../lib/playHead'
 import { HOLD_FOR_KNOBS, panelLane } from '../lib/twoSides'
 import { HOLD_FOR_QUICK_EDIT, POP_CHANNEL_TALL, popKnobsFor } from '../lib/holdPop'
 import BlockSide from '../components/BlockSide'
+import { titled } from '../lib/blockTitle'
 import HeldCapture from '../components/HeldCapture'
 import { AmpSwapDoor, useAmpSwap } from '../components/AmpToNam'
 import { logDebug } from '../lib/debugLog'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
+import AmpOnOff, { useAmpOnOff } from '../components/AmpOnOff'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
 import { CAPTURES_NOTE, popSavedDoes, SAVED_NOTE, saySaved } from '../lib/popSaved'
@@ -2799,9 +2801,20 @@ const FOOT_ROW = { flexDirection: 'row', gap: space.sm }
  */
 /* How long the hold pop-up stays held still with no word from a knob (components/Knob says it at every move). */
 const HELD_STALE_MS = 2500
+/* The amp's on and off over the channels: a row shorter than theirs, so the knobs keep their height (components/AmpOnOff). */
+const AMP_ON_OFF_TALL = 44
 
 function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapped = null, blocks = null, elsewhere = false, held: asked = null }) {
-  const name = block?.name || block?.slug || ''
+  /* Given its capital where it came in small letters (an AM4's amp through a computer comes as "amp"), as the knobs panel's title is (lib/blockTitle). */
+  const name = titled(block?.name || block?.slug || '')
+  /*
+   * THE AMP'S OWN ON AND OFF, where its pedal on Play is its boost (an
+   * AM4's amp: lib/ampOnOff, components/AmpOnOff). "Can you add a button in
+   * the hold to edit menu on the amp only where you can turn the amp block
+   * on and off as well as change the channels?" (Justin, 2 December 2026.)
+   * Over the channels, in both pop-ups, so it is in reach with them.
+   */
+  const ampOnOff = useAmpOnOff(block)
   /*
    * WITH THE BLOCK'S KNOBS OVER THE CHANNELS (`knobs`, from Stage's popKnobs;
    * lib/holdPop): "have the knobs only pop up above the channels so some one
@@ -2932,7 +2945,18 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
   const openOn = useRef(null)
   /* Any held pedal swapped for another from a list (components/SwapBlock): the pop-up becomes the new block's. Under the knobs, which come first. */
   const swapAny = useSwapBlock(block, elsewhere) && typeof onSwapped === 'function'
-  const swapDoor = swapAny ? <SwapBlockDoor key={block ? idOf(block) : 'none'} block={block} blocks={blocks} onSwapped={onSwapped} /> : null
+  const swapDoor = swapAny ? (
+    <SwapBlockDoor
+      key={block ? idOf(block) : 'none'}
+      block={block}
+      blocks={blocks}
+      onSwapped={(id, note, how) => {
+        /* A NAM block swapped in opens on its captures, as the amp's swap does (lib/swapBlock namOnTop). */
+        if (how?.captures) openOn.current = id
+        onSwapped(id, note)
+      }}
+    />
+  ) : null
   useEffect(() => {
     const straight = openOn.current !== null && openOn.current === library.id
     if (library.id !== null) openOn.current = null
@@ -2993,22 +3017,26 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
         still={held}
         onTouchesOver={touchOver}
         foot={
-          <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
-            {(channels || []).map((ch) => (
-              <Press
-                key={ch}
-                grow
-                label={ch}
-                height={POP_CHANNEL_TALL}
-                tone="live"
-                on={block?.channel === ch}
-                accessibilityLabel={`Channel ${ch}`}
-                onPress={() => {
-                  touchOver()
-                  onPick(ch)
-                }}
-              />
-            ))}
+          <View style={{ gap: space.sm }}>
+            {/* Not on the page, so it says it is somebody using the pop-up itself, as a channel picked here does. */}
+            {ampOnOff ? <AmpOnOff block={block} height={AMP_ON_OFF_TALL} onTouch={touchOver} /> : null}
+            <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
+              {(channels || []).map((ch) => (
+                <Press
+                  key={ch}
+                  grow
+                  label={ch}
+                  height={POP_CHANNEL_TALL}
+                  tone="live"
+                  on={block?.channel === ch}
+                  accessibilityLabel={`Channel ${ch}`}
+                  onPress={() => {
+                    touchOver()
+                    onPick(ch)
+                  }}
+                />
+              ))}
+            </View>
           </View>
         }
       >
@@ -3024,6 +3052,7 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
     <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
       {ampDoor}
       {libraryDoor}
+      {ampOnOff ? <AmpOnOff block={block} height={AMP_ON_OFF_TALL} /> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
         {(channels || []).map((ch) => (
           <Press

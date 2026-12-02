@@ -11,6 +11,7 @@ import { bleEditNoteSeen, markBleEditNote } from '../lib/coach'
 import { chainActs } from '../lib/chain-view'
 import { blockColor } from '../lib/blockColors'
 import { useRig } from '../lib/rig'
+import { titled } from '../lib/blockTitle'
 import { PANEL_FOOT, panelFollows } from '../lib/twoSides'
 import { BLE_NOTE, BlockPanel } from '../screens/Edit'
 import { useChain } from './ChainWait'
@@ -26,8 +27,6 @@ const ofCaps = (s) => s.capabilities
 const ofPreset = (s) => s.preset
 const ofUnsaved = (s) => s.unsaved
 
-/* A name that came all in small letters (an AM4's blocks through a computer come by their code word, "amp") is given its capital: "Make the work NAM be capitalized" was the same thing in the pop-up. */
-const titled = (name) => (name && name === name.toLowerCase() ? name.charAt(0).toUpperCase() + name.slice(1) : name || '')
 
 /*
  * DEREK'S IDEA: HOLD A BLOCK, GET ITS PANEL (docs/two-sides, "Derek's idea",

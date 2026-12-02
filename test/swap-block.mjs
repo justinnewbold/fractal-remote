@@ -83,4 +83,44 @@ export function run(test) {
     assert.equal(stage.split('{swapDoor}').length - 1, 2)
     assert.ok(stage.indexOf('<PopKnobs block={block}') < stage.indexOf('{swapDoor}'), 'the knobs come first')
   })
+
+  test('swap a pedal: NAM is pinned over the list as the amp’s blue button, only where the preset holds no NAM block, and it opens the captures', async () => {
+    const m = await import('../mobile/src/lib/swapBlock.js')
+    const nam1 = { page: 206, name: 'NAM 1', slug: 'nam', family: 'NAM' }
+    const nam2 = { page: 207, name: 'NAM 2', slug: 'nam', family: 'NAM' }
+    const drive = { page: 133, name: 'Drive 1', slug: 'drive' }
+    const am4Nam = { page: 0xd1, name: 'NAM', slug: 'nam', family: 'NAM' }
+    const list = [drive, nam1, nam2]
+    /* None in the preset: the first NAM block on offer, and the list leaves NAM out. */
+    assert.equal(m.namOnTop(list, [{ slug: 'chorus', effectId: 70 }], list, [70]), nam1)
+    assert.deepEqual(m.withoutPinned(list, nam1), [drive])
+    assert.equal(m.namOnTop([drive, am4Nam], [], [drive, am4Nam], []), am4Nam)
+    /* One in the preset, by name or by number (a NAM block an older computer app sent with no name): no pin, and the list as it was. */
+    assert.equal(m.namOnTop([drive, nam2], [{ slug: 'nam', effectId: 206 }], list, [206]), null)
+    assert.equal(m.namOnTop([drive, nam2], [{ slug: '', effectId: 206 }], list, new Set([206])), null)
+    assert.deepEqual(m.withoutPinned([drive, nam2], null), [drive, nam2])
+    /* A unit that adds no NAM block: nothing pinned. */
+    assert.equal(m.namOnTop([drive], [], [drive], []), null)
+    assert.equal(m.isNam({ family: 'nam' }), true)
+    assert.equal(m.isNam({ slug: 'amp' }), false)
+    /* Shown with nothing typed, or words its name has; not over a search for something else. */
+    assert.equal(m.pinShows(nam1, ''), true)
+    assert.equal(m.pinShows(nam1, ' na '), true)
+    assert.equal(m.pinShows(nam1, 'drive'), false)
+    assert.equal(m.pinShows(null, ''), false)
+    /* The amp's own words for the button, with the held block's name. */
+    const amp = read('mobile/src/lib/ampToNam.js')
+    assert.match(amp, /export const SWAP_LABEL = 'Swap for a NAM block'/)
+    assert.equal(m.SWAP_NAM_LABEL, 'Swap for a NAM block')
+    assert.equal(m.swapNamSub('Chorus'), 'Puts a NAM block in Chorus’s place, then opens the captures to choose one')
+    assert.equal(m.swapNamSub(''), 'Puts a NAM block in this block’s place, then opens the captures to choose one')
+    /* Wired: the door pins it, in the amp's blue, and a NAM block swapped in says so, which opens its captures in the pop-up and the panel. */
+    const door = flat(read('mobile/src/components/SwapBlock.js'))
+    assert.ok(door.includes('const nam = namOnTop(all, blocks, palette, used) const list = withoutPinned(all, nam)'))
+    assert.ok(door.includes('const pinned = nam ? { block: nam, label: SWAP_NAM_LABEL, sub: swapNamSub(name), ink: color.live, shows: (find) => pinShows(nam, find) } : null'))
+    assert.ok(door.includes('pinned={pinned}'))
+    assert.ok(door.includes("onSwapped(r.id, r.note || '', { captures: isNam(pick) })"))
+    const stage = flat(read('mobile/src/screens/Stage.js'))
+    assert.ok(stage.includes('onSwapped={(id, note, how) => { if (how?.captures) openOn.current = id onSwapped(id, note) }}'), 'the pop-up does not open the new NAM block’s captures')
+  })
 }

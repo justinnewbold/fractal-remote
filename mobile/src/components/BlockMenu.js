@@ -39,8 +39,11 @@ import Sheet from './Sheet'
  * @param {object} fieldLook       the find box's look: the editor's own, which it has always drawn (screens/Edit ChainEditor)
  * @param {boolean} [up]           the list is up (with onUp)
  * @param {(up: boolean) => void} [onUp]
+ * @param {{ block: object, label: string, sub: string, ink: string, shows: (find: string) => boolean }|null} [pinned]
+ *   one block over the rows as a button of its own (the swap list's NAM block, components/SwapBlock):
+ *   drawn while `shows` says so for what is typed, and picked as any row is. None in the chain editor.
  */
-export default function BlockMenu({ palette, kinds, chosen = null, title, note = null, label = BLOCK_TO_ADD, fieldLook, disabled = false, up = false, onUp = null, onPick }) {
+export default function BlockMenu({ palette, kinds, chosen = null, title, note = null, label = BLOCK_TO_ADD, fieldLook, disabled = false, up = false, onUp = null, onPick, pinned = null }) {
   const [own, setOwn] = useState(false)
   const open = onUp ? !!up : own
   const setOpen = onUp || setOwn
@@ -105,6 +108,21 @@ export default function BlockMenu({ palette, kinds, chosen = null, title, note =
         }
       >
         <View style={{ gap: space.sm }}>
+          {pinned && pinned.shows(find) ? (
+            <Press
+              label={pinned.label}
+              sub={pinned.sub}
+              tone="live"
+              inkColor={pinned.ink}
+              subInk={pinned.ink}
+              height={56}
+              disabled={disabled}
+              onPress={() => {
+                close()
+                onPick(pinned.block)
+              }}
+            />
+          ) : null}
           {rows.map((b) => (
             <Press
               key={b.page}
@@ -118,7 +136,7 @@ export default function BlockMenu({ palette, kinds, chosen = null, title, note =
               }}
             />
           ))}
-          {!rows.length ? <Note>{NOTHING_FOUND}</Note> : null}
+          {!rows.length && !(pinned && pinned.shows(find)) ? <Note>{NOTHING_FOUND}</Note> : null}
         </View>
       </Sheet>
     </>

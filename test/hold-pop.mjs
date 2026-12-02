@@ -120,11 +120,12 @@ export function run(test) {
     assert.match(bare, /import \{ HOLD_FOR_QUICK_EDIT, POP_CHANNEL_TALL, popKnobsFor \} from '\.\.\/lib\/holdPop'/)
     assert.match(bare, /import PopKnobs from '\.\.\/components\/PopKnobs'/)
 
-    /* WITHOUT THE KNOBS: today's sheet, to the letter. The one return after the knobs' own. */
+    /* WITHOUT THE KNOBS: today's sheet, to the letter. The one return after the knobs' own. Its one line since (the amp's own on and off, test/amp-on-off.mjs) draws nothing but on an AM4's amp, for an account AMP_ON_OFF_FOR_EVERYONE opens it to. */
     const today = `  return (
     <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
       {ampDoor}
       {libraryDoor}
+      {ampOnOff ? <AmpOnOff block={block} height={AMP_ON_OFF_TALL} /> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
         {(channels || []).map((ch) => (
           <Press
