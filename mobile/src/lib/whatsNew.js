@@ -15,7 +15,7 @@ export const WHATS_NEW = [
     "version": "2.6.6",
     "lines": [
       {
-        "text": "Troubleshooting Bluetooth now starts with the most common cause: another phone, tablet or computer still connected to the adapter, and how to make it let go. The list is shorter too, with More fixes for the rest.",
+        "text": "Troubleshooting Bluetooth now starts with checking whether another phone, tablet or computer is still connected to the adapter, and how to make it let go. The list is shorter too, with More fixes for the rest.",
         "only": null
       },
       {

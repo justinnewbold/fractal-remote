@@ -84,7 +84,7 @@ export function stillAwaySteps({ adapter = null, unit = null, misses = 1 } = {})
   const restart = { key: 'restart', text: `${restartWords(unit, kind, adapter ? `the ${String(adapter).replace(/\s+Bluetooth$/i, '')}` : 'the adapter').long} Check the unit is switched on.` }
   const close = { key: 'close', text: 'Close the app completely and open it again. That usually brings the adapter back.' }
   const forget = { key: 'forget', text: 'Still nothing: open Settings, then Bluetooth, tap the ⓘ beside the adapter and Forget This Device. Then look again and tap it in Apple’s screen.' }
-  const taken = { key: 'taken', text: 'An adapter connects to one device at a time: if a tablet, a computer or another phone nearby has used it, turn Bluetooth off there.' }
-  /* Closing the app is first, always: "the first thing to try should be force closing the app, that usually fixes it for me" (Justin, 22 November 2026). */
-  return [close, restart, forget, taken]
+  const taken = { key: 'taken', text: 'An adapter connects to one device at a time. If another phone, tablet or computer has used it, turn Bluetooth off on that one. On an iPhone or iPad, turn it off in Settings → Bluetooth: Disconnect and Control Center often don’t let go of it.' }
+  /* Closing the app is first, always: "the first thing to try should be force closing the app, that usually fixes it for me" (Justin, 22 November 2026). Another device holding the adapter next, in the reset steps' own words: "that isn't listed as something to check at all" (2 December 2026, report 544decf5). */
+  return [close, taken, restart, forget]
 }

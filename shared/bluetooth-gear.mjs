@@ -1535,6 +1535,7 @@ export function resetSteps({ unit, kind = null, adapter = null, os = 'ios', noun
     lines: [
       `An adapter connects to one device at a time. If another phone, tablet or computer has used ${it}, turn Bluetooth off on that one.`,
       `On an iPhone or iPad, turn it off in Settings → Bluetooth: Disconnect and Control Center often don’t let go of it.`,
+      'Switch off any other Bluetooth MIDI adapter nearby too.',
       widi ? 'Close CME’s WIDI app wherever it is open.' : null,
       card ? 'Then tap Reconnect.' : null
     ]

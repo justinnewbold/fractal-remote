@@ -351,15 +351,21 @@ const resetHere = () => {
  * The reset card's step now, of `keys` (its steps, in order): where it was
  * left; where that step is not one of these (the plugs, which a card shows
  * only for an adapter that has answered here, or Forget where Apple's screen
- * is kept shut), the first of them that comes after it in the steps' own
- * order (RESET_TITLES); else the first.
+ * is kept shut), the first of them not done yet.
  */
 export function resetStepNow(keys) {
   const list = Array.isArray(keys) ? keys : []
   const r = resetHere()
   if (!r) return list[0] ?? null
   if (list.includes(r.step)) return r.step
-  return RESET_STEPS.slice(RESET_STEPS.indexOf(r.step) + 1).find((k) => list.includes(k)) ?? list[0] ?? null
+  /*
+   * Else the first of the card's steps not done yet, so a place saved in
+   * another order (an older copy of the app, before "Another device may have
+   * it" came first) never walks the steps already done again, and never
+   * skips one not done (an independent read, 2 December 2026); with every
+   * one done, the last, the report.
+   */
+  return list.find((k) => !r.done.includes(k)) ?? list[list.length - 1] ?? null
 }
 /** The steps done before the one showing, in order: for the report's first line. */
 export const resetDone = () => resetHere()?.done || []
@@ -368,8 +374,9 @@ export function resetStillNothing(keys) {
   const list = Array.isArray(keys) ? keys : []
   if (!saved.unit || !saved.adapter || !list.length) return null
   const at = resetStepNow(list)
-  const next = list[Math.min(list.indexOf(at) + 1, list.length - 1)]
   const done = [...resetDone().filter((k) => k !== at), at]
+  /* The first not done: in the card's own order that is the one after it; after a place saved in another order, never one done already. */
+  const next = list.find((k) => !done.includes(k)) ?? list[list.length - 1]
   keepReset({ unit: saved.unit, adapter: saved.adapter.id, step: next, done, at: Date.now() })
   logDebug('ble', `reset steps: still nothing after “${RESET_TITLES[at]}”; next, “${RESET_TITLES[next]}”`)
   announce()
@@ -935,15 +942,19 @@ export async function restoreBluetooth() {
      * CLOSING THE APP WAS THE STEP IT WAS ON ("Close the app and open it
      * again"): opening it is that step done, so the card goes on to the one
      * after it, never the same step again under "These steps pick up where
-     * you left off". Which one that is the card's own list says (the plugs
-     * where this adapter has answered here, else the report): the next step
-     * in the steps' own order is written, and resetStepNow goes on from it
-     * to the first of the card's. Saved so, so the next launch does not count
+     * you left off": the first step not done, the plugs only where this
+     * adapter has answered this unit (the card shows them only then), so the
+     * step written, and logged when the unit answers, is the one the card
+     * shows. A card begun by an older copy, before "Another device may have
+     * it" came first, goes there. Saved so, so the next launch does not count
      * the same opening again.
      */
     if (r && r.step === 'reopen') {
-      keepReset({ ...r, step: RESET_STEPS[RESET_STEPS.indexOf('reopen') + 1], done: [...r.done.filter((k) => k !== 'reopen'), 'reopen'] })
-      logDebug('ble', `reset steps: the app was opened again; on to the step after “${RESET_TITLES.reopen}”`)
+      const done = [...r.done.filter((k) => k !== 'reopen'), 'reopen']
+      const answered = !!heard.answered[r.unit]?.[r.adapter]
+      const next = RESET_STEPS.find((k) => !done.includes(k) && (k !== 'plugs' || answered)) ?? 'report'
+      keepReset({ ...r, step: next, done })
+      logDebug('ble', `reset steps: the app was opened again; next, “${RESET_TITLES[next]}”`)
     } else now = { ...now, reset: r }
   } catch {
     now = { ...now, reset: null }
