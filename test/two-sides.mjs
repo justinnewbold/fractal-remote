@@ -398,7 +398,8 @@ export function run(test) {
       ['TopBar', 'DemoUnit', 'LiveUnit', 'Paywall'],
       'something other than a pop-up is drawn between the top bar and the frame’s box'
     )
-    assert.match(app.slice(screensAt), /<\/EdgeBack>\n            <\/View>\n          <\/>/, 'something is drawn in the column under the frame’s box')
+    /* To the end of the column: the box, the screens' branch closing, the metronome's beat (laid over everything, taking no room), and the column itself. A card anywhere in that stretch shortens the box (a third read put one after the beat, and the first cut of this passed it). */
+    assert.match(app.slice(screensAt), /<\/EdgeBack>\n {12}<\/View>\n {10}<\/>\n {8}\)\}\s*(?:\{\s*\}\s*)*<MetronomeBeat bpm=\{rigBpm\} \/>\s*<\/SafeAreaView>/, 'something is drawn in the column under the frame’s box')
   })
 
   test('a hidden Play sleeps: its pop-ups wait, the watch goes down, and Edit and Play keep today’s own handlers', () => {

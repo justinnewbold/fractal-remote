@@ -13933,11 +13933,12 @@ export function run(test) {
       assert.equal(updates.updateState().dismissed, true)
     }
     {
-      const { clock, screen, tell, updates } = await updatesOnTheBench({ os: 'ios' })
+      /* The rig set as it is now WITHOUT telling the listeners: told, the app would write it down as the rig it was on while away, and the case would be on the rig then and now again (a third read found the first cut doing exactly that). */
+      const { bench, clock, screen, updates } = await updatesOnTheBench({ os: 'ios' })
       updates.dismissReady()
       await screen('background')
       await clock.advance(3 * 60 * 60 * 1000)
-      await tell({ link: 'connected' })
+      Object.assign(bench.rig, { bluetooth: 'connected' })
       await screen('active')
       assert.equal(updates.updateState().due, false, 'the card was put back over a rig the phone is on now')
       assert.equal(updates.updateState().dismissed, true)
@@ -14011,6 +14012,14 @@ export function run(test) {
       assert.equal(bench.checks, 5)
       assert.equal(bench.fetches, 4)
       assert.equal(updates.updateState().phase, 'ready')
+    }
+    /* Android does not ask again with a version waiting, back after the half hour or not. */
+    {
+      const { bench, clock, screen } = await updatesOnTheBench()
+      await screen('background')
+      await clock.advance(31 * 60 * 1000)
+      await screen('active')
+      assert.equal(bench.checks, 1, 'Android asked again with a version waiting')
     }
     /* On screen for six hours with a version waiting: nothing is asked on a clock, on either kind of phone (nothing in lib/updates runs on one). */
     for (const os of ['ios', 'android']) {

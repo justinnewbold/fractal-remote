@@ -53,6 +53,12 @@ const ROW = { flexDirection: 'row', alignItems: 'center', gap: space.sm }
 export const sayHowToClose = (after = false) =>
   after ? Alert.alert(AFTER_RESTART_TITLE, afterRestartSaid(howToClose(Platform.OS))) : Alert.alert(CLOSE_TO_UPDATE_TITLE, closeToUpdateSaid(howToClose(Platform.OS)))
 
+/** The version card's ✕ where the after-restart card is waiting behind it: both away. */
+const bothAway = () => {
+  dismissReady()
+  dismissAfterRestart()
+}
+
 export default function UpdateByClosing({ over = false, open = false, restart = true, onWhatsNew = null }) {
   const updates = useUpdates()
   const bluetoothOn = useBluetoothOn()
@@ -61,8 +67,17 @@ export default function UpdateByClosing({ over = false, open = false, restart = 
   const trouble = useBluetoothTrouble()
   const pageUp = useSyncExternalStore(watchPage, pageIsUp, pageIsUp)
   /* A version waiting says its own card: closing the app for it is the same cure. Each card has its own ✕. */
-  const after = restart && !open && saysAfterRestart({ restarts: restartsHere(), restarted: updates.restarted, bluetoothOn, phase, cable, trouble, pageUp, dismissed: updates.afterDismissed })
-  const away = after ? dismissAfterRestart : dismissReady
+  const cure = restart && saysAfterRestart({ restarts: restartsHere(), restarted: updates.restarted, bluetoothOn, phase, cable, trouble, pageUp, dismissed: updates.afterDismissed })
+  const after = !open && cure
+  /*
+   * Each card its own ✕, one way only: the after-restart card's never hides
+   * the next new version. But the version card's, where the after-restart
+   * card would take its place, puts that one away too: it says the same cure
+   * (close the app), and without this the ✕ only swapped one near-identical
+   * card for the other in the same place, and looked as if it did nothing
+   * (a third independent read).
+   */
+  const away = after ? dismissAfterRestart : cure ? bothAway : dismissReady
   const shown = open || after
   const words = after ? (over ? AFTER_RESTART_SHORT : AFTER_RESTART) : over ? CLOSE_TO_UPDATE_SHORT : CLOSE_TO_UPDATE
   const row = (

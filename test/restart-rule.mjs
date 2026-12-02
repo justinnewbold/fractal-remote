@@ -59,21 +59,32 @@ function pressElements(text) {
 /* A flex in a style that is not nought: 1, 2, 0.5, or one picked by a condition (`flex: wide ? 1 : undefined`). Any of them takes the basis to nought. Not flexGrow, flexShrink or flexBasis, which are other words. */
 const FLEX = /\bflex: ?(?!0(?:\.0+)?(?![\w.]))\S/
 
-/* What a name stands for where the same file says `const NAME = { … }` or `[ … ]` (or let, or var), brackets counted; '' where it does not. */
+/*
+ * What a name stands for in the same file: every `const`, `let` or `var` of
+ * that name, whatever stands after its `=` (an object, an array, a
+ * condition, a call), read to the end of its statement with brackets
+ * counted; '' where there is none. A condition was missed at first (`const
+ * dimmed = dim ? { opacity: dim } : undefined`, Play's foot row), which a
+ * third read found. Coarse on purpose: a flex anywhere in what the name
+ * holds counts, which errs on the safe side.
+ */
 function constantIn(file, name) {
-  const at = file.search(new RegExp(`\\b(?:const|let|var) ${name} = [\\[{]`))
-  if (at < 0) return ''
-  const from = file.indexOf('=', at) + 2
-  let depth = 0
-  let j = from
-  for (; j < file.length; j++) {
-    if (file[j] === '{' || file[j] === '[') depth += 1
-    else if (file[j] === '}' || file[j] === ']') {
-      depth -= 1
-      if (depth === 0) break
+  let out = ''
+  for (const m of file.matchAll(new RegExp(`\\b(?:const|let|var) ${name} = `, 'g'))) {
+    let depth = 0
+    let j = m.index + m[0].length
+    const from = j
+    for (; j < file.length; j++) {
+      const c = file[j]
+      if ('{[('.includes(c)) depth += 1
+      else if ('}])'.includes(c)) {
+        if (depth === 0) break
+        depth -= 1
+      } else if ((c === '\n' || c === ';') && depth === 0) break
     }
+    out += `${file.slice(from, j)}\n`
   }
-  return file.slice(from, j + 1)
+  return out
 }
 
 /*
@@ -207,6 +218,8 @@ export async function run(test) {
     /* Only a plain yes counts, for each. */
     assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: 'yes' }), false)
     assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: false, pageUp: 1 }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, restarted: 1 }), false)
+    assert.equal(r.saysAfterRestart({ ...yes, restarts: 0 }), false)
 
     /* The page's own marker: up while any showing of it is, and each showing counted out once however often it says it has gone. */
     assert.equal(page.pageIsUp(), false)
@@ -298,14 +311,15 @@ export async function run(test) {
     assert.match(body, /if \(over\) \{ return \( <Toast open=\{shown\} yields> <Note tone="warn" onDismiss=\{away\}> \{words\} <\/Note> \{row\} <\/Toast> \) \}/)
     assert.match(body, /if \(!shown\) return null return \( <View style=\{\{ paddingHorizontal: space\.lg, paddingTop: space\.sm, gap: space\.sm \}\}> <Note tone="warn" onDismiss=\{away\}> \{words\} <\/Note> \{row\} <\/View> \) \}/)
     /* EACH CARD HAS ITS OWN ✕: the after-restart card's never hides the next new version (on an iPhone that card is the only way one gets in), and the new-version card's never hides the cure. */
-    assert.match(body, /const away = after \? dismissAfterRestart : dismissReady/)
+    assert.match(body, /const away = after \? dismissAfterRestart : cure \? bothAway : dismissReady/)
+    assert.match(byClosing, /const bothAway = \(\) => \{ dismissReady\(\) dismissAfterRestart\(\) \}/)
     assert.equal((body.match(/<Note\b/g) || []).length, 2, 'a second note makes the card taller than the one it stands in for')
     assert.equal((body.match(/<Press\b/g) || []).length, 1)
     assert.equal((body.match(/<WhatsNewLink\b/g) || []).length, 1)
     /* The column's padding and gap are the old card's own. */
     assert.ok(card.includes("<View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.sm }}>"))
     /* Which words: a waiting version's own first, and the after-restart ones only with none waiting. */
-    assert.match(body, /const after = restart && !open && saysAfterRestart\(\{ restarts: restartsHere\(\), restarted: updates\.restarted, bluetoothOn, phase, cable, trouble, pageUp, dismissed: updates\.afterDismissed \}\)/)
+    assert.match(body, /const cure = restart && saysAfterRestart\(\{ restarts: restartsHere\(\), restarted: updates\.restarted, bluetoothOn, phase, cable, trouble, pageUp, dismissed: updates\.afterDismissed \}\) const after = !open && cure/)
     assert.match(body, /const bluetoothOn = useBluetoothOn\(\) const phase = useSyncExternalStore\(subscribeBluetooth, bluetoothPhase, bluetoothPhase\) const cable = useCableNow\(\) const trouble = useBluetoothTrouble\(\) const pageUp = useSyncExternalStore\(watchPage, pageIsUp, pageIsUp\)/)
     /* The row is a row, the old card's own: a row that stacks its button over What's new is a taller card. */
     const rowOf = (src) => (code(src).match(/const ROW = \{[^}]*\}/) || [''])[0]
@@ -406,6 +420,9 @@ export async function run(test) {
     assert.equal(caught('const FILL = { style: { flex: 1 } }\nconst x = <Press label="Next" {...FILL} />'), true, 'a style handed in a spread was not read')
     assert.equal(caught('<Press label="Next" style={{ flex: wide ? 1 : undefined }} />'), true, 'a flex picked by a condition was not read')
     assert.equal(caught('let FILL = { flex: 1 }\nconst x = <Press label="Next" style={FILL} />'), true)
+    assert.equal(caught('const dimmed = dim ? { opacity: dim, flex: 1 } : undefined\nconst x = <Press label="Next" style={dimmed} />'), true, 'a style picked by a condition behind a name was not read')
+    assert.equal(caught('const FILL = useMemo(() => ({ flex: 1 }), [])\nconst x = <Press label="Next" style={FILL} />'), true)
+    assert.equal(caught('const dimmed = dim ? { opacity: dim } : undefined\nconst x = <Press label="Next" style={dimmed} />'), false)
     /* And it still leaves alone what it must. */
     assert.equal(caught('<Pressable style={{ flex: 1 }} />'), false)
     assert.equal(caught('<Press label="Next" style={{ flex: 0.0 }} />'), false)
