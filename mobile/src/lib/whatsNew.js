@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-02",
+    "day": "2 December 2026",
+    "version": "2.6.5",
+    "lines": [
+      {
+        "text": "On an iPhone or iPad the app no longer restarts itself to take a new version. A restart from inside the app could leave Bluetooth unable to connect until the app was closed. When a new version is ready the app says so: close the app completely and open it again to use it.",
+        "only": "ios"
+      }
+    ]
+  },
+  {
     "date": "2026-12-01",
     "day": "1 December 2026",
     "version": "2.6.4",

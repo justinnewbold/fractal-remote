@@ -357,7 +357,49 @@ export function run(test) {
     assert.match(sides, /export function SidesFrame\(\{ onFrame \}\)/)
     assert.match(sides, /const \{ left, right \} = useSafeAreaInsets\(\)/)
     assert.match(sides, /pointerEvents="none"/)
-    assert.ok(app.indexOf('<EdgeBack onBack={backFrom}>') < app.indexOf('<SidesFrame') && app.indexOf('<SidesFrame') < app.indexOf("{settling && screen === 'stage'"), 'the frame is not measured inside the screens’ own frame')
+    /*
+     * UNDER THE TOP BAR, AND OVER THE CARDS THAT COME AND GO THERE: one box
+     * holds the new-version card, the wrong-account card and the screens,
+     * and the frame is that box. It was measured inside the screens' own
+     * box, under the cards, so a card coming up shortened it, and on a
+     * window near the line the two sides let go, the card went with them,
+     * and they came back: without end (an independent read, 2 December
+     * 2026). Nothing may be drawn between the box's opening and the frame
+     * that could push it down, and the box closes after the screens.
+     */
+    /* (`app` has its comments taken out: one leaves an empty `{ }` behind.) The frame is the first thing in its box. */
+    const opens = app.match(/<View style=\{\{ flex: 1 \}\}>\s*(?:\{\s*\}\s*)*\{sidesAllowed \? <SidesFrame onFrame=\{setFrame\} \/> : null\}/)
+    assert.ok(opens, 'the frame has no box of its own under the top bar, or is not the first thing in it')
+    const box = opens.index
+    const frameAt = app.indexOf('{sidesAllowed ? <SidesFrame onFrame={setFrame} /> : null}')
+    const cardAt = app.indexOf('{playOnScreen || stageViewUp ? null : <UpdateReady onWhatsNew={openWhatsNew} />}')
+    const wrongAt = app.indexOf('<WrongAccount')
+    const screensAt = app.indexOf('<EdgeBack onBack={backFrom}>')
+    assert.ok(box < frameAt && frameAt < cardAt && cardAt < wrongAt && wrongAt < screensAt, 'the frame is measured under a card that comes and goes: the card can take the two sides away')
+    assert.equal((app.match(/<SidesFrame\b/g) || []).length, 1)
+    assert.match(app.slice(screensAt), /<\/EdgeBack>\n            <\/View>\n/, 'the box does not close after the screens')
+    assert.ok(!app.slice(box, screensAt).includes('</View>'), 'the box closes before the screens, so the frame is not the screens’ own room any more')
+    /* The top bar is not in it. */
+    assert.ok(app.indexOf('<TopBar') < box)
+    /*
+     * AND NO OTHER CARD IS LEFT OUTSIDE IT. The note that says what the
+     * account just handed this device comes for eight seconds and takes 52
+     * points: above the box it shortened the frame like any other (a second
+     * read, of the box itself). It is in the box. Between the top bar and
+     * the box there are only pop-ups, which take no room, and nothing is
+     * drawn in the column under the box: a card there shortens a flex box
+     * just the same. A new card goes inside the box, and this fails on one
+     * that does not.
+     */
+    const arrivedAt = app.indexOf('{picked ? <Arrived picked={picked} /> : null}')
+    assert.ok(frameAt < arrivedAt && arrivedAt < cardAt, 'the note for what the account handed over is drawn outside the frame’s box')
+    assert.deepEqual(
+      [...app.slice(app.indexOf('<TopBar'), box).matchAll(/<([A-Z]\w*)/g)].map((m) => m[1]),
+      ['TopBar', 'DemoUnit', 'LiveUnit', 'Paywall'],
+      'something other than a pop-up is drawn between the top bar and the frame’s box'
+    )
+    /* To the end of the column: the box, the screens' branch closing, the metronome's beat (laid over everything, taking no room), and the column itself. A card anywhere in that stretch shortens the box (a third read put one after the beat, and the first cut of this passed it). */
+    assert.match(app.slice(screensAt), /<\/EdgeBack>\n {12}<\/View>\n {10}<\/>\n {8}\)\}\s*(?:\{\s*\}\s*)*<MetronomeBeat bpm=\{rigBpm\} \/>\s*<\/SafeAreaView>/, 'something is drawn in the column under the frame’s box')
   })
 
   test('a hidden Play sleeps: its pop-ups wait, the watch goes down, and Edit and Play keep today’s own handlers', () => {

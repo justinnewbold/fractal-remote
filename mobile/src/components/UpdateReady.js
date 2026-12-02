@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 
-import { applyNow, dismissReady, useUpdates } from '../lib/updates'
+import { applyNow, dismissReady, restartsHere, useUpdates } from '../lib/updates'
 import { askWaiting } from '../lib/whatsNewWaiting'
 import { space } from '../lib/theme'
 import Note from './Note'
 import Press from './Press'
 import Toast from './Toast'
+import UpdateByClosing from './UpdateByClosing'
 import WhatsNewLink from './WhatsNewLink'
 
 /**
@@ -61,6 +62,8 @@ export default function UpdateReady({ over = false, onWhatsNew = null }) {
   useEffect(() => {
     if (open) askWaiting(updates.waitingVersion)
   }, [open, updates.waitingVersion])
+  /* Where the app does not restart itself (an iPhone or iPad: lib/restartRule), the card that says to close it and open it again, in this one's two places. */
+  if (!restartsHere()) return <UpdateByClosing over={over} open={open} onWhatsNew={onWhatsNew} />
   if (over) {
     return (
       <Toast open={open} yields>

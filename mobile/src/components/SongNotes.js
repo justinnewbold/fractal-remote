@@ -5,23 +5,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color, font, radius, space, TAP } from '../lib/theme'
 import { ANY_WAY_UP, clearSides } from '../lib/screenShape'
 import { deviceNoun } from '../lib/device-word'
-import { listsFor, sourceFor } from '../lib/lists'
+import { STARRED, listsFor, setSource, sourceFor } from '../lib/lists'
 import { nameOf, useNamesHeard } from '../lib/presetNames'
 import { useStored } from '../lib/store'
 import { useRig } from '../lib/rig'
 import { tick } from '../lib/feedback'
 import { keepNotes, noteSize, notesFor, stepNoteSize } from '../lib/notesHere'
 import {
+  gigEmpty,
+  NOTE_SIZE_NAMES,
+  NOTE_SIZES,
   NOTES_ADD,
   NOTES_EDIT,
   NOTES_EMPTY,
   NOTES_MAX,
   NOTES_NAME,
-  NOTES_NOT_A_SONG,
   NOTES_NO_SETLIST,
-  NOTE_SIZES,
-  NOTE_SIZE_NAMES,
+  NOTES_NOT_A_SONG,
   notesHint,
+  setlistOn,
   songNow
 } from '../lib/songNotes'
 import Press from './Press'
@@ -192,5 +194,31 @@ export function NotesSide({ onBack }) {
       </View>
       <NotesPage />
     </View>
+  )
+}
+
+/**
+ * THE NOTES ON THE iPHONE DUO'S GIG SIDE (components/DuoSides). With a
+ * setlist on it is the notes page itself. With the stars or every preset
+ * on there is no song to have notes, and where the Notes tool is not even
+ * offered then, Gig is, so it says what the side is for and how to fill it
+ * (lib/songNotes gigEmpty), never "no setlist is on" under a Setlists
+ * button that reads Starred.
+ */
+export function GigNotes() {
+  useStored()
+  const device = useRig(ofSlug)
+  const source = sourceFor(device)
+  const lists = listsFor(device)
+  if (setlistOn(source, lists) !== null) return <NotesPage />
+  /* His setlists, to switch one on from here: the same call a tap on one in Setlists makes (lib/lists setSource), and nothing else. */
+  const named = (Array.isArray(lists) ? lists : []).filter((l) => l && l.id)
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingVertical: space.lg }}>
+      <Text style={{ color: color.silkDim, fontSize: font.lead, textAlign: 'center' }}>{gigEmpty({ starred: source === STARRED, lists: named.length })}</Text>
+      {named.map((l) => (
+        <Press key={l.id} label={l.name || 'Setlist'} onPress={() => setSource(device, l.id)} />
+      ))}
+    </ScrollView>
   )
 }

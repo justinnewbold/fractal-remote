@@ -7,6 +7,7 @@ import { bluetoothAdmin, bluetoothAllowed, bluetoothFacts, builtInVersion, openF
 import { bluetoothHead } from './bleReport'
 import { isDemo } from './demo'
 import { beforeBlocks } from './report-rules'
+import { beganWords } from './howItBegan'
 
 /**
  * The head of the phone's log, and its runs before: what Copy Logs puts in
@@ -84,6 +85,13 @@ export function logHeader({ deviceName, preset, bluetooth = false } = {}) {
      */
     'store copy': `${builtInVersion() || 'not readable'}${forCustomers()}`,
     platform: `${Platform.OS} ${Platform.Version}`,
+    /*
+     * HOW THIS COPY BEGAN, opened from closed or by the app's own restart
+     * (lib/howItBegan). In the head, for every account: a run keeps only its
+     * newest lines, and on an iPhone that will not connect this is the first
+     * thing to read (lib/restartRule). Left out where nothing has asked.
+     */
+    began: beganWords(),
     unit: deviceName || 'not detected',
     preset: Number.isInteger(preset?.number) ? `${preset.number} ${preset.name || ''}`.trim() : 'none',
     ...(throughAdapter
