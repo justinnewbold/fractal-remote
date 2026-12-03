@@ -36,11 +36,17 @@ export function run(test) {
     assert.match(comp, /const on = open && !still && cyclesFor\(label\)/)
     assert.match(comp, /isReduceMotionEnabled/)
     assert.match(comp, /if \(!on\) return <Text \{\.\.\.rest\} style=\{style\}>\{label\}<\/Text>/)
-    assert.match(comp, /useNativeDriver: false/)
+    /* Moved on a fifth of a second at a time, never drawn every frame from JavaScript (the pill is on every screen), and still while the app is not in front. */
+    assert.doesNotMatch(comp, /Animated|useNativeDriver|requestAnimationFrame/, 'the name is animated every frame again, on the thread that times the click')
+    assert.match(comp, /const id = setInterval\(\(\) => setMs\(Date\.now\(\)\), STEP_MS\)/)
+    assert.match(comp, /const going = on && front/)
+    assert.match(comp, /AppState\.addEventListener\?\.\('change', \(s\) => setFront\(s === 'active'\)\)/)
+    assert.match(comp, /const ms = useTurnClock\(on\)\n\s*const dark = isDark\(\)/)
+    assert.match(comp, /const on = open && !still && cyclesFor\(label\)\n\s*const ms = useTurnClock\(on\)/)
     assert.match(read('mobile/src/components/UnitCard.js'), /<CycleName label=\{card\.label\} style=\{\{ color: color\.silk, fontSize: 19, fontWeight: '700' \}\} \/>/)
     /* And the top bar's pill, beside Live, on one line. */
     assert.match(read('mobile/src/components/TopBar.js'), /<CycleName label=\{pill\.unit\} numberOfLines=\{1\} style=/)
-    assert.match(read('mobile/src/components/CycleName.js'), /<Animated\.Text \{\.\.\.rest\} style=/)
+    assert.match(read('mobile/src/components/CycleName.js'), /return <Text \{\.\.\.rest\} style=\{\[style, \{ color: colorAt\(ms, \{ light: !isDark\(\) \}\) \}\]\}>\{label\}<\/Text>/)
     /* The app's own type: no picture of anybody's logo comes with it. */
     assert.doesNotMatch(comp, /Image|\.png|\.svg/)
   })
@@ -61,7 +67,8 @@ export function run(test) {
     assert.match(tabs, /const hue = useCycleInk\(items\.some\(\(it\) => cyclesFor\(it\.label\)\)\)/)
     const comp = read('mobile/src/components/CycleName.js')
     assert.match(comp, /const on = Boolean\(wanted\) && open && !still/)
-    assert.match(comp, /return on \? \{ ink: colorAt\(ms, \{ light: !isDark\(\) \}\), lit: colorAt\(ms, \{ lit: true \}\) \} : null/)
+    /* On the light theme a lit tab keeps its own ink: its amber is dark there (#a8650a), and a deep colour on it reads at about 1:1. */
+    assert.match(comp, /return on \? \{ ink: colorAt\(ms, \{ light: !dark \}\), lit: dark \? colorAt\(ms, \{ lit: true \}\) : null \} : null/)
     assert.match(comp, /return \(\) => clearInterval\(id\)/)
     /* Press keeps its own colour while disabled, and its unlit rule is as it was. */
     const press = read('mobile/src/components/Press.js')
@@ -89,12 +96,12 @@ export function run(test) {
         assert.ok(r >= 4.5, `${ms} ms on ${g}: ${r.toFixed(2)}:1, too faint to read on the light theme`)
       }
     }
-    /* And the animated name runs through the same deep stops there. */
-    const stops = c.cycleStops(12, c.DEEP)
-    stops.outputRange.forEach((s, i) => assert.equal(s, c.hueColor((360 * i) / 12, c.DEEP)))
+    /* And the name itself is drawn with those colours there. */
     const comp = read('mobile/src/components/CycleName.js')
-    assert.match(comp, /const STOPS_LIGHT = cycleStops\(12, DEEP\)/)
-    assert.match(comp, /color: turn\.interpolate\(isDark\(\) \? STOPS : STOPS_LIGHT\)/, 'the name keeps its bright colours on the light theme')
+    assert.match(comp, /color: colorAt\(ms, \{ light: !isDark\(\) \}\)/, 'the name keeps its bright colours on the light theme')
+    /* A LIT tab on the light theme is left its own ink: no turning colour reads on that theme's dark amber. */
+    const amber = /\bsignal: '(#[0-9a-f]{6})'/.exec(light)[1]
+    assert.ok(ratio(rgb(c.colorAt(c.CYCLE_MS / 6, { lit: true })), hex(amber)) < 3, 'the deep colours read on the light amber after all: then a lit tab could wear them')
     /* The dark theme's are as they were. */
     assert.equal(c.colorAt(0), c.hueColor(0))
     assert.equal(c.colorAt(0, { light: true }), c.colorAt(0, { lit: true }))

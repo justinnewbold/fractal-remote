@@ -54,6 +54,20 @@ export const BACKUPS_NEED_COMPUTER =
   'Backups are kept on a computer, so they need one. Connect through a computer or a Raspberry Pi to back up a preset or put one back.'
 export const BACKUPS_NOT_VP4 = 'Backups aren’t available for a VP4.'
 /*
+ * A UNIT THE COMPUTER CANNOT KEEP (3 December 2026, an independent read as
+ * Backups opened to every account): the computer app snapshots a preset only
+ * where its driver can read the preset whole, an FM3, FM9, Axe-Fx III and an
+ * AM4 (ForgeFX gen3.ts and am4.ts dumpRaw). An Axe-Fx II, an AX8, an FX8 or
+ * an Axe-Fx Standard or Ultra has none, so Back up this preset could only ever
+ * end "Couldn’t back up slot N". Said in its place. A unit not named yet
+ * ('' or 'device', a unit that answered without naming itself, which is a
+ * gen-3 one) is let try.
+ */
+export const BACKUPS_NOT_UNIT = 'Backups aren’t available for this unit.'
+const KEEPS = new Set(['fm3', 'fm9', 'axefx3', 'axefxiii', 'am4', 'device'])
+/** Whether the computer can keep and put back this unit's presets, by the slug the rig files it under. */
+export const keepsUnit = (slug) => !slug || KEEPS.has(String(slug).toLowerCase())
+/*
  * AN AM4 (26 November 2026): the computer app keeps and puts back an AM4's
  * presets from version AM4_BACKUPS_FROM (its engine had no snapshot of one
  * before: "Couldn’t back up slot 92", Justin's AM4). An older one is told to
@@ -199,9 +213,10 @@ export const rowLine = (row, now = Date.now()) =>
  * `way` is how the device is connected: 'computer', 'bluetooth', 'cable' or
  * 'demo' (lib/linkWay); `linked` whether a unit is there.
  */
-export function backupsHere({ way, vp4 = false, am4 = false } = {}) {
+export function backupsHere({ way, vp4 = false, am4 = false, keeps = true } = {}) {
   if (vp4) return { ok: false, why: BACKUPS_NOT_VP4 }
   if (way !== 'computer') return { ok: false, why: BACKUPS_NEED_COMPUTER }
+  if (keeps === false) return { ok: false, why: BACKUPS_NOT_UNIT }
   if (am4) return { ok: false, why: BACKUPS_NOT_AM4 }
   return { ok: true, why: null }
 }

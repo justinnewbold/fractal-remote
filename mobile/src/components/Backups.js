@@ -25,6 +25,7 @@ import {
   THIS_PRESET,
   backupRows,
   backupsHere,
+  keepsUnit,
   keepRequest,
   playAsk,
   putAsk,
@@ -61,7 +62,7 @@ export default function Backups({ only = false }) {
   const unsaved = useRig(ofUnsaved)
   const slot = Number.isInteger(preset?.number) ? preset.number : null
   const way = isDemo() ? 'demo' : caps?.via === 'bluetooth' ? 'bluetooth' : 'computer'
-  const here = backupsHere({ way, vp4: !isDemo() && isVp4(slug), am4: !isDemo() && am4TooOld(slug, linkState().hostVersion, isOlder) })
+  const here = backupsHere({ way, vp4: !isDemo() && isVp4(slug), am4: !isDemo() && am4TooOld(slug, linkState().hostVersion, isOlder), keeps: isDemo() || keepsUnit(slug) })
   const phoneOpen = usePhoneBackups()
   const [scope, setScope] = useState('slot')
   const [rows, setRows] = useState(null)

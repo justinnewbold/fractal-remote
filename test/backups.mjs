@@ -194,6 +194,21 @@ export function run(test) {
     assert.equal(b.backupsHere({ way: 'computer' }).ok, true)
     const page = flat(read('mobile/src/components/Backups.js'))
     assert.ok(page.includes('am4: !isDemo() && am4TooOld(slug, linkState().hostVersion, isOlder)'))
+    /*
+     * A unit the computer cannot snapshot (an Axe-Fx II, AX8, FX8, Standard or
+     * Ultra: ForgeFX has no dumpRaw for them) is told so in place of a button
+     * that can only fail, since Backups opened to every account (2.6.8).
+     */
+    for (const slug of ['fm3', 'fm9', 'axefx3', 'axefxiii', 'am4', 'device', '', null, undefined]) assert.equal(b.keepsUnit(slug), true, String(slug))
+    for (const slug of ['axefxii', 'iixl', 'ax8', 'fx8', 'fx8ii', 'axefx', 'ultra', 'vp4']) assert.equal(b.keepsUnit(slug), false, slug)
+    assert.equal(b.keepsUnit('FM3'), true)
+    assert.equal(b.backupsHere({ way: 'computer', keeps: false }).why, b.BACKUPS_NOT_UNIT)
+    assert.equal(b.backupsHere({ way: 'computer', keeps: true }).ok, true)
+    assert.equal(b.backupsHere({ way: 'bluetooth', keeps: false }).why, b.BACKUPS_NEED_COMPUTER, 'the unit is judged before the connection')
+    assert.equal(b.backupsHere({ way: 'computer', vp4: true, keeps: false }).why, b.BACKUPS_NOT_VP4)
+    assert.ok(page.includes('keeps: isDemo() || keepsUnit(slug)'), 'the Backups page does not ask whether the computer can keep this unit')
+    assert.ok(flat(read('mobile/src/components/RestorePreset.js')).includes('keeps: keepsUnit(slug)'), 'Restore preset does not ask whether the computer can keep this unit')
+    assert.ok(!/this phone|cloud|server|yet/.test(b.BACKUPS_NOT_UNIT), b.BACKUPS_NOT_UNIT)
     /* An AM4 is turned away only by a computer app known to be older than the one that keeps its presets; and its rows have no Play it. */
     const { isOlder } = await import('../shared/versions.mjs')
     assert.equal(b.am4TooOld('am4', '2.3.7', isOlder), true)

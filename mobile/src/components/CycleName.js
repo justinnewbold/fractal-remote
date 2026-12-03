@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Animated, Easing, Text } from 'react-native'
+import { useEffect, useState } from 'react'
+import { AccessibilityInfo, AppState, Text } from 'react-native'
 
 import { useBluetoothAdmin } from '../lib/bluetooth'
 import { AX3_NAME_COLORS_FOR_EVERYONE } from '../lib/features'
-import { CYCLE_MS, DEEP, STEP_MS, colorAt, cycleStops, cyclesFor } from '../lib/logoCycle'
+import { STEP_MS, colorAt, cyclesFor } from '../lib/logoCycle'
 import { isDark } from '../lib/theme'
-
-const STOPS = cycleStops()
-/* The light theme's: deep, since the bright ones vanish on white (lib/logoCycle DEEP). */
-const STOPS_LIGHT = cycleStops(12, DEEP)
 
 /** Whether whoever is signed in here has the Axe-Fx III's name in changing colours: every account while the switch is on (since 2.6.8), his account alone where it is off. */
 export const useNameColors = () => {
@@ -33,27 +29,53 @@ function useStill() {
   return still
 }
 
+/*
+ * THE TURN'S CLOCK, MOVED ON EVERY STEP_MS (a fifth of a second), only while
+ * `on` and the app is in front, and the same for every name on screen (the
+ * wall clock, so the pill, the card and a tab are in step). It was an
+ * animation drawn every frame from JavaScript (a colour cannot go on the
+ * native driver), on the thread that also times the metronome's click and
+ * the taps, for as long as an Axe-Fx III was linked, since the pill is on
+ * every screen: an independent read found it as the colours opened to every
+ * account (3 December 2026). Three degrees of hue a step reads as smooth.
+ */
+function useTurnClock(on) {
+  const [front, setFront] = useState(AppState.currentState !== 'background')
+  useEffect(() => {
+    const sub = AppState.addEventListener?.('change', (s) => setFront(s === 'active'))
+    return () => sub?.remove?.()
+  }, [])
+  const going = on && front
+  const [ms, setMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (!going) return undefined
+    setMs(Date.now())
+    const id = setInterval(() => setMs(Date.now()), STEP_MS)
+    return () => clearInterval(id)
+  }, [going])
+  return ms
+}
+
 /**
  * THE SAME COLOURS FOR A BUTTON'S WORDS (the Axe-Fx III's tab among the units
  * on the Bluetooth page, components/Tabs: "Have the rotating colors on the
  * AC3 do the same thing on the Bluetooth. Connection screen", Justin, 29
  * November 2026). A button's words take a plain colour, so this one is held
  * in state and moved on a few times a second, only while `wanted` (a tab
- * that wears it is drawn). Answers `{ ink, lit }`: bright for an unlit
- * button, deep for a lit one; null where it is not open or nothing moves.
+ * that wears it is drawn). Answers `{ ink, lit }`: for an unlit button
+ * bright on the dark theme and deep on the light one; for a lit one deep on
+ * the dark theme's bright amber, and null on the light theme, whose amber is
+ * dark (#a8650a: a deep colour there reads at about 1.2:1 at yellow), so a
+ * lit tab keeps its own ink there. Null altogether where it is not open or
+ * nothing moves.
  */
 export function useCycleInk(wanted) {
   const open = useNameColors()
   const still = useStill()
   const on = Boolean(wanted) && open && !still
-  const [ms, setMs] = useState(0)
-  useEffect(() => {
-    if (!on) return undefined
-    const began = Date.now()
-    const id = setInterval(() => setMs(Date.now() - began), STEP_MS)
-    return () => clearInterval(id)
-  }, [on])
-  return on ? { ink: colorAt(ms, { light: !isDark() }), lit: colorAt(ms, { lit: true }) } : null
+  const ms = useTurnClock(on)
+  const dark = isDark()
+  return on ? { ink: colorAt(ms, { light: !dark }), lit: dark ? colorAt(ms, { lit: true }) : null } : null
 }
 
 /**
@@ -67,19 +89,10 @@ export function useCycleInk(wanted) {
 export default function CycleName({ label, style, ...rest }) {
   const open = useNameColors()
   const still = useStill()
-  const turn = useRef(new Animated.Value(0)).current
   const on = open && !still && cyclesFor(label)
-
-  useEffect(() => {
-    if (!on) return undefined
-    turn.setValue(0)
-    /* A colour cannot go on the native driver. */
-    const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: CYCLE_MS, easing: Easing.linear, useNativeDriver: false }))
-    loop.start()
-    return () => loop.stop()
-  }, [on, turn])
+  const ms = useTurnClock(on)
 
   if (!on) return <Text {...rest} style={style}>{label}</Text>
-  /* The theme is read as it draws: lib/theme repaints from the root, so a change of theme draws this again. */
-  return <Animated.Text {...rest} style={[style, { color: turn.interpolate(isDark() ? STOPS : STOPS_LIGHT) }]}>{label}</Animated.Text>
+  /* Deep on the light theme, where the bright ones vanish on white (lib/logoCycle DEEP). The theme is read as it draws: lib/theme repaints from the root. */
+  return <Text {...rest} style={[style, { color: colorAt(ms, { light: !isDark() }) }]}>{label}</Text>
 }
