@@ -2767,7 +2767,7 @@ export function openWire() {
     am4NamKnobs: () => am4NamKnobsOverBluetooth(),
     /* And the NAM Player as a block the chain editor may ADD to a slot (lib/am4-chain AM4_NAM_PLACE): his account, until lib/features AM4_NAM_ADD_FOR_EVERYONE. */
     am4NamAdd: () => am4NamAddHere(),
-    /* A preset kept on this device and sent back (lib/presetDump, bleWire presetDump and presetLoad): his account, until lib/features BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE; asked at every request and every send. */
+    /* A preset kept on this device and sent back (lib/presetDump, bleWire presetDump and presetLoad): every account since 2.6.8, while lib/features BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE is on; asked at every request and every send. */
     backups: () => backupsOverBluetooth()
   })
   const mine = wire
@@ -2861,8 +2861,8 @@ export const chainOverBluetooth = () => allUnits === true || CHAIN_OVER_BLUETOOT
 
 /**
  * Whether this account keeps backups on this device over Bluetooth or the
- * unit's USB cable, and sends one back (lib/presetDump): his account, until
- * lib/features BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE. For the wire, and for
+ * unit's USB cable, and sends one back (lib/presetDump): every account since
+ * 2.6.8, while lib/features BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE is on. For the wire, and for
  * the Backups page (lib/useBackups).
  */
 export const backupsOverBluetooth = () => allUnits === true || BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE

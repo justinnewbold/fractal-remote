@@ -72,7 +72,7 @@ export function run(test) {
     assert.equal(b.backupsOn({ admin: true, everyone: false }), true)
     assert.equal(b.backupsOn({ admin: false, everyone: true }), true)
     const f = await import('../mobile/src/lib/features.js')
-    assert.equal(f.BACKUPS_FOR_EVERYONE, false, 'Backups opened to every account: that is Justin’s word, with a What’s new line')
+    assert.equal(f.BACKUPS_FOR_EVERYONE, true, 'Backups are his account’s alone again: they opened to everyone on 3 December 2026 (2.6.8), and shutting them is his to say')
     const settings = flat(read('mobile/src/screens/Settings.js'))
     assert.ok(settings.includes("{backupsOpen ? <SetupRow title={BACKUPS_TITLE} status={BACKUPS_ROW_STATUS} onPress={() => setPage('backups')} /> : null}"))
     assert.ok(settings.includes("{page === 'backups' && backupsOpen ? ("), 'the page is drawn for an account the row is not')
@@ -254,9 +254,9 @@ export function run(test) {
     assert.ok(slotSave.includes('keepFirst: autoBackup,'))
     assert.ok(slotSave.includes('const autoBackup = useAutoBackup()'))
 
-    /* His account until the switch; and Restore preset is at the foot of Edit, drawn only where there is a backup. */
+    /* Every account's since 2.6.8 (3 December 2026); and Restore preset is at the foot of Edit, drawn only where there is a backup. */
     const features = await import('../mobile/src/lib/features.js')
-    assert.equal(features.AUTO_BACKUP_FOR_EVERYONE, false)
+    assert.equal(features.AUTO_BACKUP_FOR_EVERYONE, true, 'the copy before a save is his account’s alone again: it opened to everyone on 3 December 2026')
     assert.ok(flat(read('mobile/src/lib/useBackups.js')).includes('export const useAutoBackup = () => backupsOn({ admin: useBluetoothAdmin(), everyone: AUTO_BACKUP_FOR_EVERYONE })'))
     const button = flat(read('mobile/src/components/RestorePreset.js'))
     assert.ok(button.includes('if (!here || (!count && !open)) return null'))

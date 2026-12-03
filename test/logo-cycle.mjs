@@ -29,8 +29,8 @@ export function run(test) {
     assert.equal(c.hueColor(0), c.hueColor(360))
   })
 
-  test('logo cycle: his account only until the switch, still where the device asks for less motion, and the card draws its name through it', () => {
-    assert.match(read('mobile/src/lib/features.js'), /export const AX3_NAME_COLORS_FOR_EVERYONE = (false|true)\n/)
+  test('logo cycle: every account’s since 2.6.8, still where the device asks for less motion, and the card draws its name through it', () => {
+    assert.match(read('mobile/src/lib/features.js'), /export const AX3_NAME_COLORS_FOR_EVERYONE = true\n/)
     const comp = read('mobile/src/components/CycleName.js')
     assert.match(comp, /return AX3_NAME_COLORS_FOR_EVERYONE \|\| his/)
     assert.match(comp, /const on = open && !still && cyclesFor\(label\)/)
@@ -61,7 +61,7 @@ export function run(test) {
     assert.match(tabs, /const hue = useCycleInk\(items\.some\(\(it\) => cyclesFor\(it\.label\)\)\)/)
     const comp = read('mobile/src/components/CycleName.js')
     assert.match(comp, /const on = Boolean\(wanted\) && open && !still/)
-    assert.match(comp, /return on \? \{ ink: colorAt\(ms\), lit: colorAt\(ms, \{ lit: true \}\) \} : null/)
+    assert.match(comp, /return on \? \{ ink: colorAt\(ms, \{ light: !isDark\(\) \}\), lit: colorAt\(ms, \{ lit: true \}\) \} : null/)
     assert.match(comp, /return \(\) => clearInterval\(id\)/)
     /* Press keeps its own colour while disabled, and its unlit rule is as it was. */
     const press = read('mobile/src/components/Press.js')
@@ -69,5 +69,34 @@ export function run(test) {
     /* The Bluetooth page's unit is named as the card's is. */
     assert.match(read('mobile/src/lib/bleWire.js'), /\{ key: 'axefx3', name: 'Axe-Fx III' \}/)
     assert.equal(c.cyclesFor('Axe-Fx III'), true)
+  })
+
+  test('logo cycle: on the light theme the name is drawn deep, and reads at 4.5:1 on its card, its page and a pressed row at every colour', async () => {
+    const c = await import('../mobile/src/lib/logoCycle.js')
+    const linear = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    const lum = ([r, g, b]) => 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255)
+    const rgb = (s) => /^rgb\((\d+), (\d+), (\d+)\)$/.exec(s).slice(1).map(Number)
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
+    /* The light theme's panel, page and pressed row (mobile/src/lib/theme.js LIGHT), read from the file so a new shade is measured too. */
+    const theme = read('mobile/src/lib/theme.js')
+    const light = /const LIGHT = \{([^]*?)\n\}/.exec(theme)[1]
+    const grounds = ['panel', 'chassis', 'panelHi'].map((k) => new RegExp(`\\b${k}: '(#[0-9a-f]{6})'`).exec(light)[1])
+    assert.equal(grounds.length, 3)
+    for (let ms = 0; ms < c.CYCLE_MS; ms += 250) {
+      for (const g of grounds) {
+        const r = ratio(rgb(c.colorAt(ms, { light: true })), hex(g))
+        assert.ok(r >= 4.5, `${ms} ms on ${g}: ${r.toFixed(2)}:1, too faint to read on the light theme`)
+      }
+    }
+    /* And the animated name runs through the same deep stops there. */
+    const stops = c.cycleStops(12, c.DEEP)
+    stops.outputRange.forEach((s, i) => assert.equal(s, c.hueColor((360 * i) / 12, c.DEEP)))
+    const comp = read('mobile/src/components/CycleName.js')
+    assert.match(comp, /const STOPS_LIGHT = cycleStops\(12, DEEP\)/)
+    assert.match(comp, /color: turn\.interpolate\(isDark\(\) \? STOPS : STOPS_LIGHT\)/, 'the name keeps its bright colours on the light theme')
+    /* The dark theme's are as they were. */
+    assert.equal(c.colorAt(0), c.hueColor(0))
+    assert.equal(c.colorAt(0, { light: true }), c.colorAt(0, { lit: true }))
   })
 }

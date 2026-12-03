@@ -2299,8 +2299,9 @@ export default function Stage({
         onClose={() => setPicking(null)}
         onPick={(ch) => {
           writeChannel(picking, ch)
-          /* With the line that says what the channel plays (lib/popNow), the pop-up stays up: the line and the knobs change to the channel tapped. */
-          if (!popStaysOpen({ knobs: popKnobs, on: popNowOn })) setPicking(null)
+          /* With the line that says what the channel plays (lib/popNow), the pop-up stays up: the line and the knobs change to the channel tapped. Only where the pop-up drew knobs for THIS block (popKnobsFor, as ChannelSheet asks): a block with none (`knobs: false`) has its channels alone and no line, and a tap closes it as ever. */
+          const shown = chainNow.elsewhere || chainNow.outline ? null : blocks.find((b) => sameBlock(b, picking)) || null
+          if (!popStaysOpen({ knobs: popKnobsFor(popKnobs, shown), on: popNowOn })) setPicking(null)
         }}
         knobs={popKnobs}
         onSwapped={(id) => setPicking(id)}
@@ -2822,7 +2823,9 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
    * in the sheet (components/PopKnobs, Edit's own); the channels are its
    * foot, so they are under a thumb the moment it opens and never scroll
    * away, a little shorter than alone so the knobs have the height. A pick
-   * still writes the channel and closes the sheet, as it always has. Not
+   * writes the channel; where the line that says what it plays is drawn
+   * (lib/popNow) the sheet stays up, and otherwise it closes, as it always
+   * has. Not
    * for a block the wire has no knobs for (popKnobsFor), and with `knobs`
    * false the sheet below is the one it always was.
    */

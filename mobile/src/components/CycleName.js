@@ -3,11 +3,14 @@ import { AccessibilityInfo, Animated, Easing, Text } from 'react-native'
 
 import { useBluetoothAdmin } from '../lib/bluetooth'
 import { AX3_NAME_COLORS_FOR_EVERYONE } from '../lib/features'
-import { CYCLE_MS, STEP_MS, colorAt, cycleStops, cyclesFor } from '../lib/logoCycle'
+import { CYCLE_MS, DEEP, STEP_MS, colorAt, cycleStops, cyclesFor } from '../lib/logoCycle'
+import { isDark } from '../lib/theme'
 
 const STOPS = cycleStops()
+/* The light theme's: deep, since the bright ones vanish on white (lib/logoCycle DEEP). */
+const STOPS_LIGHT = cycleStops(12, DEEP)
 
-/** Whether whoever is signed in here has the Axe-Fx III's name in changing colours: his account, until the switch. */
+/** Whether whoever is signed in here has the Axe-Fx III's name in changing colours: every account while the switch is on (since 2.6.8), his account alone where it is off. */
 export const useNameColors = () => {
   const his = useBluetoothAdmin()
   return AX3_NAME_COLORS_FOR_EVERYONE || his
@@ -50,7 +53,7 @@ export function useCycleInk(wanted) {
     const id = setInterval(() => setMs(Date.now() - began), STEP_MS)
     return () => clearInterval(id)
   }, [on])
-  return on ? { ink: colorAt(ms), lit: colorAt(ms, { lit: true }) } : null
+  return on ? { ink: colorAt(ms, { light: !isDark() }), lit: colorAt(ms, { lit: true }) } : null
 }
 
 /**
@@ -77,5 +80,6 @@ export default function CycleName({ label, style, ...rest }) {
   }, [on, turn])
 
   if (!on) return <Text {...rest} style={style}>{label}</Text>
-  return <Animated.Text {...rest} style={[style, { color: turn.interpolate(STOPS) }]}>{label}</Animated.Text>
+  /* The theme is read as it draws: lib/theme repaints from the root, so a change of theme draws this again. */
+  return <Animated.Text {...rest} style={[style, { color: turn.interpolate(isDark() ? STOPS : STOPS_LIGHT) }]}>{label}</Animated.Text>
 }

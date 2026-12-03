@@ -43,14 +43,14 @@ export async function run(test) {
     assert.equal(a.AMP_IS_OFF, 'Amp off')
   })
 
-  test('amp on and off: the button sends the block itself, Edit’s own On/Off, never the boost; his account until the switch', () => {
+  test('amp on and off: the button sends the block itself, Edit’s own On/Off, never the boost; every account’s since 2.6.8', () => {
     const comp = flat(read('mobile/src/components/AmpOnOff.js'))
     assert.match(comp, /onPress=\{\(\) => \{ onTouch\?\.\(\) writeBlockBypass\(idOf\(block\), on\) \}\}/, 'a tap does not turn the block itself on or off')
     assert.doesNotMatch(comp, /writeBypass\(|tapBoost|setParam|setEnum/, 'the button reaches the unit some other way than the block’s own on and off')
     assert.match(comp, /const on = block\?\.bypassed === false/)
     assert.match(comp, /on=\{on\}/, 'the button is not lit while the amp is on')
     assert.match(comp, /return ampOnOffFor\(\{ open: AMP_ON_OFF_FOR_EVERYONE \|\| his, slug: pedalUnit\(slug, lastUnit\), block \}\)/)
-    assert.match(read('mobile/src/lib/features.js'), /export const AMP_ON_OFF_FOR_EVERYONE = false\n/)
+    assert.match(read('mobile/src/lib/features.js'), /export const AMP_ON_OFF_FOR_EVERYONE = true\n/)
   })
 
   test('amp on and off: over the channels in both hold pop-ups, and over the knobs on the big screen’s panel', () => {

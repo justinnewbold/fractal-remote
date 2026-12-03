@@ -10,6 +10,37 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-03",
+    "day": "3 December 2026",
+    "version": "2.6.8",
+    "lines": [
+      {
+        "text": "Hold a pedal on Play and tap Swap for another pedal to put a different block in its place, picked from a list. If the preset has no NAM block, NAM is at the top. Nothing is saved until you save the preset.",
+        "only": null
+      },
+      {
+        "text": "New in Settings, My rig: Backups. Through a computer or Raspberry Pi, back up the preset you’re on, play an earlier backup, or put one back in its slot (it asks first). Over Bluetooth or a USB cable on an FM3, FM9 or Axe-Fx III, your backups are kept on your device instead.",
+        "only": null
+      },
+      {
+        "text": "Saving a preset through a computer or Raspberry Pi now keeps a copy of the version you saved over. Restore preset, at the bottom of Edit, lists those copies with when each was taken, so you can hear one again or put it back.",
+        "only": null
+      },
+      {
+        "text": "Hold a pedal on Play and its quick edit now says which channel it’s on and what it’s playing: the amp or effect model, or the NAM capture. Tapping A, B, C or D keeps it open, so you can try each channel in turn, then tap Done.",
+        "only": null
+      },
+      {
+        "text": "On an AM4, holding the Amp on Play now gives an Amp on / Amp off button that turns the amp itself on or off in this scene. A tap on the Amp still switches its boost.",
+        "only": null
+      },
+      {
+        "text": "An Axe-Fx III’s name now slowly changes color, like the lit name on the front of the unit: on its card in Which unit, beside Live at the top, and on its tab where you pick your unit. It stays still if your device is set to reduce motion.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-02",
     "day": "2 December 2026",
     "version": "2.6.6",

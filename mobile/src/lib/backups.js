@@ -206,7 +206,7 @@ export function backupsHere({ way, vp4 = false, am4 = false } = {}) {
   return { ok: true, why: null }
 }
 
-/** Whether the row and the page are drawn at all: his account until the switch. */
+/** Whether the row and the page are drawn at all: for everyone while the switch is on, his account alone where it is off. */
 export const backupsOn = ({ admin = false, everyone = false } = {}) => everyone === true || admin === true
 
 /**
