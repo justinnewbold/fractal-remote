@@ -36,8 +36,8 @@ export function run(test) {
     /* Over Bluetooth only where the wire says the editor is there. */
     assert.equal(m.swapBlockFor({ ...ok, viaBle: true }), false)
     assert.equal(m.swapBlockFor({ ...ok, viaBle: true, caps: { gridEdit: true, chainEditor: true } }), true)
-    /* His account first. */
-    assert.match(read('mobile/src/lib/features.js'), /export const SWAP_BLOCK_FOR_EVERYONE = false/)
+    /* Open to every account since 2.6.8 (3 December 2026, on his word): shutting it again is his to say, and he is told first. */
+    assert.match(read('mobile/src/lib/features.js'), /export const SWAP_BLOCK_FOR_EVERYONE = true\n/, 'Swap for another pedal is his account’s alone again: it opened to everyone on 3 December 2026')
     assert.ok(flat(read('mobile/src/lib/swapBlockHere.js')).includes('allowed: SWAP_BLOCK_FOR_EVERYONE || his,'))
   })
 

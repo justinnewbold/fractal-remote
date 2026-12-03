@@ -90,8 +90,9 @@ export function run(test) {
     assert.equal(d.keepingWords({ got: 99, of: 100 }), 'Reading the preset from the unit… 99%')
     assert.equal(d.keepingWords(null), 'Reading the preset from the unit…')
     for (const text of [d.PHONE_WHERE('phone'), d.PHONE_PLAY_NOTE, d.PHONE_ONLY_GEN3, d.KEPT('x'), d.PLAYED('x', true)]) assert.ok(!/this phone|VP4|AM4/.test(text) || text === d.PHONE_WHERE('phone'), text)
-    /* His account only, at the wire and on the page, until the switch. */
-    assert.match(src('mobile/src/lib/features.js'), /export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = false/)
+    /* Every account's since 2.6.8 (3 December 2026), at the wire and on the page, with the page's own switch. */
+    assert.match(src('mobile/src/lib/features.js'), /export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = true\n/)
+    assert.match(src('mobile/src/lib/features.js'), /export const BACKUPS_FOR_EVERYONE = true\n/, 'backups over Bluetooth are open with no page to reach them')
     assert.match(src('mobile/src/lib/bluetooth.js'), /backups: \(\) => backupsOverBluetooth\(\)/)
     assert.match(src('mobile/src/lib/bluetooth.js'), /export const backupsOverBluetooth = \(\) => allUnits === true \|\| BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE/)
     /* The page saves nothing by itself: a slot is written only by the app's own Save. */

@@ -897,7 +897,8 @@ export const AMP_TO_NAM_FOR_EVERYONE = true
  * report 9361e16b, 21 November 2026). HIS ACCOUNT ONLY until he says: no
  * block has been swapped on a unit.
  */
-export const SWAP_BLOCK_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Seen on a unit once when it opened: his AM4 through the Pi 3, Chorus swapped for Pitch. */
+export const SWAP_BLOCK_FOR_EVERYONE = true
 
 /**
  * THE AM4'S NAM BLOCK'S KNOBS IN EDIT (lib/am4-own-knobs.js), over Bluetooth
@@ -936,7 +937,8 @@ export const AM4_NAM_THROUGH_COMPUTER_FOR_EVERYONE = true
  * a Put back writes over a slot, and none of it has run on a unit from the
  * phone. Backing up from the phone needs a computer app that knows the ask.
  */
-export const BACKUPS_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Seen on a unit once when it opened: a keep, a Play it and a Put back on his Axe-Fx III through the Pi 5. */
+export const BACKUPS_FOR_EVERYONE = true
 
 /**
  * A BACKUP TAKEN BY ITSELF BEFORE A SAVE, AND "RESTORE PRESET" AT THE FOOT
@@ -949,7 +951,8 @@ export const BACKUPS_FOR_EVERYONE = false
  * computer app that came with 2.5.4; an older one saves as before and keeps
  * nothing. NOT SEEN ON A UNIT.
  */
-export const AUTO_BACKUP_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Not seen on a unit when it opened. */
+export const AUTO_BACKUP_FOR_EVERYONE = true
 
 /*
  * BACKUPS KEPT ON THIS DEVICE, OVER BLUETOOTH OR THE UNIT'S USB CABLE
@@ -960,7 +963,8 @@ export const AUTO_BACKUP_FOR_EVERYONE = false
  * page (lib/useBackups). No preset has been sent back from a phone to a
  * unit: it opens on his word, with its What's new line then.
  */
-export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Opened with BACKUPS_FOR_EVERYONE, whose page it needs. No preset had been sent back from a phone to a unit when it opened. */
+export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = true
 
 /*
  * PLAY'S VIEWS (lib/playView; "I would like to make more options for people
@@ -980,13 +984,15 @@ export const PLAY_VIEWS_FOR_EVERYONE = false
  * like on the real unit", Justin, 28 November 2026). HIS ACCOUNT ONLY until
  * he says, as every new thing is; it opens with a What's new line then.
  */
-export const AX3_NAME_COLORS_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Deep colours on the light theme since the same day (lib/logoCycle DEEP), where the bright ones read at 1:1 at yellow. */
+export const AX3_NAME_COLORS_FOR_EVERYONE = true
 
 /**
  * The hold pop-up says what the channel is playing, and stays up through a
  * channel tap (lib/popNow, 30 November 2026). His account until he says.
  */
-export const POP_NOW_PLAYING_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Not seen on a phone when it opened. */
+export const POP_NOW_PLAYING_FOR_EVERYONE = true
 
 /**
  * The amp's own on and off in the hold pop-up and the knobs panel, where its
@@ -995,4 +1001,5 @@ export const POP_NOW_PLAYING_FOR_EVERYONE = false
  * only where you can turn the amp block on and off". His account until he
  * says, as every new thing is; it opens with a What's new line then.
  */
-export const AMP_ON_OFF_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Not seen on a unit when it opened. */
+export const AMP_ON_OFF_FOR_EVERYONE = true

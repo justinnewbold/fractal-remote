@@ -1,6 +1,37 @@
 {
   "days": [
     {
+      "date": "2026-12-03",
+      "day": "3 December 2026",
+      "version": "2.6.8",
+      "lines": [
+        {
+          "text": "Hold a pedal on Play and tap Swap for another pedal to put a different block in its place, picked from a list. If the preset has no NAM block, NAM is at the top. Nothing is saved until you save the preset.",
+          "only": null
+        },
+        {
+          "text": "New in Settings, My rig: Backups. Through a computer or Raspberry Pi, back up the preset you’re on, play an earlier backup, or put one back in its slot (it asks first). Over Bluetooth or a USB cable on an FM3, FM9 or Axe-Fx III, your backups are kept on your device instead.",
+          "only": null
+        },
+        {
+          "text": "Saving a preset through a computer or Raspberry Pi now keeps a copy of the version you saved over. Restore preset, at the bottom of Edit, lists those copies with when each was taken, so you can hear one again or put it back.",
+          "only": null
+        },
+        {
+          "text": "Hold a pedal on Play and its quick edit now says which channel it’s on and what it’s playing: the amp or effect model, or the NAM capture. Tapping A, B, C or D keeps it open, so you can try each channel in turn, then tap Done.",
+          "only": null
+        },
+        {
+          "text": "On an AM4, holding the Amp on Play now gives an Amp on / Amp off button that turns the amp itself on or off in this scene. A tap on the Amp still switches its boost.",
+          "only": null
+        },
+        {
+          "text": "An Axe-Fx III’s name now slowly changes color, like the lit name on the front of the unit: on its card in Which unit, beside Live at the top, and on its tab where you pick your unit. It stays still if your device is set to reduce motion.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-02",
       "day": "2 December 2026",
       "version": "2.6.6",
@@ -148,37 +179,6 @@
         {
           "text": "On an iPhone or iPad over Bluetooth: when the adapter can’t be found, the first thing the app now suggests is closing the app completely and opening it again, which usually brings it back.",
           "only": "ios"
-        }
-      ]
-    },
-    {
-      "date": "2026-11-21",
-      "day": "21 November 2026",
-      "version": "2.3.3",
-      "lines": [
-        {
-          "text": "From version 2.0.0, over Bluetooth or a USB cable on an FM3, FM9 or Axe-Fx III: the “?” under a knob in Edit says what that knob does, as it does through a computer.",
-          "only": null
-        },
-        {
-          "text": "Fixed on an AM4: a Pitch block added from the app now appears on the unit, and a slow Rate knob (a chorus’s or a tremolo’s) shows two decimal places instead of jumping back as if it didn’t take. And the front of Settings sits closer together, so more fits on one screen.",
-          "only": null
-        },
-        {
-          "text": "On an AM4, hold the NAM block and get a capture from TONE3000: there is now a Save button at the top, beside the block’s name, with the warning that it overwrites the preset. The same on an Axe-Fx III, and after a knob is turned in any block’s hold pop-up. The AM4’s NAM block is also spelled NAM in that pop-up’s title.",
-          "only": null
-        },
-        {
-          "text": "Help & fixes: the button at the top right is now Send logs, which sends the log with your note in one tap. Back is at the top left. And fixed: a pedal’s hold pop-up could get stuck and not scroll after a knob was touched.",
-          "only": null
-        },
-        {
-          "text": "On an AM4 or a VP4, with a phone held upright: the four pedals are now two by two, the same size as the scenes, and the tiles fill the screen. To go back to one row, switch off Big pedals, two by two in Settings, Play screen, Tiles & scenes.",
-          "only": null
-        },
-        {
-          "text": "Edit chain has Clear this preset at the bottom: it takes every block out in one go, leaving the Input and Output, so you can start fresh with Quick build. It asks first, and nothing is saved until you save.",
-          "only": null
         }
       ]
     }

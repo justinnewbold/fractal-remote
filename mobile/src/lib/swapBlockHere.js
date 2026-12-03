@@ -16,7 +16,7 @@ import { SWAP_BLOCK_GONE, SWAP_BLOCK_MOVED, SWAP_BLOCK_NOT_READ, swapBlockFor, s
 
 const ofCaps = (s) => s.capabilities
 
-/** Whether the pop-up for `block` offers the swap here: his account, by the sign-in kept on the device, until lib/features SWAP_BLOCK_FOR_EVERYONE. */
+/** Whether the pop-up for `block` offers the swap here: every account since 2.6.8, while lib/features SWAP_BLOCK_FOR_EVERYONE is on; his account alone (the sign-in kept on the device) where it is off. */
 export function useSwapBlock(block, elsewhere = false) {
   const his = useBluetoothAdmin()
   const caps = useRig(ofCaps)

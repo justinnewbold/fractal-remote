@@ -21,15 +21,15 @@ export async function run(test) {
     assert.equal(n.popNowLine(), '')
   })
 
-  test('pop now: a channel tap leaves the pop-up up only with knobs and the line, and it is his account’s until the switch', () => {
+  test('pop now: a channel tap leaves the pop-up up only with knobs and the line, and it is every account’s since 2.6.8', () => {
     assert.equal(n.popStaysOpen({ knobs: true, on: true }), true)
     assert.equal(n.popStaysOpen({ knobs: false, on: true }), false)
     assert.equal(n.popStaysOpen({ knobs: true, on: false }), false)
     assert.equal(n.popStaysOpen(), false)
-    assert.match(read('mobile/src/lib/features.js'), /export const POP_NOW_PLAYING_FOR_EVERYONE = false\n/)
+    assert.match(read('mobile/src/lib/features.js'), /export const POP_NOW_PLAYING_FOR_EVERYONE = true\n/)
     assert.match(read('mobile/src/lib/usePopNow.js'), /return POP_NOW_PLAYING_FOR_EVERYONE \|\| his/)
     const stage = read('mobile/src/screens/Stage.js')
-    assert.match(stage, /writeChannel\(picking, ch\)\n[^\n]*\n\s*if \(!popStaysOpen\(\{ knobs: popKnobs, on: popNowOn \}\)\) setPicking\(null\)/)
+    assert.match(stage, /writeChannel\(picking, ch\)\n[^\n]*\n\s*const shown = chainNow\.elsewhere \|\| chainNow\.outline \? null : blocks\.find\(\(b\) => sameBlock\(b, picking\)\) \|\| null\n\s*if \(!popStaysOpen\(\{ knobs: popKnobsFor\(popKnobs, shown\), on: popNowOn \}\)\) setPicking\(null\)/, 'a channel tap keeps a pop-up up that drew no knobs for the block held (knobs: false), with no line in it')
     /* Drawn only in the pop-up's own knobs (`bare`), once the block has answered, from what its read said: nothing new is asked of the block. */
     const edit = read('mobile/src/screens/Edit.js')
     assert.match(edit, /const popNow = usePopNow\(\) && bare\n/)

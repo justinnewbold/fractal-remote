@@ -37,18 +37,29 @@ export function hueColor(deg, { s = 0.85, l = 0.62 } = {}) {
  * The stops an animation runs through: places from 0 to 1 and the colour at
  * each, round the wheel from red and back to red, so the loop has no jump.
  */
-export function cycleStops(steps = 12) {
+export function cycleStops(steps = 12, tone) {
   const n = Math.max(3, Math.floor(steps))
   const inputRange = []
   const outputRange = []
   for (let i = 0; i <= n; i++) {
     inputRange.push(i / n)
-    outputRange.push(hueColor((360 * i) / n))
+    outputRange.push(hueColor((360 * i) / n, tone))
   }
   return { inputRange, outputRange }
 }
 
+/*
+ * THE DEEP COLOURS: for words on a lit (amber) button, and for every name on
+ * the LIGHT theme. The bright ones were made for the dark card: on the light
+ * theme's white panel, its page and a pressed row they fall to about 1:1 at
+ * yellow, so the name all but vanished for a few seconds of every turn. These
+ * read at 4.5:1 or better on all three (#ffffff, #f4f2ee, #e9e6e0) at every
+ * hue; test/logo-cycle.mjs measures it. Found before the colours opened to
+ * every account (3 December 2026).
+ */
+export const DEEP = Object.freeze({ s: 0.9, l: 0.22 })
+
 /** How often a colour held in plain state (a button's words, which take no animated colour) is moved on. */
 export const STEP_MS = 200
-/** The colour `ms` into a turn: bright for words on the dark page, deep for words on a lit (amber) button. */
-export const colorAt = (ms, { lit = false } = {}) => hueColor((360 * (((ms % CYCLE_MS) + CYCLE_MS) % CYCLE_MS)) / CYCLE_MS, lit ? { s: 0.9, l: 0.22 } : undefined)
+/** The colour `ms` into a turn: bright for words on the dark page, deep for words on a lit (amber) button or on the light theme (`light`). */
+export const colorAt = (ms, { lit = false, light = false } = {}) => hueColor((360 * (((ms % CYCLE_MS) + CYCLE_MS) % CYCLE_MS)) / CYCLE_MS, lit || light ? DEEP : undefined)

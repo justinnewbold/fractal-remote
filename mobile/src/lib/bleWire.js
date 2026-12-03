@@ -945,8 +945,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   const chainOn = () => editOn() && typeof chain === 'function' && chain() === true
   /*
    * A PRESET KEPT ON THIS DEVICE AND SENT BACK (lib/presetDump): open to
-   * this account or not (`backups`, lib/bluetooth: his account until
-   * lib/features BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE), asked at every
+   * this account or not (`backups`, lib/bluetooth: every account since 2.6.8,
+   * while lib/features BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE is on), asked at every
    * request and every send. Never an AM4. `loadHand` is the frames of the
    * one preset being sent, for exactly as long as it is.
    */

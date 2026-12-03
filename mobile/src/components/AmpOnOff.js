@@ -16,7 +16,7 @@ import Press from './Press'
 const ofSlug = (s) => s.deviceSlug
 const ofLastUnit = (s) => s.lastUnit
 
-/** Whether the held block gets the button here: his account until AMP_ON_OFF_FOR_EVERYONE, and an amp whose pedal is its boost. */
+/** Whether the held block gets the button here: every account while AMP_ON_OFF_FOR_EVERYONE is on (since 2.6.8), his alone where it is off, and an amp whose pedal is its boost. */
 export function useAmpOnOff(block) {
   const his = useBluetoothAdmin()
   const slug = useRig(ofSlug)

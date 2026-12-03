@@ -72,7 +72,7 @@ export function run(test) {
     assert.equal(b.backupsOn({ admin: true, everyone: false }), true)
     assert.equal(b.backupsOn({ admin: false, everyone: true }), true)
     const f = await import('../mobile/src/lib/features.js')
-    assert.equal(f.BACKUPS_FOR_EVERYONE, false, 'Backups opened to every account: that is Justin’s word, with a What’s new line')
+    assert.equal(f.BACKUPS_FOR_EVERYONE, true, 'Backups are his account’s alone again: they opened to everyone on 3 December 2026 (2.6.8), and shutting them is his to say')
     const settings = flat(read('mobile/src/screens/Settings.js'))
     assert.ok(settings.includes("{backupsOpen ? <SetupRow title={BACKUPS_TITLE} status={BACKUPS_ROW_STATUS} onPress={() => setPage('backups')} /> : null}"))
     assert.ok(settings.includes("{page === 'backups' && backupsOpen ? ("), 'the page is drawn for an account the row is not')
@@ -194,6 +194,21 @@ export function run(test) {
     assert.equal(b.backupsHere({ way: 'computer' }).ok, true)
     const page = flat(read('mobile/src/components/Backups.js'))
     assert.ok(page.includes('am4: !isDemo() && am4TooOld(slug, linkState().hostVersion, isOlder)'))
+    /*
+     * A unit the computer cannot snapshot (an Axe-Fx II, AX8, FX8, Standard or
+     * Ultra: ForgeFX has no dumpRaw for them) is told so in place of a button
+     * that can only fail, since Backups opened to every account (2.6.8).
+     */
+    for (const slug of ['fm3', 'fm9', 'axefx3', 'axefxiii', 'am4', 'device', '', null, undefined]) assert.equal(b.keepsUnit(slug), true, String(slug))
+    for (const slug of ['axefxii', 'iixl', 'ax8', 'fx8', 'fx8ii', 'axefx', 'ultra', 'vp4']) assert.equal(b.keepsUnit(slug), false, slug)
+    assert.equal(b.keepsUnit('FM3'), true)
+    assert.equal(b.backupsHere({ way: 'computer', keeps: false }).why, b.BACKUPS_NOT_UNIT)
+    assert.equal(b.backupsHere({ way: 'computer', keeps: true }).ok, true)
+    assert.equal(b.backupsHere({ way: 'bluetooth', keeps: false }).why, b.BACKUPS_NEED_COMPUTER, 'the unit is judged before the connection')
+    assert.equal(b.backupsHere({ way: 'computer', vp4: true, keeps: false }).why, b.BACKUPS_NOT_VP4)
+    assert.ok(page.includes('keeps: isDemo() || keepsUnit(slug)'), 'the Backups page does not ask whether the computer can keep this unit')
+    assert.ok(flat(read('mobile/src/components/RestorePreset.js')).includes('keeps: keepsUnit(slug)'), 'Restore preset does not ask whether the computer can keep this unit')
+    assert.ok(!/this phone|cloud|server|yet/.test(b.BACKUPS_NOT_UNIT), b.BACKUPS_NOT_UNIT)
     /* An AM4 is turned away only by a computer app known to be older than the one that keeps its presets; and its rows have no Play it. */
     const { isOlder } = await import('../shared/versions.mjs')
     assert.equal(b.am4TooOld('am4', '2.3.7', isOlder), true)
@@ -254,9 +269,9 @@ export function run(test) {
     assert.ok(slotSave.includes('keepFirst: autoBackup,'))
     assert.ok(slotSave.includes('const autoBackup = useAutoBackup()'))
 
-    /* His account until the switch; and Restore preset is at the foot of Edit, drawn only where there is a backup. */
+    /* Every account's since 2.6.8 (3 December 2026); and Restore preset is at the foot of Edit, drawn only where there is a backup. */
     const features = await import('../mobile/src/lib/features.js')
-    assert.equal(features.AUTO_BACKUP_FOR_EVERYONE, false)
+    assert.equal(features.AUTO_BACKUP_FOR_EVERYONE, true, 'the copy before a save is his account’s alone again: it opened to everyone on 3 December 2026')
     assert.ok(flat(read('mobile/src/lib/useBackups.js')).includes('export const useAutoBackup = () => backupsOn({ admin: useBluetoothAdmin(), everyone: AUTO_BACKUP_FOR_EVERYONE })'))
     const button = flat(read('mobile/src/components/RestorePreset.js'))
     assert.ok(button.includes('if (!here || (!count && !open)) return null'))
