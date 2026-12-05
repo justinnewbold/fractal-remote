@@ -1160,6 +1160,36 @@ export function run(test) {
     assert.equal(w.noteWith('Update the computer app'), null)
   })
 
+  test('an AM4’s volume through a computer: the same preset loaded again drops the level and reads it afresh, with a press still waiting let go; over the wire the pop-up is as it was', async () => {
+    const reads = (b) => b.H.log.filter((l) => l[0] === 'read' && l[1] === 42).length
+    const again = async (b) => {
+      await b.draw({ blocks: AM4_SLOTS, open: true })
+      await b.draw({ blocks: AM4_SLOTS, open: true })
+      await b.wait(10)
+      await b.draw({ blocks: AM4_SLOTS, open: true })
+    }
+    const c = await (await onAm4({ level: 3, way: 'computer' })).opened()
+    assert.equal(c.slider()?.props.accessibilityValue.now, 3)
+    const before = reads(c)
+    /* A press, and inside its wait the same preset is chosen again: the stored one is loaded, holding −6. */
+    c.button('Volume up').props.onPress()
+    await again(c)
+    c.unit.level = -6
+    c.H.rig = { ...c.H.rig, bufferRev: 1 }
+    await again(c)
+    assert.ok(reads(c) > before, 'the same preset loaded again was not read afresh through a computer')
+    assert.equal(c.slider()?.props.accessibilityValue.now, -6, 'the level from before the load is still on the slider')
+    await c.wait(420)
+    assert.equal(c.H.log.some((l) => l[0] === 'confirmed' || l[0] === 'checked'), false, 'a press made before the load was confirmed after it')
+    assert.equal(c.unit.level, -6)
+    /* Over the wire the key is the unit and the preset, as it was: a load counted by the rig reads nothing more. */
+    const w = await (await onAm4({ level: 3, way: 'wire' })).opened()
+    const was = reads(w)
+    w.H.rig = { ...w.H.rig, bufferRev: 1 }
+    await again(w)
+    assert.equal(reads(w), was, 'the wire’s pop-up read again on the rig’s load count')
+  })
+
   test('an AM4’s volume: a level the AM4 holds under -20 dB is shown as it is with a line under the slider; a drag and − send nothing, and + brings it to -20', async () => {
     const { am4BelowFloor } = await am4Words()
     const b = await (await onAm4({ level: -32 })).opened()

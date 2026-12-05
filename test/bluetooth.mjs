@@ -7066,6 +7066,7 @@ export function run(test) {
         'export const asked = []\n' +
         /* Which computer is driven (lib/device asks it for an AM4's levels through a computer): none on this bench. */
         'export const remoteChosenHost = () => null\n' +
+        'export const remoteHosts = () => []\n' +
         /* And what each carried, and a way for a test to have the computer refuse one. */
         'export const bodies = []\n' +
         'export const hooks = { fail: null }\n' +

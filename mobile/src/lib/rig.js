@@ -362,6 +362,8 @@ export const unitReadSince = (t) => unitSettled && unitReadAt >= t
  */
 export function computerChanged() {
   unitEra += 1
+  /* No level read off the computer left opens a write to this one (lib/device am4LevelShut). */
+  device.forgetAm4Levels()
   unitSettled = false
   changedAt = Date.now()
   /* An AM4 amp's boost read off the computer left is not this one's, and is not shown over the new one's pedal (tapBoost waits for the new unit to say what it is). */
@@ -392,6 +394,7 @@ export function computerChanged() {
  */
 export function startClean({ header = false, unit = false } = {}) {
   unitEra += 1
+  device.forgetAm4Levels()
   unitSettled = false
   changedAt = 0
   clearTimeout(staleTimer)

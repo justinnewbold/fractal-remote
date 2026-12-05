@@ -135,6 +135,8 @@ export function am4LevelAllowed(bytes, hand) {
  */
 export const AM4_LEVEL_UNREAD = 'The AM4’s level hasn’t been read on the preset it is on now. Nothing was changed. Tap Done, then the speaker, to read it again.'
 export const AM4_LEVEL_OTHER_SCENE = 'The AM4 is on another scene now, so that scene’s level wasn’t sent.'
+/* And a third, through a computer only: the AM4 did not say which preset it is on when asked before the write (the engine's `silent`). Not another preset: the level read stands. */
+export const AM4_LEVEL_SILENT = 'The AM4 didn’t answer, so the level wasn’t sent. Try again in a moment.'
 
 /** A row of the levels' answer: the level in dB, where it sits along -20 to +20, and the preset it was read on. */
 export const am4LevelRow = (setting, db, at) => ({
