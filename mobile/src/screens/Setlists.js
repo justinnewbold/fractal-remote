@@ -13,16 +13,18 @@ import {
   deleteList,
   listsFor,
   marksFor,
+  applySong,
   moveIn,
   removeFrom,
   setSource,
+  songIn,
   sourceFor,
   toggleFavourite,
   updateList
 } from '../lib/lists'
 import { nameOf, useNames } from '../lib/presetNames'
 import { useStored } from '../lib/store'
-import { loadPreset, useRig } from '../lib/rig'
+import { awayNow, loadPreset, songLate, useRig, writeScene, writeTempo } from '../lib/rig'
 import { tick } from '../lib/feedback'
 import Note from '../components/Note'
 import Grip from '../components/Grip'
@@ -87,6 +89,27 @@ export default function Setlists({ onBack, notes = false }) {
   const source = sourceFor(device)
   const favourites = marksFor(device).favourites
   const chosen = lists.find((l) => l.id === source) || null
+  /*
+   * A TAP ON A SONG SETS IT UP, AS NEXT DOES. "Yes make a tap on a song
+   * switch to its scene too" (Justin, 5 December 2026): a tap loaded the
+   * preset alone, and the scene and tempo chosen under Set up each song
+   * went out only when Next or Previous landed on it. The rules are Play's
+   * own (Stage `goTo`): only once the preset has landed, never late
+   * (rig.songLate), and only for the newest tap.
+   */
+  const taps = useRef(0)
+  const playSong = (n) => {
+    const awayAtTap = awayNow()
+    const mine = ++taps.current
+    const loading = loadPreset(n)
+    const song = songIn(chosen, n)
+    if (song) {
+      Promise.resolve(loading)
+        .then((landed) => (landed === true && mine === taps.current && !songLate(song, awayAtTap) ? applySong(song, { scene: writeScene, tempo: writeTempo }) : null))
+        .catch(() => {})
+    }
+    return loading
+  }
 
   const current = preset?.number
   const here = Number.isInteger(current)
@@ -374,7 +397,7 @@ export default function Setlists({ onBack, notes = false }) {
                     tag={presetTag(n)}
                     lifted={!!drag && i === drag.index}
                     alone={chosen.presets.length === 1}
-                    onPlay={() => loadPreset(n)}
+                    onPlay={() => playSong(n)}
                     onDragStart={() => dragStart(i)}
                     onDragMove={(dy) => dragMove(i, dy)}
                     onDragEnd={() => dragEnd(i)}

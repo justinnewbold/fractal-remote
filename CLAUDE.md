@@ -3072,6 +3072,8 @@ says so knowing an update reaches the reviewer's copy: tell him that first.
 The first pass's three went out that way on his word, and the second
 pass's five in 2.0.8, after Apple had approved 2.0.0.
 
+**A tap on a song in a setlist sets it up, as Next does (2.7.0, 5 December 2026), the phone only.** "Yes make a tap on a song switch to its scene too." A tap in Setlists loaded the preset alone; the scene and tempo from Set up each song went out only when Next or Previous (or a preset tile) landed on it. screens/Setlists `playSong` is Stage `goTo`'s rule: once the preset has landed, the newest tap only, never late (rig.songLate). The browser's Setlists still loads the preset alone (a change there is a computer release; not asked). STILL SO: a preset is in a setlist once, so one preset cannot be two songs on two scenes. Not seen on a unit.
+
 **In the chain editor, what a tap did is said under the card that was
 tapped, and a tap that sends nothing is in the log.**
 

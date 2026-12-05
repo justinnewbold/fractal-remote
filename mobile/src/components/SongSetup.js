@@ -71,7 +71,7 @@ export default function SongSetup({ device, list, nameOf, addressing, notes = fa
   return (
     <View style={{ gap: space.md }}>
       <Text style={{ color: color.silkDim, fontSize: font.small }}>
-        What each song sets when Next or Previous lands on it. Left as saved, it plays as its preset is saved.
+        What each song sets when you tap it in the setlist, or Next or Previous lands on it. Left as saved, it plays as its preset is saved.
       </Text>
       {list.presets.map((n, i) => {
         const song = songIn(list, n) || {}
