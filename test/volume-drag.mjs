@@ -95,7 +95,7 @@ export default 'Drawn'
  * has them), read with the block and written down with the setting it went
  * to: ['write', block, v, id]. The main level's lines are as they always were.
  */
-export const unit = { level: 0, levels: {}, holds: null, slow: 0, scenes: null, sceneHolds: null, sceneCheckSlow: 0, readFails: false, am4: null }
+export const unit = { level: 0, levels: {}, holds: null, slow: 0, scenes: null, sceneHolds: null, sceneCheckSlow: 0, readFails: false, am4: null, writeFails: null }
 /*
  * AN AM4'S LEVELS where a test gives the unit some (\`unit.am4\`: { at, readFails, none, writeFails, confirmFails }): block 42 answered as the wire answers it (lib/am4-level am4LevelRow: dB, -20 to +20, the preset it was read on), with \`unit.scenes\` by setting 24 to 27.
  * A write the wire refuses is written down as ['refused', block, v, id] and thrown.
@@ -103,7 +103,7 @@ export const unit = { level: 0, levels: {}, holds: null, slow: 0, scenes: null, 
 const am4Row = (id, name, value) => ({ id, name, value, norm: 0, unit: 'dB', min: -20, max: 20, at: unit.am4.at ?? 0 })
 const am4Read = () => {
   if (unit.am4.readFails) throw unit.am4.readFails
-  if (unit.am4.none) return { named: [], levels: 'am4' }
+  if (unit.am4.none) return { named: [], levels: 'am4', gone: unit.am4.gone ?? null }
   return { levels: 'am4', named: [...(unit.am4.noLevel ? [] : [am4Row(0, 'Level', unit.level)]), ...Object.entries(unit.scenes || {}).map(([id, v]) => am4Row(Number(id), \`Scene \${Number(id) - 23} Level\`, v))] }
 }
 const landed = () => (unit.slow ? new Promise((done) => setTimeout(done, unit.slow)) : null)
@@ -112,6 +112,8 @@ const sceneRows = () => (unit.scenes ? Object.entries(unit.scenes).map(([id, val
 export const blockParams = async (eid) => { H.log.push(['read', eid]); if (unit.am4 && eid === 42) return am4Read(); if (unit.readFails) throw new Error('The unit didn’t answer.'); return { named: [{ id: 0, name: 'Level', unit: 'dB', min: -80, max: 20, value: eid in unit.levels ? unit.levels[eid] : unit.level }, ...sceneRows()] } }
 export const setParam = async (block, id, v, p) => {
   if (unit.am4?.writeFails) { H.log.push(['refused', block, v, id]); throw unit.am4.writeFails }
+  /* Any unit's write the wire refuses (\`unit.writeFails\`), thrown as it is. */
+  if (unit.writeFails) { H.log.push(['refused', block, v, id]); throw unit.writeFails }
   if (unit.am4) H.log.push(['row', id, p?.at, p?.min, p?.max])
   if (id !== 0) { H.log.push(['write', block, v, id]); await landed(); unit.scenes[id] = v; return }
   H.log.push(['write', block, v]); await landed(); unit.level = v
@@ -1077,7 +1079,7 @@ export function run(test) {
 
   test('an AM4’s volume: a read that fails draws no slider and says why in its place, never as a fault over Play, and nothing can be sent', async () => {
     const { AM4_SILENT, AM4_MOVED } = await am4Words()
-    for (const [fails, words] of [[Object.assign(new Error('The AM4 didn’t say its level. Try again.'), { status: 504 }), AM4_SILENT], [Object.assign(new Error('The AM4 changed preset while its level was read. Try again.'), { status: 409 }), AM4_MOVED]]) {
+    for (const [fails, words] of [[Object.assign(new Error('The AM4 didn’t say its level. Try again.'), { status: 504 }), AM4_SILENT], [Object.assign(new Error('The AM4 changed preset while its level was read. Try again.'), { status: 409, am4Level: 'moved' }), AM4_MOVED], [Object.assign(new Error('The scene or preset changed before that was sent. Try it again.'), { status: 409 }), AM4_SILENT]]) {
       const b = await onAm4({ level: 0 })
       b.unit.am4.readFails = fails
       await b.opened()
@@ -1177,6 +1179,21 @@ export function run(test) {
     assert.equal(b.slider().props.accessibilityValue.now, -6, 'the thumb’s old value was drawn over the new preset’s level')
   })
 
+  test('an AM4’s volume: an AM4 given up on for the connection is said as not answering (or refusing), never as having answered with something unreadable', async () => {
+    const { AM4_GONE, AM4_REFUSED, AM4_NONE_WIRE } = await am4Words()
+    for (const [gone, words] of [['gone', AM4_GONE], ['refused', AM4_REFUSED], [null, AM4_NONE_WIRE]]) {
+      const b = await onAm4({ level: 0 })
+      b.unit.am4.none = true
+      b.unit.am4.gone = gone
+      await b.opened()
+      assert.equal(b.slider(), null)
+      assert.ok(b.noteWith(words), `${gone}: the pop-up does not say “${words}”`)
+      for (const other of [AM4_GONE, AM4_REFUSED, AM4_NONE_WIRE]) if (other !== words) assert.equal(b.noteWith(other), null, `${gone}: it also says “${other}”`)
+      assert.deepEqual(b.errors, [])
+      assert.deepEqual(b.sent(), [])
+    }
+  })
+
   test('an AM4’s volume: a write the wire refuses as another preset’s (409) drops the level; it is said once in the wire’s own words, and nothing more can be pressed', async () => {
     const { AM4_MOVED } = await am4Words()
     const words = 'The AM4’s level hasn’t been read on the preset it is on now. Nothing was changed. Tap Done, then the speaker, to read it again.'
@@ -1184,7 +1201,7 @@ export function run(test) {
       const b = await (await onAm4({ level: 0, scenes: { 24: 0 }, sceneIndex: 0 })).opened()
       const up = b.button('Volume up')
       const sceneUp = b.button('Scene 1 level up')
-      b.unit.am4[where] = Object.assign(new Error(words), { status: 409 })
+      b.unit.am4[where] = Object.assign(new Error(words), { status: 409, am4Level: 'unread' })
       up.props.onPress()
       await b.wait(400)
       await b.draw({ blocks: AM4_SLOTS, open: true })
@@ -1200,19 +1217,59 @@ export function run(test) {
       await b.wait(400)
       assert.deepEqual(b.sent(), [], `${where}: a press after the level was dropped was sent`)
     }
-    /* A scene level's refusal does the same; and with a press on each refused together it is still said once. */
-    const b = await (await onAm4({ level: 0, scenes: { 24: 0 }, sceneIndex: 0 })).opened()
-    b.unit.am4.writeFails = Object.assign(new Error('The AM4 is on another scene now, so that scene’s level wasn’t sent.'), { status: 409 })
-    b.button('Scene 1 level up').props.onPress()
-    b.button('Volume up').props.onPress()
-    await b.wait(450)
-    await b.draw({ blocks: AM4_SLOTS, open: true })
-    assert.equal(b.slider(), null)
-    assert.deepEqual(b.errors, ['The AM4 is on another scene now, so that scene’s level wasn’t sent.'])
+    /*
+     * A 409 THAT IS NOT THE WIRE'S WORD FOR ANOTHER PRESET drops nothing: the
+     * scene or preset changed before a write was sent, another scene's level,
+     * a capture going. Each is said as any failure is, and the level kept:
+     * the next read decides. (An independent read: any 409 took the slider
+     * away under "The AM4 changed preset", until the pop-up was opened again.)
+     */
+    for (const bare of ['The scene or preset changed before that was sent. Try it again.', 'The AM4 is on another scene now, so that scene’s level wasn’t sent.', 'The AM4 is taking a capture. Try again when it has finished.']) {
+      for (const where of ['writeFails', 'confirmFails']) {
+        const b = await (await onAm4({ level: 0, scenes: { 24: 0 }, sceneIndex: 0 })).opened()
+        b.unit.am4[where] = Object.assign(new Error(bare), { status: 409 })
+        b.button('Scene 1 level up').props.onPress()
+        b.button('Volume up').props.onPress()
+        await b.wait(450)
+        await b.draw({ blocks: AM4_SLOTS, open: true })
+        assert.ok(b.slider(), `${where}, “${bare}”: a 409 that names no other preset took the slider away`)
+        assert.ok(b.button('Scene 1 level up'), `${where}: the scene’s row went`)
+        assert.equal(b.noteWith(AM4_MOVED), null, `${where}: the pop-up says the AM4 changed preset, which nothing said`)
+        assert.ok(b.errors.length >= 1 && b.errors.every((e) => e === bare), `${where}: said as ${JSON.stringify(b.errors)}`)
+      }
+    }
+    /* Given up on for the connection, said by the wire on a write: the level goes, and the words are that it did not answer (or refused), never that it changed preset. */
+    const { AM4_GONE, AM4_REFUSED } = await am4Words()
+    for (const [kind, note] of [['gone', AM4_GONE], ['refused', AM4_REFUSED]]) {
+      const g = await (await onAm4({ level: 0 })).opened()
+      g.unit.am4.writeFails = Object.assign(new Error('The AM4 isn’t answering its level on this connection. Nothing was changed.'), { status: 409, am4Level: kind })
+      g.button('Volume up').props.onPress()
+      await g.wait(400)
+      await g.draw({ blocks: AM4_SLOTS, open: true })
+      assert.equal(g.slider(), null)
+      assert.ok(g.noteWith(note), `${kind}: the pop-up does not say why there is no level`)
+      assert.equal(g.noteWith(AM4_MOVED), null)
+    }
+    /* AND NEVER ON ANOTHER UNIT: an FM3's refused write, the wire's own word on it or not, is said and the slider kept. */
+    for (const flag of [{}, { am4Level: 'unread' }, { am4Level: 'gone' }]) {
+      for (const where of ['writeFails', 'holds']) {
+        const f = await bench()
+        f.H.levels = true
+        await f.open(OUTPUT)
+        if (where === 'writeFails') f.unit.writeFails = Object.assign(new Error('The scene or preset changed before that was sent. Try it again.'), { status: 409, ...flag })
+        else f.unit.holds = 0.8
+        f.button('Volume up').props.onPress()
+        await f.wait(400)
+        await f.draw({ blocks: OUTPUT, open: true })
+        assert.ok(f.slider(), `an FM3’s slider went after a 409 (${JSON.stringify(flag)})`)
+        assert.ok(f.button('Volume up'))
+        f.unit.writeFails = null
+      }
+    }
     /* Two checks out together, each refused: said once, not once each. */
     const d = await (await onAm4({ level: 0, scenes: { 24: 0 }, sceneIndex: 0 })).opened()
     d.unit.slow = 30
-    d.unit.am4.confirmFails = Object.assign(new Error(words), { status: 409 })
+    d.unit.am4.confirmFails = Object.assign(new Error(words), { status: 409, am4Level: 'unread' })
     d.button('Scene 1 level up').props.onPress()
     d.button('Volume up').props.onPress()
     await d.wait(500)

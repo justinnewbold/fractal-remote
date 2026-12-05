@@ -952,6 +952,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    */
   const levelOn = () => am4 && editOn() && typeof am4Level === 'function' && am4Level() === true
   let levelHand = null
+  /* Until when an unanswered "which preset?" of the AM4's may still be answered late (readStructure). */
+  let structureLateUntil = -Infinity
   let levelSeen = null
   let levelGone = null
   const levelQuiet = new Map()
@@ -3941,6 +3943,21 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     if (!fresh && structure && time.now() - structure.at < STRUCTURE_FRESH_MS) return structure.value
     const got = await ask(buildAm4Structure(), parseAm4Structure, WAIT.am4Structure, 'the preset', { priority })
     if (got === SKIPPED) return SKIPPED
+    /*
+     * "WHICH PRESET?" THAT WENT UNANSWERED MAY STILL BE ANSWERED, LATE. The
+     * answer does not say which asking it is for, so the next asking would be
+     * handed it: an adapter that stalls with the AM4 on one preset, a
+     * footswitch to the next, a press of +, and the stalled answer would
+     * vouch for the old preset while the level landed on the new one. So
+     * until that answer can no longer come (LATE_MS), no answer to this
+     * question is fresh enough for a level: what was read is let go of, a
+     * level's write is refused and a level's read waits (am4LevelWrite,
+     * am4LevelParams).
+     */
+    if (got === null) {
+      structureLateUntil = time.now() + LATE_MS
+      levelSeen = null
+    }
     if (!got || rejected(got)) return null
     if (!structureTold) {
       structureTold = true
@@ -4475,7 +4492,11 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
       levelHand = null
     }
   }
-  const levelEmpty = () => ({ block: 'output', slug: 'output', page: -1, named: [], enums: [], type: null, levels: 'am4', at: null })
+  /* `gone`: why there is no level on this connection ('gone', it never answered; 'refused'), so the pop-up does not say the AM4 answered when it did not. Null in every answer that has rows. */
+  const goneWord = () => (levelGone === 'refused' ? 'refused' : levelGone ? 'gone' : null)
+  const levelEmpty = () => ({ block: 'output', slug: 'output', page: -1, named: [], enums: [], type: null, levels: 'am4', at: null, gone: goneWord() })
+  /* The AM4's last "which preset?" may still be answered late: nothing it says now is taken as fresh for a level. */
+  const structureLate = () => time.now() < structureLateUntil
   const levelSilent = () => failure('The AM4 didn’t say its level. Try again.', 504)
   const levelQuietNow = (setting) => time.now() < (levelQuiet.get(setting) ?? -Infinity)
 
@@ -4485,6 +4506,12 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     return inLevels(async () => {
       if (levelGone) return levelEmpty()
       if (levelQuietNow(AM4_LEVEL)) throw levelSilent()
+      /* A "which preset?" that went unanswered a moment ago: waited out, so its late answer is not this read's first or closing one. */
+      if (structureLate()) {
+        say('the AM4’s level is read once its unanswered “which preset?” can no longer be answered late')
+        await pause(structureLateUntil - time.now())
+        if (levelGone) return levelEmpty()
+      }
       const started = time.now()
       const before = await readStructure({ priority: 'editRead' })
       if (!before || before === SKIPPED || !Number.isInteger(before.location)) throw levelSilent()
@@ -4557,7 +4584,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
       if (here === null || here !== before.location || presetMoves !== atP) {
         levelSeen = null
         say(`the AM4 changed preset while its level was read (${am4LocationCode(before.location)}, then ${here === null ? 'no answer' : am4LocationCode(here)}): nothing kept`)
-        throw failure('The AM4 changed preset while its level was read. Try again.', 409)
+        throw failure('The AM4 changed preset while its level was read. Try again.', 409, { am4Level: 'moved' })
       }
       levelSeen = { location: here }
       say(`read the AM4’s level one setting at a time in ${((time.now() - started) / 1000).toFixed(1)} s, preset ${am4LocationCode(here)}, as the AM4 words them: ${words.join(', ')}`)
@@ -4567,12 +4594,14 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   }
 
   const LEVEL_UNREAD = 'The AM4’s level hasn’t been read on the preset it is on now. Nothing was changed. Tap Done, then the speaker, to read it again.'
+  /* `am4Level` on a refusal says which kind it is, for the pop-up: 'unread' (another preset's level, or none: it drops the level), 'gone' or 'refused' (given up on this connection). A 409 without it (the scene or preset changed before it was sent, another scene's level, a capture going) is no reason to drop anything. */
+  const levelUnread = () => failure(LEVEL_UNREAD, 409, { am4Level: 'unread' })
   async function am4LevelWrite(id, body) {
     if (!isAm4LevelSetting(id)) {
       say(`not sent, setting ${id} of the AM4’s output is not one of its levels`)
       throw badInput('The app can’t change that setting of the AM4’s from here.')
     }
-    if (levelGone) throw failure('The AM4 isn’t answering its level on this connection. Nothing was changed.', 409)
+    if (levelGone) throw failure('The AM4 isn’t answering its level on this connection. Nothing was changed.', 409, { am4Level: goneWord() })
     if (body?.continuous === false) {
       say('a level is never sent the other way: nothing sent')
       return { ok: false, unsent: true }
@@ -4582,13 +4611,18 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     if (!out) throw badInput('That isn’t a level the app can send.')
     if (!Number.isInteger(body?.at)) {
       say('not sent, the level write did not say which preset its level was read on')
-      throw failure(LEVEL_UNREAD, 409)
+      throw levelUnread()
     }
     const name = am4LevelName(id)
     const what = `the AM4’s ${name} to ${db > 0 ? '+' : ''}${db.toFixed(1)} dB`
     const at0 = moves
     return inLevels(async () => {
       movedSince(at0, what)
+      if (structureLate()) {
+        levelSeen = null
+        say(`not sent, the AM4 left a “which preset?” unanswered a moment ago, and its late answer could be taken for a new one: ${what}`)
+        throw levelUnread()
+      }
       /* Fresh, every time: the copy kept a moment (STRUCTURE_FRESH_MS) is exactly as old as a footswitch needs. */
       const s = await readStructure({ priority: 'editRead', fresh: true })
       const here = s && s !== SKIPPED && Number.isInteger(s.location) ? s.location : null
@@ -4596,7 +4630,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
         say(`not sent, the level was read on ${am4LocationCode(body.at) || body.at} and the AM4 is on ${here === null ? 'a preset it did not say' : am4LocationCode(here)}${levelSeen ? '' : ' (its level has not been read on this connection since the preset last changed)'}`)
         levelSeen = null
         if (here !== null) notePreset({ number: here, name: s.name }, true)
-        throw failure(LEVEL_UNREAD, 409)
+        throw levelUnread()
       }
       const scene = am4SceneOf(id)
       if (scene !== null && scene !== s.scene) {

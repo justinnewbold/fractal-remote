@@ -221,7 +221,9 @@ const PARAMS = '/preset/blocks/42/params'
 export function runWire(test) {
   const bench = async (options = {}) => {
     const { onTheLine, drive, advance } = await import('./bluetooth.mjs')
-    const t = await onTheLine('am4', { level: true, edit: () => true, am4Level: () => true, ...options })
+    /* `o` is the line's own options, read as each answer is sent: `o.delay` is how long the AM4's answers take from then on. */
+    const o = { level: true, edit: () => true, am4Level: () => true, ...options }
+    const t = await onTheLine('am4', o)
     const errors = []
     const asks = (path, o = {}) =>
       drive(t.clock, t.wire.request(path, { editing: true, ...o })).catch((e) => {
@@ -239,7 +241,7 @@ export function runWire(test) {
         assert.doesNotMatch(String(e.message), /unsupported|not over Bluetooth/i)
       }
     }
-    return { t, asks, read, put, levelFrames, writes, sane, errors, advance: (ms) => advance(t.clock, ms), drive }
+    return { t, o, asks, read, put, levelFrames, writes, sane, errors, advance: (ms) => advance(t.clock, ms), drive }
   }
 
   test('an AM4’s levels on the wire: the read is the AM4 asked which preset it is on, the five settings one at a time with Level first, and which preset again; every row carries that preset', async () => {
@@ -637,6 +639,132 @@ export function runWire(test) {
     assert.deepEqual(mixed[1], { ok: true })
     assert.deepEqual(b.t.unit.state.levelHeard.map((h) => [h.setting, h.write]), [[0, false], [24, false], [25, false], [26, false], [27, false], [0, true]])
     b.sane()
+  })
+
+  /*
+   * WHAT AN INDEPENDENT READ OF THE FIRST CUT FOUND (5 December 2026), each
+   * fixed, and each test seen to fail with its fix taken out.
+   */
+  test('an AM4’s levels on the wire: a “which preset?” that went unanswered may be answered late, and until it no longer can no answer to that question vouches for a level: nothing is written, and what was read is let go of', async () => {
+    const unread = (e) => e.status === 409 && e.am4Level === 'unread' && /hasn’t been read on the preset it is on now\. Nothing was changed\./.test(e.message)
+    /* The adapter stalls with the AM4 on B02; the player steps to B03 at the unit and presses +; the stalled answer (B02) comes while the write's own question is out. */
+    const b = await bench()
+    await b.read()
+    await b.advance(500)
+    b.o.delay = 1700
+    const asked = b.t.clock.now()
+    assert.deepEqual(await b.t.get('/preset'), { number: -1, name: '' }, 'the stalled question was answered in time: the test proves nothing')
+    b.t.unit.state.location = 6
+    b.t.sent.length = 0
+    await assert.rejects(b.put(0, 3, 5), unread)
+    assert.deepEqual(b.writes(), [], 'a level went to the preset the AM4 had been stepped to, on a stalled answer’s word')
+    assert.deepEqual(b.t.frames().map(hex), [], 'the AM4 was asked “which preset?” again while the last answer could still come')
+    assert.ok(b.t.logs.some((l) => /not sent, the AM4 left a “which preset\?” unanswered a moment ago/.test(l)), b.t.logs.join('\n'))
+    /* Still refused just inside two seconds of the giving up, and the row's own word is not enough after it either: the level is read again first. */
+    b.o.delay = 6
+    await b.advance(asked + 1500 + 1900 - b.t.clock.now())
+    await assert.rejects(b.put(0, 3, 5), unread)
+    await b.advance(300)
+    await assert.rejects(b.put(0, 3, 6), unread)
+    assert.deepEqual(b.writes(), [])
+    assert.equal((await b.read()).named[0].at, 6)
+    assert.deepEqual(await b.put(0, 3, 6), { ok: true })
+    assert.deepEqual(b.writes().map((w) => w.location), [6])
+    b.sane()
+    /* With no footswitch at all: an unanswered question still lets go of what was read. */
+    const c = await bench()
+    await c.read()
+    await c.advance(500)
+    c.o.delay = 1700
+    await c.t.get('/preset')
+    c.o.delay = 6
+    await c.advance(2500)
+    await assert.rejects(c.put(0, 3, 5), unread)
+    assert.deepEqual(c.writes(), [])
+    c.sane()
+    /* A level's READ in that time waits it out, so the late answer is not its first or closing one. */
+    const d = await bench()
+    await d.read()
+    await d.advance(500)
+    d.o.delay = 1700
+    await d.t.get('/preset')
+    const gaveUp = d.t.clock.now()
+    d.o.delay = 6
+    d.t.sent.length = 0
+    assert.equal((await d.read()).named.length, 5)
+    assert.ok(d.t.sent[0].at >= gaveUp + 2000, `the read began ${d.t.sent[0].at - gaveUp} ms after a “which preset?” went unanswered`)
+    assert.ok(d.t.logs.some((l) => /level is read once its unanswered “which preset\?” can no longer be answered late/.test(l)))
+    d.sane()
+  })
+
+  test('an AM4’s levels on the wire: a level write asked before a scene or preset change from the app is never sent after it, and the line is not touched for it', async () => {
+    const movedFirst = (e) => e.status === 409 && e.am4Level === undefined && /The scene or preset changed before that was sent/.test(e.message)
+    const body = (db) => ({ editing: true, method: 'PUT', body: { value: (db + 20) / 40, continuous: true, at: 5 } })
+    const scene = (t) => t.wire.request('/scene', { method: 'POST', body: JSON.stringify({ index: 1 }) })
+    /* The scene chosen before the write has had its turn: refused before the AM4 is asked anything for it. */
+    const b = await bench()
+    await b.read()
+    b.t.sent.length = 0
+    const w = b.t.wire.request(`${PARAMS}/0`, body(3))
+    const s = scene(b.t)
+    const [wr] = await b.drive(b.t.clock, Promise.allSettled([w, s]))
+    assert.equal(wr.status, 'rejected')
+    assert.ok(movedFirst(wr.reason), String(wr.reason?.message))
+    assert.deepEqual(b.writes(), [])
+    assert.ok(!b.t.frames().map(hex).includes(STRUCTURE), 'the AM4 was asked which preset it is on for a write that was already out of date')
+    assert.ok(b.t.logs.some((l) => /not sent, the scene or preset changed first: the AM4’s Level to \+3\.0 dB/.test(l)), b.t.logs.join('\n'))
+    /* The scene chosen while the write's own "which preset?" is out: the answer comes, and the level still does not go. */
+    const c = await bench()
+    await c.read()
+    c.t.sent.length = 0
+    let late = null
+    c.t.clock.setTimeout(() => (late = scene(c.t).catch(() => null)), 2)
+    const cw = await c.drive(c.t.clock, Promise.allSettled([c.t.wire.request(`${PARAMS}/0`, body(3))]))
+    assert.equal(cw[0].status, 'rejected')
+    assert.ok(movedFirst(cw[0].reason), String(cw[0].reason?.message))
+    assert.ok(c.t.frames().map(hex).includes(STRUCTURE), 'the scene was chosen before the write’s question went: this case proves nothing')
+    await c.advance(600)
+    await late
+    assert.deepEqual(c.writes(), [], 'a level asked for before the scene changed was written after it')
+    for (const x of [b, c]) x.sane()
+  })
+
+  test('an AM4’s levels on the wire: each refusal says what kind it is, an AM4 given up on says so in its empty answer, and the frame in hand is let go of when its job ends', async () => {
+    /* Another preset's level, or none: `am4Level: 'unread'`. A scene's hold: a 409 with no such word. */
+    const b = await bench()
+    b.t.unit.state.scene = 0
+    await assert.rejects(b.put(0, 3), (e) => e.status === 409 && e.am4Level === 'unread')
+    await assert.rejects(b.asks(`${PARAMS}/0`, { method: 'PUT', body: { value: 0.5, continuous: true } }), (e) => e.am4Level === 'unread')
+    const p = await b.read()
+    assert.equal(p.gone, null)
+    await assert.rejects(b.put(0, 3, 6), (e) => e.am4Level === 'unread')
+    await b.read()
+    await assert.rejects(b.put(26, 3), (e) => e.status === 409 && e.am4Level === undefined)
+    /* The preset stepped to under the read: 'moved'. */
+    const m = await bench({ lv: { stepAfterReads: 3 } })
+    await assert.rejects(m.read(), (e) => e.status === 409 && e.am4Level === 'moved')
+    /* Given up on, never having answered: 'gone', in the empty answer and on a write. */
+    const g = await bench({ lv: { silent: [0] } })
+    await g.read().catch(() => {})
+    await g.advance(2100)
+    await g.read().catch(() => {})
+    const empty = await g.read()
+    assert.deepEqual([empty.named, empty.gone], [[], 'gone'])
+    await assert.rejects(g.put(0, 3), (e) => e.status === 409 && e.am4Level === 'gone')
+    /* Refused: 'refused'. */
+    const r = await bench({ lv: { refuses: 0x04 } })
+    assert.deepEqual([(await r.read()).named, (await r.read()).gone], [[], 'refused'])
+    await assert.rejects(r.put(0, 3), (e) => e.status === 409 && e.am4Level === 'refused')
+    /* Words that are not dB are an answer, and not a giving up. */
+    const w = await bench({ lv: { words: { 0: 'MUTED' } } })
+    assert.equal((await w.read()).gone, null)
+    for (const x of [b, m, g, r, w]) x.sane()
+    /* The hand: set for one frame and let go of in a `finally`, in both places a level frame is sent, so nothing of that shape leaves once no job is in hand (the sender itself is run with nothing in hand above). */
+    const wire = readFileSync('mobile/src/lib/bleWire.js', 'utf8').replace(/\s+/g, ' ')
+    assert.match(wire, /const levelSend = async \(out, opts\) => \{ levelHand = out try \{ return await ex\(out, opts\) \} finally \{ levelHand = null \} \}/)
+    assert.match(wire, /levelHand = out try \{ r = await fire\(out, what, EDIT_WRITE\) \} finally \{ levelHand = null \}/)
+    assert.equal(wire.split('levelHand = out').length, 3, 'a level frame is put in hand somewhere this test has not read')
+    assert.equal(wire.split('levelHand = null').length, 4)
   })
 
   test('an AM4’s levels on the wire: the pretend AM4 knows the long read and the dB write of the five and freezes on anything else at register 42, as on every message there without them', async () => {

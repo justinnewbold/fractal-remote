@@ -151,7 +151,25 @@ export function run(test) {
     assert.equal(V.am4Missed([ROW], null), null)
     assert.equal(V.am4Missed([], null), 'none')
     assert.equal(V.am4Missed([{ ...ROW, id: 24, name: 'Scene 1 Level' }], null), 'none')
-    assert.equal(V.am4Missed([ROW], { status: 409 }), 'moved')
+    assert.equal(V.am4Missed([ROW], { status: 409, am4Level: 'moved' }), 'moved')
+    assert.equal(V.am4Missed([ROW], { status: 409, am4Level: 'unread' }), 'moved')
+    /* A bare 409 is not "the AM4 changed preset": the scene changed before a write, a capture going. */
+    assert.equal(V.am4Missed([ROW], { status: 409 }), 'silent')
+    assert.equal(V.am4Missed([ROW], { status: 409, am4Level: 'gone' }), 'gone')
+    assert.equal(V.am4Missed([], null, 'gone'), 'gone')
+    assert.equal(V.am4Missed([], null, 'refused'), 'refused')
+    assert.equal(V.am4Missed([], null, 'anything'), 'none')
+    assert.equal(V.am4Missed([ROW], null, null), null)
+    /* Which refusals drop the level on screen: the wire's own three words, and nothing else. */
+    assert.equal(V.am4Refusal({ status: 409, am4Level: 'unread' }), 'moved')
+    assert.equal(V.am4Refusal({ status: 409, am4Level: 'gone' }), 'gone')
+    assert.equal(V.am4Refusal({ status: 409, am4Level: 'refused' }), 'refused')
+    for (const e of [{ status: 409 }, { status: 409, am4Level: 'moved' }, { status: 409, am4Level: 'scene' }, { status: 504 }, null, undefined, new Error('x')]) assert.equal(V.am4Refusal(e), null, JSON.stringify(e))
+    assert.equal(V.am4MissedWords('gone'), V.AM4_GONE)
+    assert.equal(V.am4MissedWords('refused'), V.AM4_REFUSED)
+    assert.match(V.AM4_GONE, /didn’t answer when asked for its level/)
+    assert.match(V.AM4_REFUSED, /refused when asked for its level/)
+    assert.doesNotMatch(V.AM4_GONE + V.AM4_REFUSED, /answered, but/)
     assert.equal(V.am4Missed([ROW], { status: 504 }), 'silent')
     assert.equal(V.am4Missed(null, new Error('x')), 'silent')
     assert.equal(V.am4MissedWords('moved'), V.AM4_MOVED)
@@ -161,7 +179,7 @@ export function run(test) {
     assert.match(V.AM4_SILENT, /Nothing was changed\./)
     assert.match(V.AM4_NONE_WIRE, /Nothing was changed\./)
     assert.equal(V.am4BelowFloor('−42.5 dB'), 'The AM4 has this preset at −42.5 dB, lower than this slider goes. Press + to bring it up to −20 dB.')
-    for (const s of [V.AM4_SILENT, V.AM4_MOVED, V.AM4_NONE_WIRE, V.am4BelowFloor('−42.5 dB')]) {
+    for (const s of [V.AM4_SILENT, V.AM4_MOVED, V.AM4_NONE_WIRE, V.AM4_GONE, V.AM4_REFUSED, V.am4BelowFloor('−42.5 dB')]) {
       assert.doesNotMatch(s, /\bphone\b|\byet\b|coming|knob on the unit|Bluetooth|computer/i, s)
       assert.doesNotMatch(s, /—/, 'a dash in a sentence a player reads')
     }

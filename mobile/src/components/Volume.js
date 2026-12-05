@@ -11,7 +11,7 @@ import { blockParams, idOf, setParam, setParamConfirmed } from '../lib/device'
 import { noteEdited, useRig } from '../lib/rig'
 import { useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneLevelParam, sceneLevelParams, sceneNudged } from '../lib/sceneLevel'
-import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4Pressed, am4Sends, am4Under, volumeTarget } from '../lib/am4Volume'
+import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4Pressed, am4Refusal, am4Sends, am4Under, volumeTarget } from '../lib/am4Volume'
 import { useAm4VolumeWay } from '../lib/useAm4Volume'
 import {
   latestWriter,
@@ -240,7 +240,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
   const dropAm4 = (err) => {
     if (gone.current) return
     gone.current = true
-    setMissed('moved')
+    setMissed(am4Refusal(err) || 'moved')
     setParamState(null)
     show(null)
     setScenes([])
@@ -260,7 +260,8 @@ export default function Volume({ blocks, open, onClose, onError }) {
     logDebug('set', 'volume: the AM4’s level was dropped', err?.message || '')
     live.current.onError?.(err?.message)
   }
-  const refusedAm4 = (err) => own.current.am4 && err?.status === 409
+  /* Only the wire's own word that the level is another preset's, or not to be had (lib/am4Volume am4Refusal): never a bare 409, which a scene change before a write and a capture going answer too, and never on another unit. */
+  const refusedAm4 = (err) => own.current.am4 && am4Refusal(err) !== null
 
   /*
    * One write on the wire at a time; see the note above.
@@ -343,7 +344,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
         if (stop) return
         /* An AM4's is the setting called exactly Level, in dB, -20 to +20, with the preset it was read on (lib/am4Volume am4LevelParam): never the first level-named one. */
         const found = am4 ? am4LevelParam(res?.named) : outputLevelParam(res?.named)
-        if (am4 && !found) setMissed(am4Missed(res?.named, null))
+        if (am4 && !found) setMissed(am4Missed(res?.named, null, res?.gone))
         setParamState(found)
         /*
          * A press or a drag still landing ON THIS BLOCK from before a quick

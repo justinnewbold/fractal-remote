@@ -84,15 +84,33 @@ export function am4Pressed(p, from, direction) {
 /** Whether a value may go to the AM4 at all: a tenth of a dB, floor to top. */
 export const am4Sends = (p, v) => !!p && known(v) && v >= am4Floor(p) && v <= p.max && am4Tenth(v) === v
 
-/** Why there is no level to move: the preset changed under the read ('moved', the wire's 409), the AM4 said nothing ('silent', any other failure), or it answered with no Level this app can read ('none'). */
-export function am4Missed(named, err) {
-  if (err) return err.status === 409 ? 'moved' : 'silent'
+/** Why there is no level to move: the preset changed under the read ('moved', the wire's word for it), the AM4 said nothing ('silent', any other failure), it has been given up on for this connection (`gone`, the read's own word: 'gone' or 'refused'), or it answered with no Level this app can read ('none'). */
+export function am4Missed(named, err, gone) {
+  if (err) return am4Refusal(err) || (err.am4Level === 'moved' ? 'moved' : 'silent')
+  if (gone === 'gone' || gone === 'refused') return gone
   return am4LevelParam(named) ? null : 'none'
+}
+
+/**
+ * Whether a refusal means the level on screen is no longer one to move, and
+ * why: 'moved' (the wire's `am4Level: 'unread'`: it was read on another
+ * preset, or has not been read), 'gone' or 'refused' (the AM4 is not
+ * answering its level on this connection). Null for everything else, a 409
+ * too: the scene or preset changed before a write was sent, another scene's
+ * level, a capture going. Those are said as any failure is and the level
+ * kept; the next read decides.
+ */
+export function am4Refusal(err) {
+  const kind = err?.am4Level
+  if (kind === 'unread') return 'moved'
+  return kind === 'gone' || kind === 'refused' ? kind : null
 }
 
 export const AM4_SILENT = 'The AM4 didn’t say its level, so there is nothing to move here. Nothing was changed. Tap Done, then the speaker, to ask again.'
 export const AM4_MOVED = 'The AM4 changed preset while its level was being read. Tap Done, then the speaker, to read it again.'
 export const AM4_NONE_WIRE = 'The AM4 answered, but not with a level this app can read, so there is nothing to move here. Nothing was changed. Please send a report from Settings → Troubleshooting → Feedback.'
+export const AM4_GONE = 'The AM4 didn’t answer when asked for its level, so there is no volume here on this connection. Nothing was changed. Please send a report from Settings → Troubleshooting → Feedback.'
+export const AM4_REFUSED = 'The AM4 refused when asked for its level, so there is no volume here on this connection. Nothing was changed. Please send a report from Settings → Troubleshooting → Feedback.'
 export const am4BelowFloor = (label) => `The AM4 has this preset at ${label}, lower than this slider goes. Press + to bring it up to −20 dB.`
 /** What the pop-up says in the slider's place, by why there is none. */
-export const am4MissedWords = (missed) => (missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : AM4_SILENT)
+export const am4MissedWords = (missed) => (missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : missed === 'gone' ? AM4_GONE : missed === 'refused' ? AM4_REFUSED : AM4_SILENT)
