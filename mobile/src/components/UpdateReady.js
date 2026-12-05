@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 
-import { applyNow, dismissReady, restartsHere, useUpdates } from '../lib/updates'
+import { applyNow, dismissReady, useUpdates } from '../lib/updates'
 import { askWaiting } from '../lib/whatsNewWaiting'
 import { space } from '../lib/theme'
 import Note from './Note'
 import Press from './Press'
 import Toast from './Toast'
-import UpdateByClosing from './UpdateByClosing'
+import AfterRestart, { useAfterRestart } from './AfterRestart'
 import WhatsNewLink from './WhatsNewLink'
 
 /**
@@ -48,6 +48,14 @@ import WhatsNewLink from './WhatsNewLink'
  * (they arrive with it), so the moment the card is shown the website's copy
  * is asked for them (lib/whatsNewWaiting.js), and the page puts them on top.
  * Not drawn while What's new is already on screen (App passes null).
+ *
+ * ON EVERY PHONE AND TABLET. From 2.6.5 to 2.6.8 an iPhone or iPad said
+ * "close the app and open it again" here instead; "I've never seen an app
+ * tell me how to close itself" (Justin, 5 December 2026), so Restart now is
+ * back there too. Closing the app is asked for only when Bluetooth will not
+ * connect after the app's own restart, and that card is drawn here, in
+ * this card's two places, before it (components/AfterRestart,
+ * lib/restartRule).
  */
 /** What the floating note says. Kept to two lines at 320 wide in a wide font: see above. */
 const FLOATING = 'A new version is ready. Restart to use it.'
@@ -58,12 +66,13 @@ const ROW = { flexDirection: 'row', alignItems: 'center', gap: space.sm }
 export default function UpdateReady({ over = false, onWhatsNew = null }) {
   const updates = useUpdates()
   const open = updates.phase === 'ready' && !updates.dismissed
+  const stuck = useAfterRestart()
   /* The waiting update's lines, asked for while the card is up, so What's new has them when it opens. */
   useEffect(() => {
     if (open) askWaiting(updates.waitingVersion)
   }, [open, updates.waitingVersion])
-  /* Where the app does not restart itself (an iPhone or iPad: lib/restartRule), the card that says to close it and open it again, in this one's two places. */
-  if (!restartsHere()) return <UpdateByClosing over={over} open={open} onWhatsNew={onWhatsNew} />
+  /* Bluetooth not connecting after the app's own restart: closing the app is the cure, and takes a waiting version in too, so that card comes first. */
+  if (stuck) return <AfterRestart over={over} shown />
   if (over) {
     return (
       <Toast open={open} yields>

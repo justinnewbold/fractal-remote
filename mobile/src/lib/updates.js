@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { AppState, Platform } from 'react-native'
+import { AppState } from 'react-native'
 
 import { logDebug } from './debugLog'
 import { shouldApplyNow } from './update-rule'
 import { joiningNow, lastHeardAt, linkState, linkVia, subscribeLink } from './link'
-import { bluetoothPhase, bluetoothSupported, subscribeBluetooth } from './bluetooth'
-import { NOT_BY_ITSELF, beganWithRestart, restartsInApp } from './restartRule'
+import { bluetoothPhase, letGoBeforeRestart, subscribeBluetooth } from './bluetooth'
+import { beganWithRestart } from './restartRule'
 import { bluetoothJoining } from './bleLink'
 import { noteBegan } from './howItBegan'
 
@@ -52,11 +52,9 @@ let state = {
   publishedAt: null,
   /** The ready banner was put away with its ✕ — until the next launch. */
   dismissed: false,
-  /** Where the app does not restart itself: the waiting version has now waited through a break off the rig, so its card is said over Play too (switchIfDue). */
-  due: false,
   /** This copy began with a restart from inside the app, not from closed (noteHowItBegan). */
   restarted: false,
-  /** The card for such a copy was put away with its ✕. Its own word: the new-version card's ✕ does not hide it, nor its ✕ the next new version. */
+  /** The card for such a copy that cannot connect Bluetooth (components/AfterRestart) was put away with its ✕. Its own word: the new-version card's ✕ does not hide it, nor its ✕ the next new version. */
   afterDismissed: false,
   /** The version the downloaded update was made at, from its manifest, or null: What's new shows its lines up to it (lib/whats-new-rule.js). */
   waitingVersion: null,
@@ -153,18 +151,21 @@ export const checkNow = async () => {
 }
 
 /**
- * Whether this device restarts itself into a new version at all
- * (lib/restartRule): never an iPhone or iPad with Bluetooth MIDI, where a
- * restart from inside the app has left Bluetooth unable to connect until
- * the app was closed. There the version goes in at the next real open.
+ * Restart into the update that has been downloaded.
+ *
+ * On an iPhone or iPad the app first lets go of its Bluetooth adapter, the
+ * way closing the app lets go of it on the app's side (lib/bluetooth
+ * letGoBeforeRestart, lib/restartRule says why). It never stops the
+ * restart: whatever it answers, the restart goes on.
  */
-export const restartsHere = () => restartsInApp({ os: Platform.OS, bluetooth: bluetoothSupported() })
-
-/** Restart into the update that has been downloaded. Nothing where the device does not restart itself. */
 export const applyNow = async () => {
-  if (!restartsHere()) return false
   const api = await load()
   if (!api) return false
+  try {
+    await letGoBeforeRestart()
+  } catch (err) {
+    logDebug(`updates: could not let go of Bluetooth before the restart (${err?.message || err})`)
+  }
   try {
     await api.reloadAsync()
     return true
@@ -179,11 +180,10 @@ export const applyNow = async () => {
 export const dismissReady = () => set({ dismissed: true })
 
 /**
- * Put away the card for a copy that began with the app's own restart
- * (components/UpdateByClosing). Not `dismissed`: on an iPhone the
- * new-version card is the only way a version gets in, and one ✕ on this
- * card would have hidden the next of those for as long as the copy lived
- * (an independent read, 2 December 2026).
+ * Put away the card for a copy that began with the app's own restart and
+ * cannot connect Bluetooth (components/AfterRestart). Not `dismissed`: one
+ * ✕ on that card would have hidden the next new version for as long as the
+ * copy lived (an independent read, 2 December 2026).
  */
 export const dismissAfterRestart = () => set({ afterDismissed: true })
 
@@ -224,62 +224,12 @@ const FIRST_ASK_MS = 5000
 const ASK_AGAIN_MS = 30 * 60 * 1000
 let lastAsked = 0
 
-/*
- * WHERE THE APP DOES NOT RESTART ITSELF, WHAT WAITS IS KEPT THE NEWEST.
- *
- * A version waits there until the app is closed and opened (lib/restartRule),
- * which can be days, and nothing asked again while one waited. So a player
- * who closed the app as the card asked got the version that had waited, and
- * five seconds later the card again, for whatever had come out since (an
- * independent read, before it went out). So with one waiting there the
- * half-hourly ask, made as the app comes back to the front, looks for a
- * newer one and downloads it in place of the one waiting, without touching
- * the phase: the card and the Updates row stay exactly as they are while it
- * runs and if it fails. One close is then USUALLY enough, not always. An
- * app that never leaves the screen does not ask (nothing in this file runs
- * on a clock, which is what keeps a timer from ever reaching the restart:
- * a test holds that, and a look every half hour was tried and taken back
- * out for it), and a close made in the seconds a newer one is still
- * downloading lands on the one that had waited.
- *
- * With one waiting the library answers "available" every time (it compares
- * the newest with the version RUNNING, not with the one stored), and the
- * download then hands back the one already there. So the same version back
- * is the ordinary answer, and says and changes nothing.
- *
- * Never two at once: lastAsked is set before anything is awaited, and the
- * one caller waits a half hour from it.
- */
-const refreshWaiting = async () => {
-  lastAsked = Date.now()
-  try {
-    const api = await load()
-    if (!api) return
-    const found = await api.checkForUpdateAsync()
-    if (!found?.isAvailable) return
-    const got = await api.fetchUpdateAsync()
-    const version = versionIn(got?.manifest) || versionIn(found?.manifest)
-    if (state.phase === 'ready' && version && version !== state.waitingVersion) {
-      set({ waitingVersion: version })
-      logDebug('updates', `a newer version (${version}) has downloaded in place of the one that was waiting`)
-    }
-  } catch (err) {
-    logDebug(`updates: could not look for a version newer than the one waiting (${err?.message || err})`)
-  }
-}
-
 const askQuietly = () => {
-  if (state.phase === 'ready' && !restartsHere()) {
-    refreshWaiting()
-    return
-  }
   if (['checking', 'downloading', 'ready', 'off'].includes(state.phase)) return
   lastAsked = Date.now()
   checkNow()
     .then((got) => {
-      if (got === 'ready') {
-        logDebug('updates', restartsHere() ? 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now' : 'a new version has downloaded; it goes in the next time the app is closed and opened')
-      }
+      if (got === 'ready') logDebug('updates', 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now')
     })
     .catch(() => {})
 }
@@ -335,20 +285,6 @@ const heardWhileAway = () => {
 function switchIfDue(awayMs, left) {
   const leftAgoMs = left ? Date.now() - left.at : 0
   const decision = shouldApplyNow({ phase: state.phase, back: true, awayMs, left, leftAgoMs, now: rigNow() })
-  /*
-   * Never from inside the app on an iPhone or iPad (lib/restartRule). At the
-   * one moment it would have switched (back after two hours, off the rig) the
-   * card is said again instead, a ✕ from before undone, and from then on
-   * over Play on the rig too (`due`, components/UpdateByClosing UpdateDue):
-   * that moment is outside a song by the rule's own proof, and the card
-   * there has no Restart now to come up under a thumb. Without it a player
-   * who lives on Play with the rig connected was never told at all.
-   */
-  if (!restartsHere()) {
-    if (state.phase === 'ready') logDebug('updates', decision.yes ? `${NOT_BY_ITSELF}; the card says so again (${decision.why})` : `${NOT_BY_ITSELF} (${decision.why})`)
-    if (decision.yes) set({ dismissed: false, due: true })
-    return false
-  }
   /* Only with a version waiting: a line on every unlock that says nothing has downloaded is noise. */
   if (state.phase === 'ready') {
     logDebug('updates', decision.yes ? `switching to the new version: ${decision.why}` : `not switching to the new version yet: ${decision.why}`)
@@ -361,8 +297,9 @@ function switchIfDue(awayMs, left) {
 /*
  * HOW THIS COPY OF THE APP BEGAN, asked of the update library once and
  * written in the log: opened from closed, or by a restart from inside the
- * app (lib/restartRule says why that matters on an iPhone). A build whose
- * library does not count them says so, and nothing is assumed.
+ * app (lib/restartRule says why that matters on an iPhone: two copies that
+ * could not find their adapter had begun with one). A build whose library
+ * does not count them says so, and nothing is assumed.
  */
 const noteHowItBegan = async () => {
   const api = await load()

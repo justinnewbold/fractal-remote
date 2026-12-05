@@ -25,12 +25,12 @@ import SendLinkButton from './src/components/SendLinkButton'
 import TopBar from './src/components/TopBar'
 import WrongAccount from './src/components/WrongAccount'
 import UpdateReady from './src/components/UpdateReady'
-import { UpdateDue } from './src/components/UpdateByClosing'
 import { WHATS_NEW_PAGE } from './src/lib/whats-new-rule'
 import { LookUndo } from './src/components/Colours'
 import { CablePlugIn } from './src/components/CablePlugIn'
 import { watchCables } from './src/lib/cablePlugIn'
 import { watchForUpdates } from './src/lib/updates'
+import { watchAfterRestart } from './src/lib/afterRestart'
 import { watchStoreVersion } from './src/lib/storeVersion'
 import DemoUnit from './src/components/DemoUnit'
 import LiveUnit from './src/components/LiveUnit'
@@ -1178,9 +1178,6 @@ export default function App() {
    * Restart now would come up where the preset button is, under a thumb on
    * its way to it. There it waits: the app takes the version by itself after
    * a break (lib/update-rule.js), and Settings offers the restart meanwhile.
-   * (An iPhone or iPad does not take it by itself: there the card comes up
-   * over a connected rig once, as the app comes back from that same break:
-   * UpdateDue, below.)
    */
   const readyOverPlay = playOnScreen && link.link !== 'connected'
   /*
@@ -1473,6 +1470,8 @@ export default function App() {
      restart, and take it by itself only on coming back after two hours off
      the rig — see watchForUpdates, lib/update-rule and components/UpdateReady. */
   useEffect(() => watchForUpdates(), [])
+  /* How long Bluetooth has tried in this copy, and whether it has connected, from launch: the card for a copy whose own restart left Bluetooth unable to connect reads it (components/AfterRestart). */
+  useEffect(() => watchAfterRestart(), [])
 
   /* And whether the copy on this phone is older than the store's, asked of
      the website at most once a day — see lib/storeVersion. */
@@ -2513,8 +2512,6 @@ export default function App() {
             {/* Over the play screen and never in it, where the fault floats,
                 and out of the way while the fault or the advice is up. */}
             {readyOverPlay ? <UpdateReady over onWhatsNew={openWhatsNew} /> : null}
-            {/* On an iPhone or iPad, which no longer restarts itself for a version, one that has waited through a break is said over Play on the rig too (components/UpdateByClosing UpdateDue). Nothing anywhere else. */}
-            {playOnScreen && !readyOverPlay ? <UpdateDue onWhatsNew={openWhatsNew} /> : null}
             {/* A look just applied in Settings → Colors: "Now: Sunlight · Undo" for a
                 moment over Play, which Apply comes back to (components/Colours). */}
             {playOnScreen ? <LookUndo /> : null}

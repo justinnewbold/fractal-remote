@@ -10,9 +10,7 @@ import { UNITS as DEMO_UNITS, demoSentence } from '../lib/demoUnits'
 import { getDebugLog } from '../lib/debugLog'
 import { tick } from '../lib/feedback'
 import { NOT_ACROSS, NOT_ACROSS_SIGNED_OUT, ONLY_HERE, unlockedFrom, usePurchase } from '../lib/purchases'
-import { applyNow, checkNow, describeRunning, restartsHere, useUpdates } from '../lib/updates'
-import { CLOSE_TO_UPDATE_ROW } from '../lib/restartRule'
-import { sayHowToClose } from '../components/UpdateByClosing'
+import { applyNow, checkNow, describeRunning, useUpdates } from '../lib/updates'
 
 /** How long Checking… stays up after a tap on Updates, however quick the answer. */
 const CHECK_SHOWN_MS = 1200
@@ -989,9 +987,7 @@ export default function Settings({
               title="Updates"
               status={
                 updates.phase === 'ready'
-                  ? restartsHere()
-                    ? 'Ready — tap to restart into it'
-                    : CLOSE_TO_UPDATE_ROW
+                  ? 'Ready — tap to restart into it'
                   : updates.phase === 'downloading'
                     ? 'Downloading…'
                     : updates.phase === 'checking' || checkShown
@@ -1005,8 +1001,6 @@ export default function Settings({
                             : `v${APP_VERSION} · running ${updates.source === 'update' ? 'an update' : 'the installed build'} · tap to check`
               }
               onPress={() => {
-                /* Where the app does not restart itself (an iPhone or iPad: lib/restartRule), a tap says how the version goes in. */
-                if (updates.phase === 'ready' && !restartsHere()) return sayHowToClose()
                 if (updates.phase === 'ready') return applyNow()
                 showCheck()
                 return checkNow()

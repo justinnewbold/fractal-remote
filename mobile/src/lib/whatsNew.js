@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-05",
+    "day": "5 December 2026",
+    "version": "2.6.9",
+    "lines": [
+      {
+        "text": "On an iPhone or iPad, Restart now is back: when a new version is ready, tap it and the app refreshes itself in a second, with no need to close it. The app only asks you to close it and open it again if Bluetooth won't connect after a refresh.",
+        "only": "ios"
+      }
+    ]
+  },
+  {
     "date": "2026-12-03",
     "day": "3 December 2026",
     "version": "2.6.8",

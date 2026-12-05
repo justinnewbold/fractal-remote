@@ -2549,6 +2549,38 @@ export async function renewMidi() {
   return list
 }
 
+/*
+ * BEFORE THE APP RESTARTS ITSELF FOR A NEW VERSION (lib/updates applyNow),
+ * on an iPhone or iPad: let go of the adapter the way closing the app lets
+ * go of it on the app's side. The app's MIDI port is unhooked from the
+ * adapter, and a connect still waiting is given up; the adapter itself
+ * stays connected to the iPhone, so the refreshed app finds it again at
+ * once. Two copies that could not find their adapter had begun with the
+ * app's own restart (lib/restartRule); whether letting go first is enough
+ * to keep that from happening is NOT KNOWN, and the log line says it was
+ * done. A short wait after it, for CoreMIDI to settle (the module waits
+ * 0.3 s for the same). Android is left as it is: it has not been seen stuck.
+ */
+const LET_GO_SETTLE_MS = 400
+export async function letGoBeforeRestart() {
+  if (Platform.OS !== 'ios' || !bluetoothSupported()) return false
+  const mod = ble()
+  if (!mod) return false
+  try {
+    mod.stopRejoin?.()?.catch?.(() => {})
+  } catch {
+    // Nothing to tell: it only gives up a wait.
+  }
+  try {
+    mod.disconnect?.()
+  } catch {
+    // Nothing to tell: the restart goes on either way.
+  }
+  logDebug('ble', 'let go of the adapter before the app restarts for a new version')
+  await new Promise((done) => setTimeout(done, LET_GO_SETTLE_MS))
+  return true
+}
+
 /** Bluetooth went off in the app: a connect still waiting is given up. A connected adapter is left as it is. */
 export function stopRejoin() {
   if (!rejoinsHere()) return
