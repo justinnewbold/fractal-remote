@@ -18,7 +18,8 @@ import setupIcon from '../../assets/icons/setup.png'
 import volumeIcon from '../../assets/icons/volume.png'
 import bluetoothIcon from '../../assets/icons/bluetooth.png'
 import { adapterInsteadOfCable, setBluetooth, useBluetoothAnsweredAs, useBluetoothOn, useBluetoothUnit, useCableNow, useNothingBack, useOutputAndSceneLevels } from '../lib/bluetooth'
-import { volumeOutput } from '../lib/sceneLevel'
+import { volumeTarget } from '../lib/am4Volume'
+import { useAm4VolumeWay } from '../lib/useAm4Volume'
 import { connectBluetoothAgain } from '../lib/bleLink'
 import { CONNECT_AGAIN, FIX_STEP_BY_STEP, connectAgainSub, notAnAdapter, notAnsweringLine, nothingBackLine } from '../lib/bluetooth-gear'
 import { CABLE_OFF, CABLE_TO_ADAPTER, CABLE_WHERE, cableNote } from '../lib/cableWords'
@@ -86,6 +87,8 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   const blocks = useRig(ofAllBlocks)
   /* Output 1 for an account the levels are open to, the first Output block for every other, as the volume pop-up asks it (lib/sceneLevel volumeOutput). */
   const levels = useOutputAndSceneLevels()
+  /* An AM4 lists no Output block: where its own volume is offered (lib/useAm4Volume: his account, over Bluetooth or the unit's cable) the speaker stands for its output register, never a block of the chain. */
+  const am4 = useAm4VolumeWay()
   const [volume, setVolume] = useState(false)
   const [failed, setFailed] = useState(null)
   /* Whether the note under the pill is open: over Bluetooth only, with Turn off Bluetooth in it. */
@@ -324,8 +327,14 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
    * first Output block the chain lists for every other. Over Bluetooth or a
    * USB cable the wire hands an Output block on only where they are open
    * (bleWire `io`), so that is the only place the speaker is there.
+   *
+   * AND ON AN AM4, which lists no Output block at all, the speaker is drawn
+   * from the unit, the account and the connection (lib/am4Volume
+   * volumeTarget, `am4`), before anything is read: whether the AM4 answers
+   * with a level is the pop-up's to say. The stand-in is never put in
+   * `blocks`.
    */
-  const hasOutput = connected && Number.isInteger(idOf(volumeOutput(blocks, levels)))
+  const hasOutput = connected && Number.isInteger(idOf(volumeTarget(blocks, levels, am4)))
 
   /*
    * THE ACCOUNT'S PHOTO, beside the pill, or a silhouette where there is

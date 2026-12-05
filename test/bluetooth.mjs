@@ -791,7 +791,12 @@ function fakeAm4(sx, o) {
     settings: o.settings ?? new Map(),
     edits: [],
     /* Every location it was told to save its edit buffer over (action 0x1B), in order. */
-    saved: []
+    saved: [],
+    /* Its own levels (`level`): what each preset holds, every read and write heard at register 42, and the faults a test sets (`lv`). */
+    levels: new Map(),
+    levelHeard: [],
+    levelReads: 0,
+    lv: { at: {}, silent: [], words: {}, slow: undefined, damage: null, refuses: 0, ignores: false, span: null, stepAfterReads: null, noWriteAnswer: false, ...(o.lv || {}) }
   }
   /* Whether a register belongs to a block in the preset now: its own code, or the first amp's cab section. */
   const registerHere = (reg) => state.slots.includes(reg) || (reg === 0x3e && state.slots.includes(0x3a))
@@ -1048,6 +1053,57 @@ function fakeAm4(sx, o) {
         }
       }
     }
+    /*
+     * ITS OWN LEVELS (`level: true`): the Preset Level (setting 0) and the
+     * four scene levels (0x18 to 0x1B) of its output register, 42. It knows
+     * two messages there and no other: the long read of one of the five
+     * (eighteen bytes, action 0x0D), answered with the level's place and
+     * its own words, and the level written as dB itself (twenty-three
+     * bytes, action 1), answered the same way. Anything else at that
+     * register (the place write, the short read, a sixth setting), and
+     * every message there without `level`, freezes it below, as any message
+     * it does not know. Nobody has seen a real AM4 answer either: this is
+     * the codec's reading of the register, and the tests' faults
+     * (`state.lv`) are what a real one may do instead.
+     */
+    if (opt.level && sx.isFractal(b) && b[4] === 0x15 && b[5] === 0x01 && b.length >= 18 && d14(b[6], b[7]) === 0x2a) {
+      const which = d14(b[8], b[9])
+      const act = d14(b[10], b[11])
+      const reads = act === 0x0d && b.length === 18
+      const writes = act === 1 && b.length === 23 && d14(b[14], b[15]) === 4
+      if ((which === 0 || (which >= 0x18 && which <= 0x1b)) && (reads || writes) && sx.checksumOk(b)) {
+        if (state.frozen || opt.silent) return
+        const lv = state.lv
+        const key = `${state.location}/${which}`
+        const value = writes ? sx.am4ReadFloat(b, 16) : undefined
+        state.levelHeard.push({ setting: which, write: writes, value, location: state.location, scene: state.scene, at: o.clock ? o.clock.now() : 0 })
+        if (lv.refuses) return say(close([0xf0, 0x00, 0x01, 0x74, 0x15, 0x64, 0x01, lv.refuses]), 2)
+        if (writes) {
+          if (!lv.ignores) state.levels.set(key, value)
+          if (lv.noWriteAnswer) return
+        } else {
+          state.levelReads += 1
+          if (lv.stepAfterReads === state.levelReads) {
+            state.location += 1
+            state.name = 'Stepped To'
+          }
+        }
+        /* `silent` answers nothing; with `late` for that setting its answer comes that many milliseconds on, after the phone has stopped waiting. */
+        const quiet = reads && lv.silent.includes(which)
+        if (quiet && !lv.late?.[which]) return
+        const db = state.levels.get(key) ?? lv.at[which] ?? 0
+        /* The codec's own travels, which nobody has checked on a unit: the Preset Level along -80 to +20, a scene's along -20 to +20. */
+        const [lo, hi] = lv.span ?? (which === 0 ? [-80, 20] : [-20, 20])
+        const wire = Math.max(0, Math.min(65534, Math.round(((db - lo) / (hi - lo)) * 65534)))
+        const raw = new Array(40).fill(0)
+        raw[0] = wire & 0xff
+        raw[1] = wire >> 8
+        ;[...(lv.words[which] ?? `${db.toFixed(1)} dB`)].forEach((ch, i) => (raw[8 + i] = ch.charCodeAt(0)))
+        const f = close([...head(b), 0, 0, 0x28, 0, ...sx.packMsb(raw)])
+        if (lv.damage === which) f[f.length - 2] ^= 0x01
+        return say(f, quiet ? lv.late[which] : lv.slow ?? (writes ? 3 : undefined))
+      }
+    }
     if (!sx.isAllowedAm4(b) && !editFrame(b)) {
       /* What the real one did with a message it did not expect: stopped answering. */
       state.frozen = true
@@ -1241,6 +1297,7 @@ async function onTheLine(kind, options = {}) {
       am4Nam: options.am4Nam,
       am4NamKnobs: options.am4NamKnobs,
       am4NamAdd: options.am4NamAdd,
+      am4Level: options.am4Level,
       backups: options.backups,
       send: (b) => {
         if (line.gone || line.refuses?.(b)) return false
@@ -6909,11 +6966,13 @@ export function run(test) {
     assert.deepEqual(imports(read('fractal-sysex.mjs')), [], 'the codec imports something')
     assert.deepEqual(imports(read('bleSwitch.js')), [], 'the switch imports something')
     /* The gear file's words (presetMissLine) are plain data with no imports of their own, and so are Play's settle waits (own-echo, for REREAD_MAX_MS). */
-    assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-chain.js', './am4-edit.js', './am4-nam.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
+    assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-chain.js', './am4-edit.js', './am4-level.js', './am4-nam.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
     /* The chain's messages (test/gen3-grid.mjs): the frame helpers and nothing else, so they reach a unit only through the wire that builds them. */
     assert.deepEqual(imports(read('gen3-grid.js')), ['./fractal-sysex.mjs'], 'the grid’s messages import something')
     assert.deepEqual(imports(read('am4-chain.js')), ['./fractal-sysex.mjs'], 'the AM4’s slot message imports something')
     assert.deepEqual(imports(read('am4-nam.js')).sort(), ['./fractal-sysex.mjs', './nam-install.js'], 'the AM4’s capture messages import something else')
+    /* The AM4's own levels (test/am4-level.mjs): the frame helpers and nothing else. */
+    assert.deepEqual(imports(read('am4-level.js')), ['./fractal-sysex.mjs'], 'the AM4’s level messages import something')
     /* The developer's block reader (test/gen3-describe.mjs): the frame helpers and nothing else, so it reaches the unit only through the wire it is handed to. */
     assert.deepEqual(imports(read('gen3-describe.js')), ['./fractal-sysex.mjs'], 'the block reader imports something')
     assert.deepEqual(imports(read('own-echo.js')), [], 'Play’s settle waits import something')
@@ -7015,7 +7074,7 @@ export function run(test) {
       'debugLog.js': 'export const logDebug = () => {}\n',
       'lineage.js': 'export const withLineage = (slug, x) => x\n'
     }
-    for (const f of ['bleSwitch.js', 'nam-travel.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js', 'bleVp4.js', 'fractal-sysex.mjs']) {
+    for (const f of ['bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js', 'bleVp4.js', 'fractal-sysex.mjs']) {
       files[f] = esm(lib(f))
     }
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -16535,7 +16594,7 @@ export function run(test) {
     assert.deepEqual([f.NAM_KNOBS_FOR_EVERYONE, f.OWN_KNOBS_FOR_EVERYONE], [true, true])
     /* lib/bluetooth hands the wire the level: all of the list, for his account (allUnits) and, since OWN_KNOBS_FOR_EVERYONE (1.91.2), for everybody; the NAM block alone (`'nam'`) is what the NAM switch gives once that one is off. Beside Edit's own door and the reader's. */
     const ble = code('mobile/src/lib/bluetooth.js').replace(/\s+/g, ' ')
-    assert.match(ble, /import \{ AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE \} from '\.\/features'/)
+    assert.match(ble, /import \{ AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, AM4_VOLUME_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE \} from '\.\/features'/)
     assert.match(ble, /edit: \(\) => editOverBluetooth\(unit\), reader: \(\) => allUnits === true, captures: \(\) => capturesOverBluetooth\(\), namKnobs: \(\) => ownKnobsLevel\(allUnits === true\), save: \(\) => saveOverBluetooth\(\), chain: \(\) => chainOverBluetooth\(\), live: \(\) => liveKnobsOverBluetooth\(\), tunerAsks: \(\) => tunerAsksOverBluetooth\(\), chainEditor: \(\) => chainEditorOverBluetooth\(\), editTools: \(\) => editToolsOverBluetooth\(\), looper: \(\) => looperOverBluetooth\(\), unitClick: \(\) => unitClickOverBluetooth\(\), modifiers: \(\) => modifiersOverBluetooth\(\), cabs: \(\) => cabPickerOverBluetooth\(\), footswitches: \(\) => footswitchesOverBluetooth\(\), .*am4Nam: \(\) => am4NamOverBluetooth\(\), am4NamKnobs: \(\) => am4NamKnobsOverBluetooth\(\), .*am4NamAdd: \(\) => am4NamAddHere\(\), backups: \(\) => backupsOverBluetooth\(\) \}\)/)
     assert.match(ble, /export const ownKnobsLevel = \(admin\) => \(admin === true \|\| OWN_KNOBS_FOR_EVERYONE \? true : NAM_KNOBS_FOR_EVERYONE \? 'nam' : false\)/)
     assert.equal((ble.match(/NAM_KNOBS_FOR_EVERYONE/g) || []).length, 2, 'the switch is read somewhere else in lib/bluetooth')
