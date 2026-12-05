@@ -49,6 +49,8 @@ const STANDINS = `
 export const H = { slots: [], i: 0, effects: [], log: [], made: 0, window: { width: 390, height: 844 }, rig: { deviceSlug: 'fm3', preset: { number: 12 } }, levels: false, am4: null }
 /* Whether, and which way, an AM4's own volume is offered (lib/useAm4Volume): nowhere, unless a test says 'wire'. */
 export const useAm4VolumeWay = () => H.am4
+/* The driven computer's name, for the sentence about a computer app from before the AM4's volume. */
+export const useAm4VolumeComputer = () => H.computer ?? null
 /* The rig's store: which unit, which preset is on it, and (where a test says) which scene and the scenes' names. */
 export const useRig = (pick) => pick(H.rig)
 /* Whether the Output block's levels are open to this account (lib/bluetooth): his, or the switch. Closed unless a test opens them. */
@@ -103,6 +105,8 @@ export const unit = { level: 0, levels: {}, holds: null, slow: 0, scenes: null, 
 const am4Row = (id, name, value) => ({ id, name, value, norm: 0, unit: 'dB', min: -20, max: 20, at: unit.am4.at ?? 0 })
 const am4Read = () => {
   if (unit.am4.readFails) throw unit.am4.readFails
+  /* A computer app from before the AM4's volume: its own answer at the register, an empty list with no mark. */
+  if (unit.am4.old) return { block: '0x2a', slug: '', page: -1, named: [], enums: [], type: null }
   if (unit.am4.none) return { named: [], levels: 'am4', gone: unit.am4.gone ?? null }
   return { levels: 'am4', named: [...(unit.am4.noLevel ? [] : [am4Row(0, 'Level', unit.level)]), ...Object.entries(unit.scenes || {}).map(([id, v]) => am4Row(Number(id), \`Scene \${Number(id) - 23} Level\`, v))] }
 }
@@ -1110,6 +1114,50 @@ export function run(test) {
     assert.ok(c.noteWith(AM4_NONE_WIRE))
     /* And the writer itself holds an AM4's level to what may be sent, whatever handed it the value. */
     assert.match(read('mobile/src/components/Volume.js'), /if \(own\.current\.am4 && !am4Sends\(p, v\)\) return Promise\.resolve\(null\)\n      return setParam\(block, p\.id, v, p\)/)
+  })
+
+  test('an AM4’s volume through a computer: the same pop-up by the same rules; a computer app from before it is named and told to update, and the new engine’s own empty answer is not', async () => {
+    const { AM4_NONE_WIRE, am4NoneComputer } = await am4Words()
+    /* The new engine's rows are the wire's rows: the Level drawn, a press sent with the row it was read with. */
+    const a = await onAm4({ level: 0, scenes: { 24: 1 }, sceneIndex: 0, way: 'computer' })
+    a.H.computer = 'raspberry pi 3'
+    await a.opened()
+    assert.ok(a.slider(), 'no slider through a computer')
+    a.button('Volume up').props.onPress()
+    await a.wait(400)
+    assert.ok(a.H.log.some((l) => l[0] === 'row' && l[1] === 0 && l[2] === 12 && l[3] === -20 && l[4] === 20), 'the press did not carry the row it was read with')
+    assert.deepEqual(a.errors, [])
+    /* An older computer app: no slider, no row, nothing sent, and the sentence names the computer and the version. */
+    const b = await onAm4({ level: 0, scenes: { 24: 1 }, sceneIndex: 0, way: 'computer' })
+    b.H.computer = 'raspberry pi 3'
+    b.unit.am4.old = true
+    await b.opened()
+    assert.equal(b.slider(), null)
+    assert.equal(b.button('Scene 1 level up'), null)
+    assert.ok(b.noteWith(am4NoneComputer('raspberry pi 3')), 'the pop-up does not say which computer app to update')
+    assert.ok(b.noteWith('Update the computer app to version 2.7.2 or later'))
+    assert.equal(b.noteWith(AM4_NONE_WIRE), null, 'an old computer app was said as the AM4 answering with nothing')
+    assert.deepEqual(b.errors, [])
+    assert.deepEqual(b.sent(), [])
+    /* With no name known, the sentence still stands. */
+    const n = await onAm4({ way: 'computer' })
+    n.unit.am4.old = true
+    await n.opened()
+    assert.ok(n.noteWith(am4NoneComputer(null)))
+    /* The new engine's own empty answer (a Level that is not dB) is the AM4's, not a computer to update. */
+    const c = await onAm4({ way: 'computer' })
+    c.H.computer = 'raspberry pi 3'
+    c.unit.am4.none = true
+    await c.opened()
+    assert.ok(c.noteWith(AM4_NONE_WIRE))
+    assert.equal(c.noteWith('Update the computer app'), null)
+    /* And over the wire that unmarked answer could only be the AM4's own: never a computer named. */
+    const w = await onAm4({ way: 'wire' })
+    w.H.computer = 'raspberry pi 3'
+    w.unit.am4.old = true
+    await w.opened()
+    assert.ok(w.noteWith(AM4_NONE_WIRE))
+    assert.equal(w.noteWith('Update the computer app'), null)
   })
 
   test('an AM4’s volume: a level the AM4 holds under -20 dB is shown as it is with a line under the slider; a drag and − send nothing, and + brings it to -20', async () => {

@@ -7064,6 +7064,8 @@ export function run(test) {
       'package.json': '{ "type": "module" }',
       'relay.js':
         'export const asked = []\n' +
+        /* Which computer is driven (lib/device asks it for an AM4's levels through a computer): none on this bench. */
+        'export const remoteChosenHost = () => null\n' +
         /* And what each carried, and a way for a test to have the computer refuse one. */
         'export const bodies = []\n' +
         'export const hooks = { fail: null }\n' +
@@ -9929,7 +9931,35 @@ export function run(test) {
      * an AM4's own line on an AM4 alone.
      */
     const oneLine = page.replace(/\s+/g, ' ')
-    assert.match(src('mobile/src/lib/bluetooth.js').replace(/\s+/g, ' '), /export const computerHas = \(unit = saved\.unit\) => \{ const gen3 = TOOL_UNITS\.includes\(unit\) return \{ volume: gen3, looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 \} \}/)
+    const bleLib = src('mobile/src/lib/bluetooth.js').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
+    assert.match(bleLib, /export const computerHas = \(unit = saved\.unit\) => \{ const gen3 = TOOL_UNITS\.includes\(unit\) return \{ volume: gen3 \|\| \(unit === 'am4' && am4VolumeHere\(\)\), looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 \} \}/)
+    /*
+     * AN AM4'S VOLUME (lib/am4Volume: over the wire, and through a computer
+     * from AM4_VOLUME_FROM) is in BOTH halves by the same account, so the
+     * page's last line names the volume button as missing only for an
+     * account that has it through a computer and not over the wire (Edit
+     * shut there). Every other account's AM4 page is word for word what it
+     * was: the two lines are run here as they are written.
+     */
+    const volumeLine = bleLib.match(/export const volumeOverBluetooth = \(unit = saved\.unit\) => ([^;]+?) export /)[1]
+    const hasLine = bleLib.match(/return \{ volume: (.+?), looper: gen3,/)[1]
+    const lacksVolume = ({ unit, mine, edit, levels = true }) => {
+      const env = { unit, gen3: ['fm3', 'fm9', 'axefx3'].includes(unit), am4VolumeHere: () => mine, editOverBluetooth: () => edit, outputAndSceneLevels: () => levels }
+      const run = (line) => new Function(...Object.keys(env), `return ${line}`)(...Object.values(env))
+      return run(volumeLine) || !run(hasLine)
+    }
+    const ewl = await import('../mobile/src/lib/editWords.js')
+    for (const edit of [true, false]) assert.equal(lacksVolume({ unit: 'am4', mine: false, edit }), true, 'an AM4’s page grew a line about a volume button for an account it is not open to')
+    assert.equal(lacksVolume({ unit: 'am4', mine: true, edit: true }), true, 'his AM4 has the button over the wire')
+    assert.equal(lacksVolume({ unit: 'am4', mine: true, edit: false }), false, 'his AM4 with Edit shut over the wire: a computer would bring the button')
+    assert.equal(ewl.notOverBluetoothLine(true, { volume: true, looper: true, click: true, footswitches: true }), null, 'an AM4’s page for every other account has no last line')
+    /* An FM3's, FM9's and Axe-Fx III's halves are what they were. */
+    for (const unit of ['fm3', 'fm9', 'axefx3']) {
+      assert.equal(lacksVolume({ unit, mine: false, edit: true, levels: true }), true)
+      assert.equal(lacksVolume({ unit, mine: true, edit: true, levels: false }), false)
+      assert.equal(lacksVolume({ unit, mine: false, edit: false }), false)
+    }
+    assert.equal(lacksVolume({ unit: 'vp4', mine: true, edit: false }), true)
     assert.match(oneLine, /const cabsHere = \(editOpen && cabPickerOverBluetooth\(b\.unit\)\) \|\| !computerHas\(b\.unit\)\.cabs/)
     assert.match(oneLine, /const theirs = computerHas\(b\.unit\) const lacks = \{ volume: volume \|\| !theirs\.volume, looper: gone\.looper \|\| !theirs\.looper, click: gone\.click \|\| !theirs\.click, footswitches: gone\.footswitches \|\| !theirs\.footswitches \}/)
     assert.match(oneLine, /const said = \(line\) => !!line && !\(cabsHere && line === CAB_WITH_COMPUTER\) && !\(line === EDITING_LINE_BOTH && !theirs\.mods\) && !\(line === AM4_SCENE_NAMES && b\.unit !== 'am4'\)/)

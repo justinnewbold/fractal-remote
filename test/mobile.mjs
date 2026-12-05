@@ -422,6 +422,9 @@ async function rigOnTheBench(over = {}) {
     /* The store's subscribe, kept so a test can watch every change the way a screen does. */
     'react.js': 'export const useSyncExternalStore = (sub) => { globalThis.__rigSub = sub; return null }\n',
     'relay.js': `
+      /* Which computer is driven (lib/device asks it for an AM4's levels through a computer): none unless a test says. */
+      export const chosen = { host: null }
+      export const remoteChosenHost = () => chosen.host
       export const wire = []
       /* What each request was handed beside its path: a tap's deadline is here, and never in the body. */
       export const handed = []
@@ -2863,7 +2866,8 @@ export function run(test) {
     const ble = strip('mobile/src/lib/bluetooth.js')
     assert.match(ble, /export const outputAndSceneLevels = \(\) => allUnits === true \|\| OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE/)
     assert.match(ble, /export const useOutputAndSceneLevels = \(\) => useBluetoothAdmin\(\) \|\| OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE/)
-    assert.match(ble, /export const volumeOverBluetooth = \(unit = saved\.unit\) => unit !== 'am4' && editOverBluetooth\(unit\) && outputAndSceneLevels\(\)/)
+    /* An AM4 lists no Output block: its half is its own level's switch (am4VolumeHere), never the levels'. */
+    assert.match(ble, /export const volumeOverBluetooth = \(unit = saved\.unit\) => editOverBluetooth\(unit\) && \(unit === 'am4' \? am4VolumeHere\(\) : outputAndSceneLevels\(\)\)/)
     assert.match(ble, /onForeign: \(name\) => noteBluetooth\(\{ answeredAs: name \|\| null \}\), blockOrder: \(\) => blockOrderFromGrid\(\), io: \(\) => outputAndSceneLevels\(\), edit: \(\) => editOverBluetooth\(unit\),/, 'the wire is not asked about the levels at every request')
     assert.equal((ble.match(/OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE/g) || []).length, 3, 'the switch is read somewhere else in lib/bluetooth')
     /* The wire wants Edit open too, and never on an AM4, which lists no Output block. */
@@ -16599,7 +16603,7 @@ export function run(test) {
     const levels = dev.slice(dev.indexOf('const onAm4 = '), dev.indexOf('export async function setParamConfirmed('))
     assert.ok(levels.includes('function setAm4Level('), 'the AM4 level lines are no longer straight before setParamConfirmed: the bench needs telling')
     const am4Level = await import('../mobile/src/lib/am4-level.js')
-    const bench = ({ answers, wire = () => ({ ok: true }), preferred = true, oneWay = false, caps = null, over = true, demo = false, vp4 = false }) => {
+    const bench = ({ answers, wire = () => ({ ok: true }), preferred = true, oneWay = false, caps = null, over = true, demo = false, vp4 = false, host = { name: null } }) => {
       const sent = []
       const values = []
       const bodies = []
@@ -16620,6 +16624,11 @@ export function run(test) {
         chainCaps: caps ?? (oneWay ? { gridRouting: true } : null),
         bluetoothWire: () => (over ? {} : null),
         isAm4Level: am4Level.isAm4Level,
+        AM4_LEVEL_BLOCK: am4Level.AM4_LEVEL_BLOCK,
+        AM4_LEVEL_UNREAD: am4Level.AM4_LEVEL_UNREAD,
+        AM4_LEVEL_OTHER_SCENE: am4Level.AM4_LEVEL_OTHER_SCENE,
+        /* Which computer is driven now (lib/relay): whatever the test says. */
+        remoteChosenHost: () => host.name,
         am4LevelRowOk: am4Level.am4LevelRowOk,
         am4LevelPlace: am4Level.am4LevelPlace,
         am4Tenth: am4Level.am4Tenth,
@@ -16637,7 +16646,7 @@ export function run(test) {
         setTimeout: (f) => f()
       }
       const plain = dev.slice(dev.indexOf('export function setParam('), dev.indexOf('\n}\n', dev.indexOf('export function setParam(')) + 2).replace('export function', 'function')
-      const made = new Function(...Object.keys(env), `${asked}\n${levels}\n${plain}\n${body}\nreturn { setParamConfirmed, setParam, onAm4, am4LevelHere, am4LevelShut }`)(...Object.values(env))
+      const made = new Function(...Object.keys(env), `${asked}\n${levels}\n${plain}\n${body}\nreturn { setParamConfirmed, setParam, onAm4, am4LevelHere, am4LevelShut, am4LevelsNoted, forget: () => { am4LevelsRead = null } }`)(...Object.values(env))
       const run = made.setParamConfirmed
       return { run: (value = 1.312, param = { name: 'Look-Ahead Time', min: 0, max: 2 }) => run(46, 15, value, param), made, sent, values, bodies, logs, remembered, reads: () => reads }
     }
@@ -16777,11 +16786,111 @@ export function run(test) {
       { path: '/preset/blocks/42/params/0', value: 0, continuous: true, at: 5 },
       { path: '/preset/blocks/42/params/0', value: 1, continuous: true, at: 5 }
     ])
-    /* NEVER THROUGH A COMPUTER: nothing is put at all. */
+    /* THROUGH A COMPUTER, NOTHING IS PUT until a read of the register came back marked as the new engine's own. */
     const l5 = bench({ answers: [3], caps: AM4, over: false })
     assert.deepEqual(await l5.made.setParam(42, 0, 3, row), { ok: false, unsent: true })
     assert.deepEqual(await l5.made.setParamConfirmed(42, 0, 3, row), { ok: false, continuous: null, retried: false, unsent: true, actual: null })
     assert.deepEqual(l5.bodies, [])
+    /*
+     * THE COMPUTER ROAD (ForgeFX am4Levels.ts, from lib/am4Volume
+     * AM4_VOLUME_FROM). Every computer app before it answers an empty list
+     * at the register and would send another write there, so a level is put
+     * through a computer only after a read marked `levels: 'am4'`, from the
+     * computer driven now.
+     */
+    const READ = '/preset/blocks/42/params'
+    const marked = { block: 'output', slug: 'output', page: -1, named: [{ ...row, value: 0, norm: 0.5 }], enums: [], type: null, levels: 'am4', at: { preset: 5, scene: 0 } }
+    /* An older computer app's answer, word for word: no mark, so nothing is ever put. */
+    const old = { block: '0x2a', slug: '', page: -1, named: [], enums: [], type: null }
+    const pc = (o = {}) => {
+      const host = { name: 'raspberry pi 3' }
+      const b = bench({ answers: [3], caps: AM4, over: false, host, ...o })
+      return { ...b, host }
+    }
+    {
+      const c = pc()
+      assert.equal(c.made.am4LevelsNoted('GET', READ, old), old, 'the read is handed on as it came')
+      assert.equal(c.made.am4LevelShut(42, 0), true, 'an unmarked read opened the write')
+      assert.deepEqual(await c.made.setParam(42, 0, 3, row), { ok: false, unsent: true })
+      assert.deepEqual(c.bodies, [], 'a level was put at a computer app from before the AM4’s volume')
+      /* (b) after a marked read: the wire's own body, the place along -20 to +20 and the row's preset, never `continuous: false`. */
+      c.made.am4LevelsNoted('GET', READ, marked)
+      assert.equal(c.made.am4LevelShut(42, 0), false)
+      assert.deepEqual(await c.made.setParam(42, 0, 3, row), { ok: true })
+      assert.deepEqual(await c.made.setParamConfirmed(42, 25, 3.04, { ...row, id: 25, name: 'Scene 2 Level' }), { ok: true, continuous: true, retried: false })
+      assert.deepEqual(c.bodies, [
+        { path: '/preset/blocks/42/params/0', value: 23 / 40, continuous: true, at: 5 },
+        { path: '/preset/blocks/42/params/25', value: 23 / 40, continuous: true, at: 5 }
+      ])
+      /* (c) another computer driven now: the mark was the other one's. */
+      c.host.name = 'MacBook Pro'
+      assert.equal(c.made.am4LevelShut(42, 0), true, 'a read one computer answered opened a write to another')
+      assert.deepEqual(await c.made.setParam(42, 0, 3, row), { ok: false, unsent: true })
+      assert.equal(c.bodies.length, 2)
+      c.host.name = 'raspberry pi 3'
+      assert.equal(c.made.am4LevelShut(42, 0), false)
+      /* A later read there that is not marked (the computer app was put back, another answered) shuts it again; so does one whose list is no list. */
+      c.made.am4LevelsNoted('GET', READ, old)
+      assert.equal(c.made.am4LevelShut(42, 0), true)
+      c.made.am4LevelsNoted('GET', READ, { ...marked, named: null })
+      assert.equal(c.made.am4LevelShut(42, 0), true, 'a marked answer with no list opened the write')
+      /* Only that read notes anything: another block's, a write's answer, another method. */
+      for (const [method, path] of [['GET', '/preset/blocks/58/params'], ['PUT', '/preset/blocks/42/params/0'], ['GET', '/preset/blocks/42/params/0'], ['GET', '/preset/blocks']]) {
+        c.made.am4LevelsNoted(method, path, marked)
+        assert.equal(c.made.am4LevelShut(42, 0), true, `${method} ${path} opened the write`)
+      }
+      /* And never off an AM4: an FM3's Output 1 read marks nothing (and its write was never shut). */
+      const f = bench({ answers: [0], caps: { gridRouting: true }, over: false })
+      f.made.am4LevelsNoted('GET', READ, marked)
+      assert.equal(f.made.am4LevelShut(42, 0), false)
+      assert.equal(f.made.am4LevelHere(42, 0), false)
+    }
+    /* THE ENGINE'S TWO REFUSALS ARE THROWN AS THE WIRE THROWS ITS OWN: `moved` as the 409 that drops the level, `scene` as the bare 409 that keeps it. */
+    {
+      const moved = pc({ wire: () => ({ ok: false, unsent: true, moved: true, refused: 'the AM4 is on preset location 6, the level was read on 5' }) })
+      moved.made.am4LevelsNoted('GET', READ, marked)
+      for (const call of [() => moved.made.setParam(42, 0, 3, row), () => moved.made.setParamConfirmed(42, 0, 3, row)])
+        await assert.rejects(call, (e) => e.status === 409 && e.am4Level === 'unread' && e.message === am4Level.AM4_LEVEL_UNREAD)
+      const scene = pc({ wire: () => ({ ok: false, unsent: true, scene: true, refused: 'the AM4 is on scene 1' }) })
+      scene.made.am4LevelsNoted('GET', READ, marked)
+      for (const call of [() => scene.made.setParam(42, 25, 3, { ...row, id: 25 }), () => scene.made.setParamConfirmed(42, 25, 3, { ...row, id: 25 })])
+        await assert.rejects(call, (e) => e.status === 409 && e.am4Level === undefined && e.message === am4Level.AM4_LEVEL_OTHER_SCENE)
+      assert.equal(moved.reads() + scene.reads(), 0, 'a refused write was read back')
+      /* A plain "not sent" (a value the engine will not take) is the answer, as over the wire. */
+      const plain = pc({ wire: () => ({ ok: false, unsent: true, refused: 'that is not a level from -20 to +20 dB' }) })
+      plain.made.am4LevelsNoted('GET', READ, marked)
+      assert.deepEqual(await plain.made.setParamConfirmed(42, 0, 3, row), { ok: false, continuous: null, retried: false, unsent: true, actual: null })
+      /* Over the wire nothing of the answer is read this way: the wire throws its own. */
+      const wire = bench({ answers: [3], caps: AM4, wire: () => ({ ok: true, moved: true }) })
+      assert.deepEqual(await wire.made.setParam(42, 0, 3, row), { ok: true, moved: true })
+    }
+    /* The words are the wire's own, from one place. */
+    const wireSrc = read('mobile/src/lib/bleWire.js')
+    assert.match(wireSrc, /const LEVEL_UNREAD = AM4_LEVEL_UNREAD\n/)
+    assert.match(wireSrc, /throw failure\(AM4_LEVEL_OTHER_SCENE, 409\)/)
+    /* WHO NOTES IT: the seam, with every answer that came through a computer, and nothing else; and a unit detected afresh starts with no mark (d). */
+    const seam = read('mobile/src/lib/device.js').replace(/\s+/g, ' ')
+    assert.match(seam, /return overTheWire\(path, options\) \.catch\(\(err\) => \{ refused\.heard\(method, path, err\) throw said\(method, path, err\) \}\) \.then\(\(res\) => am4LevelsNoted\(method, path, res\)\) \}/)
+    assert.equal((seam.match(/am4LevelsNoted\(/g) || []).length, 2, 'the mark is noted somewhere else than the seam’s computer road')
+    assert.match(seam, /chainCaps = res\?\.capabilities \?\? null \/\*[^*]*\*\/ am4LevelsRead = null/, 'a unit detected afresh keeps the last one’s mark')
+    assert.equal((seam.replace(/\/\*.*?\*\//g, '').match(/am4LevelsRead = /g) || []).length, 3, 'the mark is set somewhere else')
+    assert.match(seam, /function setAm4Level\(eid, paramId, value, param\) \{ const body = am4LevelBody\(eid, paramId, value, param\) if \(!body\) return Promise\.resolve\(\{ \.\.\.AM4_LEVEL_UNSENT \}\) return put\(`\/preset\/blocks\/\$\{eid\}\/params\/\$\{paramId\}`, body, EDITING\)\.then\(am4LevelAnswered\) \}/)
+    /* (f) The engine's other door (PUT /device/param, by the codec's key) is the metronome's alone on the phone, and never names a level. */
+    const keyed = []
+    const everyFile = (dir) => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry)
+        if (entry === 'node_modules' || entry.startsWith('.')) continue
+        if (statSync(full).isDirectory()) everyFile(full)
+        else if (/\.(jsx?|mjs)$/.test(entry)) {
+          const code = readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ')
+          if (code.includes('/device/param')) keyed.push(full.replaceAll('\\', '/').split('/mobile/')[1])
+          assert.doesNotMatch(code, /preset\.level|preset\.scene_\d_level/, `${entry} names a level by the engine’s catalog key`)
+        }
+      }
+    }
+    everyFile(fileURLToPath(new URL('../mobile/src', import.meta.url)))
+    assert.deepEqual(keyed, ['src/lib/metronome-rules.js'], 'something but the metronome writes by the engine’s catalog key')
     /* AN FM3'S OUTPUT 1 IS UNTOUCHED: its own range's place, no tenth, no preset in the body. */
     const out = { id: 0, name: 'Level', unit: 'dB', min: -80, max: 20 }
     const f1 = bench({ answers: [3.14], caps: { gridRouting: true } })
@@ -16797,7 +16906,7 @@ export function run(test) {
     assert.deepEqual(await a1.made.setParamConfirmed(58, 15, 1.312, { name: 'Gain', min: 0, max: 2 }), { ok: true, continuous: false, retried: true })
     assert.deepEqual(a1.sent, [true, false])
     assert.match(dev, /^const onAm4 = \(\) => !demoDevice\(\) && !onVp4 && chainCaps\?\.slotModel === 'linear' && chainCaps\?\.slotCount === 4$/m)
-    assert.match(dev, /^import \{ am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level \} from '\.\/am4-level'$/m)
+    assert.match(dev, /^import \{ AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level \} from '\.\/am4-level'$/m)
   })
 
   test('a write is read back off the hardware, and twice before it is called a miss', async () => {

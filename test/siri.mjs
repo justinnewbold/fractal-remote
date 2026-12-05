@@ -335,6 +335,7 @@ async function demoOnTheBench(unit = 'fm3') {
   const extra = {
     'relay.js':
       'export async function remoteRequest() { throw new Error("no computer in the demo") }\n' +
+      'export const remoteChosenHost = () => null\n' +
       'export const subscribeRemoteEvents = () => () => {}\nexport const subscribeRemoteState = () => () => {}\nexport const subscribeHostSeen = () => () => {}\n',
     'demo.js': `import { createMockDevice } from './mockDevice.js'\nconst mock = createMockDevice(${JSON.stringify(unit)})\nexport const isDemo = () => true\nexport const demoDevice = () => mock\nexport const demoUnit = () => ${JSON.stringify(unit)}\n`,
     'demoWire.js': lib('demoWire.js'),

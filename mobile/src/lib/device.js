@@ -16,7 +16,7 @@
  * What a unit is — how an empty slot reads, how many slots it has, which blocks
  * are not stage controls — is in unit.mjs, where the tests can reach it.
  */
-import { remoteRequest as overTheWire } from './relay'
+import { remoteChosenHost, remoteRequest as overTheWire } from './relay'
 import { firmwareOf } from './firmware'
 import { fixRead } from './param-fixes'
 import { demoDevice } from './demo'
@@ -28,7 +28,7 @@ import { notSentError } from './relay-rules'
 import { logDebug } from './debugLog'
 import { tapTime } from './tapTimes'
 import { chainFromZero, withGridEdit } from './chainShape'
-import { am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
+import { AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
 
 /**
  * Every question this app asks a unit, and the one place the demo answers.
@@ -81,10 +81,12 @@ const remoteRequest = (path, options) => {
   if (refused.known(method, path)) return Promise.reject(rememberedRefusal(method, path))
   const vp4 = onVp4 && vp4Instead(method, path, options)
   if (vp4) return vp4
-  return overTheWire(path, options).catch((err) => {
-    refused.heard(method, path, err)
-    throw said(method, path, err)
-  })
+  return overTheWire(path, options)
+    .catch((err) => {
+      refused.heard(method, path, err)
+      throw said(method, path, err)
+    })
+    .then((res) => am4LevelsNoted(method, path, res))
 }
 
 /*
@@ -340,6 +342,8 @@ export const detect = async () => {
    */
   if (res?.capabilities) res = { ...res, capabilities: withGridEdit(res.capabilities, { demo: !!demoDevice(), vp4: isVp4(res) }) }
   chainCaps = res?.capabilities ?? null
+  /* A unit detected afresh has had none of its levels read through this computer (am4LevelsRead, below). */
+  am4LevelsRead = null
   /*
    * AND THE FIRMWARE, WHICH IS ON THE OTHER ENDPOINT. `/device/detect` answers
    * with the capabilities rather than the whole unit, so a version read only
@@ -1575,12 +1579,39 @@ const oneWayKnobs = () => chainCaps?.gridRouting === true
  *   - ONE WAY ONLY, and never remembered: a miss is answered with what the
  *     AM4 holds, never a second write, and the encoding store's key (42:id)
  *     is a gen-3 Output 1's too.
- *   - NEVER THROUGH A COMPUTER (am4LevelShut): every computer app out sends
- *     another write at that register.
+ *   - THROUGH A COMPUTER ONLY AFTER A READ THE NEW ENGINE MARKED
+ *     (am4LevelShut, am4LevelsRead). Every computer app before lib/am4Volume
+ *     AM4_VOLUME_FROM answers an empty list at that register and would send
+ *     another write there (the place write, or the raw number, any setting,
+ *     no floor). The engine from that release (ForgeFX am4Levels.ts) marks
+ *     its answer `levels: 'am4'`; a level is written through a computer only
+ *     where the last read of the register on this unit came back so marked,
+ *     from the computer driven now. Anything else: nothing is sent.
+ *   - THE ENGINE'S TWO REFUSALS ARE THE WIRE'S (am4LevelAnswered): `moved`
+ *     (the AM4 is on another preset than the level was read on, or it has
+ *     not been read) and `scene` (another scene than that level's) are
+ *     thrown as the 409s the wire throws, in its words, so the pop-up treats
+ *     both roads alike. Never PUT /device/param, the engine's other door.
  */
 const onAm4 = () => !demoDevice() && !onVp4 && chainCaps?.slotModel === 'linear' && chainCaps?.slotCount === 4
 const am4LevelHere = (eid, paramId) => onAm4() && isAm4Level(eid, paramId)
-const am4LevelShut = (eid, paramId) => am4LevelHere(eid, paramId) && !bluetoothWire()
+/* The last read of an AM4's level register that came THROUGH A COMPUTER marked as the new engine's own, and which computer answered it. Null after any read there that was not, and at every detect. */
+let am4LevelsRead = null
+/* Called by the seam (remoteRequest) with every answer that came through a computer, and by nothing else: never the demo's, never the wire's. */
+function am4LevelsNoted(method, path, read) {
+  if (method === 'GET' && path === `/preset/blocks/${AM4_LEVEL_BLOCK}/params` && onAm4()) {
+    am4LevelsRead = read?.levels === 'am4' && Array.isArray(read?.named) ? { host: remoteChosenHost() } : null
+  }
+  return read
+}
+const am4LevelShut = (eid, paramId) => am4LevelHere(eid, paramId) && !bluetoothWire() && !(am4LevelsRead !== null && am4LevelsRead.host === remoteChosenHost())
+/* What the engine answered a level write with, as the wire would have said it: its `moved` and `scene` thrown, anything else handed on. */
+function am4LevelAnswered(res) {
+  if (bluetoothWire() || res === null || typeof res !== 'object') return res
+  if (res.moved === true) throw Object.assign(new Error(AM4_LEVEL_UNREAD), { status: 409, am4Level: 'unread' })
+  if (res.scene === true) throw Object.assign(new Error(AM4_LEVEL_OTHER_SCENE), { status: 409 })
+  return res
+}
 const AM4_LEVEL_UNSENT = Object.freeze({ ok: false, unsent: true })
 /* What goes to the wire for an AM4 level, or null where nothing may. */
 const am4LevelBody = (eid, paramId, value, param) => {
@@ -1591,7 +1622,7 @@ const am4LevelBody = (eid, paramId, value, param) => {
 function setAm4Level(eid, paramId, value, param) {
   const body = am4LevelBody(eid, paramId, value, param)
   if (!body) return Promise.resolve({ ...AM4_LEVEL_UNSENT })
-  return put(`/preset/blocks/${eid}/params/${paramId}`, body, EDITING)
+  return put(`/preset/blocks/${eid}/params/${paramId}`, body, EDITING).then(am4LevelAnswered)
 }
 
 export async function setParamConfirmed(eid, paramId, value, param) {

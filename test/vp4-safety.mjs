@@ -70,6 +70,7 @@ async function phoneOnABench() {
     'package.json': '{ "type": "module" }',
     'relay.js':
       'export const computer = { answer: () => ({ ok: true }) }\n' +
+      'export const remoteChosenHost = () => null\n' +
       "export async function remoteRequest(path, options = {}) { return computer.answer(String(options.method || 'GET').toUpperCase(), path) }\n",
     'demo.js': 'export const demoDevice = () => null\n',
     'demoWire.js': "export const demoRequest = () => { throw new Error('no demo on this bench') }\n",
@@ -350,6 +351,7 @@ async function phoneMidiBench() {
     'package.json': '{ "type": "module" }',
     'relay.js':
       'export const computer = { answer: () => ({ ok: true }) }\n' +
+      'export const remoteChosenHost = () => null\n' +
       "export async function remoteRequest(path, options = {}) { await null; return computer.answer(String(options.method || 'GET').toUpperCase(), path, options.body ? JSON.parse(options.body) : null) }\n",
     'demo.js': 'export const demoDevice = () => null\n',
     'demoWire.js': "export const demoRequest = () => { throw new Error('no demo on this bench') }\n",

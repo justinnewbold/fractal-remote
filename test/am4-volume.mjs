@@ -21,11 +21,12 @@ const walk = (dir, out = []) => {
 }
 
 export function run(test) {
-  test('an AM4’s volume: it is offered over the wire only, on an AM4, for an account it is open to, with Edit open there, never in the demo, and never through a computer', async () => {
+  test('an AM4’s volume: it is offered over the wire on an AM4, for an account it is open to, with Edit open there, never in the demo; and through a computer unless its app is known to be older than the release that has it', async () => {
     const V = await lib()
     const yes = { slug: 'am4', open: true, demo: false, bluetooth: true, editOpen: true }
     assert.equal(V.am4VolumeWay(yes), 'wire')
-    assert.equal(V.AM4_VOLUME_FROM, null, 'through a computer is Stage 2')
+    /* Known older than the release is no way at all over the wire's rules either: `older` is the computer's, and the wire never asks it. */
+    assert.equal(V.am4VolumeWay({ ...yes, older: true }), 'wire')
     for (const [what, change] of [
       ['another unit', { slug: 'fm3' }],
       ['a VP4', { slug: 'vp4' }],
@@ -35,12 +36,60 @@ export function run(test) {
       ['the demo', { demo: true }],
       ['Edit shut over the wire', { editOpen: false }],
       ['Edit not said', { editOpen: undefined }],
-      ['through a computer', { bluetooth: false }],
-      ['through a computer, newer', { bluetooth: false, older: false }],
-      ['the connection not said', { bluetooth: undefined }]
+      ['through a computer app known to be older', { bluetooth: false, older: true }],
+      ['through a computer, for an account it is not open to', { bluetooth: false, older: false, open: false }],
+      ['through a computer, another unit', { bluetooth: false, older: false, slug: 'fm3' }],
+      ['through a computer, the demo', { bluetooth: false, older: false, demo: true }]
     ])
       assert.equal(V.am4VolumeWay({ ...yes, ...change }), null, what)
     assert.equal(V.am4VolumeWay(), null)
+    /* THROUGH A COMPUTER (ForgeFX am4Levels.ts): at the release or newer, and one that has said no version (let try: the pop-up says so where it answers with nothing). Edit's door over the wire is not asked there. */
+    const { isOlder } = await import('../shared/versions.mjs')
+    const through = (version) => V.am4VolumeWay({ ...yes, bluetooth: false, editOpen: false, version, older: isOlder(version, V.AM4_VOLUME_FROM) })
+    for (const v of [V.AM4_VOLUME_FROM, '2.7.3', '2.8.0', '3.0.0']) assert.equal(through(v), 'computer', v)
+    for (const v of [null, undefined, '', 'dev', '2.7']) assert.equal(through(v), 'computer', `a version not said (${v}) is let try`)
+    for (const v of ['2.7.1', '2.5.5', '1.90.63', '2.6.9']) assert.equal(through(v), null, `${v} is older: no speaker`)
+    assert.equal(V.am4VolumeWay({ ...yes, bluetooth: false, older: null }), 'computer')
+    for (const b of [undefined, null, 0, 'no']) assert.equal(V.am4VolumeWay({ ...yes, bluetooth: b, older: false }), null, 'a connection not said is neither road')
+    /* THE RELEASE: three numbers, this app's own or older, and the computer the phone NEEDS did not move for it. */
+    assert.match(V.AM4_VOLUME_FROM, /^\d+\.\d+\.\d$/)
+    assert.equal(V.AM4_VOLUME_FROM, '2.7.2')
+    const app = JSON.parse(readFileSync('package.json', 'utf8')).version
+    assert.notEqual(isOlder(app, V.AM4_VOLUME_FROM), true, 'the phone asks for a computer app newer than any there is')
+    const versions = await import('../shared/versions.mjs')
+    assert.equal(versions.COMPUTER_NEEDED, '1.87.23', 'an AM4’s volume is his account’s: no player is told to update the computer for it')
+  })
+
+  test('an AM4’s volume through a computer: an answer that is not the new engine’s own is said as a computer app to update, by name, and never as the AM4’s fault', async () => {
+    const V = await lib()
+    /* An older computer app's answer at the register, word for word (ForgeFX before am4Levels.ts): an empty list and no mark. */
+    const old = { block: '0x2a', slug: '', page: -1, named: [], enums: [], type: null }
+    const none = { block: 'output', slug: 'output', page: -1, named: [], enums: [], type: null, levels: 'am4', at: null }
+    assert.equal(V.am4Unmarked('computer', old), true)
+    assert.equal(V.am4Unmarked('computer', none), false)
+    assert.equal(V.am4Unmarked('computer', null), true)
+    /* Over the wire the question is never asked: the wire's own empty answer is the AM4's. */
+    for (const res of [old, none, null]) assert.equal(V.am4Unmarked('wire', res), false)
+    assert.equal(V.am4Unmarked(null, old), false)
+    assert.equal(V.am4Missed(old.named, null, undefined, V.am4Unmarked('computer', old)), 'old')
+    assert.equal(V.am4Missed(none.named, null, undefined, V.am4Unmarked('computer', none)), 'none', 'the new engine’s own empty answer (a Level that is not dB) is not a computer to update')
+    assert.equal(V.am4Missed([], null, undefined, V.am4Unmarked('wire', old)), 'none')
+    /* A level that is there is there, whatever the mark; and a failure is still said as a failure. */
+    assert.equal(V.am4Missed([ROW], null, undefined, true), null)
+    assert.equal(V.am4Missed(null, { status: 404 }, undefined, true), 'silent', 'the computer’s 404 for a read the AM4 did not answer')
+    for (const junk of [1, 'yes', {}, null]) assert.equal(V.am4Missed([], null, undefined, junk), 'none')
+    assert.equal(V.am4MissedWords('old', 'raspberry pi 3'), 'The computer app on raspberry pi 3 didn’t give the AM4’s level. Update the computer app to version 2.7.2 or later, then open this again.')
+    assert.equal(V.am4MissedWords('old'), 'The computer app didn’t give the AM4’s level. Update the computer app to version 2.7.2 or later, then open this again.')
+    assert.equal(V.am4MissedWords('old', ''), V.am4NoneComputer(null))
+    assert.equal(V.am4NoneComputer('Pi', '9.9.9'), 'The computer app on Pi didn’t give the AM4’s level. Update the computer app to version 9.9.9 or later, then open this again.')
+    /* Every other word is what it was, with a computer's name handed in or not. */
+    for (const m of ['moved', 'none', 'gone', 'refused', 'silent', undefined]) assert.equal(V.am4MissedWords(m, 'raspberry pi 3'), V.am4MissedWords(m))
+    assert.doesNotMatch(V.am4NoneComputer('x'), /\bphone\b|\byet\b|coming|knob on the unit|Bluetooth/i)
+    /* The pop-up asks it of the read it has just made, and names the computer driven. */
+    const vol = readFileSync('mobile/src/components/Volume.js', 'utf8').replace(/\s+/g, ' ')
+    assert.match(vol, /if \(am4 && !found\) setMissed\(am4Missed\(res\?\.named, null, res\?\.gone, am4Unmarked\(am4, res\)\)\)/)
+    assert.match(vol, /<Note tone="warn">\{am4MissedWords\(missed, am4Computer\)\}<\/Note>/)
+    assert.match(vol, /const am4Computer = useAm4VolumeComputer\(\)/)
   })
 
   test('an AM4’s volume: with no AM4 way the speaker’s block is exactly what it always was, and the stand-in is register 42 and nothing else', async () => {
@@ -196,9 +245,12 @@ export function run(test) {
     assert.deepEqual(uses(/\buseAm4VolumeWay\b/), ['mobile/src/components/TopBar.js', 'mobile/src/components/Volume.js', 'mobile/src/lib/useAm4Volume.js'])
     assert.deepEqual(uses(/\bam4VolumeWay\b/), ['mobile/src/lib/am4Volume.js', 'mobile/src/lib/useAm4Volume.js'])
     assert.deepEqual(uses(/\buseAm4VolumeHere\b/), ['mobile/src/lib/bluetooth.js', 'mobile/src/lib/useAm4Volume.js'])
-    /* The hook asks the account, the unit, the demo, the connection and Edit's own door, and hands on nothing else. */
+    /* The hook asks the account, the unit, the demo, the connection, Edit's own door, and the version the driven computer's app has said (redrawn when the link says another), and hands on nothing else. */
     const hook = readFileSync('mobile/src/lib/useAm4Volume.js', 'utf8').replace(/\s+/g, ' ')
-    assert.match(hook, /am4VolumeWay\(\{ slug: useRig\(ofSlug\), open: useAm4VolumeHere\(\), demo: useRig\(ofSimulated\), bluetooth: useBluetoothOn\(\), editOpen: editOverBluetooth\('am4'\), version: null, older: null \}\)/)
+    assert.match(hook, /const version = useSyncExternalStore\(subscribeLink, versionNow, versionNow\) return am4VolumeWay\(\{ slug: useRig\(ofSlug\), open: useAm4VolumeHere\(\), demo: useRig\(ofSimulated\), bluetooth: useBluetoothOn\(\), editOpen: editOverBluetooth\('am4'\), version, older: isOlder\(version, AM4_VOLUME_FROM\) \}\)/)
+    assert.match(hook, /const versionNow = \(\) => linkState\(\)\.hostVersion \?\? null/)
+    assert.match(hook, /import \{ isOlder \} from '\.\/versions'/)
+    assert.deepEqual(uses(/\buseAm4VolumeComputer\b/), ['mobile/src/components/Volume.js', 'mobile/src/lib/useAm4Volume.js'])
     /* The chain's own files never hear of it: Play, Edit and the rig read no stand-in. */
     for (const f of ['mobile/src/lib/rig.js', 'mobile/src/screens/Stage.js', 'mobile/src/screens/Edit.js', 'mobile/src/lib/sceneLevel.js'])
       assert.doesNotMatch(readFileSync(f, 'utf8'), /am4Volume|AM4_OUTPUT|volumeTarget/, f)

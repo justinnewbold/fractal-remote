@@ -31,20 +31,31 @@ import { volumeOutput } from './sceneLevel.js'
 /** The stand-in Output block of an AM4: its output register as the block the pop-up reads and writes. */
 export const AM4_OUTPUT = Object.freeze({ slug: 'output', name: 'Output', effectId: 42 })
 
-/** The computer app version an AM4's volume works through. Null: not through a computer at all yet. */
-export const AM4_VOLUME_FROM = null
+/**
+ * The computer app version an AM4's volume works through: the release whose
+ * engine (ForgeFX am4Levels.ts) answers the AM4's levels one setting at a
+ * time and writes one as the dB itself. Every computer app before it
+ * answers an empty list at that register, and would send another write
+ * there, which lib/device never lets through (am4LevelShut).
+ */
+export const AM4_VOLUME_FROM = '2.7.2'
 
 /**
  * Which way an AM4's volume is reached here, or null where it is not
  * offered: 'wire' over Bluetooth or the unit's USB cable, for an account it
  * is open to (`open`), on an AM4, never the demo, and only where Edit's own
- * door is open over the wire (`editOpen`). Through a computer: never, while
- * AM4_VOLUME_FROM is null.
+ * door is open over the wire (`editOpen`). 'computer' through a computer or
+ * a Raspberry Pi, for the same account, unless its app is KNOWN to be older
+ * than AM4_VOLUME_FROM (`older`, lib/versions isOlder of the version it
+ * says): one that has not said a version is let try, and the pop-up says
+ * so in words where it answers with no level (am4NoneComputer).
  */
 export function am4VolumeWay({ slug, open, demo, bluetooth, editOpen, older } = {}) {
   if (slug !== 'am4' || open !== true || demo === true) return null
   if (bluetooth === true) return editOpen === true ? 'wire' : null
-  return AM4_VOLUME_FROM !== null && older !== true ? 'computer' : null
+  /* A connection not said is neither road. */
+  if (bluetooth !== false) return null
+  return older !== true ? 'computer' : null
 }
 
 /** The Output block the speaker and the pop-up move: an AM4's stand-in where its volume is offered (`am4`), else what it always was (lib/sceneLevel volumeOutput). */
@@ -84,12 +95,17 @@ export function am4Pressed(p, from, direction) {
 /** Whether a value may go to the AM4 at all: a tenth of a dB, floor to top. */
 export const am4Sends = (p, v) => !!p && known(v) && v >= am4Floor(p) && v <= p.max && am4Tenth(v) === v
 
-/** Why there is no level to move: the preset changed under the read ('moved', the wire's word for it), the AM4 said nothing ('silent', any other failure), it has been given up on for this connection (`gone`, the read's own word: 'gone' or 'refused'), or it answered with no Level this app can read ('none'). */
-export function am4Missed(named, err, gone) {
+/** Why there is no level to move: the preset changed under the read ('moved', the wire's word for it), the AM4 said nothing ('silent', any other failure), it has been given up on for this connection (`gone`, the read's own word: 'gone' or 'refused'), or it answered with no Level this app can read ('none'), or, through a computer, the computer app answered as one from before the AM4's volume (`unmarked`: 'old'). */
+export function am4Missed(named, err, gone, unmarked) {
   if (err) return am4Refusal(err) || (err.am4Level === 'moved' ? 'moved' : 'silent')
   if (gone === 'gone' || gone === 'refused') return gone
-  return am4LevelParam(named) ? null : 'none'
+  if (am4LevelParam(named)) return null
+  /* Through a computer (`unmarked`: its answer was not the levels' own, `levels: 'am4'`): a computer app from before AM4_VOLUME_FROM, which holds nothing at that register. */
+  return unmarked === true ? 'old' : 'none'
 }
+
+/** Whether a levels answer that came through a computer is NOT the new engine's own: no `levels: 'am4'` on it. Over the wire, never. */
+export const am4Unmarked = (way, res) => way === 'computer' && res?.levels !== 'am4'
 
 /**
  * Whether a refusal means the level on screen is no longer one to move, and
@@ -112,5 +128,8 @@ export const AM4_NONE_WIRE = 'The AM4 answered, but not with a level this app ca
 export const AM4_GONE = 'The AM4 didn’t answer when asked for its level, so there is no volume here on this connection. Nothing was changed. Please send a report from Settings → Troubleshooting → Feedback.'
 export const AM4_REFUSED = 'The AM4 refused when asked for its level, so there is no volume here on this connection. Nothing was changed. Please send a report from Settings → Troubleshooting → Feedback.'
 export const am4BelowFloor = (label) => `The AM4 has this preset at ${label}, lower than this slider goes. Press + to bring it up to −20 dB.`
-/** What the pop-up says in the slider's place, by why there is none. */
-export const am4MissedWords = (missed) => (missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : missed === 'gone' ? AM4_GONE : missed === 'refused' ? AM4_REFUSED : AM4_SILENT)
+/** Through a computer whose app answered with nothing of the AM4's levels: which computer, and the version that has them. */
+export const am4NoneComputer = (name, from = AM4_VOLUME_FROM) => `The computer app${name ? ` on ${name}` : ''} didn’t give the AM4’s level. Update the computer app to version ${from} or later, then open this again.`
+/** What the pop-up says in the slider's place, by why there is none. `computer`: the driven computer's name, for 'old'. */
+export const am4MissedWords = (missed, computer) =>
+  missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : missed === 'gone' ? AM4_GONE : missed === 'refused' ? AM4_REFUSED : missed === 'old' ? am4NoneComputer(computer) : AM4_SILENT
