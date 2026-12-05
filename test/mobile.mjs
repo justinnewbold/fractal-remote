@@ -9836,6 +9836,13 @@ export function run(test) {
     /* And both setlist screens can set it up. */
     assert.match(read('src/components/Setlists.jsx'), /<SongSetup deviceKey=\{deviceKey\} list=\{chosen\}/)
     assert.match(read('mobile/src/screens/Setlists.js'), /<SongSetup device=\{device\} list=\{chosen\}/)
+    /* A tap on a song in the setlist sets it up as Next does (5 December 2026): once landed, the newest tap only, never late. */
+    {
+      const lists = read('mobile/src/screens/Setlists.js').replace(/\s+/g, ' ')
+      assert.match(lists, /onPlay=\{\(\) => playSong\(n\)\}/, 'a tap on a song loads the preset alone again')
+      assert.doesNotMatch(lists, /onPlay=\{\(\) => loadPreset\(n\)\}/)
+      assert.match(lists, /const playSong = \(n\) => \{ const awayAtTap = awayNow\(\) const mine = \+\+taps\.current const loading = loadPreset\(n\) const song = songIn\(chosen, n\) if \(song\) \{ Promise\.resolve\(loading\) \.then\(\(landed\) => \(landed === true && mine === taps\.current && !songLate\(song, awayAtTap\) \? applySong\(song, \{ scene: writeScene, tempo: writeTempo \}\) : null\)\) \.catch\(\(\) => \{\}\) \} return loading \}/)
+    }
   })
 
   test('the AM4 check reads one named setting per press, and can write nothing', async () => {
@@ -16307,7 +16314,8 @@ export function run(test) {
      * were greyed out and read as broken; the name was a label.
      */
     const flat = read('mobile/src/screens/Setlists.js').replace(/\s+/g, ' ')
-    assert.match(flat, /alone=\{chosen\.presets\.length === 1\} onPlay=\{\(\) => loadPreset\(n\)\}/, 'a song row does not load its preset')
+    assert.match(flat, /alone=\{chosen\.presets\.length === 1\} onPlay=\{\(\) => playSong\(n\)\}/, 'a song row does not load its preset')
+    assert.match(flat, /const playSong = \(n\) => \{[^}]*const loading = loadPreset\(n\)/, 'a tapped song no longer loads its preset')
     assert.match(flat, /\{alone \? null : \( <Grip label=\{`Drag \$\{name\}`\}/, 'a lone song still shows a grip that cannot move it')
     assert.match(flat, /`\$\{slot\} · tap to play`/, 'nothing says the song can be tapped')
   })

@@ -4,8 +4,9 @@
   "days": [
     {
       "date": "2026-12-05",
-      "version": "2.6.9",
+      "version": "2.7.0",
       "lines": [
+        "In a setlist, tapping a song now switches to the scene and tempo you chose for it under Set up each song, the same as Next and Previous do.",
         {
           "text": "On an iPhone or iPad, Restart now is back: when a new version is ready, tap it and the app refreshes itself in a second. You no longer need to close the app to take a new version.",
           "only": "ios"
