@@ -6,7 +6,7 @@ import { shouldApplyNow } from './update-rule'
 import { joiningNow, lastHeardAt, linkState, linkVia, subscribeLink } from './link'
 import { bluetoothPhase, letGoBeforeRestart, subscribeBluetooth } from './bluetooth'
 import { beganWithRestart } from './restartRule'
-import { bluetoothJoining } from './bleLink'
+import { bluetoothJoining, connectBluetoothAgain } from './bleLink'
 import { noteBegan } from './howItBegan'
 
 /**
@@ -52,10 +52,6 @@ let state = {
   publishedAt: null,
   /** The ready banner was put away with its ✕ — until the next launch. */
   dismissed: false,
-  /** This copy began with a restart from inside the app, not from closed (noteHowItBegan). */
-  restarted: false,
-  /** The card for such a copy that cannot connect Bluetooth (components/AfterRestart) was put away with its ✕. Its own word: the new-version card's ✕ does not hide it, nor its ✕ the next new version. */
-  afterDismissed: false,
   /** The version the downloaded update was made at, from its manifest, or null: What's new shows its lines up to it (lib/whats-new-rule.js). */
   waitingVersion: null,
   /** When a check last said there is nothing new (ms), for "checked 9:41" under Updates. */
@@ -156,13 +152,18 @@ export const checkNow = async () => {
  * On an iPhone or iPad the app first lets go of its Bluetooth adapter, the
  * way closing the app lets go of it on the app's side (lib/bluetooth
  * letGoBeforeRestart, lib/restartRule says why). It never stops the
- * restart: whatever it answers, the restart goes on.
+ * restart: whatever it answers, the restart goes on. And if the restart
+ * then fails, the adapter it let go of is hooked up again (lib/bleLink
+ * connectBluetoothAgain), so Bluetooth carries on as it was, and Settings →
+ * About → Updates says the restart did not happen.
  */
 export const applyNow = async () => {
   const api = await load()
   if (!api) return false
+  set({ error: null })
+  let letGo = false
   try {
-    await letGoBeforeRestart()
+    letGo = (await letGoBeforeRestart()) === true
   } catch (err) {
     logDebug(`updates: could not let go of Bluetooth before the restart (${err?.message || err})`)
   }
@@ -171,6 +172,7 @@ export const applyNow = async () => {
     return true
   } catch (err) {
     logDebug(`updates: reload failed (${err?.message || err})`)
+    if (letGo) connectBluetoothAgain()
     set({ error: 'Could not restart. Close the app fully and open it again.' })
     return false
   }
@@ -178,14 +180,6 @@ export const applyNow = async () => {
 
 /** Put the ready banner away. The Updates row in Settings still offers the restart. */
 export const dismissReady = () => set({ dismissed: true })
-
-/**
- * Put away the card for a copy that began with the app's own restart and
- * cannot connect Bluetooth (components/AfterRestart). Not `dismissed`: one
- * ✕ on that card would have hidden the next new version for as long as the
- * copy lived (an independent read, 2 December 2026).
- */
-export const dismissAfterRestart = () => set({ afterDismissed: true })
 
 /*
  * ASKED WITHOUT BEING ASKED, AND TAKEN ONLY WHEN NOBODY CAN BE PLAYING.
@@ -316,7 +310,6 @@ const noteHowItBegan = async () => {
     return
   }
   noteBegan(count)
-  set({ restarted: true })
   logDebug('updates', `this copy of the app began with a restart from inside the app (${count} since it was opened from closed)`)
 }
 

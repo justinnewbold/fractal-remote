@@ -1,8 +1,7 @@
 /*
- * Restart now refreshes the app again on every phone (lib/restartRule): the
- * card that asks to close the app only where Bluetooth will not connect
- * after the app's own restart. And the iPhone Duo's Gig side: its two
- * buttons, and what it says with no setlist on.
+ * Restart now refreshes the app again on every phone (lib/restartRule), and
+ * nothing asks for a close to take a new version. And the iPhone Duo's Gig
+ * side: its two buttons, and what it says with no setlist on.
  */
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -122,128 +121,63 @@ function flexAsStyle(el, file = '') {
 export async function run(test) {
   const r = await import('../mobile/src/lib/restartRule.js')
 
-  test('restart rule: Restart now refreshes the app on every phone and tablet again; only an iPhone or iPad with Bluetooth MIDI is watched for a stuck restart', () => {
-    /* Where a restart has been seen to leave Bluetooth stuck: an iPhone or iPad whose build has Bluetooth MIDI, and nowhere else. */
-    assert.equal(r.restartMayStick({ os: 'ios', bluetooth: true }), true)
-    assert.equal(r.restartMayStick({ os: 'ios', bluetooth: false }), false)
-    assert.equal(r.restartMayStick({ os: 'android', bluetooth: true }), false)
-    assert.equal(r.restartMayStick({ os: 'web', bluetooth: true }), false)
-    assert.equal(r.restartMayStick(), false)
-    /* Only a plain yes counts as having Bluetooth. */
-    assert.equal(r.restartMayStick({ os: 'ios', bluetooth: 'yes' }), false)
-    assert.ok(!/\bimport\b|require\(/.test(code(read('mobile/src/lib/restartRule.js'))))
-    /* Nothing of 2.6.5's close-to-update card is left in the rule: no words that tell a player to close the app for a new version. */
-    for (const gone of ['restartsInApp', 'CLOSE_TO_UPDATE', 'closeToUpdateSaid', 'NOT_BY_ITSELF']) assert.ok(!(gone in r), `${gone} is still in the rule`)
-
-    /*
-     * THE CARD FOR A STUCK RESTART IS NO BIGGER THAN THE NEW-VERSION CARD,
-     * read off that card itself: floating, its line was measured at two
-     * lines on the narrowest phone, and a longer one reaches down over the
-     * scenes; in the column the card sits over the frame the two sides are
-     * measured in.
-     */
-    const ready = read('mobile/src/components/UpdateReady.js')
-    const floating = ready.match(/const FLOATING = '([^']+)'/)[1]
-    const column = ready.match(/<Note tone="warn" onDismiss=\{dismissReady\}>\s+(A new version of the app is ready\.[^<]+?)\s+<\/Note>/)[1]
-    assert.equal(floating, 'A new version is ready. Restart to use it.')
-    assert.equal(column, 'A new version of the app is ready. Restart to use it — it takes a second.')
-    assert.ok(r.AFTER_RESTART_SHORT.length <= floating.length, `the floating line "${r.AFTER_RESTART_SHORT}" is ${r.AFTER_RESTART_SHORT.length} characters, over ${floating.length}`)
-    assert.ok(r.AFTER_RESTART.length <= column.length, `the column's line "${r.AFTER_RESTART}" is ${r.AFTER_RESTART.length} characters, over ${column.length}`)
-    for (const said of [r.AFTER_RESTART, r.AFTER_RESTART_SHORT, r.HOW_TO_CLOSE, r.AFTER_RESTART_TITLE]) {
-      assert.match(said, /[Cc]lose/)
-      /* The words name no kind of device: the same card is an iPad's. */
-      assert.ok(!/iPhone|iPad|phone/i.test(said))
-    }
-    /* Said only about Bluetooth, which is the only problem it is for. */
-    assert.match(r.AFTER_RESTART, /^Bluetooth not connecting\?/)
-    assert.equal(r.afterRestartSaid('To close it: swipe.'), 'The app restarted itself without being closed. After a restart like that, Bluetooth can fail to connect until the app is closed. To close it: swipe.')
-    /* It names no reason for the restart: a new version is the usual one, the app's own recovery from a fault the other. */
-    assert.ok(!/new version/.test(r.afterRestartSaid('')))
-  })
-
-  test('restart rule: closing the app is asked for only where Bluetooth has not connected twenty seconds after the app’s own restart', () => {
+  test('restart rule: Restart now refreshes the app on every phone and tablet again, and nothing asks for a close to take a new version', () => {
     /* The update library's count: nought is opened from closed, and anything that is not a count is not a restart. */
     assert.equal(r.beganWithRestart(0), false)
     assert.equal(r.beganWithRestart(1), true)
     assert.equal(r.beganWithRestart(3), true)
     for (const not of [NaN, undefined, null, '1', -1, Infinity]) assert.equal(r.beganWithRestart(not), false, `${String(not)} was taken for a restart`)
-
-    assert.equal(r.AFTER_RESTART_WAIT_MS, 20000)
-    const W = r.AFTER_RESTART_WAIT_MS
-    const yes = { may: true, restarted: true, bluetoothOn: true, phase: 'connecting', joined: false, waitedMs: W, cable: false, trouble: null, dismissed: false }
-    assert.equal(r.saysAfterRestart(yes), true)
-    assert.equal(r.saysAfterRestart({ ...yes, phase: 'no-adapter' }), true)
-    /* NEVER RIGHT AFTER AN ORDINARY REFRESH: the adapter is back in a second or two, so nothing is said before the wait is over. */
-    assert.equal(r.saysAfterRestart({ ...yes, waitedMs: W - 1 }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, waitedMs: 0 }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, waitedMs: NaN }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, waitedMs: W * 30 }), true)
-    /* Connected once in this copy: the restart did not break it, so a later drop is never put down to it. */
-    assert.equal(r.saysAfterRestart({ ...yes, joined: true }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, phase: 'connected' }), false)
-    /* Locked, no unit picked, held, off, or a word nobody knows: the Bluetooth page says what is wrong there, and closing the app is not it. */
-    for (const phase of ['locked', 'no-unit', 'held', 'off', '', 'failed', undefined]) assert.equal(r.saysAfterRestart({ ...yes, phase }), false, `said in phase ${String(phase)}`)
-    /* Bluetooth off in the app: never (the Bluetooth page itself says to close the app after a look that finds nothing, lib/offerWords SEEN_NOT_HERE). */
-    assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: false }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, bluetoothOn: 'yes' }), false)
-    /* Bluetooth's own trouble in the way: the page says it, and closing the app is not the cure. */
-    for (const trouble of ['bluetooth-off', 'permission', 'restricted']) assert.equal(r.saysAfterRestart({ ...yes, trouble }), false, `said over ${trouble}`)
-    /* A unit on a USB cable waits for a plug, not for the app. */
-    assert.equal(r.saysAfterRestart({ ...yes, cable: true }), false)
-    /* A copy opened from closed has nothing to cure. */
-    assert.equal(r.saysAfterRestart({ ...yes, restarted: false }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, restarted: 1 }), false)
-    /* Android, or an iPhone build with no Bluetooth MIDI: the restart is the ordinary way in, never a fault. */
-    assert.equal(r.saysAfterRestart({ ...yes, may: false }), false)
-    assert.equal(r.saysAfterRestart({ ...yes, may: 1 }), false)
-    /* Put away with its ✕. */
-    assert.equal(r.saysAfterRestart({ ...yes, dismissed: true }), false)
-    assert.equal(r.saysAfterRestart(), false)
+    assert.ok(!/\bimport\b|require\(/.test(code(read('mobile/src/lib/restartRule.js'))))
+    /* Nothing of 2.6.5's close-to-update card is left in the rule, nor the card for a stuck restart that came up on a timer. */
+    assert.deepEqual(Object.keys(r), ['beganWithRestart'])
+    const root = fileURLToPath(new URL('../mobile', import.meta.url))
+    for (const f of [...walk(`${root}/src`), `${root}/App.js`]) {
+      const text = code(readFileSync(f, 'utf8'))
+      assert.ok(!/UpdateByClosing|UpdateDue|restartsHere|restartsInApp|saysAfterRestart|AfterRestart\b|afterRestart'|bluetoothPage'|CLOSE_TO_UPDATE|NOT_BY_ITSELF/.test(text), `${f.replaceAll('\\', '/').split('/mobile/')[1]} still reaches the close-to-update card`)
+    }
 
     /*
-     * THE TRYING CLOCK, one step at a time: `since` is when the phase went
-     * into trying, kept while it stays there (between its two words too),
-     * dropped when it leaves; `joined` once connected, for the rest of the
-     * copy.
+     * THE NEW-VERSION CARD IS THE ONE IT WAS BEFORE 2.6.5, for every phone:
+     * Restart now in both its places, the restart behind each, its two
+     * sentences, and What's new beside it.
      */
-    let seen = r.stepTrying({}, 'off', 100)
-    assert.deepEqual(seen, { since: null, joined: false })
-    seen = r.stepTrying(seen, 'connecting', 1000)
-    assert.deepEqual(seen, { since: 1000, joined: false })
-    seen = r.stepTrying(seen, 'no-adapter', 5000)
-    assert.deepEqual(seen, { since: 1000, joined: false }, 'the clock started again between the two words for trying')
-    seen = r.stepTrying(seen, 'connecting', 9000)
-    assert.deepEqual(seen, { since: 1000, joined: false })
-    seen = r.stepTrying(seen, 'locked', 9500)
-    assert.deepEqual(seen, { since: null, joined: false }, 'the clock ran on through a phase that is not trying')
-    seen = r.stepTrying(seen, 'connecting', 12000)
-    assert.deepEqual(seen, { since: 12000, joined: false })
-    seen = r.stepTrying(seen, 'connected', 13000)
-    assert.deepEqual(seen, { since: null, joined: true })
-    seen = r.stepTrying(seen, 'connecting', 60000)
-    assert.deepEqual(seen, { since: 60000, joined: true }, 'a copy that has connected forgot it')
-    assert.deepEqual(r.stepTrying(undefined, 'connecting', 7), { since: 7, joined: false })
+    const card = flat(read('mobile/src/components/UpdateReady.js'))
+    assert.equal((card.match(/<Press label="Restart now"/g) || []).length, 2)
+    assert.equal((card.match(/onPress=\{\(\) => applyNow\(\)\}/g) || []).length, 2)
+    assert.match(card, /const FLOATING = 'A new version is ready\. Restart to use it\.'/)
+    assert.match(card, /<Note tone="warn" onDismiss=\{dismissReady\}> A new version of the app is ready\. Restart to use it — it takes a second\. <\/Note>/)
+    assert.equal((card.match(/<WhatsNewLink\b/g) || []).length, 2)
+    assert.ok(!/close the app/i.test(card))
+    /* Over Play only while the rig is not connected, as always: Restart now never comes up under a thumb mid-song. */
+    const app = flat(read('mobile/App.js'))
+    assert.match(app, /const readyOverPlay = playOnScreen && link\.link !== 'connected'/)
+    assert.match(app, /\{readyOverPlay \? <UpdateReady over onWhatsNew=\{openWhatsNew\} \/> : null\}/)
+    /* Settings → About → Updates: a tap restarts into it, everywhere, and a restart that failed says so there. */
+    const settings = flat(read('mobile/src/screens/Settings.js'))
+    assert.match(settings, /updates\.phase === 'ready' \? updates\.error \? 'Couldn’t restart — tap to try again, or close the app and open it again' : 'Ready — tap to restart into it'/)
+    assert.match(settings, /if \(updates\.phase === 'ready'\) return applyNow\(\)/)
   })
 
-  test('restart rule: Restart now and the switch after a break restart the app again on every phone, letting go of Bluetooth first; the card for a stuck restart comes before Restart now', async () => {
+  test('restart rule: the restart lets go of Bluetooth first on an iPhone or iPad, mends it if the restart fails, and every log says how its copy began', async () => {
     const up = flat(read('mobile/src/lib/updates.js'))
-    /* The restart asks nothing about the kind of device: it lets go of Bluetooth, and restarts. */
-    assert.match(up, /export const applyNow = async \(\) => \{ const api = await load\(\) if \(!api\) return false try \{ await letGoBeforeRestart\(\) \} catch \(err\) \{ logDebug\(`updates: could not let go of Bluetooth before the restart [^`]*`\) \} try \{ await api\.reloadAsync\(\) return true \}/)
-    for (const gone of ['restartsHere', 'restartsInApp', 'NOT_BY_ITSELF', 'refreshWaiting', 'due:']) assert.ok(!up.includes(gone), `${gone} is still in lib/updates`)
+    /* The restart asks nothing about the kind of device: the error cleared, Bluetooth let go of, the restart; and on a restart that failed, the adapter hooked up again only where it was let go of. */
+    assert.match(
+      up,
+      /export const applyNow = async \(\) => \{ const api = await load\(\) if \(!api\) return false set\(\{ error: null \}\) let letGo = false try \{ letGo = \(await letGoBeforeRestart\(\)\) === true \} catch \(err\) \{ logDebug\(`updates: could not let go of Bluetooth before the restart [^`]*`\) \} try \{ await api\.reloadAsync\(\) return true \} catch \(err\) \{ logDebug\(`updates: reload failed [^`]*`\) if \(letGo\) connectBluetoothAgain\(\) set\(\{ error: 'Could not restart\. Close the app fully and open it again\.' \}\) return false \} \}/
+    )
+    for (const gone of ['restartsHere', 'restartsInApp', 'NOT_BY_ITSELF', 'refreshWaiting', 'due:', 'restarted:', 'afterDismissed', 'dismissAfterRestart']) assert.ok(!up.includes(gone), `${gone} is still in lib/updates`)
     /* The switch after a break is the one it always was: its rule, its log line, and the restart. */
     assert.match(up, /function switchIfDue\(awayMs, left\) \{ const leftAgoMs = left \? Date\.now\(\) - left\.at : 0 const decision = shouldApplyNow\(\{ phase: state\.phase, back: true, awayMs, left, leftAgoMs, now: rigNow\(\) \}\) if \(state\.phase === 'ready'\) \{ logDebug/)
     assert.match(up, /if \(!decision\.yes\) return false applyNow\(\) return true \}/)
     assert.match(up, /const askQuietly = \(\) => \{ if \(\['checking', 'downloading', 'ready', 'off'\]\.includes\(state\.phase\)\) return/)
     assert.match(up, /if \(got === 'ready'\) logDebug\('updates', 'a new version has downloaded; it goes in when the app is next opened after two hours away from the rig, or with Restart now'\)/)
-    /* The two cards' ✕ are two words. */
-    assert.match(up, /export const dismissReady = \(\) => set\(\{ dismissed: true \}\)/)
-    assert.match(up, /export const dismissAfterRestart = \(\) => set\(\{ afterDismissed: true \}\)/)
 
     /*
      * LETTING GO OF BLUETOOTH, on an iPhone or iPad only: the app's port
      * unhooked and a connect still waiting given up, the adapter left
      * connected to the device, a line in the log, and a short wait. Nothing
-     * else: no Bluetooth switched off, nothing forgotten.
+     * else: no Bluetooth switched off, nothing forgotten. True only where
+     * it let go, which is what the mend after a failed restart asks.
      */
     const bt = flat(read('mobile/src/lib/bluetooth.js'))
     const letGo = bt.slice(bt.indexOf('export async function letGoBeforeRestart()'), bt.indexOf('export function stopRejoin()'))
@@ -254,6 +188,8 @@ export async function run(test) {
     assert.match(letGo, /await new Promise\(\(done\) => setTimeout\(done, LET_GO_SETTLE_MS\)\) return true \}/)
     assert.ok(!/setBluetooth|forget|saved\.|keep\(|write/.test(letGo), 'letting go before the restart changes what is kept')
     assert.match(bt, /const LET_GO_SETTLE_MS = 400/)
+    /* The mend is the link's own "connect again", which does nothing without a live connection. */
+    assert.match(flat(read('mobile/src/lib/bleLink.js')), /export function connectBluetoothAgain\(\) \{ if \(!running \|\| held \|\| letting \|\| !wire\) return false/)
 
     /*
      * HOW THE COPY BEGAN IS IN EVERY LOG'S HEAD (lib/howItBegan, read by
@@ -272,55 +208,21 @@ export async function run(test) {
     assert.match(flat(read('mobile/src/lib/logHead.js')), /platform: `\$\{Platform\.OS\} \$\{Platform\.Version\}`, began: beganWords\(\),/)
     assert.match(up, /if \(!Number\.isFinite\(count\)\) \{ noteBegan\('unknown'\) logDebug/)
     assert.match(up, /if \(!beganWithRestart\(count\)\) \{ noteBegan\('closed'\) logDebug/)
-    assert.match(up, /noteBegan\(count\) set\(\{ restarted: true \}\)/)
+    assert.match(up, /noteBegan\(count\) logDebug\('updates', `this copy of the app began with a restart from inside the app/)
     assert.match(up, /export function watchForUpdates\(\) \{ noteHowItBegan\(\) const first = setTimeout\(askQuietly, FIRST_ASK_MS\)/)
     assert.match(up, /const count = Number\(api\.latestContext\?\.restartCount \?\? NaN\)/)
 
-    /* THE NEW-VERSION CARD: Restart now in both places for everybody, and the card for a stuck restart before it, handed the same two places. */
-    const card = flat(read('mobile/src/components/UpdateReady.js'))
-    const hand = 'if (stuck) return <AfterRestart over={over} shown />'
-    assert.ok(card.includes('const stuck = useAfterRestart()'))
-    assert.ok(card.includes(hand))
-    assert.ok(card.indexOf(hand) < card.indexOf('<Toast open={open} yields>'), 'Restart now is drawn before the card for a stuck restart is asked')
-    assert.equal((card.match(/<Press label="Restart now"/g) || []).length, 2)
-    assert.equal((card.match(/onPress=\{\(\) => applyNow\(\)\}/g) || []).length, 2)
-    assert.ok(!/restartsHere|UpdateByClosing/.test(card))
-    /* The waiting version's lines are asked for before anything is handed over. */
-    const asks = card.indexOf('askWaiting(updates.waitingVersion)')
-    assert.ok(asks >= 0 && asks < card.indexOf(hand))
-
-    /* THE CARD FOR A STUCK RESTART: one note over one row, one button, no Restart now, and its own ✕. */
-    const after = flat(read('mobile/src/components/AfterRestart.js'))
-    assert.ok(!/applyNow|Restart now|reloadAsync/.test(after), 'the card for a stuck restart offers another restart')
-    const body = after.slice(after.indexOf('export default function AfterRestart'))
-    assert.match(body, /const row = \( <View style=\{ROW\}> <Press label=\{HOW_TO_CLOSE\} height=\{over \? 44 : undefined\} grow onPress=\{sayHowToClose\} \/> <\/View> \)/)
-    assert.match(body, /if \(over\) \{ return \( <Toast open=\{shown\} yields> <Note tone="warn" onDismiss=\{dismissAfterRestart\}> \{AFTER_RESTART_SHORT\} <\/Note> \{row\} <\/Toast> \) \}/)
-    assert.match(body, /if \(!shown\) return null return \( <View style=\{\{ paddingHorizontal: space\.lg, paddingTop: space\.sm, gap: space\.sm \}\}> <Note tone="warn" onDismiss=\{dismissAfterRestart\}> \{AFTER_RESTART\} <\/Note> \{row\} <\/View> \) \}/)
-    assert.equal((body.match(/<Note\b/g) || []).length, 2)
-    assert.equal((body.match(/<Press\b/g) || []).length, 1)
-    const rowOf = (src) => (code(src).match(/const ROW = \{[^}]*\}/) || [''])[0]
-    assert.equal(rowOf(read('mobile/src/components/AfterRestart.js')), rowOf(read('mobile/src/components/UpdateReady.js')), 'the card’s row is not the new-version card’s row')
-    /* Who it is said to: the rule, handed what the device knows, and the clock from launch. */
-    assert.match(after, /return saysAfterRestart\(\{ may: restartMayStick\(\{ os: Platform\.OS, bluetooth: bluetoothSupported\(\) \}\), restarted: updates\.restarted, bluetoothOn, phase, joined: seen\.joined, waitedMs: seen\.since === null \? 0 : Date\.now\(\) - seen\.since, cable, trouble, dismissed: updates\.afterDismissed \}\)/)
-    assert.match(after, /export const sayHowToClose = \(\) => Alert\.alert\(AFTER_RESTART_TITLE, afterRestartSaid\(howToClose\(Platform\.OS\)\)\)/)
-
-    /* The clock is watched from launch, and it never reaches a restart. */
-    const clock = read('mobile/src/lib/afterRestart.js')
-    assert.ok(!/updates|reloadAsync|applyNow/.test(code(clock)), 'the card’s clock reaches the restart')
-    assert.match(flat(clock), /const look = \(\) => \{ const next = stepTrying\(seen, bluetoothPhase\(\), Date\.now\(\)\)/)
-    assert.match(flat(clock), /export function watchAfterRestart\(\) \{ look\(\) const off = subscribeBluetooth\(look\)/)
-    const app = flat(read('mobile/App.js'))
-    assert.match(app, /useEffect\(\(\) => watchForUpdates\(\), \[\]\) useEffect\(\(\) => watchAfterRestart\(\), \[\]\)/)
-    /* Over Play only while the rig is not connected, as always: Restart now never comes up under a thumb mid-song. */
-    assert.match(app, /const readyOverPlay = playOnScreen && link\.link !== 'connected'/)
-    assert.match(app, /\{readyOverPlay \? <UpdateReady over onWhatsNew=\{openWhatsNew\} \/> : null\}/)
-    assert.ok(!/UpdateDue|UpdateByClosing/.test(app))
-
-    /* Settings → About → Updates: a tap restarts into it, everywhere. */
-    const settings = flat(read('mobile/src/screens/Settings.js'))
-    assert.match(settings, /updates\.phase === 'ready' \? 'Ready — tap to restart into it'/)
-    assert.match(settings, /if \(updates\.phase === 'ready'\) return applyNow\(\)/)
-    assert.ok(!/sayHowToClose|CLOSE_TO_UPDATE|restartsHere/.test(settings))
+    /*
+     * WHERE THERE IS A PROBLEM, closing the app is still asked for, by what
+     * was there before 2.6.5 and only after Apple's screen has closed with
+     * nothing listed: the Bluetooth page's line and the waiting screen's
+     * steps, which both start with the close.
+     */
+    const words = await import('../mobile/src/lib/offerWords.js')
+    assert.equal(words.SEEN_NOT_HERE_AFTER, 1)
+    assert.match(words.SEEN_NOT_HERE, /close the app completely/)
+    assert.equal(words.stillAwaySteps({ adapter: 'WIDI Master', unit: 'axefx3', misses: 1 })[0].key, 'close')
+    assert.match(words.stillAwaySteps({ adapter: 'WIDI Master', unit: 'axefx3', misses: 1 })[0].text, /^Close the app completely/)
   })
 
   test('the Gig side: Previous and Next share the row, and with no setlist on it says what the side is for', async () => {

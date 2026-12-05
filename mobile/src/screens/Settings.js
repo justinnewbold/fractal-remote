@@ -987,7 +987,9 @@ export default function Settings({
               title="Updates"
               status={
                 updates.phase === 'ready'
-                  ? 'Ready — tap to restart into it'
+                  ? updates.error
+                    ? 'Couldn’t restart — tap to try again, or close the app and open it again'
+                    : 'Ready — tap to restart into it'
                   : updates.phase === 'downloading'
                     ? 'Downloading…'
                     : updates.phase === 'checking' || checkShown

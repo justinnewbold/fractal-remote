@@ -30,7 +30,6 @@ import { LookUndo } from './src/components/Colours'
 import { CablePlugIn } from './src/components/CablePlugIn'
 import { watchCables } from './src/lib/cablePlugIn'
 import { watchForUpdates } from './src/lib/updates'
-import { watchAfterRestart } from './src/lib/afterRestart'
 import { watchStoreVersion } from './src/lib/storeVersion'
 import DemoUnit from './src/components/DemoUnit'
 import LiveUnit from './src/components/LiveUnit'
@@ -1470,8 +1469,6 @@ export default function App() {
      restart, and take it by itself only on coming back after two hours off
      the rig — see watchForUpdates, lib/update-rule and components/UpdateReady. */
   useEffect(() => watchForUpdates(), [])
-  /* How long Bluetooth has tried in this copy, and whether it has connected, from launch: the card for a copy whose own restart left Bluetooth unable to connect reads it (components/AfterRestart). */
-  useEffect(() => watchAfterRestart(), [])
 
   /* And whether the copy on this phone is older than the store's, asked of
      the website at most once a day — see lib/storeVersion. */

@@ -597,7 +597,7 @@ async function rigOnTheBench(over = {}) {
  * by every tell() that says connected, and by hand for an answer that came
  * with no change of word.
  */
-async function updatesOnTheBench({ available = true, os = 'android', restarts = 0, letGoThrows = false } = {}) {
+async function updatesOnTheBench({ available = true, os = 'android', restarts = 0, letGoThrows = false, letGoAnswer = true, reloadFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'updates-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -622,9 +622,13 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
     available,
     /* The kind of device. */
     os,
-    /* Each time the app let go of Bluetooth before a restart (lib/bluetooth letGoBeforeRestart), the restarts there had been by then; and whether that throws. */
+    /* Each time the app let go of Bluetooth before a restart (lib/bluetooth letGoBeforeRestart), the restarts there had been by then; whether that throws, and what it answers (true: it let go). */
     letGo: [],
     letGoThrows,
+    letGoAnswer,
+    /* A restart the library refuses, and each time the link was asked to hook the adapter up again (lib/bleLink connectBluetoothAgain). */
+    reloadFails,
+    mended: 0,
     /* How many times the app has restarted itself since it was opened from closed, as the update library counts them (null: a library that does not say). */
     restarts,
     /* Every ask and every download, counted, and the manifest a download comes with. */
@@ -685,7 +689,7 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
       const b = globalThis.__updatesBench
       export const checkForUpdateAsync = async () => { b.checks += 1; return { isAvailable: b.available } }
       export const fetchUpdateAsync = async () => { b.fetches += 1; return { manifest: b.manifest } }
-      export const reloadAsync = async () => { b.reloads += 1 }
+      export const reloadAsync = async () => { if (b.reloadFails) throw new Error('could not launch the update'); b.reloads += 1 }
       export const latestContext = b.restarts === null ? undefined : { restartCount: b.restarts }
       export const isEmbeddedLaunch = false
       export const createdAt = null
@@ -702,10 +706,10 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
     'bluetooth.js': `
       const b = globalThis.__updatesBench
       export const bluetoothPhase = () => b.rig.bluetooth
-      export const letGoBeforeRestart = async () => { if (b.letGoThrows) throw new Error('no adapter here'); b.letGo.push(b.reloads) }
+      export const letGoBeforeRestart = async () => { if (b.letGoThrows) throw new Error('no adapter here'); b.letGo.push(b.reloads); return b.letGoAnswer }
       export const subscribeBluetooth = (fn) => { b.listeners.add(fn); return () => b.listeners.delete(fn) }
     `,
-    'bleLink.js': 'const b = globalThis.__updatesBench\nexport const bluetoothJoining = () => b.rig.btJoining\n',
+    'bleLink.js': 'const b = globalThis.__updatesBench\nexport const bluetoothJoining = () => b.rig.btJoining\nexport const connectBluetoothAgain = () => { b.mended += 1; return true }\n',
     'update-rule.js': esm(lib('update-rule.js')),
     'restartRule.js': esm(lib('restartRule.js')),
     'howItBegan.js': esm(lib('howItBegan.js')),
@@ -13902,6 +13906,31 @@ export function run(test) {
       assert.ok(bench.log.some((l) => /^updates: could not let go of Bluetooth before the restart \(no adapter here\)$/.test(l)))
     }
     {
+      /*
+       * A RESTART THAT FAILS MENDS WHAT IT LET GO OF: the adapter hooked up
+       * again (the link's own connect-again), the error kept for Settings →
+       * About → Updates, the version still waiting; and the next try clears
+       * the error first.
+       */
+      const { bench, updates } = await updatesOnTheBench({ os: 'ios', reloadFails: true })
+      assert.equal(await updates.applyNow(), false)
+      assert.deepEqual(bench.letGo, [0])
+      assert.equal(bench.mended, 1, 'a restart that failed left the adapter let go of')
+      assert.equal(updates.updateState().error, 'Could not restart. Close the app fully and open it again.')
+      assert.equal(updates.updateState().phase, 'ready')
+      assert.ok(bench.log.some((l) => /^updates: reload failed \(could not launch the update\)$/.test(l)))
+      bench.reloadFails = false
+      assert.equal(await updates.applyNow(), true)
+      assert.equal(updates.updateState().error, null, 'the last try’s error stood over a restart that worked')
+      assert.equal(bench.mended, 1, 'a restart that worked asked the link to connect again')
+    }
+    {
+      /* Where nothing was let go of (Android, or no Bluetooth in the build: the real letting go answers no), a restart that fails asks the link for nothing. */
+      const { bench, updates } = await updatesOnTheBench({ letGoAnswer: false, reloadFails: true })
+      assert.equal(await updates.applyNow(), false)
+      assert.equal(bench.mended, 0, 'the link was asked to connect again with nothing let go of')
+    }
+    {
       /* Android the same way (the real letting go answers no there, by its own rule). */
       const { bench, updates } = await updatesOnTheBench()
       assert.equal(await updates.applyNow(), true)
@@ -13926,22 +13955,19 @@ export function run(test) {
     }
     /*
      * HOW THE COPY BEGAN is asked of the update library at the start and
-     * written in the log: opened from closed, or by the app's own restart
-     * (`restarted`, which the card for a stuck restart reads), or not known.
+     * written in the log (and the log's head, lib/howItBegan): opened from
+     * closed, or by the app's own restart, or not known.
      */
     {
-      const { bench, updates } = await updatesOnTheBench({ os: 'ios' })
-      assert.equal(updates.updateState().restarted, false)
+      const { bench } = await updatesOnTheBench({ os: 'ios' })
       assert.ok(bench.log.some((l) => /^updates this copy of the app was opened from closed$/.test(l)), 'the log does not say how the copy began')
     }
     {
-      const { bench, updates } = await updatesOnTheBench({ os: 'ios', restarts: 2 })
-      assert.equal(updates.updateState().restarted, true, 'a copy the app restarted itself into does not know it')
+      const { bench } = await updatesOnTheBench({ os: 'ios', restarts: 2 })
       assert.ok(bench.log.some((l) => /^updates this copy of the app began with a restart from inside the app \(2 since it was opened from closed\)$/.test(l)))
     }
     {
-      const { bench, updates } = await updatesOnTheBench({ os: 'ios', restarts: null })
-      assert.equal(updates.updateState().restarted, false, 'a library that does not count restarts was taken to have counted one')
+      const { bench } = await updatesOnTheBench({ os: 'ios', restarts: null })
       assert.ok(bench.log.some((l) => /^updates how this copy of the app began is not known/.test(l)))
     }
 

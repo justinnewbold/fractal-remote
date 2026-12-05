@@ -7,7 +7,7 @@
       "version": "2.6.9",
       "lines": [
         {
-          "text": "On an iPhone or iPad, Restart now is back: when a new version is ready, tap it and the app refreshes itself in a second, with no need to close it. The app only asks you to close it and open it again if Bluetooth won't connect after a refresh.",
+          "text": "On an iPhone or iPad, Restart now is back: when a new version is ready, tap it and the app refreshes itself in a second. You no longer need to close the app to take a new version.",
           "only": "ios"
         }
       ]
