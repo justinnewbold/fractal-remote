@@ -11,8 +11,8 @@ import { blockParams, idOf, setParam, setParamConfirmed } from '../lib/device'
 import { noteEdited, useRig } from '../lib/rig'
 import { useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneLevelParam, sceneLevelParams, sceneNudged } from '../lib/sceneLevel'
-import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4Pressed, am4Refusal, am4Sends, am4Under, volumeTarget } from '../lib/am4Volume'
-import { useAm4VolumeWay } from '../lib/useAm4Volume'
+import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4Pressed, am4Refusal, am4Sends, am4Under, am4Unmarked, volumeTarget } from '../lib/am4Volume'
+import { useAm4VolumeComputer, useAm4VolumeWay } from '../lib/useAm4Volume'
 import {
   latestWriter,
   NUDGE_SETTLE_MS,
@@ -123,6 +123,14 @@ const noOutput = (present, onError) => {
  * the new preset.
  */
 const ofSounding = (s) => `${s.deviceSlug}:${s.preset?.number}`
+/*
+ * Through a computer an AM4's level is also the LOAD's: the same preset
+ * chosen again, or a Revert, is the stored preset loaded afresh under the
+ * same number, and the engine lets go of its level read then (ForgeFX
+ * am4Levels forget). The rig counts those loads (bufferRev), so the level is
+ * dropped and read again on each. Every other road and unit: as it was.
+ */
+const ofReloads = (s) => s.bufferRev
 
 /* The scene the unit is on, from 0 (the rig's own, as the scene tiles have it), and its name. */
 const ofScene = (s) => s.sceneIndex
@@ -153,7 +161,11 @@ export default function Volume({ blocks, open, onClose, onError }) {
   const am4 = useAm4VolumeWay()
   const output = volumeTarget(blocks, levels, am4)
   const eid = idOf(output)
-  const sounding = useRig(ofSounding)
+  /* Through a computer whose app is from before the AM4's volume, the pop-up names that computer (lib/am4Volume am4NoneComputer). */
+  const am4Computer = useAm4VolumeComputer()
+  const soundingNow = useRig(ofSounding)
+  const reloads = useRig(ofReloads)
+  const sounding = am4 === 'computer' ? `${soundingNow}:${reloads ?? 0}` : soundingNow
   const sceneIndex = useRig(ofScene)
   const sceneNames = useRig(ofSceneNames)
 
@@ -344,7 +356,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
         if (stop) return
         /* An AM4's is the setting called exactly Level, in dB, -20 to +20, with the preset it was read on (lib/am4Volume am4LevelParam): never the first level-named one. */
         const found = am4 ? am4LevelParam(res?.named) : outputLevelParam(res?.named)
-        if (am4 && !found) setMissed(am4Missed(res?.named, null, res?.gone))
+        if (am4 && !found) setMissed(am4Missed(res?.named, null, res?.gone, am4Unmarked(am4, res)))
         setParamState(found)
         /*
          * A press or a drag still landing ON THIS BLOCK from before a quick
@@ -730,7 +742,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
               <Note>Reading the level…</Note>
             ) : am4 && (!Number.isInteger(eid) || !param) ? (
               /* An AM4 with no level to move: why, and how to ask again (lib/am4Volume). Never "use the knob on the unit". */
-              <Note tone="warn">{am4MissedWords(missed)}</Note>
+              <Note tone="warn">{am4MissedWords(missed, am4Computer)}</Note>
             ) : !Number.isInteger(eid) || !param ? (
               <Note tone="warn">
                 This unit’s output block has no level this app can move. Use the knob on the unit.

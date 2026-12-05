@@ -112,7 +112,7 @@ import * as fm3Edit from './fm3-edit.js'
 import * as fm9Edit from './fm9-edit.js'
 import * as axefx3Edit from './axefx3-edit.js'
 import { AM4_NAM_BLOCKS, AM4_NAM_SLOTS, am4NamAllowed, am4NamBusyAnswer, am4NamBusyFrame, am4NamPickFrame, am4NamPickRead, am4NamShaped, am4NamSlotQuery, readAm4NamPick, readAm4NamSlot } from './am4-nam.js'
-import { AM4_LEVEL, AM4_LEVEL_BLOCK, AM4_LEVEL_SETTINGS, am4LevelAllowed, am4LevelDb, am4LevelFromPlace, am4LevelGuess, am4LevelName, am4LevelRow, am4LevelShaped, am4SceneOf, buildAm4LevelRead, buildAm4LevelWrite, isAm4LevelSetting, readAm4Level, readAm4LevelSet } from './am4-level.js'
+import { AM4_LEVEL, AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SETTINGS, AM4_LEVEL_UNREAD, am4LevelAllowed, am4LevelDb, am4LevelFromPlace, am4LevelGuess, am4LevelName, am4LevelRow, am4LevelShaped, am4SceneOf, buildAm4LevelRead, buildAm4LevelWrite, isAm4LevelSetting, readAm4Level, readAm4LevelSet } from './am4-level.js'
 import { ANSWER_MS, describeAllowed, describeBlock, describeEcho } from './gen3-describe.js'
 import {
   NAM_BLOCKS,
@@ -4593,7 +4593,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     })
   }
 
-  const LEVEL_UNREAD = 'The AM4’s level hasn’t been read on the preset it is on now. Nothing was changed. Tap Done, then the speaker, to read it again.'
+  const LEVEL_UNREAD = AM4_LEVEL_UNREAD
   /* `am4Level` on a refusal says which kind it is, for the pop-up: 'unread' (another preset's level, or none: it drops the level), 'gone' or 'refused' (given up on this connection). A 409 without it (the scene or preset changed before it was sent, another scene's level, a capture going) is no reason to drop anything. */
   const levelUnread = () => failure(LEVEL_UNREAD, 409, { am4Level: 'unread' })
   async function am4LevelWrite(id, body) {
@@ -4635,7 +4635,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
       const scene = am4SceneOf(id)
       if (scene !== null && scene !== s.scene) {
         say(`not sent, the AM4 is on scene ${Number.isInteger(s.scene) ? s.scene + 1 : '?'} and that is scene ${scene + 1}’s level`)
-        throw failure('The AM4 is on another scene now, so that scene’s level wasn’t sent.', 409)
+        throw failure(AM4_LEVEL_OTHER_SCENE, 409)
       }
       movedSince(at0, what)
       let r

@@ -2936,11 +2936,14 @@ export const useAm4VolumeHere = () => useBluetoothAdmin() || AM4_VOLUME_FOR_EVER
 /**
  * Whether the volume button is there over Bluetooth or a USB cable on this
  * unit, for the Bluetooth page's words: where the wire hands the Output
- * block on, which is an FM3, FM9 or Axe-Fx III (an AM4 lists no Output
- * block, and a VP4 has no Edit) with Edit open and the levels open to this
- * account (bleWire `ioOn`).
+ * block on, which is an FM3, FM9 or Axe-Fx III with Edit open and the
+ * levels open to this account (bleWire `ioOn`), and on an AM4, which lists
+ * no Output block, where its own level is open to this account (bleWire
+ * `levelOn`). A VP4 has no Edit. THE AM4'S HALF AND computerHas's CHANGE
+ * TOGETHER, by the same account: the page says "No volume button" only of
+ * what a computer would bring and the wire does not.
  */
-export const volumeOverBluetooth = (unit = saved.unit) => unit !== 'am4' && editOverBluetooth(unit) && outputAndSceneLevels()
+export const volumeOverBluetooth = (unit = saved.unit) => editOverBluetooth(unit) && (unit === 'am4' ? am4VolumeHere() : outputAndSceneLevels())
 
 /**
  * Whether Edit's knobs follow the unit for this account over Bluetooth or a
@@ -3002,7 +3005,8 @@ const TOOL_UNITS = ['fm3', 'fm9', 'axefx3']
  */
 export const computerHas = (unit = saved.unit) => {
   const gen3 = TOOL_UNITS.includes(unit)
-  return { volume: gen3, looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 }
+  /* An AM4's volume through a computer (lib/am4Volume AM4_VOLUME_FROM): only for an account it is open to, as over the wire (volumeOverBluetooth), so no other account's page grows a line about it. */
+  return { volume: gen3 || (unit === 'am4' && am4VolumeHere()), looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 }
 }
 
 /**
