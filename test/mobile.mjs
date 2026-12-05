@@ -16314,7 +16314,8 @@ export function run(test) {
      * were greyed out and read as broken; the name was a label.
      */
     const flat = read('mobile/src/screens/Setlists.js').replace(/\s+/g, ' ')
-    assert.match(flat, /alone=\{chosen\.presets\.length === 1\} onPlay=\{\(\) => loadPreset\(n\)\}/, 'a song row does not load its preset')
+    assert.match(flat, /alone=\{chosen\.presets\.length === 1\} onPlay=\{\(\) => playSong\(n\)\}/, 'a song row does not load its preset')
+    assert.match(flat, /const playSong = \(n\) => \{[^}]*const loading = loadPreset\(n\)/, 'a tapped song no longer loads its preset')
     assert.match(flat, /\{alone \? null : \( <Grip label=\{`Drag \$\{name\}`\}/, 'a lone song still shows a grip that cannot move it')
     assert.match(flat, /`\$\{slot\} · tap to play`/, 'nothing says the song can be tapped')
   })
