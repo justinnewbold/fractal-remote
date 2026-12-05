@@ -603,6 +603,9 @@ export function run(test) {
     const checked = device.slice(device.indexOf('export async function setParamConfirmed('))
     assert.match(checked, /put\(`\/preset\/blocks\/\$\{eid\}\/params\/\$\{paramId\}`, \{ value: norm, continuous \}, EDITING\)/, 'Edit’s checked write of a knob is no longer marked as Edit’s')
     assert.equal((checked.match(/\bput\(/g) || []).length, 1, 'the checked write sends by a second way this test has not read')
+    /* An AM4's own level (lib/am4-level, never a knob the wrist lists) goes by the one other sender, which is marked as Edit's too. */
+    assert.match(checked, /const send = \(continuous\) => \(level \? setAm4Level\(eid, paramId, value, param\) : write\(continuous\)\)/)
+    assert.match(device, /function setAm4Level\(eid, paramId, value, param\) \{[\s\S]{0,200}?return put\(`\/preset\/blocks\/\$\{eid\}\/params\/\$\{paramId\}`, body, EDITING\)/)
     /* The hold pop-up's knobs go by the same two (Edit's BlockPanel), so the wrist and the screen are one path. */
     const edit = code(read('mobile/src/screens/Edit.js'))
     assert.match(edit, /blockParams\(eid\),/)

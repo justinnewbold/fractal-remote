@@ -464,7 +464,7 @@ async function rigOnTheBench(over = {}) {
   files['blockCatalog.js'] = `export const blockCatalog = ${read('mobile/src/data/blocks.json')}\n`
   /* The gate a tap asks while the link is down, and the rules its deadline and its words come from: both real, as they are. */
   /* And the colours, which rig.js tells which unit answered (lib/looks), with the colour sums the palettes use (lib/ink). */
-  for (const f of ['beatBus.js', 'nam-travel.js', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
+  for (const f of ['beatBus.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
     files[f] = esm(lib(f))
   }
   files['device.js'] = clocked(esm(lib('device.js')))
@@ -2830,13 +2830,14 @@ export function run(test) {
      * same thing wearing the sheet.
      */
     const bar = read('mobile/src/components/TopBar.js').replace(/\s+/g, ' ')
-    /* Changed on purpose (lib/sceneLevel): the bar and the pop-up ask one helper which Output block it is, and it is the same block for every account it was before (test/volume-drag.mjs runs it). */
+    /* Changed on purpose (lib/sceneLevel): the bar and the pop-up ask one helper which Output block it is, and it is the same block for every account it was before (test/volume-drag.mjs runs it). And again (lib/am4Volume volumeTarget): with no AM4 way it IS that helper's answer (test/am4-volume.mjs), and with one it is the AM4's stand-in, which never enters the chain. */
     assert.match(
       bar,
-      /const hasOutput = connected && Number\.isInteger\(idOf\(volumeOutput\(blocks, levels\)\)\)/,
+      /const hasOutput = connected && Number\.isInteger\(idOf\(volumeTarget\(blocks, levels, am4\)\)\)/,
       'the speaker still appears for an Output block the slider cannot write to'
     )
-    assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const output = volumeOutput\(blocks, levels\) const eid = idOf\(output\)/, 'the pop-up asks which Output block it is another way than the bar')
+    assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const am4 = useAm4VolumeWay\(\) const output = volumeTarget\(blocks, levels, am4\) const eid = idOf\(output\)/, 'the pop-up asks which Output block it is another way than the bar')
+    assert.match(bar, /const am4 = useAm4VolumeWay\(\)/)
     assert.match(bar, /import \{ idOf \} from '\.\.\/lib\/device'/, 'the bar reads the id by its own rule rather than the one the slider uses')
 
     /* And the two reasons are told apart rather than both blamed on a read
@@ -16594,20 +16595,34 @@ export function run(test) {
     const start = dev.indexOf('export async function setParamConfirmed(')
     const body = dev.slice(start, dev.indexOf('\n}\n', start) + 2).replace('export async function', 'async function')
     const asked = dev.match(/^const askedAs = .*$/m)[0]
-    const bench = ({ answers, wire = () => ({ ok: true }), preferred = true, oneWay = false }) => {
+    /* An AM4's own levels (lib/am4-level), as device.js has them: the real lines, with the real rules. Off an AM4 they answer no, and everything here is as it was. */
+    const levels = dev.slice(dev.indexOf('const onAm4 = '), dev.indexOf('export async function setParamConfirmed('))
+    assert.ok(levels.includes('function setAm4Level('), 'the AM4 level lines are no longer straight before setParamConfirmed: the bench needs telling')
+    const am4Level = await import('../mobile/src/lib/am4-level.js')
+    const bench = ({ answers, wire = () => ({ ok: true }), preferred = true, oneWay = false, caps = null, over = true, demo = false, vp4 = false }) => {
       const sent = []
       const values = []
+      const bodies = []
       const logs = []
       const remembered = []
       let reads = 0
       const env = {
-        toNormalized: (v, p) => (v - p.min) / (p.max - p.min),
+        toNormalized: (v, p) => (p && typeof p.min === 'number' && typeof p.max === 'number' ? (v - p.min) / (p.max - p.min) : null),
         put: async (path, b) => {
           sent.push(b.continuous)
           values.push(b.value)
+          bodies.push({ path, ...b })
           return wire(b)
         },
         EDITING: {},
+        demoDevice: () => demo,
+        onVp4: vp4,
+        chainCaps: caps ?? (oneWay ? { gridRouting: true } : null),
+        bluetoothWire: () => (over ? {} : null),
+        isAm4Level: am4Level.isAm4Level,
+        am4LevelRowOk: am4Level.am4LevelRowOk,
+        am4LevelPlace: am4Level.am4LevelPlace,
+        am4Tenth: am4Level.am4Tenth,
         readParamValue: async () => {
           const a = answers[Math.min(reads, answers.length - 1)]
           reads++
@@ -16621,8 +16636,10 @@ export function run(test) {
         READ_BACK_AGAIN_MS: 0,
         setTimeout: (f) => f()
       }
-      const run = new Function(...Object.keys(env), `${asked}\n${body}\nreturn setParamConfirmed`)(...Object.values(env))
-      return { run: (value = 1.312, param = { name: 'Look-Ahead Time', min: 0, max: 2 }) => run(46, 15, value, param), sent, values, logs, remembered, reads: () => reads }
+      const plain = dev.slice(dev.indexOf('export function setParam('), dev.indexOf('\n}\n', dev.indexOf('export function setParam(')) + 2).replace('export function', 'function')
+      const made = new Function(...Object.keys(env), `${asked}\n${levels}\n${plain}\n${body}\nreturn { setParamConfirmed, setParam, onAm4, am4LevelHere, am4LevelShut }`)(...Object.values(env))
+      const run = made.setParamConfirmed
+      return { run: (value = 1.312, param = { name: 'Look-Ahead Time', min: 0, max: 2 }) => run(46, 15, value, param), made, sent, values, bodies, logs, remembered, reads: () => reads }
     }
     const quiet = () => new Error('The FM3 didn’t send the Compressor’s settings. Try again.')
 
@@ -16697,6 +16714,90 @@ export function run(test) {
     /* And with nothing read after it, the asked value stands on the knob (an independent read): it jumped back to the old number, and turning it back there sent nothing. */
     assert.match(flat, /if \(fresh\) \{ setParams\(fresh\?\.named \|\| \[\]\) setEnums\(fresh\?\.enums \|\| \[\]\) \} else \{ \/\*[^]*?\*\/ const stands = !res\.ok && !res\.unverified && typeof res\.actual === 'number' \? res\.actual : next setParams\(\(prev\) => prev\.map\(\(q\) => \(q\.id === p\.id \? \{ \.\.\.q, value: q\.whole === true && Number\.isFinite\(stands\) \? Math\.round\(stands\) : stands \} : q\)\)\) \}/, 'an unchecked write with no read after it puts the knob back on the old number')
     assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /if \(res\.unverified\) \{ say\?\.\('Couldn’t check that the volume took: the unit didn’t answer\. It may have\.'\) return \}/)
+
+    /*
+     * AN AM4'S OWN LEVELS (register 42, settings 0 and 24 to 27), over the
+     * wire: the app's own place along -20 to +20 with the preset the row
+     * was read on, one way, never remembered, and nothing at all for a row
+     * that is not one of the levels' own. Block 42 is a gen-3 unit's Output
+     * 1 too, which is sent exactly what it was.
+     */
+    const AM4 = { slotModel: 'linear', slotCount: 4 }
+    const row = { id: 0, name: 'Level', unit: 'dB', min: -20, max: 20, at: 5 }
+    /* Where: an AM4, not the demo, not a VP4, at its output register's five settings. */
+    const where = (o) => bench({ answers: [0], ...o }).made
+    assert.equal(where({ caps: AM4 }).onAm4(), true)
+    for (const id of [0, 24, 25, 26, 27]) assert.equal(where({ caps: AM4 }).am4LevelHere(42, id), true, `setting ${id}`)
+    for (const id of [1, 2, 23, 28]) assert.equal(where({ caps: AM4 }).am4LevelHere(42, id), false, `setting ${id}`)
+    assert.equal(where({ caps: AM4 }).am4LevelHere(58, 0), false, 'an AM4’s amp')
+    assert.equal(where({ caps: { gridRouting: true, slotModel: 'grid' } }).am4LevelHere(42, 0), false, 'an FM3’s Output 1')
+    assert.equal(where({ caps: { slotModel: 'linear', slotCount: 48 } }).am4LevelHere(42, 0), false, 'an Axe-Fx Standard')
+    assert.equal(where({ caps: AM4, vp4: true }).am4LevelHere(42, 0), false, 'a VP4')
+    assert.equal(where({ caps: AM4, demo: true }).am4LevelHere(42, 0), false, 'the demo')
+    assert.equal(where({ caps: null }).am4LevelHere(42, 0), false, 'no unit')
+    assert.equal(where({ caps: AM4 }).am4LevelShut(42, 0), false)
+    assert.equal(where({ caps: AM4, over: false }).am4LevelShut(42, 0), true, 'through a computer')
+
+    /* The confirmed write: a tenth of a dB, the app's own place, the row's preset, sent once. */
+    const l1 = bench({ answers: [3.1], caps: AM4 })
+    assert.deepEqual(await l1.made.setParamConfirmed(42, 0, 3.14159, row), { ok: true, continuous: true, retried: false })
+    assert.deepEqual(l1.bodies, [{ path: '/preset/blocks/42/params/0', value: (3.1 + 20) / 40, continuous: true, at: 5 }])
+    assert.deepEqual(l1.remembered, [], 'an AM4 level’s way was remembered under a key that is a gen-3 Output 1’s too')
+    /* A miss that was heard: what the AM4 holds, and never a second write, whatever was remembered. */
+    const l2 = bench({ answers: [-12, -12], caps: AM4, preferred: false })
+    const missed = await l2.made.setParamConfirmed(42, 0, 3, row)
+    assert.deepEqual([missed.ok, missed.actual, missed.retried], [false, -12, false])
+    assert.deepEqual(l2.sent, [true], 'an AM4’s level was sent a second way')
+    /* The wire's own "not sent" is the answer, with nothing read back. */
+    const l3 = bench({ answers: [3], caps: AM4, wire: () => ({ ok: false, unsent: true }) })
+    assert.deepEqual(await l3.made.setParamConfirmed(42, 0, 3, row), { ok: false, continuous: null, retried: false, unsent: true, actual: null })
+    assert.deepEqual(l3.sent, [true])
+    assert.equal(l3.reads(), 0)
+    /* THE RANGE IS THE APP'S OWN: a row that is not one of the levels' own sends nothing, by either road. */
+    for (const [what, bad, v] of [
+      ['an FM3’s range', { ...row, min: -80 }, 3],
+      ['no preset', { ...row, at: undefined }, 3],
+      ['not dB', { ...row, unit: '%' }, 3],
+      ['over the top', row, 20.1],
+      ['under the floor', row, -20.1],
+      ['no row', undefined, 3]
+    ]) {
+      const n = bench({ answers: [3], caps: AM4 })
+      assert.deepEqual(await n.made.setParamConfirmed(42, 0, v, bad), { ok: false, continuous: null, retried: false, unsent: true, actual: null }, what)
+      assert.deepEqual(await n.made.setParam(42, 0, v, bad), { ok: false, unsent: true }, what)
+      assert.deepEqual(n.bodies, [], `${what}: something was put`)
+    }
+    /* The plain write (a drag's every move) is the same body, for a scene's level too. */
+    const l4 = bench({ answers: [0], caps: AM4 })
+    await l4.made.setParam(42, 25, -6.26, { ...row, id: 25, name: 'Scene 2 Level' }, false)
+    await l4.made.setParam(42, 0, -20, row)
+    await l4.made.setParam(42, 0, 20, row)
+    assert.deepEqual(l4.bodies, [
+      { path: '/preset/blocks/42/params/25', value: (-6.3 + 20) / 40, continuous: true, at: 5 },
+      { path: '/preset/blocks/42/params/0', value: 0, continuous: true, at: 5 },
+      { path: '/preset/blocks/42/params/0', value: 1, continuous: true, at: 5 }
+    ])
+    /* NEVER THROUGH A COMPUTER: nothing is put at all. */
+    const l5 = bench({ answers: [3], caps: AM4, over: false })
+    assert.deepEqual(await l5.made.setParam(42, 0, 3, row), { ok: false, unsent: true })
+    assert.deepEqual(await l5.made.setParamConfirmed(42, 0, 3, row), { ok: false, continuous: null, retried: false, unsent: true, actual: null })
+    assert.deepEqual(l5.bodies, [])
+    /* AN FM3'S OUTPUT 1 IS UNTOUCHED: its own range's place, no tenth, no preset in the body. */
+    const out = { id: 0, name: 'Level', unit: 'dB', min: -80, max: 20 }
+    const f1 = bench({ answers: [3.14], caps: { gridRouting: true } })
+    await f1.made.setParam(42, 0, 3.14, out)
+    await f1.made.setParamConfirmed(42, 0, 3.14, out)
+    assert.deepEqual(f1.bodies, [
+      { path: '/preset/blocks/42/params/0', value: 83.14 / 100, continuous: true },
+      { path: '/preset/blocks/42/params/0', value: 83.14 / 100, continuous: true }
+    ])
+    assert.deepEqual(f1.remembered, [true])
+    /* And an AM4's own blocks keep both ways. */
+    const a1 = bench({ answers: [2, 2, 1.312], caps: AM4 })
+    assert.deepEqual(await a1.made.setParamConfirmed(58, 15, 1.312, { name: 'Gain', min: 0, max: 2 }), { ok: true, continuous: false, retried: true })
+    assert.deepEqual(a1.sent, [true, false])
+    assert.match(dev, /^const onAm4 = \(\) => !demoDevice\(\) && !onVp4 && chainCaps\?\.slotModel === 'linear' && chainCaps\?\.slotCount === 4$/m)
+    assert.match(dev, /^import \{ am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level \} from '\.\/am4-level'$/m)
   })
 
   test('a write is read back off the hardware, and twice before it is called a miss', async () => {

@@ -1,0 +1,98 @@
+/**
+ * AN AM4'S VOLUME ON THE SCREEN: where the top bar's speaker is drawn for
+ * one, what the pop-up's slider and its − and + may send, and its words.
+ *
+ * An AM4 lists no Output block: its four slots are effects, and the whole
+ * preset's volume is a register of its own that no chain read names
+ * (lib/am4-level). So the speaker and the pop-up are handed a STAND-IN
+ * Output (`AM4_OUTPUT`: the register's number as the block to read and
+ * write), made here and used by components/TopBar and components/Volume
+ * alone. It never enters the chain: Play, Edit, the chain editor and the
+ * report still see an AM4's four slots and nothing else.
+ *
+ * THE RULES ARE NARROWER THAN THE OTHER UNITS' SLIDER, on purpose, because
+ * nothing at that register has been sent to an AM4 before:
+ *
+ *   - -20 to +20 dB, to a tenth of a dB, and nothing outside it is sent;
+ *   - a level the AM4 holds UNDER -20 dB is shown as it is, and only +
+ *     moves it (to -20): a drag or a − from there could only raise it to
+ *     the floor, which nobody asked for;
+ *   - never stepped or dragged from a level that is not known;
+ *   - only the setting called exactly "Level", in dB, from -20 to +20,
+ *     carrying the preset it was read on. A read with a scene's level and
+ *     no Level draws no slider.
+ *
+ * Pure: the tests run it as it is.
+ */
+import { am4LevelRowOk, am4Tenth } from './am4-level.js'
+import { LEVEL_FLOOR_DB } from './blockLevel.js'
+import { volumeOutput } from './sceneLevel.js'
+
+/** The stand-in Output block of an AM4: its output register as the block the pop-up reads and writes. */
+export const AM4_OUTPUT = Object.freeze({ slug: 'output', name: 'Output', effectId: 42 })
+
+/** The computer app version an AM4's volume works through. Null: not through a computer at all yet. */
+export const AM4_VOLUME_FROM = null
+
+/**
+ * Which way an AM4's volume is reached here, or null where it is not
+ * offered: 'wire' over Bluetooth or the unit's USB cable, for an account it
+ * is open to (`open`), on an AM4, never the demo, and only where Edit's own
+ * door is open over the wire (`editOpen`). Through a computer: never, while
+ * AM4_VOLUME_FROM is null.
+ */
+export function am4VolumeWay({ slug, open, demo, bluetooth, editOpen, older } = {}) {
+  if (slug !== 'am4' || open !== true || demo === true) return null
+  if (bluetooth === true) return editOpen === true ? 'wire' : null
+  return AM4_VOLUME_FROM !== null && older !== true ? 'computer' : null
+}
+
+/** The Output block the speaker and the pop-up move: an AM4's stand-in where its volume is offered (`am4`), else what it always was (lib/sceneLevel volumeOutput). */
+export const volumeTarget = (blocks, levels, am4) => (am4 ? AM4_OUTPUT : volumeOutput(blocks, levels))
+
+/** The AM4's Preset Level out of its levels' read: setting 0, called exactly "Level", one of the levels' own rows, with a level in it. Null for anything else: never a scene's level in its place. */
+export function am4LevelParam(named) {
+  const p = (Array.isArray(named) ? named : []).find((q) => q?.id === 0)
+  if (!p || p.name !== 'Level' || !am4LevelRowOk(p)) return null
+  return typeof p.value === 'number' && Number.isFinite(p.value) ? p : null
+}
+
+const known = (v) => typeof v === 'number' && Number.isFinite(v)
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+
+/** The lowest a level is sent: the floor, whatever the row says its bottom is. */
+export const am4Floor = (p) => Math.max(known(p?.min) ? p.min : LEVEL_FLOOR_DB, LEVEL_FLOOR_DB)
+/** Whether a level is under the floor: shown, and only + moves it. */
+export const am4Under = (p, v) => known(v) && v < am4Floor(p)
+
+/** Where a drag that began at `from` puts the level: a tenth of a dB, floor to top. Null, and nothing is drawn or sent, from a level not known or under the floor. */
+export function am4Dragged(p, from, next) {
+  if (!p || !known(from) || !known(next) || from < am4Floor(p)) return null
+  return am4Tenth(clamp(next, am4Floor(p), p.max))
+}
+
+/** Where one press of − (-1) or + (1) lands: the next whole dB on the half-dB grid, floor to top. From under the floor only + moves, to the floor. Null where nothing is sent. */
+export function am4Pressed(p, from, direction) {
+  if (!p || !known(from) || (direction !== 1 && direction !== -1)) return null
+  const floor = am4Floor(p)
+  if (from < floor) return direction === 1 ? floor : null
+  const step = Math.round((from + direction) / 0.5) * 0.5
+  const next = am4Tenth(clamp(step, floor, p.max))
+  return next === from ? null : next
+}
+
+/** Whether a value may go to the AM4 at all: a tenth of a dB, floor to top. */
+export const am4Sends = (p, v) => !!p && known(v) && v >= am4Floor(p) && v <= p.max && am4Tenth(v) === v
+
+/** Why there is no level to move: the preset changed under the read ('moved', the wire's 409), the AM4 said nothing ('silent', any other failure), or it answered with no Level this app can read ('none'). */
+export function am4Missed(named, err) {
+  if (err) return err.status === 409 ? 'moved' : 'silent'
+  return am4LevelParam(named) ? null : 'none'
+}
+
+export const AM4_SILENT = 'The AM4 didn’t say its level, so there is nothing to move here. Nothing was changed. Tap Done, then the speaker, to ask again.'
+export const AM4_MOVED = 'The AM4 changed preset while its level was being read. Tap Done, then the speaker, to read it again.'
+export const AM4_NONE_WIRE = 'The AM4 answered, but not with a level this app can read, so there is nothing to move here. Nothing was changed. Please send a report from Settings → Troubleshooting → Feedback.'
+export const am4BelowFloor = (label) => `The AM4 has this preset at ${label}, lower than this slider goes. Press + to bring it up to −20 dB.`
+/** What the pop-up says in the slider's place, by why there is none. */
+export const am4MissedWords = (missed) => (missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : AM4_SILENT)

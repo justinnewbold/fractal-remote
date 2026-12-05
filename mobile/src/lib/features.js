@@ -565,6 +565,33 @@ export const BLOCK_ORDER_FROM_GRID_FOR_EVERYONE = true
 export const OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE = true
 
 /**
+ * AN AM4'S VOLUME: THE TOP BAR'S SPEAKER ON AN AM4 (lib/am4-level, bleWire
+ * `am4Level`, lib/am4Volume, components/Volume).
+ *
+ * An AM4 lists no Output block, so it never had the speaker. Its whole
+ * preset's volume is a register of its own (42) that no slot holds:
+ * setting 0 is the Preset Level, and settings 24 to 27 are its four
+ * scenes' own levels. Open, over Bluetooth or the unit's USB cable where
+ * Edit is open: the speaker is drawn on an AM4, its slider moves the
+ * Preset Level, and THIS SCENE moves the level of the scene the AM4 is on.
+ * Each is read by AM4-Edit's one-setting question and shown as the AM4's
+ * own words say it; written as the dB itself, -20 to +20 and to a tenth,
+ * only for the preset the level was read on (asked fresh before every
+ * write), and a scene's only for the scene the AM4 says it is on. Nothing
+ * is saved by it.
+ *
+ * NOTHING AT THAT REGISTER HAS EVER BEEN SENT TO AN AM4 FROM THE APP. Off,
+ * it is his account only (lib/bluetooth am4VolumeHere): every other
+ * account sees no speaker on an AM4 and sends exactly what it did, and a
+ * frame at that register is refused at the way out. Never through a
+ * computer yet: that is a computer release of its own.
+ *
+ * To open it: his word, a What's new line, and Bluetooth → What Bluetooth
+ * can't do read again.
+ */
+export const AM4_VOLUME_FOR_EVERYONE = false
+
+/**
  * QUICK BUILD AND STARTER CHAINS (shared/starter-chains.mjs,
  * components/QuickBuild, components/StarterChains): on an empty preset, the
  * blocks tapped in order go into one row and are joined from the Input to
