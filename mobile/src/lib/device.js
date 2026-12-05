@@ -28,6 +28,7 @@ import { notSentError } from './relay-rules'
 import { logDebug } from './debugLog'
 import { tapTime } from './tapTimes'
 import { chainFromZero, withGridEdit } from './chainShape'
+import { am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
 
 /**
  * Every question this app asks a unit, and the one place the demo answers.
@@ -1500,6 +1501,7 @@ export const setSceneName = (index, name) => told(`scene ${index + 1} name “${
  * wins, and the last one is confirmed when the drag ends.
  */
 export function setParam(eid, paramId, value, param, continuous) {
+  if (am4LevelHere(eid, paramId)) return setAm4Level(eid, paramId, value, param)
   const norm = toNormalized(value, param)
   if (norm === null) {
     // A guessed value is worse than no value: it lands somewhere real and
@@ -1555,10 +1557,47 @@ const askedAs = (value, param) => (param?.whole === true && Number.isFinite(valu
 /* A unit whose every knob goes one way only (setParamConfirmed): the three gen-3 units, by the computer's own word for them. */
 const oneWayKnobs = () => chainCaps?.gridRouting === true
 
+/*
+ * AN AM4'S OWN LEVELS (lib/am4-level: its Preset Level and its four scene
+ * levels, at register 42, which no slot holds), by their address: on an AM4
+ * (four slots in a line, not a VP4, not the demo) and nowhere else. Block
+ * 42 is an FM3's, FM9's and Axe-Fx III's Output 1 too, and nothing of
+ * theirs is touched by any of this.
+ *
+ *   - THE PLACE IS THE APP'S OWN, along -20 to +20 dB to a tenth
+ *     (am4LevelPlace), never worked out from the range of the row handed in:
+ *     the wire turns it back along -20 to +20, and a row from any other
+ *     range (an FM3's Output Level is -80 to +20) would be another level.
+ *     A row that is not one of the levels' own (dB, -20 to +20, carrying
+ *     the preset it was read on), or a value outside it, sends nothing.
+ *   - The write carries the preset the row was read on (`at`), which the
+ *     wire holds it to.
+ *   - ONE WAY ONLY, and never remembered: a miss is answered with what the
+ *     AM4 holds, never a second write, and the encoding store's key (42:id)
+ *     is a gen-3 Output 1's too.
+ *   - NEVER THROUGH A COMPUTER (am4LevelShut): every computer app out sends
+ *     another write at that register.
+ */
+const onAm4 = () => !demoDevice() && !onVp4 && chainCaps?.slotModel === 'linear' && chainCaps?.slotCount === 4
+const am4LevelHere = (eid, paramId) => onAm4() && isAm4Level(eid, paramId)
+const am4LevelShut = (eid, paramId) => am4LevelHere(eid, paramId) && !bluetoothWire()
+const AM4_LEVEL_UNSENT = Object.freeze({ ok: false, unsent: true })
+/* What goes to the wire for an AM4 level, or null where nothing may. */
+const am4LevelBody = (eid, paramId, value, param) => {
+  if (am4LevelShut(eid, paramId) || !am4LevelRowOk(param)) return null
+  const place = am4LevelPlace(am4Tenth(value))
+  return place === null ? null : { value: place, continuous: true, at: param.at }
+}
+function setAm4Level(eid, paramId, value, param) {
+  const body = am4LevelBody(eid, paramId, value, param)
+  if (!body) return Promise.resolve({ ...AM4_LEVEL_UNSENT })
+  return put(`/preset/blocks/${eid}/params/${paramId}`, body, EDITING)
+}
+
 export async function setParamConfirmed(eid, paramId, value, param) {
-  value = askedAs(value, param)
+  value = am4LevelHere(eid, paramId) ? am4Tenth(value) : askedAs(value, param)
   const norm = toNormalized(value, param)
-  if (norm === null) {
+  if (norm === null && !am4LevelHere(eid, paramId)) {
     // A guessed value is worse than no value: it lands somewhere real and
     // sounds like a decision somebody made.
     throw new Error(`No range known for ${param?.name || `parameter ${paramId}`}.`)
@@ -1566,6 +1605,9 @@ export async function setParamConfirmed(eid, paramId, value, param) {
 
   const write = (continuous) =>
     put(`/preset/blocks/${eid}/params/${paramId}`, { value: norm, continuous }, EDITING)
+  /* An AM4's own level (above): the app's own place and the row's preset, one way, or nothing at all ("not sent", which is its answer below). */
+  const level = am4LevelHere(eid, paramId)
+  const send = (continuous) => (level ? setAm4Level(eid, paramId, value, param) : write(continuous))
 
   /* What the unit read back last, so a write that did not take can say what
      the unit is holding instead — which is the difference between "the app
@@ -1621,17 +1663,19 @@ export async function setParamConfirmed(eid, paramId, value, param) {
    * so a miss the check heard was followed by a write that put the knob at
    * its minimum or maximum. What the check read is the answer.
    */
-  const oneWay = oneWayKnobs()
+  const oneWay = oneWayKnobs() || level
   let first = oneWay ? true : preferredEncoding(eid, paramId)
-  let sent = await write(first)
+  let sent = await send(first)
   /* The way remembered for this knob (through a computer, say) is one this wire never sends: the other one is the first. */
   if (unsent(sent)) {
+    /* An AM4's level has no other way: unsent is the answer. */
+    if (level) return { ok: false, continuous: null, retried: false, unsent: true, actual: null }
     first = !first
-    sent = await write(first)
+    sent = await send(first)
     if (unsent(sent)) return { ok: false, continuous: null, retried: false, unsent: true, actual: null }
   }
   if (await landed(first)) {
-    rememberEncoding(eid, paramId, first)
+    if (!level) rememberEncoding(eid, paramId, first)
     return { ok: true, continuous: first, retried: false }
   }
 
@@ -1652,11 +1696,11 @@ export async function setParamConfirmed(eid, paramId, value, param) {
   }
 
   if (oneWay) {
-    logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}; a gen-3 knob is never sent the other way`)
+    logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}; ${level ? 'an AM4’s level' : 'a gen-3 knob'} is never sent the other way`)
     return { ok: false, continuous: null, retried: false, actual }
   }
 
-  sent = await write(!first)
+  sent = await send(!first)
   /* The other way is never sent to this knob (gen3-edit ONE WAY ONLY): what the first check read is the answer, and it is not read twice more. */
   if (unsent(sent)) {
     logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}; the other way is never sent to it`)

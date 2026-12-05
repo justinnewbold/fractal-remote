@@ -293,7 +293,9 @@ scenes. Still on the list, not started:
       and undoing it means typing the password at that computer.
 - **No signal at the venue:** say "This phone isn't online" and offer the
   computer's page over the same Wi-Fi, with the setlists on it.
-- **A volume for the AM4**, with its four scene levels.
+- **A volume for the AM4**, with its four scene levels. (Built 5 December
+  2026, 2.7.1, for his account only, over Bluetooth or the unit's USB cable:
+  CLAUDE.md "An AM4's volume". Through a computer is still to do.)
 - Quick wins: a setlist tap sets the song's scene and tempo too; Android's
   back swipe on Play asks first; after a crash, offer once to send the log;
   the volume slider always moves Output 1 (built 16 November 2026 for his

@@ -10,7 +10,9 @@ import Note from './Note'
 import { blockParams, idOf, setParam, setParamConfirmed } from '../lib/device'
 import { noteEdited, useRig } from '../lib/rig'
 import { useOutputAndSceneLevels } from '../lib/bluetooth'
-import { sceneLevelParam, sceneLevelParams, sceneNudged, volumeOutput } from '../lib/sceneLevel'
+import { sceneLevelParam, sceneLevelParams, sceneNudged } from '../lib/sceneLevel'
+import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4Pressed, am4Refusal, am4Sends, am4Under, volumeTarget } from '../lib/am4Volume'
+import { useAm4VolumeWay } from '../lib/useAm4Volume'
 import {
   latestWriter,
   NUDGE_SETTLE_MS,
@@ -137,7 +139,19 @@ export default function Volume({ blocks, open, onClose, onError }) {
    * lists, and no row, exactly as before (volumeOutput).
    */
   const levels = useOutputAndSceneLevels()
-  const output = volumeOutput(blocks, levels)
+  /*
+   * AND ON AN AM4, which lists no Output block, its own Preset Level and
+   * its four scene levels (lib/am4-level, lib/am4Volume), where its volume
+   * is offered (`am4`, lib/useAm4Volume: his account, over Bluetooth or the
+   * unit's cable, until lib/features AM4_VOLUME_FOR_EVERYONE). The pop-up is
+   * handed a stand-in Output (volumeTarget) and reads and writes it as any
+   * Output block, by narrower rules: a tenth of a dB, -20 to +20, nothing
+   * dragged or stepped down from a level under -20, and a level the wire
+   * refuses as another preset's (409) is dropped until the pop-up is opened
+   * again. Everywhere else `am4` is null and every line below is as it was.
+   */
+  const am4 = useAm4VolumeWay()
+  const output = volumeTarget(blocks, levels, am4)
   const eid = idOf(output)
   const sounding = useRig(ofSounding)
   const sceneIndex = useRig(ofScene)
@@ -199,10 +213,55 @@ export default function Volume({ blocks, open, onClose, onError }) {
   const live = useRef({ param: null, width: 0, eid: null, present: false, onError: null })
   /* And the same for this scene's row: whether it is open here, every scene's level setting the last read named, and the scene the unit is on. */
   const sceneLive = useRef({ open: false, scenes: [], index: null })
+  /* And whether this is an AM4's own level (above), for the handlers made once: read here, never from the render they were made in. */
+  const own = useRef({ am4: false })
   useEffect(() => {
     live.current = { param, width, eid, present: !!output, onError }
+    own.current = { am4: !!am4 }
     sceneLive.current = { open: levels === true, scenes, index: sceneIndex }
   })
+  /*
+   * WHY AN AM4 HAS NO LEVEL TO MOVE HERE ('silent', 'moved', 'none':
+   * lib/am4Volume am4Missed), said in the slider's place. And `gone`: the
+   * level was dropped because the wire refused a write as another preset's
+   * or another scene's (dropAm4), said once.
+   */
+  const [missed, setMissed] = useState(null)
+  const gone = useRef(false)
+  /*
+   * AN AM4'S LEVEL THE WIRE WILL NOT WRITE FROM ANY MORE (a 409: the AM4 is
+   * on another preset than the level was read on, or another scene than the
+   * press was for). The number on screen is no longer the one a press would
+   * be counted from, so it goes, with every scene's and every press still
+   * waiting, and nothing more is sent until the pop-up is opened again (or
+   * the app hears of the new preset and reads its level). Through refs,
+   * since the landing that calls it may be any render's.
+   */
+  const dropAm4 = (err) => {
+    if (gone.current) return
+    gone.current = true
+    setMissed(am4Refusal(err) || 'moved')
+    setParamState(null)
+    show(null)
+    setScenes([])
+    sceneAt.current = {}
+    setSceneShown({})
+    live.current = { ...live.current, param: null }
+    sceneLive.current = { ...sceneLive.current, scenes: [] }
+    clearTimeout(settle.current.timer)
+    settle.current.timer = null
+    settle.current.again = false
+    settle.current.turn += 1
+    const s = sceneLanding.current
+    for (const id of Object.keys(s.timers)) clearTimeout(s.timers[id])
+    s.timers = {}
+    s.again = {}
+    s.turn += 1
+    logDebug('set', 'volume: the AM4’s level was dropped', err?.message || '')
+    live.current.onError?.(err?.message)
+  }
+  /* Only the wire's own word that the level is another preset's, or not to be had (lib/am4Volume am4Refusal): never a bare 409, which a scene change before a write and a capture going answer too, and never on another unit. */
+  const refusedAm4 = (err) => own.current.am4 && am4Refusal(err) !== null
 
   /*
    * One write on the wire at a time; see the note above.
@@ -222,6 +281,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
     writer.current = latestWriter((v) => {
       const { param: p, eid: block } = live.current
       if (!Number.isInteger(block)) return Promise.reject(new Error('The chain has not been read yet, so there is no output level to write.'))
+      if (own.current.am4 && !am4Sends(p, v)) return Promise.resolve(null)
       return setParam(block, p.id, v, p)
     })
   }
@@ -276,11 +336,15 @@ export default function Volume({ blocks, open, onClose, onError }) {
     if (!open || !Number.isInteger(eid)) return undefined
     let stop = false
     setReading(true)
+    setMissed(null)
+    gone.current = false
     ;(async () => {
       try {
         const res = await blockParams(eid)
         if (stop) return
-        const found = outputLevelParam(res?.named)
+        /* An AM4's is the setting called exactly Level, in dB, -20 to +20, with the preset it was read on (lib/am4Volume am4LevelParam): never the first level-named one. */
+        const found = am4 ? am4LevelParam(res?.named) : outputLevelParam(res?.named)
+        if (am4 && !found) setMissed(am4Missed(res?.named, null, res?.gone))
         setParamState(found)
         /*
          * A press or a drag still landing ON THIS BLOCK from before a quick
@@ -296,11 +360,16 @@ export default function Volume({ blocks, open, onClose, onError }) {
         const landing = (settle.current.timer !== null || settle.current.landing) && settle.current.eid === eid
         if (!landing) show(found ? found.value : null)
         /* Every scene's level out of the same answer (drawn only where the switch opens them, below); one with a press still landing keeps the press's (sceneSettling). */
-        const list = sceneLevelParams(res?.named)
+        const list = am4 && !found ? [] : sceneLevelParams(res?.named)
         setScenes(list)
         for (const q of list) if (!sceneSettling(q.id)) showScene(q.id, q.value)
       } catch (err) {
-        if (!stop) onError?.(err.message)
+        if (stop) return
+        /* An AM4 that did not say its level, or changed preset under the read, is said in the slider's place (`missed`), not as a fault over Play. */
+        if (am4) {
+          setMissed(am4Missed(null, err))
+          logDebug('set', 'volume: the AM4’s level was not read', err?.message || '')
+        } else onError?.(err.message)
       } finally {
         if (!stop) setReading(false)
       }
@@ -312,6 +381,8 @@ export default function Volume({ blocks, open, onClose, onError }) {
 
   /** Where the thumb was when the finger landed, as a value. */
   const from = useRef(0)
+  /* And which level it was (settle's `turn`), for an AM4: a drag begun on one preset's level sends nothing once that level has been dropped. */
+  const dragTurn = useRef(0)
 
   const pan = useRef(
     PanResponder.create({
@@ -320,6 +391,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
         from.current = level.current
+        dragTurn.current = settle.current.turn
         setDragging(true)
         tick()
       },
@@ -327,9 +399,13 @@ export default function Volume({ blocks, open, onClose, onError }) {
         const { param: p, width: w } = live.current
         /* Never from a level that is not known: nothing counted from nothing is a level to send. */
         if (!p || !w || typeof from.current !== 'number') return
+        /* An AM4's: not once the level this drag began on has gone (another preset's level may be under the thumb by now), and not from a level that is not known. */
+        if (own.current.am4 && (dragTurn.current !== settle.current.turn || typeof level.current !== 'number')) return
         const span = p.max - p.min
         const next = clamp(from.current + (gesture.dx / w) * span, p.min, p.max)
-        const rounded = Math.round(next * 100) / 100
+        /* An AM4's level goes to a tenth, never under -20 dB, and not at all from a level under it (lib/am4Volume am4Dragged). */
+        const rounded = own.current.am4 ? am4Dragged(p, from.current, next) : Math.round(next * 100) / 100
+        if (rounded === null) return
         /* Drawn, and kept where the landing reads it: the thumb can come off before the screen has drawn this value. */
         show(rounded)
         writer.current.send(rounded)
@@ -371,6 +447,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
     const { param: p, eid: block, present, onError: say } = live.current
     const v = level.current
     if (!p || typeof v !== 'number') return
+    if (own.current.am4 && !am4Sends(p, v)) return
     if (!Number.isInteger(block)) {
       noOutput(present, say)
       return
@@ -378,6 +455,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
     const turn = settle.current.turn
     try {
       const failed = await writer.current.settled()
+      if (refusedAm4(failed)) return dropAm4(failed)
       if (failed) say?.(failed.message)
       /* The level went while the writes were still going out (another preset, another unit's block, the chain read again): it was the old one's, and is not confirmed on what is there now. */
       if (settle.current.turn !== turn) return
@@ -406,6 +484,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
         )
       }
     } catch (err) {
+      if (refusedAm4(err)) return dropAm4(err)
       say?.(err.message)
     }
   }
@@ -462,7 +541,9 @@ export default function Volume({ blocks, open, onClose, onError }) {
     }
     /* Never from a level that is not known: the rule steps an unknown level from the bottom of its range, which is the sound all but gone. */
     if (typeof level.current !== 'number') return
-    const next = nudged(level.current, p, volumeNudge(p) * direction)
+    /* An AM4's: a whole dB, never under -20, and from a level under it only + moves (lib/am4Volume am4Pressed). */
+    const next = own.current.am4 ? am4Pressed(p, level.current, direction) : nudged(level.current, p, volumeNudge(p) * direction)
+    if (next === null) return
     show(next)
     writer.current.send(next)
     /*
@@ -517,6 +598,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
     const v = sceneAt.current[p.id]
     if (typeof v !== 'number') return
     const failed = await sceneWriter(p.id).settled()
+    if (refusedAm4(failed)) return dropAm4(failed)
     if (failed) tell?.(failed.message)
     if (sceneLanding.current.turn !== turn) return
     const res = await setParamConfirmed(out, p.id, v, p)
@@ -548,7 +630,8 @@ export default function Volume({ blocks, open, onClose, onError }) {
     try {
       await sceneLand(p, out, turn)
     } catch (err) {
-      live.current.onError?.(err.message)
+      if (refusedAm4(err)) dropAm4(err)
+      else live.current.onError?.(err.message)
     } finally {
       delete s.busy[p.id]
       const next = s.again[p.id]
@@ -580,6 +663,8 @@ export default function Volume({ blocks, open, onClose, onError }) {
   const sceneParam = levels === true ? sceneLevelParam(scenes, sceneIndex) : null
   const sceneRow = Number.isInteger(eid) && !reading && !!sceneParam
   const sceneName = sceneRow ? String(sceneNames?.[sceneParam.index] || '').trim() : ''
+  /* An AM4's level read under the floor, with its slider drawn: the line under it. */
+  const under = !!am4 && Number.isInteger(eid) && !reading && !!param && am4Under(param, value)
   /* Its margin from the phone's own down each side, where it has any (lib/screenShape clearSides: the Duo's strip), not from under it. */
   const sides = clearSides(insets, space.xl)
   const panel = Math.min(width0 - sides.paddingLeft - sides.paddingRight, 460)
@@ -643,6 +728,9 @@ export default function Volume({ blocks, open, onClose, onError }) {
                 the unit. */}
             {Number.isInteger(eid) && reading ? (
               <Note>Reading the level…</Note>
+            ) : am4 && (!Number.isInteger(eid) || !param) ? (
+              /* An AM4 with no level to move: why, and how to ask again (lib/am4Volume). Never "use the knob on the unit". */
+              <Note tone="warn">{am4MissedWords(missed)}</Note>
             ) : !Number.isInteger(eid) || !param ? (
               <Note tone="warn">
                 This unit’s output block has no level this app can move. Use the knob on the unit.
@@ -722,6 +810,9 @@ export default function Volume({ blocks, open, onClose, onError }) {
       </View>
             )}
 
+            {/* An AM4 holding its preset under -20 dB: the true number is shown, and only + moves it (lib/am4Volume). */}
+            {under ? <Note tone="warn">{am4BelowFloor(volumeLabel(value, param))}</Note> : null}
+
             {/*
               THIS SCENE'S LEVEL (lib/sceneLevel), under the preset's own, for
               an account the switch opens: the level of the scene the unit is
@@ -777,7 +868,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
               not inside it, and where it all fits nothing moves.
             */}
             <ScrollView
-              style={{ flexGrow: 0, maxHeight: metronomeRoom(height0, insets, sceneRow) }}
+              style={{ flexGrow: 0, maxHeight: metronomeRoom(height0, insets, sceneRow, under) }}
               alwaysBounceVertical={false}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator
@@ -814,7 +905,9 @@ const AROUND_METRONOME = 4 * space.xl + 4 * space.lg + VOLUME_ROW + 2 * TAP + CL
 /* This scene's row, where it is drawn (`scene`): its gap, its heading's line, its gap and its buttons. */
 const SCENE_ROW = space.lg + CLOSE_LINE + space.xs + TAP
 const LEAST_METRONOME = TAP + 2 * space.xl
-const metronomeRoom = (height, insets, scene = false) => Math.max(LEAST_METRONOME, height - (insets?.top || 0) - (insets?.bottom || 0) - AROUND_METRONOME - (scene ? SCENE_ROW : 0))
+/* The line under an AM4's slider, where it is drawn (`under`): its gap and a note of three lines. */
+const UNDER_NOTE = space.lg + 2 * space.md + 3 * 20
+const metronomeRoom = (height, insets, scene = false, under = false) => Math.max(LEAST_METRONOME, height - (insets?.top || 0) - (insets?.bottom || 0) - AROUND_METRONOME - (scene ? SCENE_ROW : 0) - (under ? UNDER_NOTE : 0))
 
 /** What VoiceOver's rotor offers on the slider. */
 const ROTOR = [{ name: 'increment' }, { name: 'decrement' }]

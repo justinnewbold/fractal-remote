@@ -112,6 +112,7 @@ import * as fm3Edit from './fm3-edit.js'
 import * as fm9Edit from './fm9-edit.js'
 import * as axefx3Edit from './axefx3-edit.js'
 import { AM4_NAM_BLOCKS, AM4_NAM_SLOTS, am4NamAllowed, am4NamBusyAnswer, am4NamBusyFrame, am4NamPickFrame, am4NamPickRead, am4NamShaped, am4NamSlotQuery, readAm4NamPick, readAm4NamSlot } from './am4-nam.js'
+import { AM4_LEVEL, AM4_LEVEL_BLOCK, AM4_LEVEL_SETTINGS, am4LevelAllowed, am4LevelDb, am4LevelFromPlace, am4LevelGuess, am4LevelName, am4LevelRow, am4LevelShaped, am4SceneOf, buildAm4LevelRead, buildAm4LevelWrite, isAm4LevelSetting, readAm4Level, readAm4LevelSet } from './am4-level.js'
 import { ANSWER_MS, describeAllowed, describeBlock, describeEcho } from './gen3-describe.js'
 import {
   NAM_BLOCKS,
@@ -226,8 +227,11 @@ export const WAIT = {
   am4Channel: 1200,
   am4Tempo: 800,
   am4Tuner: 400,
-  /* An AM4 write is not answered; the line is held this long so its echo passes first. */
+  /* An AM4 answers a write (64 bytes, the codec's isWriteEcho), and `fire` does not wait for that answer: the line is held this long so the write's own echo passes first. */
   am4Settle: 40,
+  /* One of an AM4's own levels (lib/am4-level): AM4-Edit's one-setting question, 64 bytes back; and the answer to the first level write of a connection, waited for only so the log has it. */
+  am4Level: 600,
+  am4LevelSet: 300,
   /*
    * A stored preset, whole (the scene names): the longest the AM4 may go
    * quiet between its six frames, and the most the whole may take. A 3,082-byte
@@ -597,7 +601,7 @@ export const ownEditOf = (edit, level) => (level === true && edit?.withNam ? edi
  * read, nothing short goes at all. Anything else is logged and dropped.
  * 'sent', 'refused' or 'failed' (the adapter would not take it).
  */
-export function am4Sender(send, log = () => {}, learned = () => null, placed = () => null, saving = () => null, slotting = () => null, naming = () => null, newBlocks = () => false, capturing = () => null, placesNam = () => false) {
+export function am4Sender(send, log = () => {}, learned = () => null, placed = () => null, saving = () => null, slotting = () => null, naming = () => null, newBlocks = () => false, capturing = () => null, placesNam = () => false, leveling = () => null) {
   return (bytes) => {
     const sysex = Array.isArray(bytes) && bytes[0] === 0xf0
     /* A block a newer firmware brought (fractal-sysex AM4_NEW_BLOCKS: the NAM Player) is sent nothing for an account it is not open to, whatever the lists below say. */
@@ -614,6 +618,14 @@ export function am4Sender(send, log = () => {}, learned = () => null, placed = (
     if (sysex && am4NamShaped(bytes)) {
       if (!am4NamAllowed(bytes, capturing())) {
         log(`refused to send the AM4 ${toHex(bytes)}: no capture job in hand sends that`)
+        return 'refused'
+      }
+      return send(bytes) === false ? 'failed' : 'sent'
+    }
+    /* The AM4's output register (lib/am4-level: its Preset Level and scene levels): a message for it goes only as the one level read or write in hand (`leveling`), byte for byte, and only if it is one that file builds. On no list below. */
+    if (sysex && am4LevelShaped(bytes)) {
+      if (!am4LevelAllowed(bytes, leveling())) {
+        log(`refused to send the AM4 ${toHex(bytes)}: no level read or write in hand sends that`)
         return 'refused'
       }
       return send(bytes) === false ? 'failed' : 'sent'
@@ -814,9 +826,10 @@ export function gen3Sender(send, log = () => {}, model, placed = () => null, rea
  * @param {() => boolean} [o.modifiers]  whether a modifier is attached and the slots read from this device (lib/gen3-tools; lib/features MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, his account until then); wants Edit open; never an AM4
  * @param {() => boolean} [o.cabs]  whether a cab is picked by name from this device: its state and the IR names answered here (lib/gen3-tools; lib/features CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, his account until then); wants Edit open; never an AM4
  * @param {() => boolean} [o.footswitches]  whether the Footswitches page's reads are answered from this device (lib/gen3-tools; lib/features FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, his account until then); only a unit whose switches the computer reads live (an FM3)
+ * @param {() => boolean} [o.am4Level]  whether an AM4's own Preset Level and scene levels are read and written from this device (lib/am4-level; lib/features AM4_VOLUME_FOR_EVERYONE, his account until then); wants Edit open; asked at every request and every send
  * @param {() => boolean} [o.tunerAsks]  whether an FM9's or an Axe-Fx III's tuner asks the unit for the frequency, the computer app's own way, when its published switch brings no readings (lib/features TUNER_ASKS_FOR_EVERYONE, his account until then), asked at each open
  */
-export function createBleWire({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, backups } = {}) {
+export function createBleWire({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, backups, am4Level } = {}) {
   /* A VP4 is sent presets and scenes by plain MIDI, and nothing this file sends: its own wire, with its own one way out. */
   if (unit === 'vp4') return createVp4Wire({ send, clock, log, onForeign, nameOf: modelName })
   const spec = SPEC[unit]
@@ -920,6 +933,34 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   const am4NamKnobsOn = () => am4NamOn() && typeof am4NamKnobs === 'function' && am4NamKnobs() === true
   /* The NAM Player as a block a slot may be GIVEN (lib/am4-chain AM4_NAM_PLACE): only where the block is named at all, and this account may add it (lib/features AM4_NAM_ADD_FOR_EVERYONE); asked at every request and every send. */
   const am4NamAddOn = () => am4NamOn() && typeof am4NamAdd === 'function' && am4NamAdd() === true
+  /*
+   * AN AM4'S OWN LEVELS (lib/am4-level): its Preset Level and its four scene
+   * levels, at a register no slot holds. Open to this account or not
+   * (lib/bluetooth am4VolumeHere: his, until lib/features
+   * AM4_VOLUME_FOR_EVERYONE), asked at every request and every send, and
+   * only where Edit's own door is open. Shut, a request at that register is
+   * answered as it always was ("There is no block 42 here.") and a frame
+   * for it is refused at the way out.
+   *
+   * All of it is new with each connection: the one frame in hand for the
+   * way out (`levelHand`); the preset the levels were last read on
+   * (`levelSeen`, let go of at every preset change and every preset chosen,
+   * the same one again too); why the AM4 is no longer asked (`levelGone`);
+   * and, by setting, until when one that did not answer is not asked again
+   * (`levelQuiet`), since an answer does not say which asking it is for and
+   * one that comes late would be taken by the next asking of that setting.
+   */
+  const levelOn = () => am4 && editOn() && typeof am4Level === 'function' && am4Level() === true
+  let levelHand = null
+  /* Until when an unanswered "which preset?" of the AM4's may still be answered late (readStructure). */
+  let structureLateUntil = -Infinity
+  let levelSeen = null
+  let levelGone = null
+  const levelQuiet = new Map()
+  let levelMisses = 0
+  let levelEverAnswered = false
+  let levelSaidFirst = false
+  let levelFirstWrite = true
   /* The AM4's own blocks that have a list of settings read one at a time (lib/am4-own-knobs): the NAM Player and, since 24 November 2026, Pitch. */
   const AM4_EACH = ['nam', 'pitch']
   const am4KnobsShut = (code) => am4Block(code)?.own === true && (!am4NamKnobsOn() || !AM4_EACH.includes(am4Block(code).slug))
@@ -1061,7 +1102,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    * (gen3Sender).
    */
   const sendFrame = am4
-    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn())
+    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null))
     : gen3Sender(send, say, model, () => (editOn() ? editHeld() : null), () => (readerOn() && readerOpen !== null && Array.isArray(editPlaced) && editPlaced.includes(readerOpen) ? readerOpen : null), namOn, () => (saveOn() ? savingSlot : null), () => (captureOn() ? capturing : null), orderOr(() => (chainOn() ? chainHand.now() : null)), () => (namesOn() ? namingFrame : null), () => (looperOn() || clickOn() || modsOn() || fcOn() ? toolsInHand() : null), isLooperBlock, isSetupBlock, () => (backupsOn() ? loadHand : null))
 
   const handlers = new Set()
@@ -1145,6 +1186,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   function presetMoved() {
     presetMoves += 1
     presetAt = time.now()
+    /* An AM4's levels are the preset's they were read on (am4LevelWrite): another preset, and nothing is written until they are read again. */
+    levelSeen = null
     if (orderEdited) {
       orderKept.clear()
       orderEdited = false
@@ -3900,6 +3943,21 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     if (!fresh && structure && time.now() - structure.at < STRUCTURE_FRESH_MS) return structure.value
     const got = await ask(buildAm4Structure(), parseAm4Structure, WAIT.am4Structure, 'the preset', { priority })
     if (got === SKIPPED) return SKIPPED
+    /*
+     * "WHICH PRESET?" THAT WENT UNANSWERED MAY STILL BE ANSWERED, LATE. The
+     * answer does not say which asking it is for, so the next asking would be
+     * handed it: an adapter that stalls with the AM4 on one preset, a
+     * footswitch to the next, a press of +, and the stalled answer would
+     * vouch for the old preset while the level landed on the new one. So
+     * until that answer can no longer come (LATE_MS), no answer to this
+     * question is fresh enough for a level: what was read is let go of, a
+     * level's write is refused and a level's read waits (am4LevelWrite,
+     * am4LevelParams).
+     */
+    if (got === null) {
+      structureLateUntil = time.now() + LATE_MS
+      levelSeen = null
+    }
     if (!got || rejected(got)) return null
     if (!structureTold) {
       structureTold = true
@@ -4133,6 +4191,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     structure = null
     /* Another preset's blocks: nothing of Edit's goes until the AM4 has said what they are. */
     editPlaced = null
+    /* And its levels, the same preset chosen again too: loading it puts the stored level back, so the one read before is no longer what a write would be counted from. */
+    levelSeen = null
     notePreset({ number: n }, false)
     emit({ type: 'changed', scope: 'preset' })
     /* Checked a moment later, for the log: the AM4 answers a switch with nothing. */
@@ -4375,6 +4435,232 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     structure = null
     emit({ type: 'changed', scope: 'grid' })
     return { ok: true }
+  }
+
+  /* ---------------- An AM4's own levels (lib/am4-level.js) ---------------- */
+
+  /*
+   * THE AM4'S PRESET LEVEL AND ITS FOUR SCENE LEVELS, for the volume pop-up
+   * (components/Volume, lib/am4Volume), only where they are open to this
+   * account (levelOn). They are at register 42, which no slot holds, so the
+   * chain answer and the capabilities are untouched: only these two routes
+   * know of it.
+   *
+   *   GET /preset/blocks/42/params        the five, each asked by AM4-Edit's
+   *                                       one-setting question, the Level first
+   *   PUT /preset/blocks/42/params/<id>   {value: its place along -20 to +20,
+   *                                       continuous: true, at: the preset
+   *                                       the row was read on}
+   *
+   * THE LEVEL IS THE AM4'S OWN WORDS ("-3.5 dB"), never worked out from the
+   * place it sends beside them: the travel is the codec's, from another
+   * firmware, and the log lays the two side by side where they differ.
+   *
+   * A WRITE GOES ONLY FOR THE PRESET ITS LEVEL WAS READ ON. Every row
+   * carries that preset (`at`) and the write hands it back; the AM4 is
+   * asked which preset it is on, fresh, before every write, and the frame
+   * goes only where the row's preset, the preset this connection last read
+   * the levels on, and that answer are all one. A footswitch says nothing
+   * over Bluetooth, and a level counted from one preset's must never land
+   * on the next. A SCENE'S LEVEL GOES ONLY FOR THE SCENE THE AM4 SAYS IT IS
+   * ON, by the same answer.
+   *
+   * WRITTEN AS THE dB ITSELF, and never the other way: `continuous: false`
+   * is answered unsent with nothing sent. The AM4 answers a write with 64
+   * bytes; the first of a connection is waited for and written in the log,
+   * and none is ever taken as proof: whoever asked reads the level back.
+   *
+   * ONE AT A TIME (inLevels), each frame in hand for the way out
+   * (levelSend). NOTHING IS KEPT: every GET asks the AM4. No path here
+   * answers 501: lib/device remembers an "unsupported" by the kind of
+   * request, which would shut every block's read.
+   */
+  let levelLane = Promise.resolve()
+  const inLevels = (run) => {
+    const next = levelLane.then(run, run)
+    levelLane = next.then(
+      () => {},
+      () => {}
+    )
+    return next
+  }
+  const levelSend = async (out, opts) => {
+    levelHand = out
+    try {
+      return await ex(out, opts)
+    } finally {
+      levelHand = null
+    }
+  }
+  /* `gone`: why there is no level on this connection ('gone', it never answered; 'refused'), so the pop-up does not say the AM4 answered when it did not. Null in every answer that has rows. */
+  const goneWord = () => (levelGone === 'refused' ? 'refused' : levelGone ? 'gone' : null)
+  const levelEmpty = () => ({ block: 'output', slug: 'output', page: -1, named: [], enums: [], type: null, levels: 'am4', at: null, gone: goneWord() })
+  /* The AM4's last "which preset?" may still be answered late: nothing it says now is taken as fresh for a level. */
+  const structureLate = () => time.now() < structureLateUntil
+  const levelSilent = () => failure('The AM4 didn’t say its level. Try again.', 504)
+  const levelQuietNow = (setting) => time.now() < (levelQuiet.get(setting) ?? -Infinity)
+
+  async function am4LevelParams() {
+    if (levelGone) return levelEmpty()
+    if (levelQuietNow(AM4_LEVEL)) throw levelSilent()
+    return inLevels(async () => {
+      if (levelGone) return levelEmpty()
+      if (levelQuietNow(AM4_LEVEL)) throw levelSilent()
+      /* A "which preset?" that went unanswered a moment ago: waited out, so its late answer is not this read's first or closing one. */
+      if (structureLate()) {
+        say('the AM4’s level is read once its unanswered “which preset?” can no longer be answered late')
+        await pause(structureLateUntil - time.now())
+        if (levelGone) return levelEmpty()
+      }
+      const started = time.now()
+      const before = await readStructure({ priority: 'editRead' })
+      if (!before || before === SKIPPED || !Number.isInteger(before.location)) throw levelSilent()
+      /* Noted, and counted from here: that first answer may itself be how the phone learns of a preset stepped to at the unit, and the levels read after it are that preset's. */
+      notePreset({ number: before.location, name: before.name }, true)
+      const atP = presetMoves
+      const got = []
+      const words = []
+      const odd = []
+      for (const setting of AM4_LEVEL_SETTINGS) {
+        const name = am4LevelName(setting)
+        const own = setting === AM4_LEVEL
+        /* A scene's level that did not answer a moment ago is not asked again yet: its late answer would be taken as this one's. */
+        if (!own && levelQuietNow(setting)) continue
+        const a = await levelSend(buildAm4LevelRead(setting), {
+          match: (f) => {
+            const r = readAm4Level(f, setting)
+            return r ? { ...r, raw: f } : undefined
+          },
+          ms: WAIT.am4Level,
+          fn: FN.PARAM,
+          what: `the AM4’s ${name}`,
+          priority: 'editRead'
+        })
+        if (rejected(a)) {
+          levelGone = 'refused'
+          levelSeen = null
+          say(`the AM4 refused its ${name}’s read (${rejectedWords(a.rejected)}): its level is not asked again on this connection`)
+          return levelEmpty()
+        }
+        if (!a || a === SKIPPED) {
+          levelQuiet.set(setting, time.now() + LATE_MS)
+          if (own) {
+            levelMisses += 1
+            if (!levelEverAnswered && levelMisses >= 2) {
+              levelGone = 'silent'
+              say('the AM4 has not answered its Level’s read on this connection: not asked again')
+            }
+            throw levelSilent()
+          }
+          say(`${name} did not answer: left out, the rest asked`)
+          continue
+        }
+        if (own) {
+          levelEverAnswered = true
+          levelMisses = 0
+          if (!levelSaidFirst) {
+            levelSaidFirst = true
+            say(`the AM4’s answer to its Level’s read, as it came: ${toHex(a.raw)}`)
+          }
+        }
+        const db = am4LevelDb(a.text)
+        if (db === null) {
+          say(`the AM4 words its ${name} as “${a.text}”, which is not dB: ${own ? 'no level this time' : 'left out'}`)
+          if (own) {
+            levelSeen = null
+            return levelEmpty()
+          }
+          continue
+        }
+        got.push({ setting, db })
+        words.push(`${name} “${a.text}”`)
+        const guess = am4LevelGuess(setting, a.wire)
+        if (guess !== null && Math.abs(db - guess) > 0.051) odd.push(`${name}: the AM4 says ${db}, the app worked out ${guess}`)
+      }
+      /* THE CLOSING QUESTION, ALWAYS: which preset the AM4 is on now, asked fresh. A footswitch while the five were read says nothing, and the levels are kept for no preset but the one they were all read on. */
+      const after = await readStructure({ priority: 'editRead', fresh: true })
+      const here = after && after !== SKIPPED && Number.isInteger(after.location) ? after.location : null
+      if (here !== null) notePreset({ number: here, name: after.name }, true)
+      if (here === null || here !== before.location || presetMoves !== atP) {
+        levelSeen = null
+        say(`the AM4 changed preset while its level was read (${am4LocationCode(before.location)}, then ${here === null ? 'no answer' : am4LocationCode(here)}): nothing kept`)
+        throw failure('The AM4 changed preset while its level was read. Try again.', 409, { am4Level: 'moved' })
+      }
+      levelSeen = { location: here }
+      say(`read the AM4’s level one setting at a time in ${((time.now() - started) / 1000).toFixed(1)} s, preset ${am4LocationCode(here)}, as the AM4 words them: ${words.join(', ')}`)
+      if (odd.length) say(`THE APP’S RANGE IS WRONG for ${odd.join('; ')}`)
+      return { ...levelEmpty(), named: got.map((g) => am4LevelRow(g.setting, g.db, here)), at: { preset: here, scene: after.scene } }
+    })
+  }
+
+  const LEVEL_UNREAD = 'The AM4’s level hasn’t been read on the preset it is on now. Nothing was changed. Tap Done, then the speaker, to read it again.'
+  /* `am4Level` on a refusal says which kind it is, for the pop-up: 'unread' (another preset's level, or none: it drops the level), 'gone' or 'refused' (given up on this connection). A 409 without it (the scene or preset changed before it was sent, another scene's level, a capture going) is no reason to drop anything. */
+  const levelUnread = () => failure(LEVEL_UNREAD, 409, { am4Level: 'unread' })
+  async function am4LevelWrite(id, body) {
+    if (!isAm4LevelSetting(id)) {
+      say(`not sent, setting ${id} of the AM4’s output is not one of its levels`)
+      throw badInput('The app can’t change that setting of the AM4’s from here.')
+    }
+    if (levelGone) throw failure('The AM4 isn’t answering its level on this connection. Nothing was changed.', 409, { am4Level: goneWord() })
+    if (body?.continuous === false) {
+      say('a level is never sent the other way: nothing sent')
+      return { ok: false, unsent: true }
+    }
+    const db = typeof body?.value === 'number' ? am4LevelFromPlace(body.value) : null
+    const out = db === null ? null : buildAm4LevelWrite(id, db)
+    if (!out) throw badInput('That isn’t a level the app can send.')
+    if (!Number.isInteger(body?.at)) {
+      say('not sent, the level write did not say which preset its level was read on')
+      throw levelUnread()
+    }
+    const name = am4LevelName(id)
+    const what = `the AM4’s ${name} to ${db > 0 ? '+' : ''}${db.toFixed(1)} dB`
+    const at0 = moves
+    return inLevels(async () => {
+      movedSince(at0, what)
+      if (structureLate()) {
+        levelSeen = null
+        say(`not sent, the AM4 left a “which preset?” unanswered a moment ago, and its late answer could be taken for a new one: ${what}`)
+        throw levelUnread()
+      }
+      /* Fresh, every time: the copy kept a moment (STRUCTURE_FRESH_MS) is exactly as old as a footswitch needs. */
+      const s = await readStructure({ priority: 'editRead', fresh: true })
+      const here = s && s !== SKIPPED && Number.isInteger(s.location) ? s.location : null
+      if (here === null || here !== levelSeen?.location || here !== body.at) {
+        say(`not sent, the level was read on ${am4LocationCode(body.at) || body.at} and the AM4 is on ${here === null ? 'a preset it did not say' : am4LocationCode(here)}${levelSeen ? '' : ' (its level has not been read on this connection since the preset last changed)'}`)
+        levelSeen = null
+        if (here !== null) notePreset({ number: here, name: s.name }, true)
+        throw levelUnread()
+      }
+      const scene = am4SceneOf(id)
+      if (scene !== null && scene !== s.scene) {
+        say(`not sent, the AM4 is on scene ${Number.isInteger(s.scene) ? s.scene + 1 : '?'} and that is scene ${scene + 1}’s level`)
+        throw failure('The AM4 is on another scene now, so that scene’s level wasn’t sent.', 409)
+      }
+      movedSince(at0, what)
+      let r
+      if (levelFirstWrite) {
+        levelFirstWrite = false
+        let went = time.now()
+        r = await levelSend(out, { match: (f) => readAm4LevelSet(f, id) || undefined, ms: WAIT.am4LevelSet, fn: FN.PARAM, what, priority: 'editWrite', sent: (t) => (went = t) })
+        /* For the log, and never judged: whoever asked reads the level back, and that read decides. */
+        if (r && !rejected(r)) say(`the AM4 answered that level write with “${r.text}”, ${time.now() - went} ms after it went`)
+        else if (!rejected(r)) say(`the first level write had no answer from the AM4 in ${WAIT.am4LevelSet} ms`)
+      } else {
+        levelHand = out
+        try {
+          r = await fire(out, what, EDIT_WRITE)
+        } finally {
+          levelHand = null
+        }
+      }
+      if (rejected(r)) {
+        levelGone = 'refused'
+        levelSeen = null
+        throw refusedBy(r.rejected)
+      }
+      return { ok: true }
+    })
   }
 
   /* ---------------- Edit's gen-3 reads and writes (gen3-edit.js, the unit's own catalog) ---------------- */
@@ -6489,6 +6775,11 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
      * stays exactly as it was.
      */
     const editing = opts?.editing === true && editOn()
+    /* An AM4's own levels (lib/am4-level), ahead of Edit's own: only for an AM4, a request that says it is Edit's, and an account they are open to (levelOn). Anything else at that register falls through to the refusal it always had. */
+    if (am4 && opts?.editing === true && levelOn() && part[0] === 'preset' && part[1] === 'blocks' && isNum(part[2]) && Number(part[2]) === AM4_LEVEL_BLOCK) {
+      if (method === 'GET' && part.length === 4 && part[3] === 'params') return editRoute(() => am4LevelParams())
+      if (method === 'PUT' && part.length === 5 && part[3] === 'params' && isNum(part[4])) return editRoute(() => am4LevelWrite(Number(part[4]), body))
+    }
     if (editing && part[0] === 'preset' && part[1] === 'blocks' && isNum(part[2])) {
       const eid = Number(part[2])
       if (method === 'GET' && part.length === 4 && part[3] === 'params') return editRoute(() => (am4 ? am4Params(eid) : gen3Params(eid, opts)))
