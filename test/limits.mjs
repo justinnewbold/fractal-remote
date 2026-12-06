@@ -5482,6 +5482,15 @@ export function run(test) {
         'an update compares the first and a person reads the second'
     )
     /*
+     * UP TO TWO DIGITS IN THE LAST PLACE, SINCE 2.7.3 (6 December 2026).
+     * "Once we get closer to 3.0 software release, I wanna change the format
+     * that we're doing the release numbers in ... to .01.02.03 increments",
+     * and, told that one digit would roll into 3.0.0 by itself within a
+     * couple of weeks and that a store drops a leading nought: "Yes make the
+     * switch". So after x.y.9 comes x.y.10, and after x.y.99 comes x.(y+1).0.
+     * Never a leading nought (2.7.03 is 2.7.3 to both stores and to npm).
+     * 3.0.0 is his to call. What it replaced:
+     *
      * ONE DIGIT IN THE LAST PLACE. "I want to eliminate the second digit from
      * the builds anyway. so instead of 1.9.89 and going up by .01 each change
      * would go up by .1 so 1.90.9 to 1.91.0 and so on." (Justin, 16 November
@@ -5490,7 +5499,7 @@ export function run(test) {
      * to 2.0.0 on the updartes currently going"). Each change moves the last
      * number up one, and after 9 the middle one: 1.91.9, then 1.92.0.
      */
-    assert.match(root, /^\d+\.\d+\.\d$/, `${root} has more than one digit in its last place: after x.y.9 comes x.(y+1).0`)
+    assert.match(root, /^\d+\.\d+\.(0|[1-9]\d?)$/, `${root}: the last place is 0 to 99 with no leading nought; after x.y.99 comes x.(y+1).0`)
   })
 
 

@@ -148,7 +148,7 @@ the new one. So a test line, with nothing committed for the build:
   "The version number the stores show for this build" (`store_version`,
   2.0.0) sets mobile/app.json's version in that checkout only
   (scripts/store-version.mjs, which refuses anything that is not three
-  numbers, a last place of more than one digit, a number below a store's,
+  numbers, a last place past 99 or with a leading nought, a number below a store's,
   or the App Store's own, a version Apple has closed). "Send
   Android to Google Play's internal testing track" (`android_testing`)
   submits with the `testing` profile: the iPhone to TestFlight as ever,
@@ -5918,7 +5918,23 @@ hand with `update` ticked publishes the phones' update without a build.
 base branch and fails if they match. `desktop/package.json` has to move with
 it — a test holds the two to each other.
 
-**And it moves one step in the last place, which is one digit.**
+**And it moves one step in the last place, which runs to 99 since 2.7.3 (6 December 2026).**
+
+> "Once we get closer to 3.0 software release, I wanna change the format
+> that we're doing the release numbers in, so instead of doing it by just
+> .1.2, I wanna change it to .01.02.03 increments." Then, told the two
+> things below: "Yes make the switch" (6 December 2026)
+
+Each change is still the next number, but after x.y.9 comes x.y.10, and
+only after x.y.99 comes x.(y+1).0. Two things he was told: with one digit
+the numbers would have rolled into 3.0.0 by themselves within a couple of
+weeks, and this keeps 3.0 for a release he calls; and a number is never
+written with a leading nought (2.7.03 is 2.7.3 to the App Store, Google
+Play, npm and the updates), so it reads 2.7.3 … 2.7.9, 2.7.10. DO NOT GO
+TO 3.0.0 WITHOUT HIS WORD. test/limits.mjs and scripts/store-version.mjs
+hold the last place to 0 to 99 with no leading nought. What follows is the
+one-digit rule it replaced (16 November to 5 December 2026); read "one
+digit" there as history.
 
 > "I want to eliminate the second digit from the builds anyway. so instead
 > of 1.9.89 and going up by .01 each change would go up by .1 so 1.90.9 to
