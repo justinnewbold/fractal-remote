@@ -987,13 +987,14 @@ export function run(test) {
     }
   })
 
-  test('a store build’s own number: three numbers, one digit last, never below a store', () => {
+  test('a store build’s own number: three numbers, the last 0 to 99, never below a store', () => {
     const live = { ios: '1.90.0', android: '1.90.0' }
     assert.equal(storeVersionProblem('2.0.0', live), null)
+    assert.equal(storeVersionProblem('2.0.10', live), null, 'a last place of two digits is refused, which is the numbering since 2.7.3')
     assert.equal(storeVersionProblem(' 1.91.3 ', live), null, 'the number is not taken as typed with spaces round it')
     assert.match(String(storeVersionProblem('1.90.0', live)), /App Store's own number/, 'the App Store’s own number is let through, and Apple refuses its build only after the slot is spent')
     assert.equal(storeVersionProblem('1.90.0', { ios: '1.89.3', android: '1.90.0' }), null, 'Google Play’s own number is refused, which Play takes (a new build number under it)')
-    for (const [bad, why] of [['2.0', 'not three numbers'], ['', 'not three numbers'], ['v2.0.0', 'not three numbers'], ['2.0.10', 'one digit'], ['1.89.9', 'below 1.90.0']]) {
+    for (const [bad, why] of [['2.0', 'not three numbers'], ['', 'not three numbers'], ['v2.0.0', 'not three numbers'], ['2.0.100', 'last place'], ['2.0.03', 'last place'], ['1.89.9', 'below 1.90.0']]) {
       assert.match(String(storeVersionProblem(bad, live)), new RegExp(why), `"${bad}" is not refused for being ${why}`)
     }
     assert.match(String(storeVersionProblem('1.90.9', { ios: '1.91.0', android: '1.90.0' })), /App Store/, 'a number below the App Store’s alone is not refused')

@@ -19,7 +19,7 @@
  *
  * Refused, so nothing is built: anything but three plain numbers (a "2.0"
  * compares as nothing in shared/versions.mjs and would keep Bluetooth shut
- * for every customer on the build), a last place of more than one digit
+ * for every customer on the build), a last place of more than two digits, or with a leading nought
  * (CLAUDE.md, the numbering), a number below what a store already has
  * (public/store-versions.json), which neither store would take, and the App
  * Store's own number, whose version Apple has closed (an independent read,
@@ -37,7 +37,7 @@ import { isOlder } from '../shared/versions.mjs'
 export function storeVersionProblem(wanted, live) {
   const v = String(wanted ?? '').trim()
   if (!/^\d+\.\d+\.\d+$/.test(v)) return `"${v}" is not three numbers, such as 2.0.0`
-  if (!/\.\d$/.test(v)) return `${v} has more than one digit in its last place: after x.y.9 comes x.(y+1).0`
+  if (!/\.(0|[1-9]\d?)$/.test(v)) return `${v}: the last place is 0 to 99 with no leading nought; after x.y.99 comes x.(y+1).0`
   for (const store of ['ios', 'android']) {
     if (live?.[store] && isOlder(v, live[store])) return `${v} is below ${live[store]}, which the ${store === 'ios' ? 'App Store' : 'Google Play'} copy already is`
   }
