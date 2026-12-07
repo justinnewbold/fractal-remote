@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-07",
+    "day": "7 December 2026",
+    "version": "2.7.4",
+    "lines": [
+      {
+        "text": "On the page where you unlock the full version, “Which adapter do I need?” now links each Bluetooth part, so you can look one up before you buy anything.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-05",
     "day": "5 December 2026",
     "version": "2.7.0",
