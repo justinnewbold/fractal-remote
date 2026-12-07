@@ -8951,10 +8951,15 @@ export function run(test) {
     const paywall = flat('mobile/src/screens/Paywall.js')
     assert.match(
       paywall,
-      /\{openForCustomersHere\(\) && bluetoothSupported\(\) \? \( <View style=\{\{ gap: space\.sm \}\}> <Text[^>]*> \{BLUETOOTH_PAYWALL\} <\/Text> <Text accessibilityRole="button" accessibilityState=\{\{ expanded: partsOpen \}\} onPress=\{\(\) => setPartsOpen\(\(open\) => !open\)\}[^>]*> \{BLUETOOTH_PARTS_SHOW\} <\/Text> \{partsOpen \? \( <Text[^>]*> \{BLUETOOTH_PARTS\} <\/Text> \) : null\} <\/View> \) : null\}/,
+      /\{openForCustomersHere\(\) && bluetoothSupported\(\) \? \( <View style=\{\{ gap: space\.sm \}\}> <Text[^>]*> \{BLUETOOTH_PAYWALL\} <\/Text> <Text accessibilityRole="button" accessibilityState=\{\{ expanded: partsOpen \}\} onPress=\{\(\) => setPartsOpen\(\(open\) => !open\)\}[^>]*> \{BLUETOOTH_PARTS_SHOW\} <\/Text> \{partsOpen \? \( <Text[^>]*> \{BLUETOOTH_PARTS\} <\/Text> \) : null\} \{partsOpen \? <PartsLinks font=\{font\} space=\{space\} \/> : null\} <\/View> \) : null\}/,
       'the purchase page offers Bluetooth on a copy that cannot open it, or not at all, or the parts not one tap under its line'
     )
     assert.match(paywall, /const \[partsOpen, setPartsOpen\] = useState\(false\)/, 'the purchase page opens on the parts list')
+    /* No Amazon link behind the purchase (Amazon Associates, 7 December 2026): the purchase page's parts list links every part, with Amazon's sentence. */
+    const links = code('mobile/src/components/PartsLinks.js')
+    assert.match(links, /Object\.entries\(PARTS\)/, 'the purchase page does not link every part')
+    assert.match(links, /open\(p\.amazon \|\| p\.maker\)/, 'a part on the purchase page does not open its link')
+    assert.match(links, /\{AMAZON_DISCLOSURE\}/, 'the purchase page has Amazon links without Amazon’s sentence')
     /* The walkthrough and the sign-in screen too, since the audit of 2 November 2026 (WALKTHROUGH_TWO_WAYS), and the screens of 7 November. */
     for (const f of ['mobile/src/screens/Bluetooth.js', 'mobile/src/screens/Settings.js', 'mobile/App.js', 'mobile/src/screens/Paywall.js', 'mobile/src/screens/Fixes.js', 'mobile/src/components/NoComputer.js', 'mobile/src/screens/Onboarding.js', 'mobile/src/screens/SignIn.js', 'mobile/src/components/LiveUnit.js', 'mobile/src/components/TopBar.js', 'mobile/src/screens/Connect.js', 'mobile/src/components/HowConnect.js']) {
       assert.ok(!/two ways to connect|(slower|more lag) than the computer|no computer needed|AM4 only for now ·|Opens Apple’s Bluetooth screen|best (?:one|way)|more lag and|less lag and more|less lag, plus|fewer features/i.test(code(f)), `${f} types the words out again instead of taking them from the gear file or shared/no-computer.mjs`)
@@ -11362,9 +11367,10 @@ export function run(test) {
     assert.equal(gear.partsFor('am4', 'iPad')[0].does, 'The Bluetooth adapter. Your iPad connects to it.')
     assert.equal(gear.partsFor('am4')[0].does, 'The Bluetooth adapter. Your phone connects to it.')
     assert.match(gear.hookupFor('axefx3', 'tablet').join(' '), /Not THRU: the tablet would only hear itself there\./)
-    /* Who makes the parts, and that the app is not them and gets nothing from the links: the guide has said it all along. */
+    /* Who makes the parts, and that the app is not them. Never that it earns nothing: the links carry the Associates tag, and Amazon's sentence is under this one. */
     /* Without "connected", which on this page is the Bluetooth link: under a CME adapter it read as the app failing to reach it. */
-    assert.equal(gear.SELLERS_LINE, 'CME, Yamaha, LOOTOOLS, Eldraqth and Anker make these parts. Fractal Remote has nothing to do with them or with Amazon, and gets nothing from these links.')
+    assert.equal(gear.SELLERS_LINE, 'CME, Yamaha, LOOTOOLS, Eldraqth and Anker make these parts. Fractal Remote has nothing to do with them.')
+    assert.ok(!/gets nothing|earns nothing|Amazon/i.test(gear.SELLERS_LINE), 'the app says its tagged Amazon links earn nothing')
     assert.ok(!/connect/i.test(gear.SELLERS_LINE), 'the sellers’ line reads as a connection status')
     /* One thing driving the unit at a time, until the two together have been tried. */
     assert.match(gear.ONE_AT_A_TIME, /^While you use Bluetooth, quit the Fractal Remote app on the computer, or unplug the unit’s USB cable/)

@@ -718,16 +718,19 @@ export function partsFor(unit, noun = 'phone') {
 
 /*
  * UNDER THE PARTS: WHO MAKES THEM, AND THAT THIS APP IS NOT THEM. The guide
- * has said it since the parts went on it ("Fractal Remote gets nothing from
- * them", and not connected with CME, LOOTOOLS or any seller), and the app's
- * View on Amazon buttons said nothing. Customers press those buttons now.
+ * has said so since the parts went on it, and the app's View on Amazon
+ * buttons said nothing. Customers press those buttons now. Never that the
+ * app gets nothing from the links, or has nothing to do with Amazon: they
+ * carry Justin's Associates tag (AMAZON_TAG), and Amazon's own sentence
+ * (AMAZON_DISCLOSURE) is drawn under this one (7 December 2026, after
+ * Amazon's Associates review: the two said opposite things side by side).
  *
  * Without the word "connected", which the guide can keep: on this page it is
  * the Bluetooth link ("Connected · AM4 answering", "Not connected"), and
  * "isn't connected with them" under a CME adapter read as the app failing to
  * reach it.
  */
-export const SELLERS_LINE = 'CME, Yamaha, LOOTOOLS, Eldraqth and Anker make these parts. Fractal Remote has nothing to do with them or with Amazon, and gets nothing from these links.'
+export const SELLERS_LINE = 'CME, Yamaha, LOOTOOLS, Eldraqth and Anker make these parts. Fractal Remote has nothing to do with them.'
 
 /*
  * ONE THING TALKING TO THE UNIT. With Bluetooth on, the phone never looks

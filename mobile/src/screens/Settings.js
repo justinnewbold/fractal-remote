@@ -505,10 +505,14 @@ export default function Settings({
    * access"). The How to connect page, with its View on Amazon buttons,
    * opened only off the Bluetooth page, behind the purchase or a trial. On
    * a copy that opens Bluetooth to customers, on a device that has it, the
-   * same page opens look-only (BluetoothWays lookOnly) for anybody, the
-   * demo, no account and an ended trial included: its row is in My rig
-   * where the Bluetooth row is not, and the page stays open if a trial
-   * starts meanwhile. It reads and links; nothing connects.
+   * same page opens look-only (BluetoothWays lookOnly) wherever Settings
+   * is open and the Bluetooth page is not: in practice the demo (and an
+   * account let in while the store can't be asked). A signed-in account
+   * with no purchase or trial never reaches Settings (App.js puts it on the
+   * purchase page), and gets the same links there, under "Which adapter do
+   * I need?" (components/PartsLinks). Its row is in My rig where the
+   * Bluetooth row is not, and the page stays open if a trial starts
+   * meanwhile. It reads and links; nothing connects.
    */
   const buyHelpHere = openForCustomersHere() && bluetoothSupported()
   /*

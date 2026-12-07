@@ -1296,9 +1296,10 @@ function ResetCard({ unit, steps, at, reconnect = null, onStill, onSettings = nu
  */
 /*
  * LOOK ONLY (`lookOnly`), since 7 December 2026: the same page for somebody
- * the Bluetooth page is not open to yet (no account, the demo, no purchase,
- * a trial that has ended), opened from Settings → My rig → Bluetooth
- * adapters. Amazon's Associates review: "all Amazon links must be
+ * the Bluetooth page is not open to yet (in practice the demo: a signed-in
+ * account with no purchase or trial is on the purchase page, whose "Which
+ * adapter do I need?" has the links), opened from Settings → My rig →
+ * Bluetooth adapters. Amazon's Associates review: "all Amazon links must be
  * accessible without paying for access", and the View on Amazon buttons
  * were reached only through the Bluetooth page, behind the purchase or a
  * trial. There the unit chips choose what is read and nothing more (`look`):

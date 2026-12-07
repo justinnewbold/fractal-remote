@@ -3813,6 +3813,7 @@ export function run(test) {
 
     assert.match(html, /<title>Bluetooth setup/, 'the guide has lost its title')
     assert.match(words, /last updated \d{1,2} [A-Z][a-z]+ 20\d\d/, 'the guide does not say when it was last checked')
+    /* About 640 words since 7 December 2026 (every part the app links): the next line added has to make room, never by cutting a safety line. */
     assert.ok(body.split(' ').filter(Boolean).length < 650, `the guide has grown back to ${body.split(' ').filter(Boolean).length} words; it is kept short on purpose`)
     const { GUIDE_URL } = await import('../shared/bluetooth-gear.mjs')
     assert.equal(GUIDE_URL, 'https://fractal.newbold.cloud/bluetooth-guide.html', 'the app’s Full setup guide opens somewhere other than the guide')
@@ -3857,10 +3858,10 @@ export function run(test) {
       ['CME U2MIDI Pro', 'https://www.amazon.com/dp/B0BH8DHCLY?tag=justinnewbold-20', 'https://www.cme-pro.com/u2midi-pro-usb-to-midi-cable/'],
       ['USB-C to USB-A adapter', 'https://www.amazon.com/dp/B01COOQIKU?tag=justinnewbold-20', null],
       /* Since 7 December 2026 the other adapters the app's How to connect page links, so every Amazon link the app shows is on a page anybody can read for free (Amazon's Associates review: "all Amazon links must be accessible without paying"). */
-      ['CME WIDI Master', 'https://www.amazon.com/dp/B08F8F57JX?tag=justinnewbold-20', 'https://www.cme-pro.com/widi-master/'],
+      ['CME WIDI Master', 'https://www.amazon.com/dp/B08F8F57JX?tag=justinnewbold-20', null],
       ['two Type-A adapters', 'https://www.amazon.com/dp/B0FJRB9KGV?tag=justinnewbold-20', null],
       ['WIDI Jack, TRS-35 bundle', 'https://www.amazon.com/dp/B08ZZSYKQX?tag=justinnewbold-20', null],
-      ['5-pin DIN bundle', 'https://www.amazon.com/dp/B08ZZSVM1J?tag=justinnewbold-20', 'https://www.cme-pro.com/widi-jack/']
+      ['5-pin DIN bundle', 'https://www.amazon.com/dp/B08ZZSVM1J?tag=justinnewbold-20', null]
     ]
     /* EVERY Amazon link the app has (shared/bluetooth-gear PARTS) is on this free page too. */
     const { PARTS: GEAR } = await import('../shared/bluetooth-gear.mjs')

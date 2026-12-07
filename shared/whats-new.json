@@ -4,9 +4,10 @@
   "days": [
     {
       "date": "2026-12-07",
-      "version": "2.7.4",
+      "version": "2.7.5",
       "lines": [
-        "Before you have the full version, Settings → My rig → Bluetooth adapters shows what to buy for Bluetooth and how it plugs in, with a View on Amazon button for each part."
+        "On the page where you unlock the full version, “Which adapter do I need?” now links each Bluetooth part, so you can look one up before you buy anything.",
+        "In the demo, Settings → My rig → Bluetooth adapters shows what to buy for Bluetooth, how it plugs in, and where to buy each part."
       ]
     },
     {
