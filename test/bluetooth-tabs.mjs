@@ -299,7 +299,8 @@ export function run(test) {
     assert.match(trouble, /const steps = cableWay \? \[\.\.\.cableSteps\(deviceNoun\(\), \{ jacks \}\)/)
 
     /* HOW TO CONNECT: the same two rows, and one adapter under them. */
-    assert.match(ways, /<Heading>Your unit<\/Heading> <UnitChips units=\{units\} picked=\{b\.unit\} disabled=\{b\.on\} \/>/)
+    /* `look`: the look-only page's chips (7 December 2026) pick what is read, never the unit kept; null everywhere else. */
+    assert.match(ways, /<Heading>Your unit<\/Heading> <UnitChips units=\{units\} picked=\{b\.unit\} disabled=\{b\.on\} look=\{lookOnly \? setLooked : null\} \/>/)
     assert.match(ways, /const tabs = adapterTabsFor\(b\.unit\) const \[tab, setTab\] = useAdapterTab\(tabs, b\.adapter\) const way = ways\.find\(\(w\) => w\.key === tab\) \|\| null/)
     assert.match(ways, /<Tabs name="Your adapter" items=\{tabs\} picked=\{tab\} onPick=\{setTab\} \/> <\/View> \) : null\} \{way \? <Way way=\{way\} \/> : null\}/)
     /* No "Another adapter" there: it has nothing to buy and no steps to give. */
@@ -315,7 +316,7 @@ export function run(test) {
     assert.equal((bare.match(/<Tabs /g) || []).length, 4, 'a row of tabs somewhere that these tests do not know')
     assert.equal((bare.match(/<Tabs name=\{SWITCH_UNIT\} /g) || []).length, 1)
     /* The unit row is the one row that changes something: the unit, through the app's own rule for it. */
-    assert.match(bare, /function UnitChips\(\{ units, picked, disabled \}\) \{ return <Tabs name="Your unit" items=\{units\.map\(\(u\) => \(\{ key: u\.key, label: u\.name \}\)\)\} picked=\{picked\} disabled=\{disabled\} onPick=\{\(key\) => setBluetoothUnit\(key\)\} \/> \}/)
+    assert.match(bare, /function UnitChips\(\{ units, picked, disabled, look = null \}\) \{ return <Tabs name="Your unit" items=\{units\.map\(\(u\) => \(\{ key: u\.key, label: u\.name \}\)\)\} picked=\{picked\} disabled=\{disabled\} onPick=\{look \|\| \(\(key\) => setBluetoothUnit\(key\)\)\} \/> \}/)
     assert.ok(page.includes('<Tabs name="Your unit"'))
 
     /* THE ROW ITSELF (components/Tabs): the app's own buttons with words on them, wrapping, each a tab to a screen reader. */

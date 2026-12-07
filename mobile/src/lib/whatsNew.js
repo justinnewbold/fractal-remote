@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-07",
+    "day": "7 December 2026",
+    "version": "2.7.4",
+    "lines": [
+      {
+        "text": "Before you have the full version, Settings → My rig → Bluetooth adapters shows what to buy for Bluetooth and how it plugs in, with a View on Amazon button for each part.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-05",
     "day": "5 December 2026",
     "version": "2.7.0",

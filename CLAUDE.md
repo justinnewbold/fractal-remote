@@ -5750,6 +5750,27 @@ Associates account still needs payment and tax details, three sales
 within 180 days, and the app and the website on its list of sites; those
 are his to do in Associates Central.
 
+**And every Amazon link is reachable without paying (7 December 2026).**
+Amazon's Associates review, which Justin pasted: "We noticed that users need
+to pay in order to download your app. Your app must be free to download and
+all Amazon links must be accessible without paying for access", with this
+app's App Store page (id6812916461) as its example. The app is free to
+download, but its only in-app Amazon links, How to connect's View on Amazon
+buttons, opened only off the Bluetooth page, behind the purchase or a
+running trial, and four of the nine tagged parts (the WIDI Master, its
+Type-A adapters and the two WIDI Jack bundles) were on no free page. Since
+2.7.4: My rig has a Bluetooth adapters row where the Bluetooth row is not,
+opening the same page look-only for anybody on a copy that opens Bluetooth
+to customers, on a device that has it (Settings `buyHelpHere`: no purchase,
+account or trial; BluetoothWays `lookOnly`, whose unit chips pick what is
+read and never the unit kept), and the free guide (bluetooth-guide.html)
+links every part the app links (test/limits.mjs holds it to PARTS). So a new
+tagged link goes on the guide too, and never anywhere only a buyer reaches.
+The guides' lines about the full version say the app's feature is part of
+it, never "You need the full version" above the links. Still his to do:
+Rig Remote (paid) must not be on his Associates site list, and Amazon says a
+rejected application is not reassessed.
+
 A bare `link.amazon/…` link from him is his own Associates short link for
 a product he wants linked. It redirects to an amazon.com/dp/ address with
 his tag; read the ten-character product number from there, find what it is

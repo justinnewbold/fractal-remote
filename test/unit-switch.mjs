@@ -122,6 +122,7 @@ export function run(test) {
     assert.ok(named > 0 && page.indexOf(row) > named && page.indexOf(row) < stop, 'the switch row is not with the unit’s line, over Stop')
     assert.ok(page.includes('<Hint>{SWITCH_UNIT_HINT}</Hint>'))
     /* And step 1's own chips are still shut while it is on: this row is the only way to another unit there. */
-    assert.equal((page.match(/<UnitChips units=\{units\} picked=\{b\.unit\} disabled=\{b\.on\} \/>/g) || []).length, 3)
+    /* How to connect's carries `look` since 7 December 2026 (its look-only page; null on the real one). */
+    assert.equal((page.match(/<UnitChips units=\{units\} picked=\{b\.unit\} disabled=\{b\.on\}(?: look=\{lookOnly \? setLooked : null\})? \/>/g) || []).length, 3)
   })
 }

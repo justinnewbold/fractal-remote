@@ -3855,8 +3855,16 @@ export function run(test) {
       ['CME C2MIDI Pro', 'https://www.amazon.com/dp/B0GVXTX5D1?tag=justinnewbold-20', 'https://www.cme-pro.com/c2midi-pro/'],
       ['Type-A MIDI to 3.5 mm adapters', 'https://www.amazon.com/dp/B0FN83P5P7?tag=justinnewbold-20', null],
       ['CME U2MIDI Pro', 'https://www.amazon.com/dp/B0BH8DHCLY?tag=justinnewbold-20', 'https://www.cme-pro.com/u2midi-pro-usb-to-midi-cable/'],
-      ['USB-C to USB-A adapter', 'https://www.amazon.com/dp/B01COOQIKU?tag=justinnewbold-20', null]
+      ['USB-C to USB-A adapter', 'https://www.amazon.com/dp/B01COOQIKU?tag=justinnewbold-20', null],
+      /* Since 7 December 2026 the other adapters the app's How to connect page links, so every Amazon link the app shows is on a page anybody can read for free (Amazon's Associates review: "all Amazon links must be accessible without paying"). */
+      ['CME WIDI Master', 'https://www.amazon.com/dp/B08F8F57JX?tag=justinnewbold-20', 'https://www.cme-pro.com/widi-master/'],
+      ['two Type-A adapters', 'https://www.amazon.com/dp/B0FJRB9KGV?tag=justinnewbold-20', null],
+      ['WIDI Jack, TRS-35 bundle', 'https://www.amazon.com/dp/B08ZZSYKQX?tag=justinnewbold-20', null],
+      ['5-pin DIN bundle', 'https://www.amazon.com/dp/B08ZZSVM1J?tag=justinnewbold-20', 'https://www.cme-pro.com/widi-jack/']
     ]
+    /* EVERY Amazon link the app has (shared/bluetooth-gear PARTS) is on this free page too. */
+    const { PARTS: GEAR } = await import('../shared/bluetooth-gear.mjs')
+    for (const [key, p] of Object.entries(GEAR)) if (p.amazon) assert.ok(html.includes(`href="${p.amazon}"`), `the app links the ${key} on Amazon, and the free guide does not: that link can only be reached in the app`)
     for (const [name, amazon, maker] of PARTS) {
       assert.ok(words.includes(name), `the guide does not name the ${name}`)
       assert.ok(html.includes(`href="${amazon}"`), `the guide does not link the ${name} at ${amazon}`)

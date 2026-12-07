@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-07",
+      "version": "2.7.4",
+      "lines": [
+        "Before you have the full version, Settings → My rig → Bluetooth adapters shows what to buy for Bluetooth and how it plugs in, with a View on Amazon button for each part."
+      ]
+    },
+    {
       "date": "2026-12-05",
       "version": "2.7.0",
       "lines": [
