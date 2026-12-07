@@ -18,6 +18,7 @@ import { isPairAccount } from '../lib/pairing'
 import { VP4_SO_FAR } from '../lib/vp4-safety'
 import { bluetoothSupported, openForCustomersHere } from '../lib/bluetooth'
 import { BLUETOOTH_PARTS, BLUETOOTH_PARTS_SHOW, BLUETOOTH_PAYWALL } from '../lib/bluetooth-gear'
+import PartsLinks from '../components/PartsLinks'
 import { askHowToConnect } from '../lib/howConnect'
 import { useRoom } from '../lib/useRoom'
 
@@ -386,7 +387,8 @@ export default function Paywall({ onUnlocked, onDemo, onBack, onSignIn, onMakeAc
         sold, in one short line: the two ways, Bluetooth first, and what a
         computer adds (BLUETOOTH_PAYWALL, shared/bluetooth-gear.mjs). Every
         part each unit takes, and the FM3’s heat warning, one tap under it
-        (BLUETOOTH_PARTS): names to look up, nothing to buy here. Only on a
+        (BLUETOOTH_PARTS), with each part's link under it (PartsLinks): links
+        out to hardware, nothing sold here. Only on a
         copy that opens it to customers (lib/ble-rule.js, by the version
         built into the copy) and on a device that can do it: a line on any
         other copy would sell what it cannot open, which Apple's 2.3.1(a)
@@ -412,6 +414,7 @@ export default function Paywall({ onUnlocked, onDemo, onBack, onSignIn, onMakeAc
               {BLUETOOTH_PARTS}
             </Text>
           ) : null}
+          {partsOpen ? <PartsLinks font={font} space={space} /> : null}
         </View>
       ) : null}
 

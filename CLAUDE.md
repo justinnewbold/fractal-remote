@@ -5750,6 +5750,8 @@ Associates account still needs payment and tax details, three sales
 within 180 days, and the app and the website on its list of sites; those
 are his to do in Associates Central.
 
+**No Amazon link is behind the purchase (2.7.4, 7 December 2026).** Amazon's Associates review refused the app: "users need to pay in order to download your app ... all Amazon links must be accessible without paying for access" (its example was the App Store page, where the app is free with an in-app purchase). The app IS free to download; but the View on Amazon buttons were only on the Bluetooth page's How to connect, which is behind the full version or a trial. So the purchase page's "Which adapter do I need?" lists every part with its link and Amazon's sentence at the foot (components/PartsLinks, from `PARTS`), and the signed-out screens already open the website's guide, which is free. A new Amazon link in the app must also be reachable from a screen somebody who has not paid can open; test/bluetooth.mjs holds the purchase page's.
+
 A bare `link.amazon/…` link from him is his own Associates short link for
 a product he wants linked. It redirects to an amazon.com/dp/ address with
 his tag; read the ten-character product number from there, find what it is
