@@ -60,7 +60,24 @@ jobs:
         run: |
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
           ARCH=$(uname -m)
-          xcrun --sdk iphonesimulator swiftc -swift-version 5 -O -target "$ARCH-apple-ios17.0-simulator" -sdk "$SDK" mobile/midi-thread-check/probe.swift -o probe-sim
+          # iOS lets a program publish a virtual MIDI port only where its
+          # Info.plist asks for the audio background mode (without it the
+          # helpers' ports are refused, -10844, and the check says nothing).
+          # A bare program has no bundle, so the plist is linked into it.
+          cat > probe-Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleIdentifier</key><string>cloud.newbold.midi-thread-check</string>
+            <key>CFBundleName</key><string>midi-thread-check</string>
+            <key>CFBundleExecutable</key><string>probe-sim</string>
+            <key>UIBackgroundModes</key><array><string>audio</string></array>
+          </dict></plist>
+          PLIST
+          sed -i '' 's/^          //' probe-Info.plist
+          xcrun --sdk iphonesimulator swiftc -swift-version 5 -O -target "$ARCH-apple-ios17.0-simulator" -sdk "$SDK" \
+            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker probe-Info.plist \
+            mobile/midi-thread-check/probe.swift -o probe-sim
           file probe-sim
       - name: A simulated iPhone
         run: |
