@@ -73,9 +73,11 @@ var helpers: [pid_t] = []
 func spawnHelper(_ name: String) {
   let path = Bundle.main.executablePath ?? CommandLine.arguments[0]
   var pid: pid_t = 0
-  var args: [UnsafeMutablePointer<CChar>?] = [path, "helper", name].map { strdup($0) }
+  let words: [String] = [path, "helper", name]
+  var args: [UnsafeMutablePointer<CChar>?] = words.map { strdup($0) }
   args.append(nil)
-  var env: [UnsafeMutablePointer<CChar>?] = ProcessInfo.processInfo.environment.map { strdup("\($0.key)=\($0.value)") }
+  let pairs: [String] = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
+  var env: [UnsafeMutablePointer<CChar>?] = pairs.map { strdup($0) }
   env.append(nil)
   let rc = posix_spawn(&pid, path, nil, nil, &args, &env)
   say("  another process publishes \"\(name)\": spawn \(rc), pid \(pid)")
