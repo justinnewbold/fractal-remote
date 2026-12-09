@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-09",
+    "day": "9 December 2026",
+    "version": "2.7.6",
+    "lines": [
+      {
+        "text": "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-07",
     "day": "7 December 2026",
     "version": "2.7.5",

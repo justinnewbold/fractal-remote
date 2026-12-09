@@ -13608,7 +13608,7 @@ export function run(test) {
      * (components/SentCard). Never while the file is still being fetched,
      * never from a send with no count, and a count past the end is the end.
      */
-    const { secondsLeft, percentSent, sentWords, leftWords } = await import('../mobile/src/lib/captureLine.js')
+    const { secondsLeft, percentSent, leftWords } = await import('../mobile/src/lib/captureLine.js')
     assert.deepEqual(captureLine({ ...base, working: true, mine: true, send: { line: 'Sending “MES DRECF” to slot 035: 50 of 130', sent: 50, of: 130, left: 20 } }), [{ card: 'busy', head: 'Sending to your Axe-Fx III…', line: 'Sending “MES DRECF” to slot 035: 50 of 130', more: '', sent: 50, of: 130, left: 20 }])
     assert.deepEqual(captureLine({ ...base, working: true, mine: true, send: { line: 'x', sent: 2, of: 130, left: null } }), [{ card: 'busy', head: 'Sending to your Axe-Fx III…', line: 'x', more: '', sent: 2, of: 130, left: null }])
     assert.deepEqual(captureLine({ ...base, working: true, mine: true, send: { line: 'x', sent: 140, of: 130, left: -3 } })[0], { card: 'busy', head: 'Sending to your Axe-Fx III…', line: 'x', more: '', sent: 130, of: 130, left: null })
@@ -13621,14 +13621,13 @@ export function run(test) {
     for (const far of [{ sent: 2, of: 130, ms: 500 }, { sent: 130, of: 130, ms: 32000 }, { sent: 50, of: 130, ms: 0 }, { sent: 50.5, of: 130, ms: 9 }, { sent: 50, of: 130, ms: NaN }, {}]) assert.equal(secondsLeft(far), null)
     /* The bar: never full before the last message has gone. */
     assert.deepEqual([percentSent(0, 130), percentSent(1, 130), percentSent(50, 130), percentSent(129, 130), percentSent(130, 130), percentSent(5, 0), percentSent('5', 130)], [0, 0, 38, 99, 100, 0, 0])
-    assert.equal(sentWords(50, 130), '50 of 130 parts sent')
     assert.deepEqual([leftWords(20), leftWords(1), leftWords(null), leftWords(0)], ['About 20 seconds left', 'About 1 second left', 'Working out how long is left…', 'Working out how long is left…'])
     /* The page tells the card every message where they come slowly, no more than one redraw in 120 ms, and always the last; the card draws the bar only while busy with a count. */
     assert.match(bare, /if \(sent <= 1\) sendBegan = now if \(!alive\.current \|\| \(sent !== of && now - sendDrawn < 120\)\) return sendDrawn = now setSend\(\{ id: m\.id, slot, sent, of, left: secondsLeft\(\{ sent, of, ms: now - sendBegan \}\), line: `Sending “\$\{rec\.name\}” to slot \$\{said\}\$\{how\.second \? ' another way' : ''\}: \$\{sent\} of \$\{of\}` \}\)/)
     const barCard = src('mobile/src/components/SentCard.js').replace(/\s+/g, ' ')
     assert.match(barCard, /const going = tone === 'busy' && Number\.isInteger\(of\) && of > 0 && Number\.isInteger\(sent\)/)
     assert.match(barCard, /<View style=\{\{ width: `\$\{percent\}%`, height: 14, borderRadius: radius\.pill, backgroundColor: look\.ink \}\} \/>/)
-    assert.ok(barCard.includes('{sentWords(sent, of)}') && barCard.includes('{leftWords(left)}') && barCard.includes('{`${percent}%`}'))
+    assert.ok(!/parts sent|sentWords/.test(barCard) && barCard.includes('{leftWords(left)}') && barCard.includes('{`${percent}%`}'), 'the card counts parts again, or lost its time left or percent')
     /* Being sent: the head, and how far it has got under it. */
     assert.deepEqual(captureLine({ ...base, working: true, mine: true, send: { line: 'Sending “MES DRECF” to slot 035: 60 of 130' } }), [{ card: 'busy', head: 'Sending to your Axe-Fx III…', line: 'Sending “MES DRECF” to slot 035: 60 of 130', more: '' }])
     /* On the unit, by the unit's word: green, the slot and the name, and the send's own line is not said again under it. */

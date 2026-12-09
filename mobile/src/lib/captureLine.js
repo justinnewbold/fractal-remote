@@ -93,7 +93,6 @@ export function percentSent(sent = 0, of = 0) {
 }
 
 /** The card's words for it: the count, and how long is left where that is known. */
-export const sentWords = (sent, of) => `${sent} of ${of} parts sent`
 export const leftWords = (left) => (Number.isFinite(left) && left > 0 ? (left === 1 ? 'About 1 second left' : `About ${left} seconds left`) : 'Working out how long is left…')
 
 /**
