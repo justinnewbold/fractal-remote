@@ -5750,6 +5750,12 @@ Associates account still needs payment and tax details, three sales
 within 180 days, and the app and the website on its list of sites; those
 are his to do in Associates Central.
 
+**A computer is never said to be required, anywhere (9 December 2026).**
+
+> "Looks like we still need to clean up some of the wording in the apps and different various places. to say a computer is required. That should be optional for faster speeds and more reliable connections, but not required. And you should not say that." (Justin, with an audit of his Facebook posts, the forum thread, Google Play, GitHub and the downloads page)
+
+So wherever the ways to connect are said: no computer needed (Bluetooth, or a USB cable into the phone), and a computer is OPTIONAL, for less lag and a steadier connection. Done in 2.7.8: public/downloads.html ("Want it on your phone too?"), README.md (its top and How it works: three ways, only the last a computer), the GitHub repository's description, and store/google-play/en-US, which is now PLAY'S OWN TEXT as read on 9 December (he had rewritten it in Play Console: Bluetooth first) with the stale lines put right (no "(with a computer)" on the knobs, no "No editing or saving, and no looper", the FM3's "never" now the warning, the "gets nothing from the app's links" claim gone, a USB cable said); UNCHECKED.txt is deleted, so play-text with Write it would send it, WHICH STILL WAITS FOR HIS YES. Left as they are: shared/onboarding.mjs P3.real.agree and P9.demo.sub ("requires a computer", "works with a computer"), which are drawn only in the computer app's own window and on a phone copy that does not open Bluetooth (none out today); changing them is a computer release. His Facebook posts and the forum thread's first post are his to edit: replacement words were drafted for him in the chat. APKPure and other mirrors copy Play and follow it by themselves.
+
 **TONE3000's own page is on the front of Settings for EVERY ACCOUNT, and NAM & TONE3000's help is a row in Help again (2.7.7, 9 December 2026). NOT SEEN ON A PHONE as a customer's.**
 
 > "Can you move the NAM and Tone 3000 card to the help menu. Then take the tone 3000 card out of my developer list and put that in the main settings menu in place of where the NAM and tone 3000 card was ... Also, this should be live for all customers in the menus" (Justin, 9 December 2026)

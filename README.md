@@ -1,13 +1,18 @@
 # Fractal Remote
 
 A remote for Fractal Audio units — the FM3, FM9, Axe-Fx III and AM4, and the VP4
-in part — on the phone, in the browser, and on the computer the unit is plugged
-into.
+in part — on the phone, in the browser, and on a computer.
 
 Fractal Remote is independently developed and is not affiliated with, endorsed
 by, or supported by Fractal Audio Systems, LLC. For help with it, use Settings →
 Troubleshooting → Feedback in the app or https://fractal.newbold.cloud/support.html,
 never Fractal Audio.
+
+**No computer is needed.** The iPhone, iPad and Android apps reach the unit
+directly, through a Bluetooth MIDI adapter on its MIDI jacks or a USB cable
+into the phone. A computer is optional: with the unit on its USB and the
+desktop app running, the phone connects through that instead, with less lag
+and a steadier connection, and a web browser can be the remote too.
 
 On a VP4, the app turns effects on and off, changes presets, and changes scenes
 once you set one number on the VP4 itself. It changes presets and scenes with
@@ -33,12 +38,19 @@ an open-source HTTP API for Fractal hardware. No screenshots, no clicking.
 
 ## How it works
 
-The UI is a static site and can be hosted anywhere. Device calls go to ForgeFX
-running on the player's own machine, because that's where the USB cable is.
+There are three ways to a unit, and only the last needs a computer:
 
 ```
-browser (this app)  ──▶  ForgeFX @ localhost:5056  ──▶  FM3 over USB
+phone app  ──▶  Bluetooth MIDI adapter  ──▶  the unit's MIDI jacks
+phone app  ──▶  USB cable               ──▶  the unit
+phone app or browser  ──▶  ForgeFX on a computer  ──▶  the unit over USB
 ```
+
+Over Bluetooth or the cable, the phone app speaks the unit's MIDI itself
+(`mobile/src/lib/bleWire.js`). Through a computer, the UI is a static site
+that can be hosted anywhere, and device calls go to ForgeFX running on the
+player's own machine, because that's where the USB cable is. The rest of this
+file is about that third way, which is also how the project is developed.
 
 ## Verified against hardware
 
