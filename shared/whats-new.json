@@ -7,7 +7,7 @@
       "version": "2.7.9",
       "lines": [
         {
-          "text": "On an iPhone or iPad, Bluetooth no longer stops finding your adapter after the app has refreshed itself for a new version. The cause was found and fixed.",
+          "text": "On an iPhone or iPad, a fix for Bluetooth not finding your adapter after the app has refreshed itself for a new version.",
           "only": "ios"
         },
         "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts.",

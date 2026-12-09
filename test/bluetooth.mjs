@@ -1431,7 +1431,7 @@ async function linkOnABench(t) {
     }
 `,
     /* The app going to sleep and coming back: `screen(status)` in what the bench returns. */
-    'react-native.js': "import { bench } from './bench.js'\nexport const Platform = { OS: 'android' }\nexport const AppState = { currentState: 'active', addEventListener: (type, fn) => { bench.app.push(fn); return { remove() { bench.app.splice(bench.app.indexOf(fn) >>> 0, 1) } } } }\nbench.AppState = AppState\n",
+    'react-native.js': "import { bench } from './bench.js'\nexport const Platform = { get OS() { return bench.os || 'android' } }\nexport const AppState = { currentState: 'active', addEventListener: (type, fn) => { bench.app.push(fn); return { remove() { bench.app.splice(bench.app.indexOf(fn) >>> 0, 1) } } } }\nbench.AppState = AppState\n",
     'bleSwitch.js': 'export const bluetoothOn = () => true\nexport const setSwitch = () => {}\n',
     'bluetooth.js': `import { bench } from './bench.js'
       export const adapterDevices = () => bench.devices
@@ -21020,7 +21020,7 @@ export function run(test) {
         bench.done()
       }
     }
-    /* It never answers: four seconds, and then as it always was. A late answer after that says nothing twice. */
+    /* It never answers: four seconds, and then as it always was. */
     {
       const { mod, calls, state } = renewingModule()
       const clock = fakeClock()
@@ -21028,6 +21028,8 @@ export function run(test) {
       try {
         const heard = []
         bench.ble.onAdapter('onDevices', (e) => heard.push(e.devices))
+        const states = []
+        bench.ble.onAdapter('onState', (e) => states.push(e))
         const waiting = bench.ble.midiReady()
         await advance(clock, 3900)
         assert.deepEqual(bench.ble.adapterDevices(), [], 'given up on before its four seconds')
@@ -21037,12 +21039,60 @@ export function run(test) {
         assert.deepEqual(heard, [[PORT]], 'a renew that never answered left the listeners with the empty list')
         assert.deepEqual(bench.ble.adapterDevices(), [PORT])
         assert.ok(bench.log.some((l) => /no answer in 4000 ms/.test(l)), bench.log.join(' | '))
+        assert.deepEqual(states, [], 'a drop was said with no renew having run')
+        /* Whoever asks after that is told how the first asking ended, not "made". */
+        assert.equal(await bench.ble.midiReady(), false, 'a later asker was told MIDI had been made on the main thread when it had been given up on')
+        /*
+         * AND THEN IT RUNS, LATE (the main thread got to it after all). The
+         * module's renew begins by letting go of whatever is connected, and
+         * says nothing: so the app says it, as the drop it is, to everything
+         * listening for the adapter's state, in the log, and with the list
+         * handed round afresh. Without it the page said connected over
+         * nothing, every tap was refused, and nobody looked again.
+         */
         const said = bench.log.length
         state.settle()
         await new Promise((r) => setImmediate(r))
-        assert.equal(bench.log.length, said, 'the late answer was said after it had been given up on')
-        assert.equal(heard.length, 1, 'the late answer handed the list round a second time')
+        assert.equal(states.length, 1, 'a renew that ran after it was given up on let go of the adapter and nobody was told')
+        assert.equal(states[0].state, 'disconnected')
+        assert.match(states[0].reason, /made afresh after the app had stopped waiting/)
+        assert.ok(bench.log.slice(said).some((l) => /MIDI was made afresh after the app had stopped waiting for it/.test(l)), bench.log.join(' | '))
+        assert.equal(heard.length, 2, 'the list was not handed round again after the late renew')
         assert.equal(calls.filter((c) => c[0] === 'renew').length, 1)
+        assert.equal(await bench.ble.midiReady(), false)
+      } finally {
+        bench.done()
+      }
+    }
+    /* A renew that FAILS after it was given up on let go of nothing that matters and is not a drop; and one answered in time never says a drop. */
+    {
+      const { mod, state } = renewingModule()
+      const clock = fakeClock()
+      const bench = await bluetoothOnABench({ mod, clock })
+      try {
+        const states = []
+        bench.ble.onAdapter('onState', (e) => states.push(e))
+        const waiting = bench.ble.midiReady()
+        await advance(clock, 4100)
+        assert.equal(await waiting, false)
+        state.fail('too late, and no')
+        await new Promise((r) => setImmediate(r))
+        assert.deepEqual(states, [])
+      } finally {
+        bench.done()
+      }
+    }
+    {
+      const { mod, state } = renewingModule()
+      const bench = await bluetoothOnABench({ mod })
+      try {
+        const states = []
+        bench.ble.onAdapter('onState', (e) => states.push(e))
+        const waiting = bench.ble.midiReady()
+        state.settle()
+        assert.equal(await waiting, true)
+        assert.equal(await bench.ble.midiReady(), true)
+        assert.deepEqual(states, [], 'a renew answered in time was said as a drop')
       } finally {
         bench.done()
       }
@@ -21055,7 +21105,7 @@ export function run(test) {
       try {
         assert.deepEqual(bench.ble.adapterDevices(), [PORT], 'a build that cannot be asked lost its first read of the list')
         assert.equal(await bench.ble.connectAdapter(PORT.id), true)
-        assert.equal(await bench.ble.midiReady(), true)
+        assert.equal(await bench.ble.midiReady(), false, 'a build that cannot be asked said its MIDI was made on the main thread')
         assert.deepEqual(calls, ['devices', 'connect'])
       } finally {
         bench.done()
@@ -21120,28 +21170,69 @@ export function run(test) {
   })
 
   test('the link’s first look for its adapter waits until MIDI has been made on the main thread, and two tries that waited are one', async () => {
+    /*
+     * AS AN iPHONE, which is the only phone that waits: so the lines after
+     * the wait that only an iPhone runs (the adapter back under a new id,
+     * the list read for "is it here", the connect) are run by this test.
+     */
     const t = await onTheLine('am4')
     const b = await linkOnABench(t)
     try {
+      b.bench.os = 'ios'
       b.bench.settings = { unit: 'am4', adapter: WIDI_JACK }
+      b.bench.devices = [WIDI_JACK]
       const tried = []
-      b.bench.connect = async (id) => (tried.push(id), true)
+      /* A second connect is already the failure, and the link is stopped there: tries that each got past the guards connect over one another without end, and a regression is to fail this test, not to run it out of memory. */
+      b.bench.connect = async (id) => {
+        tried.push(id)
+        if (tried.length > 1) b.link.stopBluetoothLink()
+        return true
+      }
       b.bench.midiMade = false
       let made = null
       b.bench.midiWhen = new Promise((r) => (made = r))
       b.link.startBluetoothLink(() => {})
-      /* A second try asked for while the first waits (the module's list arriving, as it does 0.3 s after the renew). */
+      /*
+       * MORE TRIES WHILE THE FIRST WAITS, each a real one (a first cut of
+       * this test fired the list at an Android link, which does not try on
+       * it, so only one try ever waited: an independent read). The page's
+       * own poke, the module's list arriving, and a second poke.
+       */
+      b.link.pokeBluetooth()
       b.bench.listeners.get('onDevices')?.({ devices: [WIDI_JACK] })
+      b.link.pokeBluetooth()
       await advance(t.clock, 2500)
       assert.deepEqual(tried, [], 'the adapter was asked for before MIDI had been made on the main thread')
       assert.ok(!b.said.some((l) => /not there yet/.test(l)), b.said.join(' | '))
-      assert.ok(b.bench.midiAsked >= 1)
+      assert.ok(b.bench.midiAsked >= 3, `only ${b.bench.midiAsked} tries waited: the test no longer starts several`)
       b.bench.midiMade = true
       made(true)
       await advance(t.clock, 100)
       assert.deepEqual(tried, [WIDI_JACK.id], 'the tries that waited did not come out as one')
     } finally {
       b.done()
+    }
+    /* Stopped while it waits (Bluetooth turned off, a sign-out): nothing is connected when the wait ends. */
+    const ts = await onTheLine('am4')
+    const bs = await linkOnABench(ts)
+    try {
+      bs.bench.os = 'ios'
+      bs.bench.settings = { unit: 'am4', adapter: WIDI_JACK }
+      bs.bench.devices = [WIDI_JACK]
+      const tried = []
+      bs.bench.connect = async (id) => (tried.push(id), true)
+      bs.bench.midiMade = false
+      let made = null
+      bs.bench.midiWhen = new Promise((r) => (made = r))
+      bs.link.startBluetoothLink(() => {})
+      await advance(ts.clock, 500)
+      bs.link.stopBluetoothLink()
+      bs.bench.midiMade = true
+      made(true)
+      await advance(ts.clock, 5000)
+      assert.deepEqual(tried, [], 'a link stopped while it waited for MIDI connected all the same')
+    } finally {
+      bs.done()
     }
     /* Made already (every launch but the first moment of one, and always on Android): no wait at all, as it always was. */
     const t2 = await onTheLine('am4')
