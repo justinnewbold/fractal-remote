@@ -1,5 +1,7 @@
 /*
- * TONE3000 IN THE APP: Developer → TONE3000, his account only.
+ * TONE3000 IN THE APP: Settings → TONE3000, every account's since 2.7.7 (9
+ * December 2026). It was Developer → TONE3000, his account only, and the
+ * notes below were written then.
  *
  * THE LIST IS THE APP'S OWN, since 14 November 2026: "It to look like that
  * and function like that. Not just going off a built-in web browser in our

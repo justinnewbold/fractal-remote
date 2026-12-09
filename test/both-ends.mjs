@@ -1147,6 +1147,9 @@ export function run(test) {
       /* NAM_HELP_TITLE: "NAM & TONE3000" (mobile/src/lib/namHelp.js). */
       NAM_HELP_TITLE:
         'phone only: how to put a NAM block in a preset and open TONE3000 from it, from 2.1.6, 19 November 2026. TONE3000 and the capture tools are the phone app’s alone, so a browser has nothing for the page to point at',
+      /* T3K_FRONT_TITLE: "TONE3000" (mobile/src/lib/tone3000Words.js). */
+      T3K_FRONT_TITLE:
+        'phone only: TONE3000’s own page (search, a tone’s captures, Preview and Get), on the front of Settings for every account since 2.7.7, 9 December 2026; it was his account’s Developer row. TONE3000 and the capture tools are the phone app’s alone, so a browser has nothing to open',
       /* T3K_ROW_TITLE: "TONE3000" (mobile/src/lib/tone3000Words.js). */
       T3K_ROW_TITLE:
         'phone only: the way out of a TONE3000 sign-in kept on the device, drawn only while one is kept (useTone3000SignedIn, mobile/src/screens/Settings.js), from 2.0.1, 17 November 2026. TONE3000 is browsed from the phone app alone, so a browser never holds a sign-in to end',

@@ -15316,10 +15316,11 @@ export function run(test) {
     await assert.rejects(reading(t, '/reader/blocks/206'), (e) => e.unsupported === true)
     await assert.rejects(reading(t, '/reader/blocks'), (e) => e.unsupported === true)
     assert.deepEqual(t.unit.state.described, [], 'the reader asked the unit something because the captures are open')
-    /* And the Developer pages, the reader's and TONE3000's own card, are still his account's on Settings. */
+    /* And the Developer page with the reader is still his account's on Settings. */
     const settings = src('mobile/src/screens/Settings.js').replace(/\s+/g, ' ')
     assert.match(settings, /\{page === 'testing' && isAdmin\(account\?\.id\) \? \(/)
-    assert.match(settings, /\{page === 'tone3000' && isAdmin\(account\?\.id\) \? \(/)
+    /* TONE3000's own page is every account's since 9 December 2026 ("this should be live for all customers"); the reader's stays his. */
+    assert.match(settings, /\{page === 'tone3000' \? \(/)
   })
 
   test('on an Axe-Fx III, NAM 1 and 2 and the IR Player are on Play by name, with a colour, a picture and three letters; the FM3 and FM9 have none of them', async () => {

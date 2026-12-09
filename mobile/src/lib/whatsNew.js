@@ -12,10 +12,14 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-09",
     "day": "9 December 2026",
-    "version": "2.7.6",
+    "version": "2.7.7",
     "lines": [
       {
         "text": "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts.",
+        "only": null
+      },
+      {
+        "text": "TONE3000 has its own button in Settings, right under Amp & pedal names: search captures, preview them and send one to your unit without holding a NAM pedal first. The NAM & TONE3000 how-to is now in Help.",
         "only": null
       }
     ]
