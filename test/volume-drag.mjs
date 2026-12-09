@@ -54,6 +54,8 @@ export const useAm4VolumeComputer = () => H.computer ?? null
 /* Why an AM4's volume is shut where it would be offered ('old': the driven computer's app has said a version from before it), and that version: nowhere, unless a test says. */
 export const useAm4VolumeShut = () => H.am4Shut ?? null
 export const useAm4VolumeVersion = () => H.version ?? null
+/* What Settings calls the page with the computer's card on this device. */
+export const am4VolumePage = () => H.page ?? 'Phone & computer'
 /* The rig's store: which unit, which preset is on it, and (where a test says) which scene and the scenes' names. */
 export const useRig = (pick) => pick(H.rig)
 /* Whether the Output block's levels are open to this account (lib/bluetooth): his, or the switch. Closed unless a test opens them. */
@@ -1404,6 +1406,13 @@ export function run(test) {
     assert.equal(b.slider(), null)
     assert.ok(b.noteWith(am4OldComputer('raspberry pi 3', '2.5.5')), 'the pop-up does not say which computer app is too old')
     assert.ok(b.noteWith('is version 2.5.5. The AM4’s volume needs version 2.7.2 or later'))
+    /* On an iPad the page it names is the iPad's own. */
+    b.H.page = 'iPad & computer'
+    await b.draw({ blocks: AM4_SLOTS, open: true })
+    assert.ok(b.noteWith(am4OldComputer('raspberry pi 3', '2.5.5', { page: 'iPad & computer' })), 'the pop-up names a Settings page this device does not have')
+    assert.ok(b.noteWith('Settings → iPad & computer shows how its update is going.'))
+    b.H.page = undefined
+    await b.draw({ blocks: AM4_SLOTS, open: true })
     assert.ok(!b.find((n) => n.type === 'Drawn' && n.children.flat().join('').includes('Use the knob on the unit')), 'an AM4 was told to use a knob it does not have')
     assert.deepEqual(b.H.log.filter((l) => l[0] === 'read'), [], 'a computer app that said it is too old was asked for the level all the same')
     assert.deepEqual(b.sent(), [])
@@ -1433,7 +1442,7 @@ export function run(test) {
 
     /* And the order in the file: the reason is asked before the read's own line and the other units' line. */
     const src = read('mobile/src/components/Volume.js')
-    assert.match(src, /\{am4Shut === 'old' && !am4 \? \(\n[^\n]*\n\s*<Note tone="warn">\{am4OldComputer\(am4Computer, am4Version\)\}<\/Note>\n\s*\) : Number\.isInteger\(eid\) && reading \? \(/)
+    assert.match(src, /\{am4Shut === 'old' && !am4 \? \(\n[^\n]*\n\s*<Note tone="warn">\{am4OldComputer\(am4Computer, am4Version, \{ page: am4VolumePage\(\) \}\)\}<\/Note>\n\s*\) : Number\.isInteger\(eid\) && reading \? \(/)
   })
 
   test('an AM4’s volume: with it not offered, an AM4’s pop-up is what it always was, and every other unit’s is untouched by the hook', async () => {

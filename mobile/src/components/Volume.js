@@ -12,7 +12,7 @@ import { noteEdited, useRig } from '../lib/rig'
 import { useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneLevelParam, sceneLevelParams, sceneNudged } from '../lib/sceneLevel'
 import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4OldComputer, am4Pressed, am4Refusal, am4Sends, am4Under, am4Unmarked, volumeTarget } from '../lib/am4Volume'
-import { useAm4VolumeComputer, useAm4VolumeShut, useAm4VolumeVersion, useAm4VolumeWay } from '../lib/useAm4Volume'
+import { am4VolumePage, useAm4VolumeComputer, useAm4VolumeShut, useAm4VolumeVersion, useAm4VolumeWay } from '../lib/useAm4Volume'
 import {
   latestWriter,
   NUDGE_SETTLE_MS,
@@ -753,7 +753,7 @@ export default function Volume({ blocks, open, onClose, onError }) {
                 the unit. */}
             {am4Shut === 'old' && !am4 ? (
               /* An AM4 through a computer app that has said it is from before the AM4's volume: which, and what to do. Nothing was asked of it. */
-              <Note tone="warn">{am4OldComputer(am4Computer, am4Version)}</Note>
+              <Note tone="warn">{am4OldComputer(am4Computer, am4Version, { page: am4VolumePage() })}</Note>
             ) : Number.isInteger(eid) && reading ? (
               <Note>Reading the level…</Note>
             ) : am4 && (!Number.isInteger(eid) || !param) ? (

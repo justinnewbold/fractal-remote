@@ -277,12 +277,27 @@ export function run(test) {
     /* The words: which computer, its version, the version that has it, where the update is. No knob, no promise. */
     assert.equal(
       V.am4OldComputer('raspberry pi 3', '2.5.5'),
-      'The computer app on raspberry pi 3 is version 2.5.5. The AM4’s volume needs version 2.7.2 or later. Update the computer app, then open this again: Settings → Phone & computer has how.'
+      'The computer app on raspberry pi 3 is version 2.5.5. The AM4’s volume needs version 2.7.2 or later. Update the computer app, then open this again. Settings → Phone & computer shows how its update is going.'
     )
-    assert.equal(V.am4OldComputer(null, '2.5.5'), 'The computer app is version 2.5.5. The AM4’s volume needs version 2.7.2 or later. Update the computer app, then open this again: Settings → Phone & computer has how.')
+    assert.equal(V.am4OldComputer(null, '2.5.5'), 'The computer app is version 2.5.5. The AM4’s volume needs version 2.7.2 or later. Update the computer app, then open this again. Settings → Phone & computer shows how its update is going.')
     assert.match(V.am4OldComputer('Pi', null), /^The computer app on Pi is an older version\. /)
-    assert.match(V.am4OldComputer('Pi', '1.0.0', '9.9.9'), /needs version 9\.9\.9 or later/)
+    assert.match(V.am4OldComputer('Pi', '1.0.0', { from: '9.9.9' }), /needs version 9\.9\.9 or later/)
     assert.doesNotMatch(V.am4OldComputer('x', '2.5.5'), /\byet\b|coming|knob on the unit|Bluetooth/i)
+    /*
+     * THE PAGE IS NAMED AS THE DEVICE IN HAND NAMES IT (an iPad's row is
+     * "iPad & computer"), and the sentence says what that page SHOWS, never
+     * that it "has how": for a computer that says it is up to date, or
+     * nothing, the page has no steps (an independent read).
+     */
+    const words = await import('../mobile/src/lib/device-word.js')
+    for (const kind of ['phone', 'ipad', 'tablet']) {
+      const page = words.pairTitle(kind)
+      assert.ok(V.am4OldComputer('Pi', '2.5.5', { page }).endsWith(`Settings → ${page} shows how its update is going.`), kind)
+    }
+    assert.equal(words.pairTitle('ipad'), 'iPad & computer')
+    assert.doesNotMatch(V.am4OldComputer('Pi', '2.5.5'), /has how/)
+    const pop = readFileSync('mobile/src/components/Volume.js', 'utf8')
+    assert.match(pop, /am4OldComputer\(am4Computer, am4Version, \{ page: am4VolumePage\(\) \}\)/)
 
     /* Only the top bar, the pop-up and the one hook ask. */
     const uses = (re) =>
@@ -294,6 +309,15 @@ export function run(test) {
     assert.deepEqual(uses(/\bam4VolumeShut\b/), ['mobile/src/lib/am4Volume.js', 'mobile/src/lib/useAm4Volume.js'])
     assert.deepEqual(uses(/\bspeakerHere\b/), ['mobile/src/components/TopBar.js', 'mobile/src/lib/am4Volume.js'])
     assert.deepEqual(uses(/\bam4OldComputer\b/), ['mobile/src/components/Volume.js', 'mobile/src/lib/am4Volume.js'])
+    /* And each half is wired to the real thing: the version the sentence prints is the computer's VERSION, the page's name the device's own, and the top bar's and the pop-up's reason is the hook's answer (each could be broken with every other test green: the same read). */
+    const hookText = readFileSync('mobile/src/lib/useAm4Volume.js', 'utf8')
+    assert.match(hookText, /const versionNow = \(\) => linkState\(\)\.hostVersion \?\? null/)
+    assert.match(hookText, /export const useAm4VolumeVersion = \(\) => useSyncExternalStore\(subscribeLink, versionNow, versionNow\)/)
+    assert.match(hookText, /export const am4VolumePage = \(\) => pairTitle\(\)/)
+    for (const f of ['mobile/src/components/TopBar.js', 'mobile/src/components/Volume.js']) {
+      assert.match(readFileSync(f, 'utf8'), /\n  const am4Shut = useAm4VolumeShut\(\)\n/, `${f} does not take its reason from the hook`)
+    }
+    assert.match(pop, /\n  const am4Version = useAm4VolumeVersion\(\)\n/)
     const hook = readFileSync('mobile/src/lib/useAm4Volume.js', 'utf8').replace(/\s+/g, ' ')
     assert.match(hook, /export const useAm4VolumeShut = \(\) => \{ const version = useSyncExternalStore\(subscribeLink, versionNow, versionNow\) return am4VolumeShut\(\{ slug: useRig\(ofSlug\), open: useAm4VolumeHere\(\), demo: useRig\(ofSimulated\), bluetooth: useBluetoothOn\(\), older: isOlder\(version, AM4_VOLUME_FROM\) \}\) \}/)
   })

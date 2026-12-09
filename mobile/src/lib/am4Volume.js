@@ -155,9 +155,17 @@ export const AM4_REFUSED = 'The AM4 refused when asked for its level, so there i
 export const am4BelowFloor = (label) => `The AM4 has this preset at ${label}, lower than this slider goes. Press + to bring it up to −20 dB.`
 /** Through a computer whose app answered with nothing of the AM4's levels: which computer, and the version that has them. */
 export const am4NoneComputer = (name, from = AM4_VOLUME_FROM) => `The computer app${name ? ` on ${name}` : ''} didn’t give the AM4’s level. Update the computer app to version ${from} or later, then open this again.`
-/** Through a computer whose app has SAID it is older than the AM4's volume (am4VolumeShut): which computer, its version, the version that has it, and where the update is. */
-export const am4OldComputer = (name, version, from = AM4_VOLUME_FROM) =>
-  `The computer app${name ? ` on ${name}` : ''} is ${version ? `version ${version}` : 'an older version'}. The AM4’s volume needs version ${from} or later. Update the computer app, then open this again: Settings → Phone & computer has how.`
+/**
+ * Through a computer whose app has SAID it is older than the AM4's volume
+ * (am4VolumeShut): which computer, its version, the version that has it,
+ * and where its update is shown. `page` is that Settings page's name on the
+ * device in hand ("iPad & computer" on an iPad: lib/device-word pairTitle,
+ * handed in so this file stays plain). It says what that page SHOWS, never
+ * that it "has how": for a computer that says it is up to date, or says
+ * nothing, the page has no steps (an independent read, before it went out).
+ */
+export const am4OldComputer = (name, version, { from = AM4_VOLUME_FROM, page = 'Phone & computer' } = {}) =>
+  `The computer app${name ? ` on ${name}` : ''} is ${version ? `version ${version}` : 'an older version'}. The AM4’s volume needs version ${from} or later. Update the computer app, then open this again. Settings → ${page} shows how its update is going.`
 /** What the pop-up says in the slider's place, by why there is none. `computer`: the driven computer's name, for 'old'. */
 export const am4MissedWords = (missed, computer) =>
   missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : missed === 'gone' ? AM4_GONE : missed === 'refused' ? AM4_REFUSED : missed === 'old' ? am4NoneComputer(computer) : AM4_SILENT
