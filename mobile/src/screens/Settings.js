@@ -88,7 +88,7 @@ import BlockReader from '../components/BlockReader'
 import Tone3000Test from '../components/Tone3000Test'
 import { NAM_HELP_LINE, NAM_HELP_TITLE } from '../lib/namHelp'
 import { useTone3000SignedIn } from '../lib/useTone3000SignedIn'
-import { T3K_KEEP, T3K_ROW_TITLE, T3K_SIGN_OUT, T3K_SIGN_OUT_ASK, T3K_SIGN_OUT_FAILED, t3kRowLine, t3kSignOutBody } from '../lib/tone3000Words'
+import { T3K_FRONT_LINE, T3K_FRONT_TITLE, T3K_KEEP, T3K_ROW_TITLE, T3K_SIGN_OUT, T3K_SIGN_OUT_ASK, T3K_SIGN_OUT_FAILED, t3kRowLine, t3kSignOutBody } from '../lib/tone3000Words'
 import AccessTool from '../components/AccessTool'
 import AccountsTool from '../components/AccountsTool'
 import SalesTool from '../components/SalesTool'
@@ -817,8 +817,15 @@ export default function Settings({
             neither and nothing said why. Always drawn: it is read before a
             unit is linked too.
           */}
+          {/*
+            AND SINCE 9 DECEMBER 2026 THIS PLACE IS TONE3000'S OWN PAGE, for
+            every account: "take the tone 3000 card out of my developer list
+            and put that in the main settings menu in place of where the NAM
+            and tone 3000 card was ... this should be live for all customers".
+            The help page above is a row in Help again.
+          */}
           <GlassCard clip bare>
-            <SetupRow title={NAM_HELP_TITLE} status={NAM_HELP_LINE} onPress={() => setPage('nam-help')} />
+            <SetupRow title={T3K_FRONT_TITLE} status={T3K_FRONT_LINE} onPress={() => setPage('tone3000')} />
           </GlassCard>
 
           <Group title="My rig" hint={pairStatus}>
@@ -967,6 +974,8 @@ export default function Settings({
                 Siri." The phrases, the one rule, the shortcuts and how to
                 turn it off; on Android, the links for Tasker. */}
             {siriOpen ? <SetupRow title={SIRI_TITLE} status={siriStatus} onPress={() => setPage('siri')} /> : null}
+            {/* How to use NAM and TONE3000, a row in Help again since 9 December 2026 (its place on the front is TONE3000's own page now). */}
+            <SetupRow title={NAM_HELP_TITLE} status={NAM_HELP_LINE} onPress={() => setPage('nam-help')} />
           </Group>
 
           <Group title="About" hint={updates.phase === 'ready' ? 'Update ready' : `v${APP_VERSION}`}>
@@ -1069,8 +1078,6 @@ export default function Settings({
               <SetupRow title="Customers" status="Sales, sign-ups, and giving access" onPress={() => setPage('customers')} />
               <SetupRow title="App health" status="What's live, what works, and what's been tried" onPress={() => setPage('health')} />
               <SetupRow title="Testing" status="View as a new customer, Bluetooth check" onPress={() => setPage('testing')} />
-              {/* A page of its own since 14 November 2026: TONE3000's list drawn in the app is a screen, not a card at the foot of the testing tools. His account's, as every row here is. */}
-              <SetupRow title="TONE3000" status="Search for a capture and send it to the Axe-Fx III" onPress={() => setPage('tone3000')} />
               {/*
                 "Also let Axiom use this pedal" (shared/axiom.mjs), for the
                 computer this phone is connected to: in his Developer section
@@ -1447,7 +1454,7 @@ export default function Settings({
         "Next I want to add TONE3000" (13 November 2026), and "actually
         native in our app using the API" (14 November 2026): its list, a
         tone's captures, and the send to the unit. Needs no unit to browse;
-        his account's alone. The card says TONE3000's name itself, so the
+        every account's since 9 December 2026 (it was his account's alone). The card says TONE3000's name itself, so the
         page's head is the only other place it is written.
       */}
       {/* Settings → Starter chains (mock-up 4): the chains an empty preset is offered, made, named, ordered and removed here. */}
@@ -1466,7 +1473,7 @@ export default function Settings({
         </>
       ) : null}
 
-      {page === 'tone3000' && isAdmin(account?.id) ? (
+      {page === 'tone3000' ? (
         <>
           {head('TONE3000', 'back')}
           <Tone3000Test />

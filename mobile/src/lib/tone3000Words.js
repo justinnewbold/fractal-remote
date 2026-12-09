@@ -157,3 +157,11 @@ export const t3kSignOutBody = (name) =>
 export const T3K_SIGN_OUT = 'Sign out'
 export const T3K_KEEP = 'Cancel'
 export const T3K_SIGN_OUT_FAILED = 'TONE3000’s sign-in couldn’t be removed just now. Try again.'
+
+/*
+ * TONE3000'S OWN PAGE ON THE FRONT OF SETTINGS, for every account since 9
+ * December 2026 (it was Developer → TONE3000). No unit is named: the page
+ * plays in whichever unit is linked.
+ */
+export const T3K_FRONT_TITLE = 'TONE3000'
+export const T3K_FRONT_LINE = 'Search captures, preview them, and send one to your unit'

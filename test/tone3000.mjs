@@ -425,12 +425,15 @@ export function run(test) {
     const card = read('mobile/src/components/Tone3000Test.js')
     const here = read('mobile/src/lib/tone3000Here.js')
     const settings = flat(read('mobile/src/screens/Settings.js'))
-    /* Drawn once, on a page of its own that is drawn for his account alone, and opened from his account's Developer rows and nowhere else. */
+    /* Drawn once, on a page of its own. */
     assert.equal(settings.match(/<Tone3000Test \/>/g).length, 1)
-    assert.match(settings, /\{page === 'tone3000' && isAdmin\(account\?\.id\) \? \( <> \{head\('TONE3000', 'back'\)\} <Tone3000Test \/> <\/> \) : null\}/, 'the TONE3000 page is drawn for somebody other than his account')
+    assert.match(settings, /\{page === 'tone3000' \? \( <> \{head\('TONE3000', 'back'\)\} <Tone3000Test \/> <\/> \) : null\}/, 'the TONE3000 page is not drawn once, for every account')
     assert.equal((settings.match(/setPage\(\s*['"`]tone3000['"`]\s*\)/g) || []).length, 1)
+    /* Opened from the front of Settings, a card of its own under Amp & pedal names, for every account (9 December 2026: "take the tone 3000 card out of my developer list and put that in the main settings menu ... live for all customers"), and not from his Developer rows. */
     const rows = settings.slice(settings.indexOf('<Group title="Developer" hint={DEVELOPER_HINT}>'), settings.indexOf('<Group title="Play screen"'))
-    assert.match(rows, /<SetupRow title="TONE3000" status="Search for a capture and send it to the Axe-Fx III" onPress=\{\(\) => setPage\('tone3000'\)\} \/>/, 'the TONE3000 page is opened from somewhere other than his account’s Developer rows')
+    assert.ok(!rows.includes("setPage('tone3000')"), 'the TONE3000 page is still one of his Developer rows')
+    const front = settings.slice(settings.indexOf('<SetupRow title="Amp & pedal names"'), settings.indexOf('<Group title="My rig"'))
+    assert.match(front, /<GlassCard clip bare> <SetupRow title=\{T3K_FRONT_TITLE\} status=\{T3K_FRONT_LINE\} onPress=\{\(\) => setPage\('tone3000'\)\} \/> <\/GlassCard>/, 'the TONE3000 page is not opened from the front of Settings')
     assert.ok(settings.lastIndexOf('{isAdmin(account?.id) ? (', settings.indexOf('<Group title="Developer" hint={DEVELOPER_HINT}>')) > settings.indexOf('<Group title="Help"'), 'the Developer rows are not behind his account')
     for (const p of ['mobile/App.js', 'mobile/src/screens/Edit.js', 'mobile/src/screens/Stage.js', 'mobile/src/screens/Bluetooth.js']) {
       let src = ''
