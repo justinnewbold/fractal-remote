@@ -522,6 +522,8 @@ export function bluetoothSupported() {
   return supportedAnswer
 }
 
+/* Who is listening to each of the module's events from here, so the list can be handed to them the moment it can first be read (midiReady, below). */
+const hearers = new Map()
 /** One listener on the module's events; a remover that is safe to call twice. */
 export function onAdapter(event, fn) {
   const mod = ble()
@@ -532,7 +534,10 @@ export function onAdapter(event, fn) {
   } catch {
     sub = null
   }
+  if (!hearers.has(event)) hearers.set(event, new Set())
+  hearers.get(event).add(fn)
   return () => {
+    hearers.get(event)?.delete(fn)
     try {
       sub?.remove?.()
     } catch {
@@ -671,6 +676,7 @@ export function midiReady() {
     if (!midiMade) {
       midiMade = true
       logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
+      listNow()
     }
     midiMaking = null
     return ok
@@ -690,6 +696,28 @@ export function midiReady() {
     )
   })
   return midiMaking
+}
+
+/*
+ * WHOEVER READ AN EMPTY LIST IN THAT MOMENT IS HANDED THE REAL ONE, the way
+ * the module hands a list on: to everything listening for it here (the cable
+ * watch, which reads the list once as it starts; the link; the Bluetooth
+ * page) and to the page's own snapshot. On every outcome: the module sends
+ * its own list 0.3 s after a renew that ran, and sends nothing at all when
+ * the renew failed or never answered, which would have left a unit already
+ * on a USB cable unseen until CoreMIDI next changed (an independent read,
+ * before it went out).
+ */
+function listNow() {
+  const devices = adapterDevices()
+  for (const fn of [...(hearers.get('onDevices') || [])]) {
+    try {
+      fn({ devices })
+    } catch {
+      // One listener cannot stop the others hearing it.
+    }
+  }
+  announce()
 }
 
 /** The adapters the module can see now. Empty on any trouble, and on an iPhone for the moment before its MIDI has been made on the main thread (midiReady). */

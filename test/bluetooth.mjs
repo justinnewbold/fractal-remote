@@ -20964,6 +20964,11 @@ export function run(test) {
       /* Nothing is asked of the module until something wants the list: a signed-out copy or the demo makes no MIDI client at all, as before. */
       assert.deepEqual(calls, [], 'the MIDI client is made for somebody who never reached the list')
       assert.equal(ble.midiIsReady(), false)
+      /* Somebody listening for the list, as the cable watch does before it reads it once (lib/cablePlugIn), and somebody watching the page's snapshot. */
+      const heard = []
+      const off = ble.onAdapter('onDevices', (e) => heard.push(e.devices))
+      let told = 0
+      const unwatch = ble.subscribeBluetooth(() => told++)
       /* The first reader: the list reads as empty, and what went to the module is renew(false) and nothing else. */
       assert.deepEqual(ble.adapterDevices(), [])
       assert.deepEqual(calls, [['renew', false]], 'the list was read on the JavaScript thread before MIDI was made on the main one')
@@ -20979,8 +20984,13 @@ export function run(test) {
       assert.equal(await connecting, true)
       assert.equal(ble.midiIsReady(), true)
       assert.deepEqual(ble.adapterDevices(), [PORT])
-      assert.deepEqual(calls, [['renew', false], ['connect', PORT.id], ['devices']])
+      /* Whoever read an empty list in that moment is handed the real one at once, without waiting for the module's own 0.3 s; and the page is redrawn. */
+      assert.deepEqual(heard, [[PORT]], 'the listeners that read an empty list were not handed the real one')
+      assert.ok(told >= 1, 'the page’s snapshot was not told')
+      assert.deepEqual(calls, [['renew', false], ['devices'], ['connect', PORT.id], ['devices']])
       assert.ok(bench.log.some((l) => /MIDI made on the main thread, before anything else asked for it/.test(l)), bench.log.join(' | '))
+      off()
+      unwatch()
       /* And never again in this run: it is a process's first touch that matters. */
       await ble.midiReady()
       ble.adapterDevices()
@@ -20996,11 +21006,15 @@ export function run(test) {
       const { mod, calls, state } = renewingModule()
       const bench = await bluetoothOnABench({ mod })
       try {
+        const heard = []
+        bench.ble.onAdapter('onDevices', (e) => heard.push(e.devices))
         assert.deepEqual(bench.ble.adapterDevices(), [])
         state.fail('no MIDI today')
         assert.equal(await bench.ble.midiReady(), false)
+        /* The module sends no list of its own when its renew failed: the cable watch, which read an empty one, is handed it here or a unit already on a cable stays unseen. */
+        assert.deepEqual(heard, [[PORT]], 'a renew that failed left the listeners with the empty list')
         assert.deepEqual(bench.ble.adapterDevices(), [PORT])
-        assert.deepEqual(calls, [['renew', false], ['devices']])
+        assert.deepEqual(calls, [['renew', false], ['devices'], ['devices']])
         assert.ok(bench.log.some((l) => /MIDI was not made on the main thread first no MIDI today/.test(l)), bench.log.join(' | '))
       } finally {
         bench.done()
@@ -21012,17 +21026,22 @@ export function run(test) {
       const clock = fakeClock()
       const bench = await bluetoothOnABench({ mod, clock })
       try {
+        const heard = []
+        bench.ble.onAdapter('onDevices', (e) => heard.push(e.devices))
         const waiting = bench.ble.midiReady()
         await advance(clock, 3900)
         assert.deepEqual(bench.ble.adapterDevices(), [], 'given up on before its four seconds')
+        assert.deepEqual(heard, [])
         await advance(clock, 200)
         assert.equal(await waiting, false)
+        assert.deepEqual(heard, [[PORT]], 'a renew that never answered left the listeners with the empty list')
         assert.deepEqual(bench.ble.adapterDevices(), [PORT])
         assert.ok(bench.log.some((l) => /no answer in 4000 ms/.test(l)), bench.log.join(' | '))
         const said = bench.log.length
         state.settle()
         await new Promise((r) => setImmediate(r))
         assert.equal(bench.log.length, said, 'the late answer was said after it had been given up on')
+        assert.equal(heard.length, 1, 'the late answer handed the list round a second time')
         assert.equal(calls.filter((c) => c[0] === 'renew').length, 1)
       } finally {
         bench.done()
@@ -21092,6 +21111,10 @@ export function run(test) {
     assert.match(glance, /if \(Platform\.OS === 'ios'\) \{\n    showList\(adapterDevices\(\)\)\n    return true\n  \}/, 'the glance’s search can be reached on an iPhone')
     const connectPath = lib.slice(lib.indexOf('async function findAdaptersOnce('), lib.indexOf('mod.scan(SCAN_SECONDS)'))
     assert.match(connectPath, /if \(Platform\.OS === 'ios'\) \{/, 'Connect’s search can be reached on an iPhone')
+    /* Its time limit is under the cable watch's own clock: while it is out the list reads as empty, and a cable kept from last time that "was not in the list" for five seconds is let go of (lib/cablePlugIn cableGone). */
+    const limit = Number(lib.match(/const MIDI_READY_MS = (\d+)/)[1])
+    const gone = Number(code('mobile/src/lib/cablePlugIn.js').match(/export const CABLE_GONE_MS = (\d+)/)[1])
+    assert.ok(limit > 0 && limit < gone, `the wait for MIDI (${limit} ms) is not under the cable's time to come back (${gone} ms)`)
     /* And the link's own first look waits for it, ahead of its guards. */
     assert.match(code('mobile/src/lib/bleLink.js'), /async function tryConnect\(\) \{\n  timer = null\n[^\n]*\n?  if \(!midiIsReady\(\)\) await midiReady\(\)\n  if \(!running \|\| held \|\| wire \|\| inFlight \|\| letting\) return/)
   })
