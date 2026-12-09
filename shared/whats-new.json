@@ -4,8 +4,12 @@
   "days": [
     {
       "date": "2026-12-09",
-      "version": "2.7.7",
+      "version": "2.7.9",
       "lines": [
+        {
+          "text": "On an iPhone or iPad, a fix for Bluetooth not finding your adapter after the app has refreshed itself for a new version.",
+          "only": "ios"
+        },
         "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts.",
         "TONE3000 has its own button in Settings, right under Amp & pedal names: search captures, preview them and send one to your unit without holding a NAM pedal first. The NAM & TONE3000 how-to is now in Help."
       ]

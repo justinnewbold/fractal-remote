@@ -1,0 +1,105 @@
+# Does CoreMIDI keep a process's list of devices fresh once the thread that
+# first touched CoreMIDI in it has ended? A check on GitHub's Macs: free (a
+# public repository), no Expo build, nothing published, nothing of the app's
+# built. mobile/midi-thread-check/probe.swift has why it is asked and what it
+# does; CLAUDE.md has what it showed.
+#
+# Started by hand (Actions, midi-thread-check, Run workflow), and by a push to
+# the working branch that changes these files.
+name: midi-thread-check
+
+on:
+  push:
+    branches: [claude/intelligent-keller-854qlw]
+    paths:
+      - 'mobile/midi-thread-check/**'
+      - '.github/workflows/midi-thread-check.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: midi-thread-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: on the Mac itself (${{ matrix.image }})
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          sw_vers
+          xcodebuild -version || true
+          swiftc -swift-version 5 -O mobile/midi-thread-check/probe.swift -o probe
+      - name: First touched on a side thread, which then ends
+        run: ./probe side-first
+      - name: First touched on the main thread
+        run: ./probe main-first
+
+  simulator:
+    name: in an iPhone simulator (iOS 27)
+    # duo.yml's image and Xcode: the store build's own.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 27.1
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+      - name: Build for the simulator
+        run: |
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          ARCH=$(uname -m)
+          # iOS lets a program publish a virtual MIDI port only where its
+          # Info.plist asks for the audio background mode (without it the
+          # helpers' ports are refused, -10844, and the check says nothing).
+          # A bare program has no bundle, so the plist is linked into it.
+          cat > probe-Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleIdentifier</key><string>cloud.newbold.midi-thread-check</string>
+            <key>CFBundleName</key><string>midi-thread-check</string>
+            <key>CFBundleExecutable</key><string>probe-sim</string>
+            <key>UIBackgroundModes</key><array><string>audio</string></array>
+          </dict></plist>
+          PLIST
+          sed -i '' 's/^          //' probe-Info.plist
+          xcrun --sdk iphonesimulator swiftc -swift-version 5 -O -target "$ARCH-apple-ios17.0-simulator" -sdk "$SDK" \
+            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker probe-Info.plist \
+            mobile/midi-thread-check/probe.swift -o probe-sim
+          file probe-sim
+      - name: A simulated iPhone
+        run: |
+          xcrun simctl list runtimes
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          best = None
+          for k in sorted(d, reverse=True):
+              if "iOS" not in k: continue
+              for x in d[k]:
+                  if "iPhone" in x["name"]:
+                      best = x["udid"]; break
+              if best: break
+          print(best or "")')
+          test -n "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep "$UDID"
+      - name: First touched on a side thread, which then ends
+        run: xcrun simctl spawn "$UDID" "$PWD/probe-sim" side-first
+      - name: First touched on the main thread
+        if: always()
+        run: xcrun simctl spawn "$UDID" "$PWD/probe-sim" main-first

@@ -52,6 +52,8 @@ const KEEP_RUNS = 3
 let stop = null
 let timer = null
 let dirty = false
+/* The write itself, for writeLogNow: there once keepLog has started. */
+let writeNow = null
 
 /*
  * THE PREVIOUS RUN, TAKEN BEFORE ANYTHING IS ALLOWED TO OVERWRITE IT.
@@ -106,6 +108,7 @@ export function keepLog() {
          It is a diagnostic, and the app still runs without one. */
     }
   }
+  writeNow = write
   const off = onDebugLog((entry) => {
     dirty = true
     /* The one line that cannot wait its two seconds. A fatal error ends the
@@ -125,9 +128,30 @@ export function keepLog() {
     off()
     if (timer) clearTimeout(timer)
     timer = null
+    writeNow = null
     stop = null
   }
   return stop
+}
+
+/**
+ * Write this run's tail down NOW, not at the end of its two seconds.
+ *
+ * For the one moment the app ends itself on purpose: its restart into a new
+ * version (lib/updates applyNow). The restart came 0.4 s after the last
+ * lines before it, so the tap on Restart now and "let go of the adapter
+ * before the app restarts" were never in the run the next copy kept, and no
+ * log could say whether the letting go had run before a restart that left
+ * Bluetooth stuck (his log of 9 December 2026: the run before ended at
+ * "press Done", 4.6 s before the restarted copy began). The same write the
+ * timer would have made, made sooner, as the crash line's is. Nothing to
+ * write, or not started: nothing happens.
+ */
+export async function writeLogNow() {
+  if (!writeNow) return
+  if (timer) clearTimeout(timer)
+  timer = null
+  await writeNow()
 }
 
 /** Take what is on disk into memory. Started at launch, and only then. */

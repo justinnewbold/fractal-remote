@@ -163,8 +163,13 @@ export async function run(test) {
     /* The restart asks nothing about the kind of device: the error cleared, Bluetooth let go of, the restart; and on a restart that failed, the adapter hooked up again only where it was let go of. */
     assert.match(
       up,
-      /export const applyNow = async \(\) => \{ const api = await load\(\) if \(!api\) return false set\(\{ error: null \}\) let letGo = false try \{ letGo = \(await letGoBeforeRestart\(\)\) === true \} catch \(err\) \{ logDebug\(`updates: could not let go of Bluetooth before the restart [^`]*`\) \} try \{ await api\.reloadAsync\(\) return true \} catch \(err\) \{ logDebug\(`updates: reload failed [^`]*`\) if \(letGo\) connectBluetoothAgain\(\) set\(\{ error: 'Could not restart\. Close the app fully and open it again\.' \}\) return false \} \}/
+      /export const applyNow = async \(\) => \{ const api = await load\(\) if \(!api\) return false set\(\{ error: null \}\) let letGo = false try \{ letGo = \(await letGoBeforeRestart\(\)\) === true \} catch \(err\) \{ logDebug\(`updates: could not let go of Bluetooth before the restart [^`]*`\) \} logDebug\('updates: restarting into the new version now'\) try \{ await Promise\.race\(\[writeLogNow\(\), new Promise\(\(resolve\) => setTimeout\(resolve, LOG_BEFORE_RESTART_MS\)\)\]\) \} catch \{ \} try \{ await api\.reloadAsync\(\) return true \} catch \(err\) \{ logDebug\(`updates: reload failed [^`]*`\) if \(letGo\) connectBluetoothAgain\(\) set\(\{ error: 'Could not restart\. Close the app fully and open it again\.' \}\) return false \} \}/
     )
+    /* The log written down before the restart, never in its way (lib/logKeep writeLogNow): half a second at most. */
+    assert.match(up, /const LOG_BEFORE_RESTART_MS = 500/)
+    const keep = flat(read('mobile/src/lib/logKeep.js'))
+    assert.match(keep, /export async function writeLogNow\(\) \{ if \(!writeNow\) return if \(timer\) clearTimeout\(timer\) timer = null await writeNow\(\) \}/)
+    assert.match(keep, /writeNow = write const off = onDebugLog/)
     for (const gone of ['restartsHere', 'restartsInApp', 'NOT_BY_ITSELF', 'refreshWaiting', 'due:', 'restarted:', 'afterDismissed', 'dismissAfterRestart']) assert.ok(!up.includes(gone), `${gone} is still in lib/updates`)
     /* The switch after a break is the one it always was: its rule, its log line, and the restart. */
     assert.match(up, /function switchIfDue\(awayMs, left\) \{ const leftAgoMs = left \? Date\.now\(\) - left\.at : 0 const decision = shouldApplyNow\(\{ phase: state\.phase, back: true, awayMs, left, leftAgoMs, now: rigNow\(\) \}\) if \(state\.phase === 'ready'\) \{ logDebug/)

@@ -18,8 +18,8 @@ import setupIcon from '../../assets/icons/setup.png'
 import volumeIcon from '../../assets/icons/volume.png'
 import bluetoothIcon from '../../assets/icons/bluetooth.png'
 import { adapterInsteadOfCable, setBluetooth, useBluetoothAnsweredAs, useBluetoothOn, useBluetoothUnit, useCableNow, useNothingBack, useOutputAndSceneLevels } from '../lib/bluetooth'
-import { volumeTarget } from '../lib/am4Volume'
-import { useAm4VolumeWay } from '../lib/useAm4Volume'
+import { speakerHere, volumeTarget } from '../lib/am4Volume'
+import { useAm4VolumeShut, useAm4VolumeWay } from '../lib/useAm4Volume'
 import { connectBluetoothAgain } from '../lib/bleLink'
 import { CONNECT_AGAIN, FIX_STEP_BY_STEP, connectAgainSub, notAnAdapter, notAnsweringLine, nothingBackLine } from '../lib/bluetooth-gear'
 import { CABLE_OFF, CABLE_TO_ADAPTER, CABLE_WHERE, cableNote } from '../lib/cableWords'
@@ -89,6 +89,8 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   const levels = useOutputAndSceneLevels()
   /* An AM4 lists no Output block: where its own volume is offered (lib/useAm4Volume: his account, over Bluetooth or the unit's cable) the speaker stands for its output register, never a block of the chain. */
   const am4 = useAm4VolumeWay()
+  /* And where it is shut for a reason the pop-up can give (a computer app from before it), the speaker stays (lib/am4Volume am4VolumeShut). */
+  const am4Shut = useAm4VolumeShut()
   const [volume, setVolume] = useState(false)
   const [failed, setFailed] = useState(null)
   /* Whether the note under the pill is open: over Bluetooth only, with Turn off Bluetooth in it. */
@@ -333,8 +335,14 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
    * volumeTarget, `am4`), before anything is read: whether the AM4 answers
    * with a level is the pop-up's to say. The stand-in is never put in
    * `blocks`.
+   *
+   * AND IT STAYS where the AM4's volume is shut for a reason the pop-up can
+   * give (`am4Shut`: the driven computer's app has said a version from
+   * before it). The version arrives some seconds after the unit does, and a
+   * speaker that came and went left an open pop-up telling an AM4's owner to
+   * use a knob the unit does not have (lib/am4Volume am4VolumeShut).
    */
-  const hasOutput = connected && Number.isInteger(idOf(volumeTarget(blocks, levels, am4)))
+  const hasOutput = connected && speakerHere(idOf(volumeTarget(blocks, levels, am4)), am4Shut)
 
   /*
    * THE ACCOUNT'S PHOTO, beside the pill, or a silhouette where there is

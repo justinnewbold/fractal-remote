@@ -601,7 +601,7 @@ async function rigOnTheBench(over = {}) {
  * by every tell() that says connected, and by hand for an answer that came
  * with no change of word.
  */
-async function updatesOnTheBench({ available = true, os = 'android', restarts = 0, letGoThrows = false, letGoAnswer = true, reloadFails = false } = {}) {
+async function updatesOnTheBench({ available = true, os = 'android', restarts = 0, letGoThrows = false, letGoAnswer = true, reloadFails = false, logWrite = 'ok' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'updates-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -633,6 +633,9 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
     /* A restart the library refuses, and each time the link was asked to hook the adapter up again (lib/bleLink connectBluetoothAgain). */
     reloadFails,
     mended: 0,
+    /* Each time the kept log was written down at once (lib/logKeep writeLogNow), the restarts there had been by then and the log's lines at that moment; and how that write goes: 'ok', 'throws', or 'never' (it does not come back). */
+    logWrites: [],
+    logWrite,
     /* How many times the app has restarted itself since it was opened from closed, as the update library counts them (null: a library that does not say). */
     restarts,
     /* Every ask and every download, counted, and the manifest a download comes with. */
@@ -714,6 +717,14 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
       export const subscribeBluetooth = (fn) => { b.listeners.add(fn); return () => b.listeners.delete(fn) }
     `,
     'bleLink.js': 'const b = globalThis.__updatesBench\nexport const bluetoothJoining = () => b.rig.btJoining\nexport const connectBluetoothAgain = () => { b.mended += 1; return true }\n',
+    'logKeep.js': `
+      const b = globalThis.__updatesBench
+      export const writeLogNow = async () => {
+        b.logWrites.push({ reloads: b.reloads, lines: [...b.log] })
+        if (b.logWrite === 'throws') throw new Error('the disk is full')
+        if (b.logWrite === 'never') await new Promise(() => {})
+      }
+    `,
     'update-rule.js': esm(lib('update-rule.js')),
     'restartRule.js': esm(lib('restartRule.js')),
     'howItBegan.js': esm(lib('howItBegan.js')),
@@ -2387,7 +2398,7 @@ export function run(test) {
     assert.match(edit, /const res = await setParamConfirmed\(eid, p\.id, next, p\) [^}]*noteEdited\(\)/, 'a knob that landed does not count as unsaved work')
     assert.match(edit, /await setType\(eid, Number\(value\)\) noteEdited\(\)/, 'swapping the model does not count as unsaved work')
     assert.match(edit, /await bindModifier\(Number\(slot\), Number\(eid\), Number\(paramId\), Number\(source\)\) noteEdited\(\)/, 'attaching a modifier does not count as unsaved work')
-    assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const res = await setParamConfirmed\(block, p\.id, v, p\) [^}]*noteEdited\(\)/, 'the volume does not count as unsaved work')
+    assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const res = await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\) [^}]*noteEdited\(\)/, 'the volume does not count as unsaved work')
 
     /*
      * AND IT ALL GOES AT THE NEXT PRESET CHANGE, which is the honest half of
@@ -2838,9 +2849,11 @@ export function run(test) {
     /* Changed on purpose (lib/sceneLevel): the bar and the pop-up ask one helper which Output block it is, and it is the same block for every account it was before (test/volume-drag.mjs runs it). And again (lib/am4Volume volumeTarget): with no AM4 way it IS that helper's answer (test/am4-volume.mjs), and with one it is the AM4's stand-in, which never enters the chain. */
     assert.match(
       bar,
-      /const hasOutput = connected && Number\.isInteger\(idOf\(volumeTarget\(blocks, levels, am4\)\)\)/,
+      /const hasOutput = connected && speakerHere\(idOf\(volumeTarget\(blocks, levels, am4\)\), am4Shut\)/,
       'the speaker still appears for an Output block the slider cannot write to'
     )
+    /* And again (9 December 2026, lib/am4Volume speakerHere): the same question of the id, and one more yes, an AM4 whose pop-up has a reason to give for having no level (test/am4-volume.mjs runs it). */
+    assert.match(read('mobile/src/lib/am4Volume.js'), /export const speakerHere = \(id, shut\) => Number\.isInteger\(id\) \|\| shut === 'old'\n/)
     assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const am4 = useAm4VolumeWay\(\) const output = volumeTarget\(blocks, levels, am4\) const eid = idOf\(output\)/, 'the pop-up asks which Output block it is another way than the bar')
     assert.match(bar, /const am4 = useAm4VolumeWay\(\)/)
     assert.match(bar, /import \{ idOf \} from '\.\.\/lib\/device'/, 'the bar reads the id by its own rule rather than the one the slider uses')
@@ -4026,7 +4039,7 @@ export function run(test) {
        same jam by another name — while the one you stop on is. */
     const vol = read('mobile/src/components/Volume.js')
     assert.match(vol, /latestWriter\(\(v\) => \{[\s\S]{0,400}?setParam\(block, p\.id, v, p\)/, 'a drag confirms every value, which doubles the traffic it was written to avoid')
-    assert.match(vol, /await setParamConfirmed\(block, p\.id, v, p\)/, 'the value the thumb stops on is never confirmed')
+    assert.match(vol, /await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\)/, 'the value the thumb stops on is never confirmed')
     assert.ok(!/setParamConfirmed\(eid,/.test(vol), 'the confirmed write still goes to the render-time block')
 
     /*
@@ -13900,6 +13913,29 @@ export function run(test) {
       assert.equal(await updates.applyNow(), true)
       assert.equal(bench.reloads, 1, 'Restart now did not restart an iPhone')
       assert.deepEqual(bench.letGo, [0])
+      /*
+       * THE LOG IS WRITTEN DOWN BEFORE THE RESTART, once, after the letting
+       * go, with a line that says a restart is coming: it is kept on a
+       * two-second timer and the restart came 0.4 s after the letting go, so
+       * the run the next copy kept ended before either (his log of 9
+       * December 2026).
+       */
+      assert.equal(bench.logWrites.length, 1, 'the log was not written down before the restart, or more than once')
+      assert.equal(bench.logWrites[0].reloads, 0, 'the log was written down after the restart had been asked for')
+      assert.ok(bench.logWrites[0].lines.some((l) => /^updates: restarting into the new version now$/.test(l)), bench.logWrites[0].lines.join(' | '))
+    }
+    {
+      /* NEVER IN THE RESTART'S WAY: a write that throws, and one that never comes back (half a second, then the restart goes). */
+      const thrown = await updatesOnTheBench({ os: 'ios', logWrite: 'throws' })
+      assert.equal(await thrown.updates.applyNow(), true)
+      assert.equal(thrown.bench.reloads, 1, 'a log that could not be written stopped the restart')
+      const stuck = await updatesOnTheBench({ os: 'ios', logWrite: 'never' })
+      const going = stuck.updates.applyNow()
+      await stuck.clock.advance(400)
+      assert.equal(stuck.bench.reloads, 0, 'the restart did not give the log its half second')
+      await stuck.clock.advance(200)
+      assert.equal(stuck.bench.reloads, 1, 'a log write that never came back held the restart for good')
+      assert.equal(await going, true)
     }
     {
       /* On the rig when it went away, and back within the night: not yet, on an iPhone as on every phone. */
@@ -14275,14 +14311,32 @@ export function run(test) {
     /* No timer anywhere in it reaches the restart, and there is no interval at all. */
     assert.equal(calls('setInterval').length, 0, 'updates.js runs something on an interval')
     const reach = new Set(['applyNow', 'switchIfDue', 'reloadAsync', 'shouldApplyNow'])
+    let logWaits = 0
     for (const t of calls('setTimeout')) {
       traverse(t.node, {
         Identifier(p) {
           assert.ok(!reach.has(p.node.name), `a timer in updates.js reaches ${p.node.name}`)
         }
       }, t.scope, null, t)
+      /*
+       * One timer besides the asks, and it starts nothing: inside applyNow,
+       * the half second the log is given to be written down before a restart
+       * somebody (or the rule above) has already decided on. It resolves a
+       * wait and does nothing else.
+       */
+      const logsWait =
+        t.node.arguments[0]?.type === 'Identifier' &&
+        t.node.arguments[0].name === 'resolve' &&
+        t.node.arguments[1]?.type === 'Identifier' &&
+        t.node.arguments[1].name === 'LOG_BEFORE_RESTART_MS' &&
+        within(t).includes('applyNow')
+      if (logsWait) {
+        logWaits++
+        continue
+      }
       assert.ok(t.node.arguments[0]?.type === 'Identifier' && t.node.arguments[0].name === 'askQuietly', 'a timer in updates.js does something other than ask')
     }
+    assert.equal(logWaits, 1, 'the log’s half second before a restart is not there once')
 
     /* Everywhere else, a restart is a button somebody pressed: applyNow from an onPress, and no other reload. */
     const files = [...walk(new URL('../mobile/src/', import.meta.url), /\.m?js$/), fileURLToPath(new URL('../mobile/App.js', import.meta.url))]
@@ -15020,6 +15074,75 @@ export function run(test) {
         ['WHAT THE LAST RUN SAID'],
         'the heading says the run before this one and this is what this run just wrote'
       )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('the log is written down at once when the app is about to restart itself, not at the end of its two seconds', async () => {
+    /*
+     * The restart for a new version came 0.4 s after the lines before it,
+     * and the log is kept on a two-second timer: the run the next copy kept
+     * ended before the tap on Restart now (his log of 9 December 2026). RUN,
+     * with the real two seconds left as they are.
+     */
+    const STORAGE = `
+      let store = {}
+      export const __get = (k) => (k in store ? store[k] : null)
+      export const __sets = () => sets
+      let sets = 0
+      export default {
+        getItem: (k) => Promise.resolve(k in store ? store[k] : null),
+        setItem: (k, v) => { sets++; store[k] = v; return Promise.resolve() },
+        removeItem: (k) => { delete store[k]; return Promise.resolve() }
+      }
+    `
+    const DEBUG_LOG = `
+      const lines = []
+      const watchers = new Set()
+      export const getDebugLog = () => lines
+      export const formatLine = (l) => String(l)
+      export const onDebugLog = (fn) => { watchers.add(fn); return () => watchers.delete(fn) }
+      export const logDebug = () => {}
+      export const __say = (l) => { lines.push(l); for (const fn of watchers) fn({}) }
+    `
+    const src = read('mobile/src/lib/logKeep.js')
+    const dir = mkdtempSync(join(tmpdir(), 'logkeep-now-'))
+    try {
+      const real = src.replace(/'@react-native-async-storage\/async-storage'/, "'./storage.mjs'").replace(/'\.\/debugLog'/, "'./debugLog.mjs'")
+      assert.match(real, /const EVERY_MS = 2000/, 'the timer is no longer two seconds: this test is about beating it')
+      writeFileSync(join(dir, 'storage.mjs'), STORAGE)
+      writeFileSync(join(dir, 'debugLog.mjs'), DEBUG_LOG)
+      writeFileSync(join(dir, 'logKeep.mjs'), real)
+      const at = (f) => pathToFileURL(join(dir, f)).href
+      const store = await import(at('storage.mjs'))
+      const log = await import(at('debugLog.mjs'))
+      const keep = await import(at('logKeep.mjs'))
+      /* Not started: nothing happens, and nothing throws. */
+      await keep.writeLogNow()
+      assert.equal(store.__sets(), 0)
+      const off = keep.keepLog()
+      try {
+        /* Nothing said yet: nothing to write. */
+        await keep.writeLogNow()
+        assert.equal(store.__sets(), 0, 'an empty run was written down')
+        log.__say('press Restart now')
+        log.__say('let go of the adapter before the app restarts for a new version')
+        assert.equal(store.__get('fractal.log.lastrun'), null, 'the timer is not what this test thinks it is')
+        await keep.writeLogNow()
+        const kept = JSON.parse(store.__get('fractal.log.lastrun'))
+        assert.deepEqual(kept.runs[0].lines, ['press Restart now', 'let go of the adapter before the app restarts for a new version'], 'the lines before the restart were not on the disk when it was asked for')
+        /* And the timer it took the place of writes nothing a second time. */
+        assert.equal(store.__sets(), 1)
+        await keep.writeLogNow()
+        assert.equal(store.__sets(), 1, 'the same lines were written twice')
+      } finally {
+        off()
+      }
+      /* Stopped: nothing again. */
+      log.__say('after it stopped')
+      await keep.writeLogNow()
+      assert.equal(store.__sets(), 1)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -16817,6 +16940,125 @@ export function run(test) {
     assert.deepEqual(a1.sent, [true, false])
     assert.match(dev, /^const onAm4 = \(\) => !demoDevice\(\) && !onVp4 && chainCaps\?\.slotModel === 'linear' && chainCaps\?\.slotCount === 4$/m)
     assert.match(dev, /^import \{ AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level \} from '\.\/am4-level'$/m)
+  })
+
+  test('a check on a value nobody wants any more is not judged: no second read, no "did not take", and never the old value written the other way', async () => {
+    /*
+     * 9 December 2026, Justin's AM4 over Bluetooth, three presses of −:
+     *   [set] Level on block 42: asked 1.5, read 0.5 — continuous, read 1 of 2
+     *   [set] Level on block 42: asked 1.5, read -0.5 — continuous, read 2 of 2
+     *   [set] Level on block 42 did not take — asked 1.5, unit holds -0.5
+     * The AM4 had taken every press. The volume sends each press at once and
+     * checks once they stop; a press made while the check reads back is what
+     * the check then reads. On a unit with two ways the check went on to
+     * write the OLD value the other way.
+     */
+    const { bench } = await paramBench()
+    const row = { id: 0, name: 'Level', unit: 'dB', min: -80, max: 20 }
+    /* Superseded before the check has read anything: the one write that was already going, no read, nothing judged, nothing more sent. */
+    let wanted = true
+    const a = bench({ answers: [0.5, -0.5, -0.5] })
+    const first = a.made.setParamConfirmed(42, 0, 1.5, row, { still: () => wanted })
+    wanted = false
+    assert.deepEqual(await first, { ok: false, superseded: true, continuous: null, retried: false, actual: null })
+    assert.deepEqual(a.sent, [true], 'the old value was written the other way after a newer one had gone')
+    assert.equal(a.reads(), 0, 'a value nobody wants was read back')
+    assert.ok(!a.logs.some((l) => /did not take|read 1 of 2/.test(l)), a.logs.join(' | '))
+    /* The line says what the function knows (no longer wanted: a newer value, or what it was for has gone), never that a thumb did it, and with nothing read it gives no number. */
+    assert.ok(a.logs.some((l) => /1\.5 is no longer wanted \(a newer value was asked for, or what it was for has gone\)/.test(l) && /not judged; nothing more is read or sent for it/.test(l)), a.logs.join(' | '))
+    /* Superseded WHILE the first read was out (his log): what it read is the newer press, which is not a miss and is not logged as one. */
+    let asks = 0
+    const b = bench({ answers: [0.5, -0.5] })
+    assert.deepEqual(await b.made.setParamConfirmed(42, 0, 1.5, row, { still: () => asks++ < 1 }), { ok: false, superseded: true, continuous: null, retried: false, actual: 0.5 })
+    assert.equal(b.reads(), 1)
+    assert.deepEqual(b.sent, [true])
+    assert.ok(!b.logs.some((l) => /did not take|read 1 of 2/.test(l)), b.logs.join(' | '))
+    /* And the line keeps what that read said: his log's "asked 1.5, read 0.5" had it, and a line with no number could not say what the unit held. */
+    assert.ok(b.logs.some((l) => /1\.5 is no longer wanted/.test(l) && /not judged, the last read said 0\.5;/.test(l)), b.logs.join(' | '))
+    /* Superseded between the two reads: the second read is not made. */
+    let between = 0
+    const b2 = bench({ answers: [0.5, -0.5] })
+    assert.equal((await b2.made.setParamConfirmed(42, 0, 1.5, row, { still: () => between++ < 2 })).superseded, true)
+    assert.equal(b2.reads(), 1, 'a superseded value was read back a second time')
+    assert.ok(!b2.logs.some((l) => /did not take/.test(l)), b2.logs.join(' | '))
+    /* Still wanted: exactly as it always was, the second way and all (a unit with two ways, through a computer). */
+    const c = bench({ answers: [2, 2, 1.5] })
+    assert.deepEqual(await c.made.setParamConfirmed(42, 0, 1.5, row, { still: () => true }), { ok: true, continuous: false, retried: true })
+    assert.deepEqual(c.sent, [true, false])
+    /* Superseded after both reads of the first way missed: THE OLD VALUE IS NOT WRITTEN THE OTHER WAY. */
+    let n = 0
+    const d = bench({ answers: [2, 2, 2, 2] })
+    const late = await d.made.setParamConfirmed(42, 0, 1.5, row, { still: () => n++ < 4 })
+    assert.equal(late.superseded, true)
+    assert.deepEqual(d.sent, [true], 'a value the thumb had left was written the other way')
+    assert.ok(!d.logs.some((l) => /did not take/.test(l)), d.logs.join(' | '))
+    /* Superseded during the second way's check: said as superseded, not as a miss. */
+    let m = 0
+    const d2 = bench({ answers: [2, 2, 2, 2] })
+    const gone2 = await d2.made.setParamConfirmed(42, 0, 1.5, row, { still: () => m++ < 5 })
+    assert.equal(gone2.superseded, true)
+    /* The other way HAD gone by then, and the answer says so. */
+    assert.equal(gone2.retried, true, 'a check let go of after the other way was sent says nothing more was tried')
+    assert.deepEqual(d2.sent, [true, false])
+    assert.ok(!d2.logs.some((l) => /did not take/.test(l)), d2.logs.join(' | '))
+    /* And with nothing handed in, a miss is a miss, as before. */
+    const e = bench({ answers: [2, 2, 2, 2] })
+    assert.deepEqual(await e.made.setParamConfirmed(42, 0, 1.5, row), { ok: false, continuous: null, retried: true, actual: 2 })
+    /* A read that agrees is believed even if the value was let go of while it was out: the unit holds it. */
+    let k = 0
+    const f = bench({ answers: [1.5] })
+    assert.deepEqual(await f.made.setParamConfirmed(42, 0, 1.5, row, { still: () => k++ < 1 }), { ok: true, continuous: true, retried: false })
+    /*
+     * AND ON THE UNITS HIS LOG WAS ABOUT (an independent read, 9 December
+     * 2026): every case above is a unit with two ways, and ignoring `still`
+     * for a one-way unit, or for an AM4's own level, passed the whole suite.
+     * A gen-3 knob (one way), and an AM4's level (one way, -20 to +20, its
+     * preset in the row): let go of before a read, during the first read
+     * (his log's own numbers) and between the two. Flipped by what has
+     * happened on the bench, never by how many times `still` was asked.
+     */
+    const AM4 = { slotModel: 'linear', slotCount: 4 }
+    const am4Row = { id: 0, name: 'Level', unit: 'dB', min: -20, max: 20, at: 5 }
+    for (const [what, unitOf, r] of [
+      ['a gen-3 knob', { oneWay: true }, row],
+      ['an AM4’s own level', { caps: AM4 }, am4Row]
+    ]) {
+      /* Before any read. */
+      let want = true
+      const g1 = bench({ answers: [0.5, -0.5], ...unitOf })
+      const out1 = g1.made.setParamConfirmed(42, 0, 1.5, r, { still: () => want })
+      want = false
+      assert.deepEqual(await out1, { ok: false, superseded: true, continuous: null, retried: false, actual: null }, what)
+      assert.equal(g1.reads(), 0, `${what}: a value nobody wants was read back`)
+      assert.equal(g1.sent.length, 1, `${what}: more than the one write went`)
+      /* During the first read: the read is the newer press, 0.5, as in his log. */
+      const g2 = bench({ answers: [0.5, -0.5], ...unitOf })
+      assert.deepEqual(await g2.made.setParamConfirmed(42, 0, 1.5, r, { still: () => g2.reads() < 1 }), { ok: false, superseded: true, continuous: null, retried: false, actual: 0.5 }, what)
+      assert.equal(g2.reads(), 1, `${what}: a second read was made for a value let go of`)
+      assert.equal(g2.sent.length, 1, what)
+      assert.ok(!g2.logs.some((l) => /did not take|read 1 of 2|never sent the other way/.test(l)), `${what}: ${g2.logs.join(' | ')}`)
+      /* Between the two reads: the first read's miss is logged as a read (it was one), the second is never made, and no "did not take". */
+      let afterFirst = false
+      const g3 = bench({ answers: [0.5, -0.5], ...unitOf })
+      const out3 = g3.made.setParamConfirmed(42, 0, 1.5, r, {
+        still: () => {
+          if (g3.logs.some((l) => /read 1 of 2/.test(l))) afterFirst = true
+          return !afterFirst
+        }
+      })
+      assert.equal((await out3).superseded, true, what)
+      assert.equal(g3.reads(), 1, `${what}: the second read was made`)
+      assert.ok(!g3.logs.some((l) => /did not take|never sent the other way/.test(l)), `${what}: ${g3.logs.join(' | ')}`)
+      /* And with nothing handed in, the same unit's miss is a miss. */
+      const g4 = bench({ answers: [0.5, -0.5], ...unitOf })
+      assert.deepEqual(await g4.made.setParamConfirmed(42, 0, 1.5, r), { ok: false, continuous: null, retried: false, actual: -0.5 }, what)
+      assert.ok(g4.logs.some((l) => /did not take/.test(l)), what)
+    }
+    /* The pop-up hands it in, for the level and for a scene's level, by the value and by the turn. */
+    const vol = read('mobile/src/components/Volume.js')
+    assert.match(vol, /const wanted = \(\) => level\.current === v && settle\.current\.turn === turn\n\s*const res = await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\)/)
+    assert.match(vol, /const wanted = \(\) => sceneLanding\.current\.turn === turn && sceneAt\.current\[p\.id\] === v\n\s*const res = await setParamConfirmed\(out, p\.id, v, p, \{ still: wanted \}\)/)
+    /* What the pop-up does with the answer is run, on device.js's own function: test/volume-drag.mjs (the bench's `real`). */
   })
 
   test('an AM4’s level through a computer: written only after a read the driven computer marked, the engine’s refusals said as the wire’s, and never by the engine’s other door', async () => {
@@ -23954,7 +24196,8 @@ export function run(test) {
     assert.match(vol, /const ofSounding = \(s\) => `\$\{s\.deviceSlug\}:\$\{s\.preset\?\.number\}`/)
     assert.match(vol, /<Note>Reading the level…<\/Note>/, 'the sheet says the unit has no level while it is still being read')
     /* Every open: a press worked out from last time's level, or an answer landing after one, puts the wrong level on the unit. */
-    assert.match(vol, /\{Number\.isInteger\(eid\) && reading \? \(/, 'the controls work on a re-open before the level has been read')
+    /* Changed on purpose (9 December 2026): one line stands before it, an AM4 through a computer app that has said it is too old, where there is no block to read at all (test/volume-drag.mjs runs it). The controls are still after the reading line. */
+    assert.match(vol, /\{am4Shut === 'old' && !am4 \? \( [^?]* \) : Number\.isInteger\(eid\) && reading \? \( <Note>Reading the level…<\/Note> \) : /, 'the controls work on a re-open before the level has been read')
     assert.match(vol, /const landing = \(settle\.current\.timer !== null \|\| settle\.current\.landing\) && settle\.current\.eid === eid if \(!landing\) show\(found \? found\.value : null\)/, 'a level read before a press lands over it')
   })
 
