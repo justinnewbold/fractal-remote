@@ -8,6 +8,7 @@ import { bluetoothPhase, letGoBeforeRestart, subscribeBluetooth } from './blueto
 import { beganWithRestart } from './restartRule'
 import { bluetoothJoining, connectBluetoothAgain } from './bleLink'
 import { noteBegan } from './howItBegan'
+import { writeLogNow } from './logKeep'
 
 /**
  * Whether this app is running the newest code, and a way to make it so.
@@ -157,6 +158,7 @@ export const checkNow = async () => {
  * connectBluetoothAgain), so Bluetooth carries on as it was, and Settings →
  * About → Updates says the restart did not happen.
  */
+const LOG_BEFORE_RESTART_MS = 500
 export const applyNow = async () => {
   const api = await load()
   if (!api) return false
@@ -166,6 +168,18 @@ export const applyNow = async () => {
     letGo = (await letGoBeforeRestart()) === true
   } catch (err) {
     logDebug(`updates: could not let go of Bluetooth before the restart (${err?.message || err})`)
+  }
+  /*
+   * THE LOG IS WRITTEN DOWN BEFORE THE RESTART (lib/logKeep writeLogNow has
+   * why): the tap, the letting go and this line are then in the run the
+   * next copy keeps. Never in the restart's way: half a second at most, and
+   * a write that fails is nothing.
+   */
+  logDebug('updates: restarting into the new version now')
+  try {
+    await Promise.race([writeLogNow(), new Promise((resolve) => setTimeout(resolve, LOG_BEFORE_RESTART_MS))])
+  } catch {
+    // The restart goes on without it.
   }
   try {
     await api.reloadAsync()

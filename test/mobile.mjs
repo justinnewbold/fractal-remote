@@ -601,7 +601,7 @@ async function rigOnTheBench(over = {}) {
  * by every tell() that says connected, and by hand for an answer that came
  * with no change of word.
  */
-async function updatesOnTheBench({ available = true, os = 'android', restarts = 0, letGoThrows = false, letGoAnswer = true, reloadFails = false } = {}) {
+async function updatesOnTheBench({ available = true, os = 'android', restarts = 0, letGoThrows = false, letGoAnswer = true, reloadFails = false, logWrite = 'ok' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'updates-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -633,6 +633,9 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
     /* A restart the library refuses, and each time the link was asked to hook the adapter up again (lib/bleLink connectBluetoothAgain). */
     reloadFails,
     mended: 0,
+    /* Each time the kept log was written down at once (lib/logKeep writeLogNow), the restarts there had been by then and the log's lines at that moment; and how that write goes: 'ok', 'throws', or 'never' (it does not come back). */
+    logWrites: [],
+    logWrite,
     /* How many times the app has restarted itself since it was opened from closed, as the update library counts them (null: a library that does not say). */
     restarts,
     /* Every ask and every download, counted, and the manifest a download comes with. */
@@ -714,6 +717,14 @@ async function updatesOnTheBench({ available = true, os = 'android', restarts = 
       export const subscribeBluetooth = (fn) => { b.listeners.add(fn); return () => b.listeners.delete(fn) }
     `,
     'bleLink.js': 'const b = globalThis.__updatesBench\nexport const bluetoothJoining = () => b.rig.btJoining\nexport const connectBluetoothAgain = () => { b.mended += 1; return true }\n',
+    'logKeep.js': `
+      const b = globalThis.__updatesBench
+      export const writeLogNow = async () => {
+        b.logWrites.push({ reloads: b.reloads, lines: [...b.log] })
+        if (b.logWrite === 'throws') throw new Error('the disk is full')
+        if (b.logWrite === 'never') await new Promise(() => {})
+      }
+    `,
     'update-rule.js': esm(lib('update-rule.js')),
     'restartRule.js': esm(lib('restartRule.js')),
     'howItBegan.js': esm(lib('howItBegan.js')),
@@ -13902,6 +13913,29 @@ export function run(test) {
       assert.equal(await updates.applyNow(), true)
       assert.equal(bench.reloads, 1, 'Restart now did not restart an iPhone')
       assert.deepEqual(bench.letGo, [0])
+      /*
+       * THE LOG IS WRITTEN DOWN BEFORE THE RESTART, once, after the letting
+       * go, with a line that says a restart is coming: it is kept on a
+       * two-second timer and the restart came 0.4 s after the letting go, so
+       * the run the next copy kept ended before either (his log of 9
+       * December 2026).
+       */
+      assert.equal(bench.logWrites.length, 1, 'the log was not written down before the restart, or more than once')
+      assert.equal(bench.logWrites[0].reloads, 0, 'the log was written down after the restart had been asked for')
+      assert.ok(bench.logWrites[0].lines.some((l) => /^updates: restarting into the new version now$/.test(l)), bench.logWrites[0].lines.join(' | '))
+    }
+    {
+      /* NEVER IN THE RESTART'S WAY: a write that throws, and one that never comes back (half a second, then the restart goes). */
+      const thrown = await updatesOnTheBench({ os: 'ios', logWrite: 'throws' })
+      assert.equal(await thrown.updates.applyNow(), true)
+      assert.equal(thrown.bench.reloads, 1, 'a log that could not be written stopped the restart')
+      const stuck = await updatesOnTheBench({ os: 'ios', logWrite: 'never' })
+      const going = stuck.updates.applyNow()
+      await stuck.clock.advance(400)
+      assert.equal(stuck.bench.reloads, 0, 'the restart did not give the log its half second')
+      await stuck.clock.advance(200)
+      assert.equal(stuck.bench.reloads, 1, 'a log write that never came back held the restart for good')
+      assert.equal(await going, true)
     }
     {
       /* On the rig when it went away, and back within the night: not yet, on an iPhone as on every phone. */
@@ -14277,14 +14311,32 @@ export function run(test) {
     /* No timer anywhere in it reaches the restart, and there is no interval at all. */
     assert.equal(calls('setInterval').length, 0, 'updates.js runs something on an interval')
     const reach = new Set(['applyNow', 'switchIfDue', 'reloadAsync', 'shouldApplyNow'])
+    let logWaits = 0
     for (const t of calls('setTimeout')) {
       traverse(t.node, {
         Identifier(p) {
           assert.ok(!reach.has(p.node.name), `a timer in updates.js reaches ${p.node.name}`)
         }
       }, t.scope, null, t)
+      /*
+       * One timer besides the asks, and it starts nothing: inside applyNow,
+       * the half second the log is given to be written down before a restart
+       * somebody (or the rule above) has already decided on. It resolves a
+       * wait and does nothing else.
+       */
+      const logsWait =
+        t.node.arguments[0]?.type === 'Identifier' &&
+        t.node.arguments[0].name === 'resolve' &&
+        t.node.arguments[1]?.type === 'Identifier' &&
+        t.node.arguments[1].name === 'LOG_BEFORE_RESTART_MS' &&
+        within(t).includes('applyNow')
+      if (logsWait) {
+        logWaits++
+        continue
+      }
       assert.ok(t.node.arguments[0]?.type === 'Identifier' && t.node.arguments[0].name === 'askQuietly', 'a timer in updates.js does something other than ask')
     }
+    assert.equal(logWaits, 1, 'the log’s half second before a restart is not there once')
 
     /* Everywhere else, a restart is a button somebody pressed: applyNow from an onPress, and no other reload. */
     const files = [...walk(new URL('../mobile/src/', import.meta.url), /\.m?js$/), fileURLToPath(new URL('../mobile/App.js', import.meta.url))]
@@ -15022,6 +15074,75 @@ export function run(test) {
         ['WHAT THE LAST RUN SAID'],
         'the heading says the run before this one and this is what this run just wrote'
       )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('the log is written down at once when the app is about to restart itself, not at the end of its two seconds', async () => {
+    /*
+     * The restart for a new version came 0.4 s after the lines before it,
+     * and the log is kept on a two-second timer: the run the next copy kept
+     * ended before the tap on Restart now (his log of 9 December 2026). RUN,
+     * with the real two seconds left as they are.
+     */
+    const STORAGE = `
+      let store = {}
+      export const __get = (k) => (k in store ? store[k] : null)
+      export const __sets = () => sets
+      let sets = 0
+      export default {
+        getItem: (k) => Promise.resolve(k in store ? store[k] : null),
+        setItem: (k, v) => { sets++; store[k] = v; return Promise.resolve() },
+        removeItem: (k) => { delete store[k]; return Promise.resolve() }
+      }
+    `
+    const DEBUG_LOG = `
+      const lines = []
+      const watchers = new Set()
+      export const getDebugLog = () => lines
+      export const formatLine = (l) => String(l)
+      export const onDebugLog = (fn) => { watchers.add(fn); return () => watchers.delete(fn) }
+      export const logDebug = () => {}
+      export const __say = (l) => { lines.push(l); for (const fn of watchers) fn({}) }
+    `
+    const src = read('mobile/src/lib/logKeep.js')
+    const dir = mkdtempSync(join(tmpdir(), 'logkeep-now-'))
+    try {
+      const real = src.replace(/'@react-native-async-storage\/async-storage'/, "'./storage.mjs'").replace(/'\.\/debugLog'/, "'./debugLog.mjs'")
+      assert.match(real, /const EVERY_MS = 2000/, 'the timer is no longer two seconds: this test is about beating it')
+      writeFileSync(join(dir, 'storage.mjs'), STORAGE)
+      writeFileSync(join(dir, 'debugLog.mjs'), DEBUG_LOG)
+      writeFileSync(join(dir, 'logKeep.mjs'), real)
+      const at = (f) => pathToFileURL(join(dir, f)).href
+      const store = await import(at('storage.mjs'))
+      const log = await import(at('debugLog.mjs'))
+      const keep = await import(at('logKeep.mjs'))
+      /* Not started: nothing happens, and nothing throws. */
+      await keep.writeLogNow()
+      assert.equal(store.__sets(), 0)
+      const off = keep.keepLog()
+      try {
+        /* Nothing said yet: nothing to write. */
+        await keep.writeLogNow()
+        assert.equal(store.__sets(), 0, 'an empty run was written down')
+        log.__say('press Restart now')
+        log.__say('let go of the adapter before the app restarts for a new version')
+        assert.equal(store.__get('fractal.log.lastrun'), null, 'the timer is not what this test thinks it is')
+        await keep.writeLogNow()
+        const kept = JSON.parse(store.__get('fractal.log.lastrun'))
+        assert.deepEqual(kept.runs[0].lines, ['press Restart now', 'let go of the adapter before the app restarts for a new version'], 'the lines before the restart were not on the disk when it was asked for')
+        /* And the timer it took the place of writes nothing a second time. */
+        assert.equal(store.__sets(), 1)
+        await keep.writeLogNow()
+        assert.equal(store.__sets(), 1, 'the same lines were written twice')
+      } finally {
+        off()
+      }
+      /* Stopped: nothing again. */
+      log.__say('after it stopped')
+      await keep.writeLogNow()
+      assert.equal(store.__sets(), 1)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

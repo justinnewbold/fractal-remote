@@ -684,7 +684,8 @@ export function midiReady() {
   const asked = Date.now()
   let late = null
   let gaveUp = false
-  const done = (ok, what) => {
+  /* `ran`: the module's renew answered at all, so its first act, letting go of whatever was connected, happened (whether or not it then made a client). */
+  const done = (ok, what, ran = false) => {
     if (late) clearTimeout(late)
     late = null
     if (!midiMade) {
@@ -692,7 +693,7 @@ export function midiReady() {
       midiOnMain = ok === true
       logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
       listNow()
-    } else if (ok && gaveUp) {
+    } else if (ran && gaveUp) {
       ranLate(what, Date.now() - asked)
     }
     midiMaking = null
@@ -710,8 +711,15 @@ export function midiReady() {
       settle(done(false, String(err?.message || err)))
       return
     }
+    /*
+     * THE ANSWER IS JUDGED, not only that it came. The module's renew
+     * resolves with what it did, and where it could not make a client it
+     * says "NOT made": that is not MIDI made on the main thread, and the
+     * log's line, the one read first in a stuck log, must not say it was
+     * (an independent read, before it went out).
+     */
     Promise.resolve(going).then(
-      (said) => settle(done(true, String(said))),
+      (said) => settle(done(!/NOT made/.test(String(said)), String(said), true)),
       (err) => settle(done(false, String(err?.message || err)))
     )
   })
