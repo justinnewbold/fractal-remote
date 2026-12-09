@@ -589,8 +589,116 @@ export const ALLOW_WORDS =
  */
 export const RESTRICTED_WORDS = `Bluetooth is blocked for Fractal Remote on this ${deviceNoun()}, by Screen Time or by whoever manages it, so Fractal Remote can’t turn it on. Look in the ${deviceNoun()}’s Settings → Screen Time → Content & Privacy Restrictions for Bluetooth Sharing, or ask whoever manages the ${deviceNoun()}`
 
-/** The adapters the module can see now. Empty on any trouble. */
+/*
+ * APPLE'S MIDI, FIRST TOUCHED ON THE MAIN THREAD (an iPhone or iPad).
+ *
+ * "I had to force close the app and was having trouble connecting with
+ * Bluetooth, AGAIN" (Justin, 9 December 2026; and 22 November, 1 December).
+ * Every copy that could not find its adapter had begun with the app's own
+ * restart for a new version (the log's `began:`), and one opened from closed
+ * found it in seconds. In the stuck copy Apple's screen connected the
+ * adapter and the app's list never showed it, a new MIDI client changed
+ * nothing, and neither did MIDIRestart (renewMidi, below).
+ *
+ * WHY, PROVEN ON TWO OF GITHUB'S MACS AND IN AN iOS 27 SIMULATOR
+ * (mobile/midi-thread-check, macOS 15 and 26 and iOS 27.2, 9 December 2026). CoreMIDI keeps a PROCESS's list of devices up
+ * to date through the run loop of the thread that first touched CoreMIDI in
+ * that process (Apple's own header says its notifications come "on the run
+ * loop which was current when MIDIClientCreate was first called"). The
+ * module's devices() is a synchronous function, so it runs on React
+ * Native's JavaScript thread, and it was the first thing to touch CoreMIDI
+ * (lib/cablePlugIn reads the list as the app starts). A restart from inside
+ * the app ends that JavaScript thread and starts another. From then on, in
+ * that process, the list is frozen: in the check, a device published after
+ * the first thread had ended was never seen, by the old client, a new one
+ * on the main thread, a new one on a new thread, or after MIDIRestart. With
+ * the first touch made on the main thread, whose run loop lasts as long as
+ * the process, every device was seen whatever other threads came and went.
+ *
+ * SO THE FIRST TOUCH IS MADE ON THE MAIN THREAD. A build that can
+ * (`renews`: 2.3.5 and later, every iPhone copy an update reaches) is asked
+ * for renew(false), which the module runs on the main queue and which ends
+ * by making its MIDI client there. Until it has answered, nothing else here
+ * that reaches CoreMIDI off the main thread is called: devices() (the list
+ * reads as empty for that moment, and the module sends the list itself
+ * 0.3 s after, as after any change) and connect(). It is asked for by the
+ * first of them to be called, so nothing is made for anybody who never
+ * reaches the list (signed out, the demo): they are as they were, and so
+ * are a build that cannot, and Android. The link's own first look waits for
+ * it (lib/bleLink tryConnect), and so does Connect (findAdapters).
+ *
+ * WHAT IT DOES NOT MEND: the copy this update arrives in by a restart. That
+ * process first touched CoreMIDI under the old code, on a thread the
+ * restart has just ended, so it is stuck one last time and wants one close
+ * and open. A copy that takes the update when opened from closed never
+ * meets it. NOT SEEN ON A PHONE: the check ran on Macs and in a simulated
+ * iPhone, not on one; the first log from a copy that began with a restart, after
+ * a start from closed on this version, is the proof ("MIDI made on the main
+ * thread" in the run that was opened from closed, then an adapter listed in
+ * the run that began with a restart).
+ */
+const MIDI_READY_MS = 4000
+let midiMade = Platform.OS !== 'ios'
+let midiMaking = null
+/** Whether Apple's MIDI has been made on the main thread, or never will be here (Android, a build that cannot): the list may be read. */
+export const midiIsReady = () => midiMade
+/**
+ * Make it so, once, and say when it is. Resolves true where the module made
+ * its MIDI client on the main thread, false where it could not be asked,
+ * failed, or did not answer in MIDI_READY_MS (then everything is as it was
+ * before this: nothing is ever left waiting on it).
+ */
+export function midiReady() {
+  if (midiMade) return Promise.resolve(true)
+  if (midiMaking) return midiMaking
+  let mod = null
+  let can = false
+  try {
+    mod = ble()
+    can = mod?.renews?.() === true && typeof mod.renew === 'function'
+  } catch {
+    can = false
+  }
+  if (!can) {
+    midiMade = true
+    return Promise.resolve(false)
+  }
+  const asked = Date.now()
+  let late = null
+  const done = (ok, what) => {
+    if (late) clearTimeout(late)
+    late = null
+    if (!midiMade) {
+      midiMade = true
+      logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
+    }
+    midiMaking = null
+    return ok
+  }
+  midiMaking = new Promise((settle) => {
+    late = setTimeout(() => settle(done(false, `no answer in ${MIDI_READY_MS} ms, so the list is read as it always was`)), MIDI_READY_MS)
+    let going = null
+    try {
+      going = mod.renew(false)
+    } catch (err) {
+      settle(done(false, String(err?.message || err)))
+      return
+    }
+    Promise.resolve(going).then(
+      (said) => settle(done(true, String(said))),
+      (err) => settle(done(false, String(err?.message || err)))
+    )
+  })
+  return midiMaking
+}
+
+/** The adapters the module can see now. Empty on any trouble, and on an iPhone for the moment before its MIDI has been made on the main thread (midiReady). */
 export function adapterDevices() {
+  if (!midiMade) {
+    midiReady()
+    /* A build that cannot be asked is settled at once, and read as it always was. */
+    if (!midiMade) return []
+  }
   try {
     const list = ble()?.devices?.()
     return Array.isArray(list) ? list.filter(isAdapter) : []
@@ -604,6 +712,8 @@ export function adapterDevices() {
 export async function connectAdapter(id) {
   const mod = ble()
   if (!mod?.connect) return false
+  /* The module's connect runs off the main thread and makes the MIDI client if there is none: never ahead of midiReady. */
+  if (!midiMade) await midiReady()
   return (await mod.connect(String(id))) === true
 }
 
@@ -1809,6 +1919,8 @@ export async function findAdapters(options = {}) {
 async function findAdaptersOnce({ cableFirst = true } = {}) {
   const mod = ble()
   if (!mod) return
+  /* An iPhone's list is read below: not before its MIDI has been made on the main thread (midiReady), a moment, once a launch. */
+  if (!midiMade) await midiReady()
   listenForList()
   /* A new Connect: a wait for Bluetooth from the last one ends, and this one says afresh what it finds. */
   stopWaitingForBluetooth()

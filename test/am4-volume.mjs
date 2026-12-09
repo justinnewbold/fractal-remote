@@ -234,6 +234,70 @@ export function run(test) {
     }
   })
 
+  test('an AM4’s volume: where a computer app has SAID it is too old, the speaker stays and there is a reason to give; nowhere else', async () => {
+    const V = await lib()
+    const { isOlder } = await import('../mobile/src/lib/versions.js')
+    const yes = { slug: 'am4', open: true, demo: false, bluetooth: false }
+    const shut = (version, more = {}) => V.am4VolumeShut({ ...yes, older: isOlder(version, V.AM4_VOLUME_FROM), ...more })
+    assert.equal(shut('2.5.5'), 'old')
+    assert.equal(shut('2.7.1'), 'old')
+    /* New enough, or not said: no reason (the way is the computer's own, and its answer says the rest). */
+    assert.equal(shut('2.7.2'), null)
+    assert.equal(shut('2.7.10'), null)
+    assert.equal(shut(null), null)
+    assert.equal(shut('nonsense'), null)
+    for (const [what, change] of [
+      ['another unit', { slug: 'fm3' }],
+      ['a VP4', { slug: 'vp4' }],
+      ['no unit', { slug: null }],
+      ['an account it is not open to', { open: false }],
+      ['open not said', { open: undefined }],
+      ['the demo', { demo: true }],
+      ['over Bluetooth or a cable', { bluetooth: true }],
+      ['a connection not said', { bluetooth: undefined }]
+    ])
+      assert.equal(shut('2.5.5', change), null, what)
+    assert.equal(V.am4VolumeShut(), null)
+    /* Exactly one of the two answers, or neither: a way and a reason never stand together from the same facts. */
+    for (const version of ['2.5.5', '2.7.2', null])
+      for (const bluetooth of [true, false, undefined])
+        for (const open of [true, false]) {
+          const facts = { slug: 'am4', open, demo: false, bluetooth, editOpen: true, older: isOlder(version, V.AM4_VOLUME_FROM) }
+          assert.ok(!(V.am4VolumeWay(facts) && V.am4VolumeShut(facts)), `a way and a reason together: ${JSON.stringify(facts)}`)
+        }
+
+    /* The speaker: a level to move, or that reason. Nothing else draws it. */
+    assert.equal(V.speakerHere(42, null), true)
+    assert.equal(V.speakerHere(undefined, 'old'), true)
+    assert.equal(V.speakerHere(undefined, null), false)
+    assert.equal(V.speakerHere(null, undefined), false)
+    assert.equal(V.speakerHere('42', null), false)
+    assert.equal(V.speakerHere(undefined, 'anything else'), false)
+
+    /* The words: which computer, its version, the version that has it, where the update is. No knob, no promise. */
+    assert.equal(
+      V.am4OldComputer('raspberry pi 3', '2.5.5'),
+      'The computer app on raspberry pi 3 is version 2.5.5. The AM4’s volume needs version 2.7.2 or later. Update the computer app, then open this again: Settings → Phone & computer has how.'
+    )
+    assert.equal(V.am4OldComputer(null, '2.5.5'), 'The computer app is version 2.5.5. The AM4’s volume needs version 2.7.2 or later. Update the computer app, then open this again: Settings → Phone & computer has how.')
+    assert.match(V.am4OldComputer('Pi', null), /^The computer app on Pi is an older version\. /)
+    assert.match(V.am4OldComputer('Pi', '1.0.0', '9.9.9'), /needs version 9\.9\.9 or later/)
+    assert.doesNotMatch(V.am4OldComputer('x', '2.5.5'), /\byet\b|coming|knob on the unit|Bluetooth/i)
+
+    /* Only the top bar, the pop-up and the one hook ask. */
+    const uses = (re) =>
+      walk('mobile/src')
+        .map((f) => f.replaceAll('\\', '/'))
+        .filter((f) => re.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')))
+        .sort()
+    assert.deepEqual(uses(/\buseAm4VolumeShut\b/), ['mobile/src/components/TopBar.js', 'mobile/src/components/Volume.js', 'mobile/src/lib/useAm4Volume.js'])
+    assert.deepEqual(uses(/\bam4VolumeShut\b/), ['mobile/src/lib/am4Volume.js', 'mobile/src/lib/useAm4Volume.js'])
+    assert.deepEqual(uses(/\bspeakerHere\b/), ['mobile/src/components/TopBar.js', 'mobile/src/lib/am4Volume.js'])
+    assert.deepEqual(uses(/\bam4OldComputer\b/), ['mobile/src/components/Volume.js', 'mobile/src/lib/am4Volume.js'])
+    const hook = readFileSync('mobile/src/lib/useAm4Volume.js', 'utf8').replace(/\s+/g, ' ')
+    assert.match(hook, /export const useAm4VolumeShut = \(\) => \{ const version = useSyncExternalStore\(subscribeLink, versionNow, versionNow\) return am4VolumeShut\(\{ slug: useRig\(ofSlug\), open: useAm4VolumeHere\(\), demo: useRig\(ofSimulated\), bluetooth: useBluetoothOn\(\), older: isOlder\(version, AM4_VOLUME_FROM\) \}\) \}/)
+  })
+
   test('an AM4’s volume: the stand-in Output never leaks. Only the top bar and the pop-up are handed it, and only they and the one hook ask whether it is offered', () => {
     const uses = (re) =>
       walk('mobile/src')

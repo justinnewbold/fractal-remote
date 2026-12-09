@@ -13,6 +13,8 @@ import {
   closeWire,
   connectAdapter,
   endLinkWait,
+  midiIsReady,
+  midiReady,
   noteBluetooth,
   onAdapter,
   openWire,
@@ -348,6 +350,14 @@ function begin() {
 
 async function tryConnect() {
   timer = null
+  /*
+   * AN iPHONE'S FIRST LOOK WAITS FOR ITS MIDI TO BE MADE ON THE MAIN THREAD
+   * (lib/bluetooth midiReady, which has why): a moment, once a launch. Read
+   * before it, the list is empty, and the adapter that is right there would
+   * be "not there yet" for three seconds. Before the guards below, which are
+   * asked again once it has: two tries that waited together are still one.
+   */
+  if (!midiIsReady()) await midiReady()
   if (!running || held || wire || inFlight || letting) return
   /*
    * iPhone: the adapter kept, back in Apple's list under a new id, is chosen

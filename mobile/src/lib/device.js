@@ -1660,7 +1660,7 @@ function setAm4Level(eid, paramId, value, param) {
   return put(`/preset/blocks/${eid}/params/${paramId}`, body, EDITING).then(am4LevelAnswered)
 }
 
-export async function setParamConfirmed(eid, paramId, value, param) {
+export async function setParamConfirmed(eid, paramId, value, param, { still } = {}) {
   value = am4LevelHere(eid, paramId) ? am4Tenth(value) : askedAs(value, param)
   const norm = toNormalized(value, param)
   if (norm === null && !am4LevelHere(eid, paramId)) {
@@ -1691,10 +1691,29 @@ export async function setParamConfirmed(eid, paramId, value, param) {
    * now leaves that line, so the next log says which of those it was instead
    * of leaving it to be guessed.
    */
+  /*
+   * A VALUE NOBODY WANTS ANY MORE IS NOT JUDGED (`still`, which whoever
+   * asked may hand in: does it still want THIS value checked?). The volume's
+   * − and + send each press at once and check once the presses stop, and a
+   * press made while a check is reading back is read back in its place:
+   * "asked 1.5, read 0.5 … read -0.5 … did not take", three presses of − on
+   * an AM4 that had taken every one (Justin's log, 9 December 2026). A check
+   * that finds its value superseded stops there: no second read, no "did
+   * not take", and above all no write of the OLD value the other way, which
+   * on a unit with two ways would have put the level back where the thumb
+   * had just left. The newer value's own check follows it. Nothing changes
+   * for a caller that hands in no `still`.
+   */
+  const dropped = () => typeof still === 'function' && still() !== true
+  const superseded = () => {
+    logDebug('set', `${who}: a newer value was asked for while ${value} was being checked`, 'not judged, and nothing more was read or sent for it')
+    return { ok: false, superseded: true, continuous: null, retried: false, actual }
+  }
   const landed = async (continuous) => {
     heard = false
     for (let go = 0; go < 2; go++) {
       if (go) await new Promise((r) => setTimeout(r, READ_BACK_AGAIN_MS))
+      if (dropped()) return null
       try {
         actual = await readParamValue(eid, paramId)
       } catch {
@@ -1703,6 +1722,7 @@ export async function setParamConfirmed(eid, paramId, value, param) {
       if (typeof actual !== 'number') actual = null
       else heard = true
       if (agrees()) return true
+      if (dropped()) return null
       logDebug(
         'set',
         `${who}: asked ${value}, read ${actual === null ? 'nothing' : actual}`,
@@ -1740,10 +1760,12 @@ export async function setParamConfirmed(eid, paramId, value, param) {
     sent = await send(first)
     if (unsent(sent)) return { ok: false, continuous: null, retried: false, unsent: true, actual: null }
   }
-  if (await landed(first)) {
+  const took = await landed(first)
+  if (took === true) {
     if (!level) rememberEncoding(eid, paramId, first)
     return { ok: true, continuous: first, retried: false }
   }
+  if (took === null) return superseded()
 
   /*
    * A CHECK THAT HEARD NOTHING IS NOT A REASON TO WRITE AGAIN (the browser's
@@ -1766,16 +1788,20 @@ export async function setParamConfirmed(eid, paramId, value, param) {
     return { ok: false, continuous: null, retried: false, actual }
   }
 
+  /* And never the old value the other way once a newer one has gone (`still`, above). */
+  if (dropped()) return superseded()
   sent = await send(!first)
   /* The other way is never sent to this knob (gen3-edit ONE WAY ONLY): what the first check read is the answer, and it is not read twice more. */
   if (unsent(sent)) {
     logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}; the other way is never sent to it`)
     return { ok: false, continuous: null, retried: false, unsent: true, actual }
   }
-  if (await landed(!first)) {
+  const tookOther = await landed(!first)
+  if (tookOther === true) {
     rememberEncoding(eid, paramId, !first)
     return { ok: true, continuous: !first, retried: true }
   }
+  if (tookOther === null) return superseded()
   logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}`)
 
   /* And a second check that heard nothing is said as one, not as a write the unit ignored (the browser's rule too). */

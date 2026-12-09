@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-09",
     "day": "9 December 2026",
-    "version": "2.7.7",
+    "version": "2.7.9",
     "lines": [
+      {
+        "text": "On an iPhone or iPad, Bluetooth no longer stops finding your adapter after the app has refreshed itself for a new version. The cause was found and fixed.",
+        "only": "ios"
+      },
       {
         "text": "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts.",
         "only": null

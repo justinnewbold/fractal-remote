@@ -11,8 +11,8 @@ import { blockParams, idOf, setParam, setParamConfirmed } from '../lib/device'
 import { noteEdited, useRig } from '../lib/rig'
 import { useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneLevelParam, sceneLevelParams, sceneNudged } from '../lib/sceneLevel'
-import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4Pressed, am4Refusal, am4Sends, am4Under, am4Unmarked, volumeTarget } from '../lib/am4Volume'
-import { useAm4VolumeComputer, useAm4VolumeWay } from '../lib/useAm4Volume'
+import { am4BelowFloor, am4Dragged, am4LevelParam, am4Missed, am4MissedWords, am4OldComputer, am4Pressed, am4Refusal, am4Sends, am4Under, am4Unmarked, volumeTarget } from '../lib/am4Volume'
+import { useAm4VolumeComputer, useAm4VolumeShut, useAm4VolumeVersion, useAm4VolumeWay } from '../lib/useAm4Volume'
 import {
   latestWriter,
   NUDGE_SETTLE_MS,
@@ -163,6 +163,15 @@ export default function Volume({ blocks, open, onClose, onError }) {
   const eid = idOf(output)
   /* Through a computer whose app is from before the AM4's volume, the pop-up names that computer (lib/am4Volume am4NoneComputer). */
   const am4Computer = useAm4VolumeComputer()
+  /*
+   * AND WHERE THAT COMPUTER HAS SAID SO ITSELF (its version, lib/am4Volume
+   * am4VolumeShut), `am4` is null: nothing is read and nothing is sent, and
+   * the slider's place says which computer, which version and where the
+   * update is. It used to fall through to the other units' line ("Use the
+   * knob on the unit"), on an AM4, which has no such knob.
+   */
+  const am4Shut = useAm4VolumeShut()
+  const am4Version = useAm4VolumeVersion()
   const soundingNow = useRig(ofSounding)
   const reloads = useRig(ofReloads)
   const sounding = am4 === 'computer' ? `${soundingNow}:${reloads ?? 0}` : soundingNow
@@ -471,7 +480,9 @@ export default function Volume({ blocks, open, onClose, onError }) {
       if (failed) say?.(failed.message)
       /* The level went while the writes were still going out (another preset, another unit's block, the chain read again): it was the old one's, and is not confirmed on what is there now. */
       if (settle.current.turn !== turn) return
-      const res = await setParamConfirmed(block, p.id, v, p)
+      /* Whether this is still the level wanted, for the check itself (lib/device setParamConfirmed `still`): a press or a drag made while it reads back is not a miss, and nothing more is read or sent for a level the thumb has left. */
+      const wanted = () => level.current === v && settle.current.turn === turn
+      const res = await setParamConfirmed(block, p.id, v, p, { still: wanted })
       /* The level is a parameter like any other, so the Save button should
          know about it — see rig.noteEdited. */
       noteEdited()
@@ -613,7 +624,9 @@ export default function Volume({ blocks, open, onClose, onError }) {
     if (refusedAm4(failed)) return dropAm4(failed)
     if (failed) tell?.(failed.message)
     if (sceneLanding.current.turn !== turn) return
-    const res = await setParamConfirmed(out, p.id, v, p)
+    /* As the main level's check: a newer press on this scene's level, or the level gone, while it reads back is not a miss (lib/device setParamConfirmed `still`). */
+    const wanted = () => sceneLanding.current.turn === turn && sceneAt.current[p.id] === v
+    const res = await setParamConfirmed(out, p.id, v, p, { still: wanted })
     noteEdited()
     /* The level went (another preset, another block), or a newer press is wanted: this one is not said. */
     if (sceneLanding.current.turn !== turn || sceneAt.current[p.id] !== v) return
@@ -738,7 +751,10 @@ export default function Volume({ blocks, open, onClose, onError }) {
                 time may be another preset's, and a press worked out from it —
                 or an answer landing after one — would put the wrong level on
                 the unit. */}
-            {Number.isInteger(eid) && reading ? (
+            {am4Shut === 'old' && !am4 ? (
+              /* An AM4 through a computer app that has said it is from before the AM4's volume: which, and what to do. Nothing was asked of it. */
+              <Note tone="warn">{am4OldComputer(am4Computer, am4Version)}</Note>
+            ) : Number.isInteger(eid) && reading ? (
               <Note>Reading the level…</Note>
             ) : am4 && (!Number.isInteger(eid) || !param) ? (
               /* An AM4 with no level to move: why, and how to ask again (lib/am4Volume). Never "use the knob on the unit". */

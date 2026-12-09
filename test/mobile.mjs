@@ -2387,7 +2387,7 @@ export function run(test) {
     assert.match(edit, /const res = await setParamConfirmed\(eid, p\.id, next, p\) [^}]*noteEdited\(\)/, 'a knob that landed does not count as unsaved work')
     assert.match(edit, /await setType\(eid, Number\(value\)\) noteEdited\(\)/, 'swapping the model does not count as unsaved work')
     assert.match(edit, /await bindModifier\(Number\(slot\), Number\(eid\), Number\(paramId\), Number\(source\)\) noteEdited\(\)/, 'attaching a modifier does not count as unsaved work')
-    assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const res = await setParamConfirmed\(block, p\.id, v, p\) [^}]*noteEdited\(\)/, 'the volume does not count as unsaved work')
+    assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const res = await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\) [^}]*noteEdited\(\)/, 'the volume does not count as unsaved work')
 
     /*
      * AND IT ALL GOES AT THE NEXT PRESET CHANGE, which is the honest half of
@@ -2838,9 +2838,11 @@ export function run(test) {
     /* Changed on purpose (lib/sceneLevel): the bar and the pop-up ask one helper which Output block it is, and it is the same block for every account it was before (test/volume-drag.mjs runs it). And again (lib/am4Volume volumeTarget): with no AM4 way it IS that helper's answer (test/am4-volume.mjs), and with one it is the AM4's stand-in, which never enters the chain. */
     assert.match(
       bar,
-      /const hasOutput = connected && Number\.isInteger\(idOf\(volumeTarget\(blocks, levels, am4\)\)\)/,
+      /const hasOutput = connected && speakerHere\(idOf\(volumeTarget\(blocks, levels, am4\)\), am4Shut\)/,
       'the speaker still appears for an Output block the slider cannot write to'
     )
+    /* And again (9 December 2026, lib/am4Volume speakerHere): the same question of the id, and one more yes, an AM4 whose pop-up has a reason to give for having no level (test/am4-volume.mjs runs it). */
+    assert.match(read('mobile/src/lib/am4Volume.js'), /export const speakerHere = \(id, shut\) => Number\.isInteger\(id\) \|\| shut === 'old'\n/)
     assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /const am4 = useAm4VolumeWay\(\) const output = volumeTarget\(blocks, levels, am4\) const eid = idOf\(output\)/, 'the pop-up asks which Output block it is another way than the bar')
     assert.match(bar, /const am4 = useAm4VolumeWay\(\)/)
     assert.match(bar, /import \{ idOf \} from '\.\.\/lib\/device'/, 'the bar reads the id by its own rule rather than the one the slider uses')
@@ -4026,7 +4028,7 @@ export function run(test) {
        same jam by another name — while the one you stop on is. */
     const vol = read('mobile/src/components/Volume.js')
     assert.match(vol, /latestWriter\(\(v\) => \{[\s\S]{0,400}?setParam\(block, p\.id, v, p\)/, 'a drag confirms every value, which doubles the traffic it was written to avoid')
-    assert.match(vol, /await setParamConfirmed\(block, p\.id, v, p\)/, 'the value the thumb stops on is never confirmed')
+    assert.match(vol, /await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\)/, 'the value the thumb stops on is never confirmed')
     assert.ok(!/setParamConfirmed\(eid,/.test(vol), 'the confirmed write still goes to the render-time block')
 
     /*
@@ -16819,6 +16821,72 @@ export function run(test) {
     assert.match(dev, /^import \{ AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level \} from '\.\/am4-level'$/m)
   })
 
+  test('a check on a value nobody wants any more is not judged: no second read, no "did not take", and never the old value written the other way', async () => {
+    /*
+     * 9 December 2026, Justin's AM4 over Bluetooth, three presses of −:
+     *   [set] Level on block 42: asked 1.5, read 0.5 — continuous, read 1 of 2
+     *   [set] Level on block 42: asked 1.5, read -0.5 — continuous, read 2 of 2
+     *   [set] Level on block 42 did not take — asked 1.5, unit holds -0.5
+     * The AM4 had taken every press. The volume sends each press at once and
+     * checks once they stop; a press made while the check reads back is what
+     * the check then reads. On a unit with two ways the check went on to
+     * write the OLD value the other way.
+     */
+    const { bench } = await paramBench()
+    const row = { id: 0, name: 'Level', unit: 'dB', min: -80, max: 20 }
+    /* Superseded before the check has read anything: the one write that was already going, no read, nothing judged, nothing more sent. */
+    let wanted = true
+    const a = bench({ answers: [0.5, -0.5, -0.5] })
+    const first = a.made.setParamConfirmed(42, 0, 1.5, row, { still: () => wanted })
+    wanted = false
+    assert.deepEqual(await first, { ok: false, superseded: true, continuous: null, retried: false, actual: null })
+    assert.deepEqual(a.sent, [true], 'the old value was written the other way after a newer one had gone')
+    assert.equal(a.reads(), 0, 'a value nobody wants was read back')
+    assert.ok(!a.logs.some((l) => /did not take|read 1 of 2/.test(l)), a.logs.join(' | '))
+    assert.ok(a.logs.some((l) => /a newer value was asked for while 1\.5 was being checked/.test(l)), a.logs.join(' | '))
+    /* Superseded WHILE the first read was out (his log): what it read is the newer press, which is not a miss and is not logged as one. */
+    let asks = 0
+    const b = bench({ answers: [0.5, -0.5] })
+    assert.deepEqual(await b.made.setParamConfirmed(42, 0, 1.5, row, { still: () => asks++ < 1 }), { ok: false, superseded: true, continuous: null, retried: false, actual: 0.5 })
+    assert.equal(b.reads(), 1)
+    assert.deepEqual(b.sent, [true])
+    assert.ok(!b.logs.some((l) => /did not take|read 1 of 2/.test(l)), b.logs.join(' | '))
+    /* Superseded between the two reads: the second read is not made. */
+    let between = 0
+    const b2 = bench({ answers: [0.5, -0.5] })
+    assert.equal((await b2.made.setParamConfirmed(42, 0, 1.5, row, { still: () => between++ < 2 })).superseded, true)
+    assert.equal(b2.reads(), 1, 'a superseded value was read back a second time')
+    assert.ok(!b2.logs.some((l) => /did not take/.test(l)), b2.logs.join(' | '))
+    /* Still wanted: exactly as it always was, the second way and all (a unit with two ways, through a computer). */
+    const c = bench({ answers: [2, 2, 1.5] })
+    assert.deepEqual(await c.made.setParamConfirmed(42, 0, 1.5, row, { still: () => true }), { ok: true, continuous: false, retried: true })
+    assert.deepEqual(c.sent, [true, false])
+    /* Superseded after both reads of the first way missed: THE OLD VALUE IS NOT WRITTEN THE OTHER WAY. */
+    let n = 0
+    const d = bench({ answers: [2, 2, 2, 2] })
+    const late = await d.made.setParamConfirmed(42, 0, 1.5, row, { still: () => n++ < 4 })
+    assert.equal(late.superseded, true)
+    assert.deepEqual(d.sent, [true], 'a value the thumb had left was written the other way')
+    assert.ok(!d.logs.some((l) => /did not take/.test(l)), d.logs.join(' | '))
+    /* Superseded during the second way's check: said as superseded, not as a miss. */
+    let m = 0
+    const d2 = bench({ answers: [2, 2, 2, 2] })
+    assert.equal((await d2.made.setParamConfirmed(42, 0, 1.5, row, { still: () => m++ < 5 })).superseded, true)
+    assert.deepEqual(d2.sent, [true, false])
+    assert.ok(!d2.logs.some((l) => /did not take/.test(l)), d2.logs.join(' | '))
+    /* And with nothing handed in, a miss is a miss, as before. */
+    const e = bench({ answers: [2, 2, 2, 2] })
+    assert.deepEqual(await e.made.setParamConfirmed(42, 0, 1.5, row), { ok: false, continuous: null, retried: true, actual: 2 })
+    /* A read that agrees is believed even if the value was let go of while it was out: the unit holds it. */
+    let k = 0
+    const f = bench({ answers: [1.5] })
+    assert.deepEqual(await f.made.setParamConfirmed(42, 0, 1.5, row, { still: () => k++ < 1 }), { ok: true, continuous: true, retried: false })
+    /* The pop-up hands it in, for the level and for a scene's level, by the value and by the turn. */
+    const vol = read('mobile/src/components/Volume.js')
+    assert.match(vol, /const wanted = \(\) => level\.current === v && settle\.current\.turn === turn\n\s*const res = await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\)/)
+    assert.match(vol, /const wanted = \(\) => sceneLanding\.current\.turn === turn && sceneAt\.current\[p\.id\] === v\n\s*const res = await setParamConfirmed\(out, p\.id, v, p, \{ still: wanted \}\)/)
+  })
+
   test('an AM4’s level through a computer: written only after a read the driven computer marked, the engine’s refusals said as the wire’s, and never by the engine’s other door', async () => {
     const { bench, am4Level } = await paramBench()
     const AM4 = { slotModel: 'linear', slotCount: 4 }
@@ -23954,7 +24022,8 @@ export function run(test) {
     assert.match(vol, /const ofSounding = \(s\) => `\$\{s\.deviceSlug\}:\$\{s\.preset\?\.number\}`/)
     assert.match(vol, /<Note>Reading the level…<\/Note>/, 'the sheet says the unit has no level while it is still being read')
     /* Every open: a press worked out from last time's level, or an answer landing after one, puts the wrong level on the unit. */
-    assert.match(vol, /\{Number\.isInteger\(eid\) && reading \? \(/, 'the controls work on a re-open before the level has been read')
+    /* Changed on purpose (9 December 2026): one line stands before it, an AM4 through a computer app that has said it is too old, where there is no block to read at all (test/volume-drag.mjs runs it). The controls are still after the reading line. */
+    assert.match(vol, /\{am4Shut === 'old' && !am4 \? \( [^?]* \) : Number\.isInteger\(eid\) && reading \? \( <Note>Reading the level…<\/Note> \) : /, 'the controls work on a re-open before the level has been read')
     assert.match(vol, /const landing = \(settle\.current\.timer !== null \|\| settle\.current\.landing\) && settle\.current\.eid === eid if \(!landing\) show\(found \? found\.value : null\)/, 'a level read before a press lands over it')
   })
 

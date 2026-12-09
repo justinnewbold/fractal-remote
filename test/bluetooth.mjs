@@ -1446,6 +1446,9 @@ async function linkOnABench(t) {
       export const onAdapter = (name, fn) => { bench.listeners.set(name, fn); return () => bench.listeners.delete(name) }
       export const refreshKeptAdapter = () => { bench.refreshed++; return false }
       export const rejoinAdapter = () => false
+      /* An iPhone's MIDI made on the main thread before the list is read (lib/bluetooth midiReady): made already, unless a test says not (bench.midiMade false) and then when the test lets it (bench.midiWhen). */
+      export const midiIsReady = () => bench.midiMade !== false
+      export const midiReady = () => { bench.midiAsked = (bench.midiAsked || 0) + 1; return bench.midiWhen || Promise.resolve(true) }
       /* The iPhone's adapter kept, back under a new id (lib/bluetooth adapterBackUnderNewId): bench.rekey() says whether it was, and chooses it. */
       export const adapterBackUnderNewId = () => bench.rekey()
       /* Whether lib/bluetooth chose the adapter as the same one back under a new id (adapterCameBack): bench.cameBack, every question kept in bench.cameAsked. */
@@ -20906,6 +20909,231 @@ export function run(test) {
     /* Called from the button alone: never from a redraw or an effect. */
     assert.equal((code('mobile/src/screens/Bluetooth.js').match(/switchAdapter\(/g) || []).length, 1, 'the page switches adapters somewhere besides the button')
     assert.ok(!/switchAdapter|chooseAdapter/.test(code('mobile/src/lib/bleLink.js')), 'the link switches adapters by itself')
+  })
+
+  /*
+   * APPLE'S MIDI, FIRST TOUCHED ON THE MAIN THREAD (9 December 2026).
+   *
+   * "I had to force close the app and was having trouble connecting with
+   * Bluetooth, AGAIN." Every copy that could not find its adapter had begun
+   * with the app's own restart for a new version. CoreMIDI keeps a process's
+   * list of devices fresh through the run loop of the thread that FIRST
+   * touched it in that process (mobile/midi-thread-check, run on GitHub's
+   * Macs: with the first touch on a side thread that then ended, nothing
+   * published afterwards was ever seen, by a new client or after
+   * MIDIRestart; with the first touch on the main thread, everything was).
+   * The module's devices() is synchronous, so it ran on React Native's
+   * JavaScript thread, which a restart from inside the app ends.
+   *
+   * So lib/bluetooth asks the module for renew(false) first, which runs on
+   * the main queue and ends by making the MIDI client there, and reads no
+   * list and connects no adapter until it has answered.
+   */
+  const PORT = { id: '11:22', name: 'WIDI Jack Bluetooth', offline: false, driver: 'com.apple.AppleMIDIBluetoothDriver' }
+  const renewingModule = () => {
+    const calls = []
+    const state = { settle: null, fail: null }
+    const mod = {
+      supported: () => true,
+      renews: () => true,
+      renew: (hard) => {
+        calls.push(['renew', hard])
+        return new Promise((yes, no) => {
+          state.settle = () => yes('a new client, made, 1 ports')
+          state.fail = (why) => no(new Error(why))
+        })
+      },
+      devices: () => {
+        calls.push(['devices'])
+        return [PORT]
+      },
+      connect: async (id) => {
+        calls.push(['connect', id])
+        return true
+      },
+      addListener: () => ({ remove() {} })
+    }
+    return { mod, calls, state }
+  }
+
+  test('an iPhone’s MIDI is first touched on the main thread: renew(false) goes before the list is read or an adapter is connected, once, and both wait for its answer', async () => {
+    const { mod, calls, state } = renewingModule()
+    const bench = await bluetoothOnABench({ mod })
+    try {
+      const { ble } = bench
+      /* Nothing is asked of the module until something wants the list: a signed-out copy or the demo makes no MIDI client at all, as before. */
+      assert.deepEqual(calls, [], 'the MIDI client is made for somebody who never reached the list')
+      assert.equal(ble.midiIsReady(), false)
+      /* The first reader: the list reads as empty, and what went to the module is renew(false) and nothing else. */
+      assert.deepEqual(ble.adapterDevices(), [])
+      assert.deepEqual(calls, [['renew', false]], 'the list was read on the JavaScript thread before MIDI was made on the main one')
+      /* Asked again meanwhile, by anybody: still empty, and never a second renew. */
+      assert.deepEqual(ble.adapterDevices(), [])
+      const connecting = ble.connectAdapter(PORT.id)
+      const waiting = ble.midiReady()
+      await new Promise((r) => setImmediate(r))
+      assert.deepEqual(calls, [['renew', false]], 'something reached CoreMIDI off the main thread while its first touch was still out')
+      /* Answered: the list is the module's, the connect goes, in that order after the renew. */
+      state.settle()
+      assert.equal(await waiting, true)
+      assert.equal(await connecting, true)
+      assert.equal(ble.midiIsReady(), true)
+      assert.deepEqual(ble.adapterDevices(), [PORT])
+      assert.deepEqual(calls, [['renew', false], ['connect', PORT.id], ['devices']])
+      assert.ok(bench.log.some((l) => /MIDI made on the main thread, before anything else asked for it/.test(l)), bench.log.join(' | '))
+      /* And never again in this run: it is a process's first touch that matters. */
+      await ble.midiReady()
+      ble.adapterDevices()
+      assert.equal(calls.filter((c) => c[0] === 'renew').length, 1)
+    } finally {
+      bench.done()
+    }
+  })
+
+  test('nothing is ever left waiting on it: a renew that fails, or does not answer in four seconds, and the list is read as it always was; a build that cannot be asked, and Android, never are', async () => {
+    /* It fails: said, and the list is the module's. */
+    {
+      const { mod, calls, state } = renewingModule()
+      const bench = await bluetoothOnABench({ mod })
+      try {
+        assert.deepEqual(bench.ble.adapterDevices(), [])
+        state.fail('no MIDI today')
+        assert.equal(await bench.ble.midiReady(), false)
+        assert.deepEqual(bench.ble.adapterDevices(), [PORT])
+        assert.deepEqual(calls, [['renew', false], ['devices']])
+        assert.ok(bench.log.some((l) => /MIDI was not made on the main thread first no MIDI today/.test(l)), bench.log.join(' | '))
+      } finally {
+        bench.done()
+      }
+    }
+    /* It never answers: four seconds, and then as it always was. A late answer after that says nothing twice. */
+    {
+      const { mod, calls, state } = renewingModule()
+      const clock = fakeClock()
+      const bench = await bluetoothOnABench({ mod, clock })
+      try {
+        const waiting = bench.ble.midiReady()
+        await advance(clock, 3900)
+        assert.deepEqual(bench.ble.adapterDevices(), [], 'given up on before its four seconds')
+        await advance(clock, 200)
+        assert.equal(await waiting, false)
+        assert.deepEqual(bench.ble.adapterDevices(), [PORT])
+        assert.ok(bench.log.some((l) => /no answer in 4000 ms/.test(l)), bench.log.join(' | '))
+        const said = bench.log.length
+        state.settle()
+        await new Promise((r) => setImmediate(r))
+        assert.equal(bench.log.length, said, 'the late answer was said after it had been given up on')
+        assert.equal(calls.filter((c) => c[0] === 'renew').length, 1)
+      } finally {
+        bench.done()
+      }
+    }
+    /* A build with no renew (before 2.3.5): the list is read at the first asking, as it always was. */
+    {
+      const calls = []
+      const mod = { supported: () => true, devices: () => (calls.push('devices'), [PORT]), connect: async () => (calls.push('connect'), true), addListener: () => ({ remove() {} }) }
+      const bench = await bluetoothOnABench({ mod })
+      try {
+        assert.deepEqual(bench.ble.adapterDevices(), [PORT], 'a build that cannot be asked lost its first read of the list')
+        assert.equal(await bench.ble.connectAdapter(PORT.id), true)
+        assert.equal(await bench.ble.midiReady(), true)
+        assert.deepEqual(calls, ['devices', 'connect'])
+      } finally {
+        bench.done()
+      }
+    }
+    /* Android: never asked, whatever the module has. */
+    {
+      const { mod, calls } = renewingModule()
+      const bench = await bluetoothOnABench({ mod, os: 'android', version: 34 })
+      try {
+        assert.equal(bench.ble.midiIsReady(), true)
+        assert.deepEqual(bench.ble.adapterDevices(), [PORT])
+        assert.equal(await bench.ble.connectAdapter(PORT.id), true)
+        assert.deepEqual(calls, [['devices'], ['connect', PORT.id]], 'Android was asked for an iPhone’s renew')
+      } finally {
+        bench.done()
+      }
+    }
+  })
+
+  test('every road from the JavaScript to CoreMIDI off the main thread is behind that first touch, by the module’s own text', () => {
+    const swift = src('mobile/modules/fractal-ble-midi/ios/FractalBleMidiModule.swift')
+    const def = swift.slice(swift.indexOf('public func definition()'), swift.indexOf('// MARK: - The client, made on first use'))
+    /* Each exported function: its name, whether it runs on the main queue, and whether it can reach CoreMIDI before a connection is made. */
+    const parts = def.split(/\n    (?=(?:Async)?Function\(")/).slice(1)
+    const fns = parts.map((text) => ({
+      name: text.match(/^(?:Async)?Function\("([^"]+)"\)/)[1],
+      main: /\}\.runOnQueue\(\.main\)/.test(text),
+      reaches: /self\.(listDevices|connect|ensure|renew|pair|rejoin)\(/.test(text)
+    }))
+    assert.deepEqual(fns.map((f) => f.name), ['supported', 'requestPermissions', 'authorization', 'pairsOnIOS27', 'pairHasDone', 'pair', 'scan', 'stopScan', 'devices', 'connect', 'disconnect', 'send', 'rejoins', 'rejoin', 'stopRejoin', 'renews', 'renew'], 'the module has a function this test has not weighed: say whether it reaches CoreMIDI off the main queue')
+    assert.deepEqual(fns.filter((f) => f.reaches && !f.main).map((f) => f.name), ['scan', 'devices', 'connect'], 'another function reaches CoreMIDI off the main queue: it has to wait for midiReady in lib/bluetooth too')
+    assert.deepEqual(fns.filter((f) => f.reaches && f.main).map((f) => f.name), ['pair', 'rejoin', 'renew'])
+    /* renew ends by making the client, on the queue it was run on; and ensure is where the client is made, nowhere else. */
+    const renew = swift.slice(swift.indexOf('private func renew(_ hard: Bool) -> String {'), swift.indexOf('// MARK: - Pairing'))
+    assert.match(renew, /let made = ensure\(\)/)
+    assert.equal(swift.split('MIDIClientCreateWithBlock(').length, 2, 'the MIDI client is made somewhere besides ensure()')
+    /* disconnect and send touch CoreMIDI only with a port and an adapter already in hand, which only a connect gives. */
+    assert.match(swift, /private func disconnect\(\) \{[\s\S]{0,260}if s != 0 \{\n      MIDIPortDisconnectSource\(port, s\)/)
+    assert.match(swift, /guard port != 0, d != 0, !bytes\.isEmpty/)
+
+    /* In lib/bluetooth: the list is read in one place, behind the gate; connect is asked in one place, behind it; and an iPhone never reaches scan. */
+    const lib = code('mobile/src/lib/bluetooth.js')
+    assert.equal(lib.split('.devices?.()').length, 2, 'the module’s list is read somewhere besides adapterDevices')
+    assert.match(lib, /export function adapterDevices\(\) \{\n  if \(!midiMade\) \{\n    midiReady\(\)\n[^\n]*\n?    if \(!midiMade\) return \[\]\n  \}\n  try \{\n    const list = ble\(\)\?\.devices\?\.\(\)/)
+    assert.equal(lib.split('mod.connect(').length, 2, 'an adapter is connected somewhere besides connectAdapter')
+    assert.match(lib, /if \(!midiMade\) await midiReady\(\)\n  return \(await mod\.connect\(String\(id\)\)\) === true/)
+    assert.match(lib, /async function findAdaptersOnce\(\{ cableFirst = true \} = \{\}\) \{\n  const mod = ble\(\)\n  if \(!mod\) return\n[^\n]*\n?  if \(!midiMade\) await midiReady\(\)\n/)
+    const scans = [...lib.matchAll(/mod\.scan\(/g)].length
+    assert.equal(scans, 4, 'a new search: say whether an iPhone can reach it')
+    assert.equal(lib.split("if (Platform.OS !== 'android' || typeof mod?.scan !== 'function') return").length, 3, 'two of the four searches are no longer Android’s alone')
+    const glance = lib.slice(lib.indexOf("if (now.phase !== 'connecting' || !now.notThere) return false"), lib.indexOf('mod.scan(GLANCE_SECONDS)'))
+    assert.match(glance, /if \(Platform\.OS === 'ios'\) \{\n    showList\(adapterDevices\(\)\)\n    return true\n  \}/, 'the glance’s search can be reached on an iPhone')
+    const connectPath = lib.slice(lib.indexOf('async function findAdaptersOnce('), lib.indexOf('mod.scan(SCAN_SECONDS)'))
+    assert.match(connectPath, /if \(Platform\.OS === 'ios'\) \{/, 'Connect’s search can be reached on an iPhone')
+    /* And the link's own first look waits for it, ahead of its guards. */
+    assert.match(code('mobile/src/lib/bleLink.js'), /async function tryConnect\(\) \{\n  timer = null\n[^\n]*\n?  if \(!midiIsReady\(\)\) await midiReady\(\)\n  if \(!running \|\| held \|\| wire \|\| inFlight \|\| letting\) return/)
+  })
+
+  test('the link’s first look for its adapter waits until MIDI has been made on the main thread, and two tries that waited are one', async () => {
+    const t = await onTheLine('am4')
+    const b = await linkOnABench(t)
+    try {
+      b.bench.settings = { unit: 'am4', adapter: WIDI_JACK }
+      const tried = []
+      b.bench.connect = async (id) => (tried.push(id), true)
+      b.bench.midiMade = false
+      let made = null
+      b.bench.midiWhen = new Promise((r) => (made = r))
+      b.link.startBluetoothLink(() => {})
+      /* A second try asked for while the first waits (the module's list arriving, as it does 0.3 s after the renew). */
+      b.bench.listeners.get('onDevices')?.({ devices: [WIDI_JACK] })
+      await advance(t.clock, 2500)
+      assert.deepEqual(tried, [], 'the adapter was asked for before MIDI had been made on the main thread')
+      assert.ok(!b.said.some((l) => /not there yet/.test(l)), b.said.join(' | '))
+      assert.ok(b.bench.midiAsked >= 1)
+      b.bench.midiMade = true
+      made(true)
+      await advance(t.clock, 100)
+      assert.deepEqual(tried, [WIDI_JACK.id], 'the tries that waited did not come out as one')
+    } finally {
+      b.done()
+    }
+    /* Made already (every launch but the first moment of one, and always on Android): no wait at all, as it always was. */
+    const t2 = await onTheLine('am4')
+    const b2 = await linkOnABench(t2)
+    try {
+      b2.bench.settings = { unit: 'am4', adapter: WIDI_JACK }
+      const tried = []
+      b2.bench.connect = async (id) => (tried.push(id), true)
+      b2.link.startBluetoothLink(() => {})
+      await advance(t2.clock, 0)
+      assert.deepEqual(tried, [WIDI_JACK.id])
+      assert.equal(b2.bench.midiAsked || 0, 0, 'the link waited on a MIDI client that was already made')
+    } finally {
+      b2.done()
+    }
   })
 
   test('the link tells the page when the adapter kept is not there, once a round, and stops trying it the moment another is chosen or it is forgotten', async () => {

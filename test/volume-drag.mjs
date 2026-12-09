@@ -51,6 +51,9 @@ export const H = { slots: [], i: 0, effects: [], log: [], made: 0, window: { wid
 export const useAm4VolumeWay = () => H.am4
 /* The driven computer's name, for the sentence about a computer app from before the AM4's volume. */
 export const useAm4VolumeComputer = () => H.computer ?? null
+/* Why an AM4's volume is shut where it would be offered ('old': the driven computer's app has said a version from before it), and that version: nowhere, unless a test says. */
+export const useAm4VolumeShut = () => H.am4Shut ?? null
+export const useAm4VolumeVersion = () => H.version ?? null
 /* The rig's store: which unit, which preset is on it, and (where a test says) which scene and the scenes' names. */
 export const useRig = (pick) => pick(H.rig)
 /* Whether the Output block's levels are open to this account (lib/bluetooth): his, or the switch. Closed unless a test opens them. */
@@ -997,7 +1000,7 @@ export function run(test) {
       ['const { param: p, eid: block, present, onError: say } = live.current\n    const v = level.current', 'const { param: p } = live.current\n    const v = level.current'],
       ['if (!Number.isInteger(block)) {\n      noOutput(present, say)\n      return\n    }\n    const turn = settle.current.turn\n    try {', 'if (!Number.isInteger(eid)) {\n      noOutput(!!output, onError)\n      return\n    }\n    const turn = settle.current.turn\n    try {'],
       ['if (failed) say?.(failed.message)', 'if (failed) onError?.(failed.message)'],
-      ['await setParamConfirmed(block, p.id, v, p)', 'await setParamConfirmed(eid, p.id, v, p)']
+      ['await setParamConfirmed(block, p.id, v, p, { still: wanted })', 'await setParamConfirmed(eid, p.id, v, p, { still: wanted })']
     ]
     let old = now
     for (const [is, was] of fixed) {
@@ -1380,6 +1383,57 @@ export function run(test) {
     slider.props.onPanResponderRelease()
     await late.wait(20)
     assert.deepEqual(late.sent(), [['write', 42, 3.1], ['confirmed', 42, 3.1]], 'a handler from the first render did not take the AM4’s rules')
+  })
+
+  test('an AM4’s volume through a computer app that has SAID it is too old: the pop-up names the computer, its version and where the update is, asks the unit nothing, and never says to use a knob', async () => {
+    /*
+     * 9 December 2026, Justin's AM4 through a Raspberry Pi 3 on computer app
+     * 2.5.5: "This unit's output block has no level this app can move. Use
+     * the knob on the unit." The speaker is drawn while the computer's
+     * version is not known (it arrives some seconds after the unit does),
+     * the hook then says the volume is not offered, and the open pop-up fell
+     * through to the other units' line.
+     */
+    const { am4OldComputer, am4NoneComputer } = await am4Words()
+    const b = await onAm4({ way: 'computer' })
+    b.H.am4 = null
+    b.H.am4Shut = 'old'
+    b.H.computer = 'raspberry pi 3'
+    b.H.version = '2.5.5'
+    await b.opened()
+    assert.equal(b.slider(), null)
+    assert.ok(b.noteWith(am4OldComputer('raspberry pi 3', '2.5.5')), 'the pop-up does not say which computer app is too old')
+    assert.ok(b.noteWith('is version 2.5.5. The AM4’s volume needs version 2.7.2 or later'))
+    assert.ok(!b.find((n) => n.type === 'Drawn' && n.children.flat().join('').includes('Use the knob on the unit')), 'an AM4 was told to use a knob it does not have')
+    assert.deepEqual(b.H.log.filter((l) => l[0] === 'read'), [], 'a computer app that said it is too old was asked for the level all the same')
+    assert.deepEqual(b.sent(), [])
+    assert.deepEqual(b.errors, [])
+
+    /* THE MOMENT IT HAPPENED IN: opened while the version was not known (the way is the computer's, and it answers as an old one), and the version arrives with the pop-up open. */
+    const c = await onAm4({ way: 'computer' })
+    c.H.computer = 'raspberry pi 3'
+    c.unit.am4.old = true
+    await c.opened()
+    assert.ok(c.noteWith(am4NoneComputer('raspberry pi 3')), 'before the version is known, the old computer app’s empty answer is not said')
+    c.H.am4 = null
+    c.H.am4Shut = 'old'
+    c.H.version = '2.5.5'
+    await c.draw({ blocks: AM4_SLOTS, open: true })
+    assert.ok(c.noteWith(am4OldComputer('raspberry pi 3', '2.5.5')), 'the version arrived with the pop-up open, and it does not say so')
+    assert.ok(!c.find((n) => n.type === 'Drawn' && n.children.flat().join('').includes('Use the knob on the unit')), 'the other units’ line came up on an AM4 when the version arrived')
+    assert.equal(c.slider(), null)
+    assert.deepEqual(c.sent(), [])
+
+    /* A reason is only said where there is no way: with a way, the pop-up is the way's own, whatever the reason says. */
+    const d = await onAm4({ level: 0, way: 'computer' })
+    d.H.am4Shut = 'old'
+    d.H.version = '2.5.5'
+    await d.opened()
+    assert.ok(d.slider(), 'a reason hid a level the way had read')
+
+    /* And the order in the file: the reason is asked before the read's own line and the other units' line. */
+    const src = read('mobile/src/components/Volume.js')
+    assert.match(src, /\{am4Shut === 'old' && !am4 \? \(\n[^\n]*\n\s*<Note tone="warn">\{am4OldComputer\(am4Computer, am4Version\)\}<\/Note>\n\s*\) : Number\.isInteger\(eid\) && reading \? \(/)
   })
 
   test('an AM4’s volume: with it not offered, an AM4’s pop-up is what it always was, and every other unit’s is untouched by the hook', async () => {

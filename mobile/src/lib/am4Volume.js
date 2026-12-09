@@ -58,6 +58,31 @@ export function am4VolumeWay({ slug, open, demo, bluetooth, editOpen, older } = 
   return older !== true ? 'computer' : null
 }
 
+/**
+ * Why an AM4's volume is SHUT where everything else would offer it, so the
+ * speaker stays and the pop-up can say it: 'old' through a computer whose
+ * app has SAID a version older than AM4_VOLUME_FROM. Null everywhere else:
+ * another unit, an account it is not open to, the demo, Bluetooth or a
+ * cable, a connection not said, a computer app new enough or one that has
+ * not said. It decides nothing about what is read or sent (am4VolumeWay is
+ * null there, so nothing is): it is only why.
+ *
+ * It exists because the speaker used to go with the way. The driven
+ * computer's version arrives some seconds after its unit does, so for those
+ * seconds the speaker was drawn, and then taken away: a pop-up opened in
+ * between was left saying "This unit's output block has no level this app
+ * can move. Use the knob on the unit." about an AM4, which has neither
+ * (Justin's AM4 through a Raspberry Pi on computer app 2.5.5, 9 December
+ * 2026).
+ */
+export function am4VolumeShut({ slug, open, demo, bluetooth, older } = {}) {
+  if (slug !== 'am4' || open !== true || demo === true) return null
+  return bluetooth === false && older === true ? 'old' : null
+}
+
+/** Whether the top bar draws the speaker: there is a level to move (`id`: the number of the Output block, or of an AM4's stand-in), or an AM4's pop-up has a reason to give for having none (`shut`). */
+export const speakerHere = (id, shut) => Number.isInteger(id) || shut === 'old'
+
 /** The Output block the speaker and the pop-up move: an AM4's stand-in where its volume is offered (`am4`), else what it always was (lib/sceneLevel volumeOutput). */
 export const volumeTarget = (blocks, levels, am4) => (am4 ? AM4_OUTPUT : volumeOutput(blocks, levels))
 
@@ -130,6 +155,9 @@ export const AM4_REFUSED = 'The AM4 refused when asked for its level, so there i
 export const am4BelowFloor = (label) => `The AM4 has this preset at ${label}, lower than this slider goes. Press + to bring it up to −20 dB.`
 /** Through a computer whose app answered with nothing of the AM4's levels: which computer, and the version that has them. */
 export const am4NoneComputer = (name, from = AM4_VOLUME_FROM) => `The computer app${name ? ` on ${name}` : ''} didn’t give the AM4’s level. Update the computer app to version ${from} or later, then open this again.`
+/** Through a computer whose app has SAID it is older than the AM4's volume (am4VolumeShut): which computer, its version, the version that has it, and where the update is. */
+export const am4OldComputer = (name, version, from = AM4_VOLUME_FROM) =>
+  `The computer app${name ? ` on ${name}` : ''} is ${version ? `version ${version}` : 'an older version'}. The AM4’s volume needs version ${from} or later. Update the computer app, then open this again: Settings → Phone & computer has how.`
 /** What the pop-up says in the slider's place, by why there is none. `computer`: the driven computer's name, for 'old'. */
 export const am4MissedWords = (missed, computer) =>
   missed === 'moved' ? AM4_MOVED : missed === 'none' ? AM4_NONE_WIRE : missed === 'gone' ? AM4_GONE : missed === 'refused' ? AM4_REFUSED : missed === 'old' ? am4NoneComputer(computer) : AM4_SILENT
