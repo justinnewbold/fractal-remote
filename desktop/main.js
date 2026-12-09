@@ -260,6 +260,9 @@ let tellNow = async () => {}
 let askLocal = (url, init) => fetch(url, init)
 /** Whether the unit's events are being heard now. */
 let unitHeard = false
+/** The unbroken run of tuner readings so far (awake.mjs tunerUse), and whether its going past ten minutes has been logged. */
+let tunerRun = null
+let tunerRunSaid = false
 let unitWatching = false
 /** The unit's events joined again after they dropped (watchUnit), waiting. */
 let unitRetry = null
@@ -764,6 +767,20 @@ function watchUnit() {
             continue
           }
           if (awakeRules.unitUse(event)) {
+            /* A tuner left open is not somebody tuning for ever: an unbroken run of readings counts for ten minutes (awake.mjs tunerUse). */
+            if (event.type === 'tuner') {
+              const tuner = awakeRules.tunerUse(tunerRun, uptime())
+              const sameRun = tunerRun !== null && tuner.run.from === tunerRun.from
+              tunerRun = tuner.run
+              if (!sameRun) tunerRunSaid = false
+              if (!tuner.used) {
+                if (!tunerRunSaid) {
+                  tunerRunSaid = true
+                  console.error('[updates] the tuner has sent readings without a break for ten minutes; it is no longer counted as somebody using the unit, until it stops')
+                }
+                continue
+              }
+            }
             unitActiveAt = uptime()
             unitUseWhat = event.type === 'changed' ? event.scope : event.type
             unitUses += 1

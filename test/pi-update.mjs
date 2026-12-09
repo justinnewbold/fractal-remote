@@ -65,7 +65,10 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(autostart.IDLE_INSTALL_MS, awake.AWAKE_FOR_MS, 'nobody-is-here means two different things on one computer')
     assert.equal(autostart.IDLE_INSTALL_MS, 30 * MIN)
     assert.equal(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).install, false, 'a Pi restarts itself under somebody who played 29 minutes and 59 seconds ago')
-    assert.match(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).why, /last half hour/)
+    assert.match(autostart.unattendedInstall({ ...pi, everUsed: true, quietMs: 30 * MIN - 1000 }).why, /somebody used it in the last half hour/)
+    /* With nobody seen at all this run, the log does not say somebody used it (it did, until 2.7.10). */
+    assert.equal(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).why, 'nobody has used it, but it has not been watched for half an hour yet, so it waits')
+    assert.equal(autostart.waitCode(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).why), 'used', 'the phones are not told why a Pi nobody has used is waiting')
     assert.deepEqual(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN }), { install: true, how: 'idle' }, 'a Pi left on never puts its update in')
     /* Used earlier in the run is not used now: half an hour of quiet is the whole test. */
     assert.deepEqual(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN, everUsed: true }), { install: true, how: 'idle' }, 'a Pi that was played once this run never puts its update in')
@@ -701,11 +704,34 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal((src.match(/(?<!function )installIfUnattended\(\)/g) || []).length, 2, 'the install is decided somewhere other than the end of a look, or a Mac’s turning ready')
   })
 
+  test('a tuner left open counts as somebody tuning for ten minutes, and no longer', async () => {
+    const awake = await import('../desktop/lib/awake.mjs')
+    assert.equal(awake.TUNER_USE_MS, 10 * MIN)
+    assert.equal(awake.TUNER_GAP_MS, 5000)
+    /* One unbroken run, a reading every 80 ms. */
+    let run = null
+    const at = (now) => { const said = awake.tunerUse(run, now); run = said.run; return said.used }
+    assert.equal(at(1000), true, 'the first reading of a tuner is not somebody using the unit')
+    for (let now = 1080; now < 1000 + 10 * MIN; now += 80) assert.equal(at(now), true, `a tuner open ${now} ms is no longer use`)
+    assert.equal(at(1000 + 10 * MIN), false, 'a tuner left open keeps a Pi from ever updating')
+    assert.equal(at(1000 + 45 * MIN), true, 'a reading after a long silence is a new tuner')
+    /* A gap of five seconds or less is the same run; longer is somebody opening it again. */
+    run = null
+    at(0); assert.equal(run.from, 0)
+    at(5000); assert.equal(run.from, 0, 'a gap of five seconds starts a new run')
+    at(10001); assert.equal(run.from, 10001, 'a gap past five seconds does not start a new run')
+    /* A clock that went backwards starts again, never counts for ever. */
+    at(9000); assert.equal(run.from, 9000)
+    /* And the app asks it, for tuner readings only. */
+    const src = read('desktop/main.js')
+    assert.match(src, /if \(event\.type === 'tuner'\) \{\s*const tuner = awakeRules\.tunerUse\(tunerRun, uptime\(\)\)[\s\S]{0,400}?if \(!tuner\.used\) \{[\s\S]{0,400}?continue\s*\}\s*\}\s*unitActiveAt = uptime\(\)/, 'a tuner left open still counts as somebody using the unit')
+  })
+
   test('the reason it waits is said once, and again only when it changes', async () => {
     const pi = await piMain()
     await pi.look(10)
     const said = () => pi.main.logs.filter((l) => l.startsWith('[updates] 1.92.2 is ready;'))
-    assert.deepEqual(said(), ['[updates] 1.92.2 is ready; somebody used it in the last half hour, so it waits.'], 'the same reason is written to the SD card every minute')
+    assert.deepEqual(said(), ['[updates] 1.92.2 is ready; nobody has used it, but it has not been watched for half an hour yet, so it waits.'], 'the same reason is written to the SD card every minute')
     pi.state.note = undefined
     await pi.look(3)
     pi.state.note = null
@@ -1560,12 +1586,12 @@ export function run(test, { loadDesktopMain, ticks }) {
       const said = autostart.unattendedInstall({ platform: 'linux', arch: 'arm64', env: { APPIMAGE: '/x.AppImage' }, selfUpdating: true, hidden, lookComplete, releaseSettled, ownerBox, everUsed, restartedByItself, sinceLaunchMs, quietMs })
       if (!said.install) seen.set(said.why, autostart.waitCode(said.why))
     }
-    assert.deepEqual([...seen.values()].sort(), ['day', 'look', 'starting', 'used'], `a Pi can wait for a reason the phones are never told: ${JSON.stringify([...seen])}`)
+    assert.deepEqual([...new Set(seen.values())].sort(), ['day', 'look', 'starting', 'used'], `a Pi can wait for a reason the phones are never told: ${JSON.stringify([...seen])}`)
     for (const code of seen.values()) assert.ok(updates.WAIT_WHYS.includes(code), code)
     assert.equal(autostart.waitCode('somebody is here to choose'), null)
     assert.equal(autostart.waitCode(undefined), null)
     /* And the sentences in this computer's own log are word for word what they were. */
-    assert.deepEqual([...seen.keys()].sort(), ['it waits a day after a new version comes out', 'just switched on; watching a few minutes before it goes in', 'somebody used it in the last half hour, so it waits', 'the last look could not see everything, so it waits for the next one'])
+    assert.deepEqual([...seen.keys()].sort(), ['it waits a day after a new version comes out', 'just switched on; watching a few minutes before it goes in', 'nobody has used it, but it has not been watched for half an hour yet, so it waits', 'somebody used it in the last half hour, so it waits', 'the last look could not see everything, so it waits for the next one'])
   })
 
   test('a Pi left on tells the phones WHICH sign is holding its update, says it once in its own log, and again only when the sign changes, at most once in five minutes', async () => {

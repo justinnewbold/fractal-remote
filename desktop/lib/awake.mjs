@@ -407,3 +407,31 @@ export function unitUse(event) {
   if (type === 'changed') return event.scope === 'preset' || event.scope === 'grid'
   return false
 }
+
+/*
+ * A TUNER LEFT OPEN IS NOT SOMEBODY TUNING FOR EVER (since 2.7.10).
+ *
+ * The device server's tuner sends a reading every 55 to 100 ms for as long as
+ * it is open, and nothing closes it but a close: a phone that opened it and
+ * was then swiped away, or moved to another computer, or whose close was
+ * lost, leaves it reading for as long as the app runs (both of the owner's
+ * Pis were found with one running on 25 November 2026). Every reading was
+ * "somebody using the unit", so that computer never saw a quiet half hour
+ * and never put an update in by itself, and a phone's Update now was refused
+ * as busy for good.
+ *
+ * So an unbroken run of readings counts as use for TUNER_USE_MS, which is
+ * longer than anybody tunes, and no longer; a gap of TUNER_GAP_MS ends the
+ * run, and the next reading starts another. Somebody really there with a
+ * tuner open that long is seen by something else: the app's note every two
+ * minutes, a touch on the window, a scene.
+ *
+ * `run` is the unbroken run so far, { from, last } (null for none); the
+ * answer is the run as it now stands and whether this reading counts.
+ */
+export const TUNER_USE_MS = 10 * 60 * 1000
+export const TUNER_GAP_MS = 5 * 1000
+export function tunerUse(run, now) {
+  const from = run && Number.isFinite(run.last) && now - run.last <= TUNER_GAP_MS && now >= run.last ? run.from : now
+  return { run: { from, last: now }, used: now - from < TUNER_USE_MS }
+}

@@ -594,9 +594,17 @@ export function heldAskDue({ last = null, now = 0, everyMs = HELD_LOOK_MS } = {}
  *   'there'   — every route goes on
  *   'pulled'  — no route
  *   'unknown' — the idle route waits for a later look (nothing is urgent on a
- *               Pi left on); the power-on route goes on as before (a Pi
- *               switched on at a gig with no internet); a phone's request
- *               goes on (a person asked)
+ *               Pi left on); the power-on route goes on as before (GitHub's
+ *               own API not answering, an error or a rate limit, while the
+ *               download itself worked); a phone's request goes on (a person
+ *               asked)
+ *
+ * NOT "a Pi with no internet at all", which this said until 2.7.10: a
+ * download is only 'ready' in a run once the look for updates has reached
+ * GitHub in that run (the library reads the release's own file before it
+ * looks at what is on disk), so with no internet nothing turns ready and no
+ * route is asked. That Pi takes its update at the first power-on that has
+ * internet.
  */
 export function heldGoes({ standing, how } = {}) {
   if (standing === 'there') return true

@@ -6144,8 +6144,12 @@ and `quietFor` in desktop/lib/autostart.mjs; `heldStanding`, `heldGoes` and
   phones are not offered it (`canNow` false) and the menu and window word
   it as one that goes in at a quit. No answer (offline, GitHub erroring,
   rate-limited): the idle route waits for a later look, the power-on route
-  goes on (a Pi at a gig with no internet), a phone's request goes on (a
-  person asked). Asked only when an install would otherwise go, and at
+  goes on (GitHub's own API erroring or rate-limited while the download
+  itself worked; NOT a Pi with no internet at all, which these notes said
+  until 9 December 2026: with no internet the look for updates fails,
+  nothing turns ready in that run and no route is asked, so that Pi takes
+  its update at the first power-on that has internet), a phone's request
+  goes on (a person asked). Asked only when an install would otherwise go, and at
   most once in ten minutes whatever the answer (`HELD_LOOK_MS`: GitHub
   allows 60 unsigned asks an hour per address). The answer has 15 seconds
   (`HELD_ASK_TIMEOUT_MS`) for its header AND its body together: a 200
@@ -6207,8 +6211,8 @@ and `quietFor` in desktop/lib/autostart.mjs; `heldStanding`, `heldGoes` and
   marked a pre-release, and the run is red. A computer that has not
   downloaded it never finds it; one that has finds it pulled at the check
   above. So no computer that gets an answer from GitHub puts a pre-release
-  in by itself; one that gets none (no internet, a GitHub error or a rate
-  limit, as for a Pi at a gig) still does at power-on or a phone's word,
+  in by itself; one that gets none (a GitHub error or a rate limit, with
+  the download itself still working) still does at power-on or a phone's word,
   and any computer at a quit or Restart to update.
 - *The words.* The Pi's menu says "Update … goes in when nobody is using
   it"; its window says "Version … is ready. Restart to update, or leave
@@ -6382,6 +6386,8 @@ and `quietFor` in desktop/lib/autostart.mjs; `heldStanding`, `heldGoes` and
 - *HIS PIS NEED THIS RELEASE PUT IN BY HAND ONCE* (Restart to update on each Pi's own screen once it has downloaded, or Update now from the phone): the versions they are on say none of this. From then on the line is under each Pi's card on Settings → Phone & computer.
 - *What two independent reads found before it went out* (the first by four readers before their allowance ran out, its findings checked by hand; the second on the fixes): every point above marked "an independent read", and test gaps closed (a process named in both lists, ESRCH, the Wi-Fi and rejoin signs, the phone's own cleaning of the minutes, the sweep of every sentence, which had not looked at the new ones and now reads every answer, every reason and the question's words). Each fix has a test seen to fail without it (forty-odd deliberate breaks, in the session's scratchpad).
 - *LEFT.* A Pi in use still tells the phones about once in five minutes that its reason changed. The minutes on the phone are the computer's at its last tell, so up to about seven minutes old. `accountId` can still be the old account's after a sign-out in the window for everything but a request (whether the Pi skips the day). And NOT BUILT, asked of him: putting a waiting update in the moment a Pi is switched on, whoever connects, which is the one change that would make a Pi that is only on while he plays keep up by itself; the cost is the remote dropping for about half a minute in the first minute after switch-on on days with an update.
+- *AND A THIRD READ ASKED WHY A PI NEVER GOES QUIET, and found two real causes, both fixed here.* (1) AN AM4'S ENGINE SAID "SCENE" AND "CHANGED" BY ITSELF: its edit watch took a structure read with no answer for scene 0 and an empty chain, and a channel read with no answer for a changed channel, and each such event is "somebody using the unit", so the Pi's half hour started again with nobody touching anything (reproduced on ForgeFX fd7577e; fixed in 856d3e4, pinned here: a missed read changes nothing). (2) A TUNER LEFT OPEN: the engine's tuner has no lease on a gen-3 unit, so a phone that opened it and was swiped away leaves a reading every 55 to 100 ms for as long as the app runs; every reading was use, so that Pi never updated and a phone's Update now was refused busy for good (both his Pis were found with one running on 25 November). Now an unbroken run of tuner readings counts as use for ten minutes and no longer (desktop/lib/awake.mjs `tunerUse`, `TUNER_USE_MS`, a gap of five seconds ends a run; said once in the Pi's log). NOT DONE: a lease on the engine's gen-3 tuner, which is the real cure (it still polls the unit). And the log's own sentence was untrue where nobody had used the Pi at all that run ("somebody used it in the last half hour"): it says "nobody has used it, but it has not been watched for half an hour yet" there (`WAITS.watching`; the phones are told 'used' with the sign, as before).
+- *WHAT THE RULES THEMSELVES MEAN FOR HOW A PI IS USED, not faults:* a Pi switched on, played through with the app connected from the first minutes, and switched off NEVER puts an update in by itself (the power-on route wants three quiet minutes before anybody connects; the idle route wants half an hour with nothing connected), and a newer release coming out meanwhile throws the older download away. A Pi left on with the app open on Play is never idle (the app's note every two minutes). Those players have Update anyway now, and Restart to update on the Pi's screen.
 - COMPUTER_NEEDED did not move. The change is inside the computer app (desktop/), so it made a computer release.
 
 **The red "Update the computer app" line means the phone needs it.**
