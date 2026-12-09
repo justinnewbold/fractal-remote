@@ -12600,7 +12600,7 @@ test('start() hands the looks their tools and starts them, after the phone remot
   assert.ok(start.indexOf('watchForWake()') > start.indexOf('rearm = arm'), 'a wake can ask for the remote before there is anything to ask with')
   // What a look says goes into the menu, and armHost's own answer puts it back to what armHost found — see armAnswered.
   assert.match(main, /relay = out\.seen/)
-  assert.match(start, /const cameOn = Boolean\(result\?\.on\) && !phone\?\.on\s*\n\s*armAnswered\(result\)\s*\n\s*const again = /, 'armHost’s answer does not reach the menu')
+  assert.match(start, /const cameOn = Boolean\(result\?\.on\) && !phone\?\.on\s*\n\s*const unseen = armAnswered\(result\)\s*\n\s*const again = /, 'armHost’s answer does not reach the menu')
   assert.match(start, /phone = null\s*\n\s*relay = null\s*\n\s*linkNudged = false/, 'a restarted device server leaves the old link in the menu, or its outage’s push spent')
 })
 
