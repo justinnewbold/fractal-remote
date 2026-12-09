@@ -480,12 +480,30 @@ export default function Volume({ blocks, open, onClose, onError }) {
       if (failed) say?.(failed.message)
       /* The level went while the writes were still going out (another preset, another unit's block, the chain read again): it was the old one's, and is not confirmed on what is there now. */
       if (settle.current.turn !== turn) return
+      /*
+       * A NEWER LEVEL ARRIVED WHILE THE WRITES WERE GOING OUT (a press of −
+       * or + inside the wait above): the writer has sent it, and this
+       * landing's own send would put the OLD level over it for a moment,
+       * until the newer one's landing sent it again (an independent read, 9
+       * December 2026: the unit went 1, 2, 1, 2 on two presses). The newer
+       * level lands by its own timer or release (settleNow's `again`).
+       */
+      if (level.current !== v) return
       /* Whether this is still the level wanted, for the check itself (lib/device setParamConfirmed `still`): a press or a drag made while it reads back is not a miss, and nothing more is read or sent for a level the thumb has left. */
       const wanted = () => level.current === v && settle.current.turn === turn
       const res = await setParamConfirmed(block, p.id, v, p, { still: wanted })
       /* The level is a parameter like any other, so the Save button should
-         know about it — see rig.noteEdited. */
-      noteEdited()
+         know about it — see rig.noteEdited. Only on the level it was sent
+         to: a check that comes back after a footswitch to the next preset
+         would light Save on a preset nobody changed (Save was told at the
+         press, on the preset it was made on). */
+      if (settle.current.turn === turn) noteEdited()
+      /* The check was let go of, or the level it was for has gone (read
+         again after a preset number that flickered, say, which can put the
+         SAME number back): nothing was judged, so nothing is said. Asking
+         only whether the number differs said "didn't take" over a unit
+         that had taken it (the same read). */
+      if (res.superseded || settle.current.turn !== turn) return
       /* A newer value arrived while this one was being checked: its own
          check follows, and a miss against a value nobody wants any more is
          not a miss. */
@@ -627,7 +645,8 @@ export default function Volume({ blocks, open, onClose, onError }) {
     /* As the main level's check: a newer press on this scene's level, or the level gone, while it reads back is not a miss (lib/device setParamConfirmed `still`). */
     const wanted = () => sceneLanding.current.turn === turn && sceneAt.current[p.id] === v
     const res = await setParamConfirmed(out, p.id, v, p, { still: wanted })
-    noteEdited()
+    /* Save hears of it only on the levels it was sent to, as the main level's check (land, above). */
+    if (sceneLanding.current.turn === turn) noteEdited()
     /* The level went (another preset, another block), or a newer press is wanted: this one is not said. */
     if (sceneLanding.current.turn !== turn || sceneAt.current[p.id] !== v) return
     if (res.ok) return

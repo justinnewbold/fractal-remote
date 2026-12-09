@@ -1705,9 +1705,21 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
    * for a caller that hands in no `still`.
    */
   const dropped = () => typeof still === 'function' && still() !== true
-  const superseded = () => {
-    logDebug('set', `${who}: a newer value was asked for while ${value} was being checked`, 'not judged, and nothing more was read or sent for it')
-    return { ok: false, superseded: true, continuous: null, retried: false, actual }
+  /*
+   * What this function knows is only that the value is no longer wanted:
+   * a newer one was asked for, or whatever it was for has gone (the volume
+   * pop-up's level after another preset). So the line says that, with the
+   * last read where there was one, and `retried` says whether the other way
+   * had already been sent (an independent read, 9 December 2026: the line
+   * blamed a newer value for a footswitch, and dropped the number read).
+   */
+  const superseded = (retried = false) => {
+    logDebug(
+      'set',
+      `${who}: ${value} is no longer wanted (a newer value was asked for, or what it was for has gone)`,
+      `not judged${actual === null ? '' : `, the last read said ${actual}`}; nothing more is read or sent for it`
+    )
+    return { ok: false, superseded: true, continuous: null, retried, actual }
   }
   const landed = async (continuous) => {
     heard = false
@@ -1801,7 +1813,7 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
     rememberEncoding(eid, paramId, !first)
     return { ok: true, continuous: !first, retried: true }
   }
-  if (tookOther === null) return superseded()
+  if (tookOther === null) return superseded(true)
   logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}`)
 
   /* And a second check that heard nothing is said as one, not as a write the unit ignored (the browser's rule too). */

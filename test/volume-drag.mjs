@@ -150,17 +150,82 @@ export const tick = () => {}
 export const logDebug = (...said) => { H.log.push(['log', ...said]) }
 `
 
+/*
+ * THE CHECK ITSELF, THE REAL ONE (`real`, an independent read, 9 December
+ * 2026). The stand-in above for setParamConfirmed is a write that always
+ * agrees: it never reads back and never looks at `still`, so nothing here
+ * could show what the pop-up does with a check that was let go of, nor the
+ * three presses of − in Justin's log that the `still` change was for. With
+ * `real`, the stand-in is device.js's OWN function, cut out of the file's
+ * text and run against this bench's unit: a put that writes the unit
+ * (['confirmed', block, v], or ['confirmed-other', …] for the other way), a
+ * read that answers what it holds (`unit.holds`, or nothing while
+ * `unit.checkQuiet` counts down, after `unit.readSlow` ms), and the wait
+ * before a second read (`unit.readAgainMs`, 5 ms unless a test says).
+ * ['result', block, v, id, answer] is written down when the check answers.
+ */
+function withRealCheck(standins) {
+  const dev = read('mobile/src/lib/device.js')
+  const start = dev.indexOf('export async function setParamConfirmed(')
+  const end = dev.indexOf('\n}\n', start)
+  assert.ok(start > 0 && end > start, 'device.js no longer has setParamConfirmed where the bench cuts it')
+  const body = dev.slice(start, end + 2).replace('export async function setParamConfirmed', 'async function realSetParamConfirmed')
+  const REAL = `
+/* ---- device.js's own setParamConfirmed, against this bench's unit ---- */
+const EDITING = {}
+const am4LevelHere = (eid) => !!unit.am4 && eid === 42
+const am4Tenth = (v) => Math.round(v * 10) / 10
+const askedAs = (v) => v
+const toNormalized = (v, p) => (p ? { v } : null)
+const READ_BACK_AGAIN_MS = -7
+const setTimeout = (f, ms) => globalThis.setTimeout(f, ms === -7 ? (unit.readAgainMs ?? 5) : ms)
+const preferredEncoding = () => true
+const oneWayKnobs = () => unit.oneWay !== false
+const rememberEncoding = () => {}
+const put = async (path, b) => {
+  const m = path.match(/blocks\\/(\\d+)\\/params\\/(\\d+)/)
+  const block = Number(m[1]), id = Number(m[2]), v = b.value.v
+  if (unit.am4?.confirmFails) { H.log.push(['refused', block, v, id]); await landed(); throw unit.am4.confirmFails }
+  const tag = b.continuous === false ? 'confirmed-other' : 'confirmed'
+  if (id !== 0) { H.log.push([tag, block, v, id]); await landed(); if (unit.sceneCheckSlow) await new Promise((done) => setTimeout(done, unit.sceneCheckSlow)); if (unit.sceneHolds === null) unit.scenes[id] = v; return { ok: true } }
+  H.log.push([tag, block, v]); await landed()
+  if (unit.holds === null) { unit.level = v; if (block in unit.levels) unit.levels[block] = v }
+  return { ok: true }
+}
+const setAm4Level = (eid, id, value) => put('/preset/blocks/' + eid + '/params/' + id, { value: { v: value }, continuous: true })
+const readParamValue = async (eid, id) => {
+  H.log.push(['check-read', eid, id])
+  if (unit.readSlow) await new Promise((done) => setTimeout(done, unit.readSlow))
+  if (unit.checkQuiet > 0) { unit.checkQuiet--; throw new Error('quiet') }
+  if (id !== 0) return unit.sceneHolds !== null ? unit.sceneHolds : unit.scenes[id]
+  return unit.holds !== null ? unit.holds : eid in unit.levels ? unit.levels[eid] : unit.level
+}
+${body}
+export const setParamConfirmed = async (block, id, v, p, opts) => {
+  const res = await realSetParamConfirmed(block, id, v, p, opts)
+  H.log.push(['result', block, v, id, res])
+  if (id !== 0) H.log.push(['checked', block, v, id])
+  return res
+}
+`
+  const a = standins.indexOf('export const setParamConfirmed = async (block, id, v) => {')
+  const z = standins.indexOf('export const noteEdited')
+  assert.ok(a > 0 && z > a, 'the stand-in for the check is no longer where the bench cuts it')
+  return standins.slice(0, a) + REAL + standins.slice(z)
+}
+
 /**
  * The pop-up on a bench. `source` is the file's text, so a check can run a
- * copy with the fault put back and see that the bench catches it.
+ * copy with the fault put back and see that the bench catches it. `real`
+ * runs the check on device.js's own function (withRealCheck, above).
  */
-async function bench(source = read('mobile/src/components/Volume.js')) {
+async function bench(source = read('mobile/src/components/Volume.js'), { real = false } = {}) {
   const { build } = await import('esbuild')
   const dir = mkdtempSync(join(tmpdir(), 'volume-drag-'))
   try {
     const standins = join(dir, 'standins.mjs')
     writeFileSync(join(dir, 'package.json'), '{ "type": "module" }')
-    writeFileSync(standins, STANDINS)
+    writeFileSync(standins, real ? withRealCheck(STANDINS) : STANDINS)
     writeFileSync(join(dir, 'Volume.js'), source)
     await build({
       entryPoints: [join(dir, 'Volume.js')],
@@ -1443,6 +1508,207 @@ export function run(test) {
     /* And the order in the file: the reason is asked before the read's own line and the other units' line. */
     const src = read('mobile/src/components/Volume.js')
     assert.match(src, /\{am4Shut === 'old' && !am4 \? \(\n[^\n]*\n\s*<Note tone="warn">\{am4OldComputer\(am4Computer, am4Version, \{ page: am4VolumePage\(\) \}\)\}<\/Note>\n\s*\) : Number\.isInteger\(eid\) && reading \? \(/)
+  })
+
+  /*
+   * WHAT THE POP-UP DOES WITH THE CHECK'S ANSWER, RUN ON THE REAL CHECK
+   * (bench's `real`). An independent read of the `still` change, 9 December
+   * 2026, found the stand-in could show none of this; each case here failed
+   * on the pop-up as it was that day.
+   */
+  const realOn = async (source) => {
+    const b = await bench(source, { real: true })
+    return b
+  }
+  const press = async (b, label, blocks = OUTPUT) => {
+    b.button(label).props.onPress()
+    await b.draw({ blocks, open: true })
+  }
+  const results = (b) => b.H.log.filter((l) => l[0] === 'result')
+
+  test('the real check under the pop-up: three presses of − while a check reads back say nothing, and the last level is the one checked', async () => {
+    /* Justin's log, 9 December 2026: "asked 1.5, read 0.5 … read -0.5 … did not take", on an AM4 that had taken every press. */
+    const b = await realOn()
+    await b.open(OUTPUT)
+    b.unit.readSlow = 150
+    await press(b, 'Volume down')
+    await b.wait(370)
+    await press(b, 'Volume down')
+    await b.wait(100)
+    await press(b, 'Volume down')
+    await b.wait(1500)
+    await b.draw({ blocks: OUTPUT, open: true })
+    assert.deepEqual(b.errors, [], 'a press made while a check read back was said as a miss')
+    assert.equal(b.unit.level, -3)
+    const last = results(b).at(-1)
+    assert.equal(last[2], -3, 'the last level pressed was never checked')
+    assert.equal(last[4].ok, true)
+    assert.ok(!b.said().some((l) => /did not take|read 2 of 2/.test(l.join(' '))), 'a check that was let go of was logged as a miss, or read a second time')
+    assert.ok(b.said().some((l) => /is no longer wanted/.test(l.join(' '))), 'the case itself: no check was let go of')
+  })
+
+  test('the real check under the pop-up: a press made while the landing waits for the writer is never followed by the OLD level', async () => {
+    /* The unit went 1, 2, 1, 2 on two presses: the landing for +1 sent +1 again after the writer had sent +2. */
+    const b = await realOn()
+    await b.open(OUTPUT)
+    b.H.log.length = 0
+    b.unit.slow = 400
+    await press(b, 'Volume up')
+    await b.wait(370)
+    await press(b, 'Volume up')
+    await b.wait(3000)
+    await b.draw({ blocks: OUTPUT, open: true })
+    const wire = b.sent().map((l) => `${l[0]} ${l[2]}`)
+    assert.deepEqual(wire, ['write 1', 'write 2', 'confirmed 2'], `the old level was sent again after the newer one had gone: ${wire.join(' -> ')}`)
+    assert.equal(b.unit.level, 2)
+    assert.deepEqual(b.errors, [])
+    assert.equal(results(b).at(-1)[4].ok, true)
+  })
+
+  test('the real check under the pop-up: a level read again while its check waits is not said as "didn’t take", and the slider stays on the unit’s level', async () => {
+    /* The watch's Next puts the next preset's number up and a unit that refuses it puts the old one back: the level is dropped and read again, the SAME number. */
+    const flicker = async (b, blocks = OUTPUT, rig = b.H.rig) => {
+      b.H.rig = { ...rig, preset: { number: rig.preset.number + 1 } }
+      await b.draw({ blocks, open: true })
+      b.H.rig = rig
+      await b.draw({ blocks, open: true })
+      await b.draw({ blocks, open: true })
+      await b.wait(10)
+      await b.draw({ blocks, open: true })
+      await b.wait(800)
+      await b.draw({ blocks, open: true })
+    }
+    /* The check's first read hears nothing, then the flicker. */
+    const a = await realOn()
+    await a.open(OUTPUT)
+    a.unit.readAgainMs = 300
+    a.unit.checkQuiet = 1
+    await press(a, 'Volume up')
+    await a.wait(370)
+    await flicker(a)
+    assert.equal(a.unit.level, 1, 'the case itself: the unit did not take the press')
+    assert.deepEqual(a.errors, [], 'a check let go of because the level was read again was said as a miss')
+    assert.ok(results(a).some((r) => r[4].superseded === true), 'the case itself: the check was not let go of')
+    /* The first read is behind the unit (it answers the level from before the press), then the flicker: the slider is not moved onto that old number. */
+    const c = await realOn()
+    await c.open(OUTPUT)
+    c.unit.readAgainMs = 300
+    await press(c, 'Volume up')
+    c.unit.holds = 0
+    await c.wait(370)
+    c.unit.holds = null
+    await flicker(c)
+    assert.equal(c.unit.level, 1)
+    assert.deepEqual(c.errors, [])
+    assert.equal(c.slider()?.props.accessibilityValue.now, 1, 'the slider was moved off the level the unit holds')
+    /* An AM4 through a computer: the same preset counted as loaded again (the rig's bufferRev) while the check waits. */
+    const d = await realOn()
+    d.H.rig = { deviceSlug: 'am4', preset: { number: 5 }, bufferRev: 0 }
+    d.H.am4 = 'computer'
+    d.unit.am4 = { at: 5 }
+    d.unit.level = 3
+    await d.open(AM4_SLOTS)
+    d.unit.readAgainMs = 300
+    d.unit.checkQuiet = 1
+    await press(d, 'Volume up', AM4_SLOTS)
+    await d.wait(370)
+    d.H.rig = { ...d.H.rig, bufferRev: 1 }
+    await d.draw({ blocks: AM4_SLOTS, open: true })
+    await d.draw({ blocks: AM4_SLOTS, open: true })
+    await d.wait(10)
+    await d.draw({ blocks: AM4_SLOTS, open: true })
+    await d.wait(800)
+    await d.draw({ blocks: AM4_SLOTS, open: true })
+    assert.equal(d.unit.level, 4)
+    assert.deepEqual(d.errors, [], 'an AM4’s check let go of by a reload was said as a miss')
+  })
+
+  test('the real check under the pop-up: Save is not told again when a check comes back on another preset, for the level or a scene’s', async () => {
+    const b = await realOn()
+    await b.open(OUTPUT)
+    b.unit.readSlow = 200
+    await press(b, 'Volume up')
+    await b.wait(370)
+    const told = b.told()
+    assert.ok(told >= 1, 'the case itself: Save was not told at the press')
+    b.unit.level = -6
+    b.H.rig = { deviceSlug: 'fm3', preset: { number: 13 } }
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.wait(900)
+    await b.draw({ blocks: OUTPUT, open: true })
+    assert.equal(b.told(), told, 'Save was lit on a preset nobody changed')
+    assert.deepEqual(b.errors, [])
+    /* A scene's level the same. */
+    const s = await realOn()
+    s.H.levels = true
+    s.H.rig = { deviceSlug: 'fm9', preset: { number: 12 }, sceneIndex: 2, sceneNames: ['CLEAN', 'CRUNCH', 'LEAD'] }
+    s.unit.scenes = { 18: 1, 19: 2, 20: 3, 21: 4, 22: 5, 23: 6, 24: 7, 25: 8 }
+    await s.open(OUTPUT)
+    s.unit.readSlow = 200
+    s.button('Scene 3 level up').props.onPress()
+    await s.draw({ blocks: OUTPUT, open: true })
+    await s.wait(370)
+    const toldScene = s.told()
+    s.H.rig = { ...s.H.rig, preset: { number: 13 } }
+    await s.draw({ blocks: OUTPUT, open: true })
+    await s.draw({ blocks: OUTPUT, open: true })
+    await s.wait(900)
+    assert.equal(s.told(), toldScene, 'a scene level’s check lit Save on a preset nobody changed')
+    assert.deepEqual(s.errors, [])
+  })
+
+  test('the real check under the pop-up: a scene level’s check let go of says nothing, and a newer press is the one checked', async () => {
+    const b = await realOn()
+    b.H.levels = true
+    b.H.rig = { deviceSlug: 'fm9', preset: { number: 12 }, sceneIndex: 2, sceneNames: ['CLEAN', 'CRUNCH', 'LEAD'] }
+    b.unit.scenes = { 18: 1, 19: 2, 20: 3, 21: 4, 22: 5, 23: 6, 24: 7, 25: 8 }
+    await b.open(OUTPUT)
+    /* The level read again while the check waits to read a second time. */
+    b.unit.readAgainMs = 300
+    b.unit.checkQuiet = 1
+    b.button('Scene 3 level up').props.onPress()
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.wait(370)
+    b.H.rig = { ...b.H.rig, preset: { number: 13 } }
+    await b.draw({ blocks: OUTPUT, open: true })
+    b.H.rig = { ...b.H.rig, preset: { number: 12 } }
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.wait(10)
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.wait(800)
+    assert.deepEqual(b.errors, [], 'the scene row said a check that was let go of as a miss')
+    /* A newer press while its check reads back. */
+    b.H.log.length = 0
+    b.unit.readSlow = 150
+    b.button('Scene 3 level up').props.onPress()
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.wait(370)
+    b.button('Scene 3 level up').props.onPress()
+    await b.draw({ blocks: OUTPUT, open: true })
+    await b.wait(1500)
+    assert.deepEqual(b.errors, [])
+    const last = results(b).at(-1)
+    assert.equal(last[4].ok, true, 'the newest scene level was never checked')
+    assert.equal(last[2], b.unit.scenes[20])
+  })
+
+  test('the real check under the pop-up runs every other case of this file the same', async () => {
+    /* The bench with the real check is the same bench: a press, a drag and a miss come out as they do on the stand-in. */
+    const b = await realOn()
+    await b.open(OUTPUT)
+    await press(b, 'Volume up')
+    await b.wait(450)
+    assert.deepEqual(b.sent().map((l) => `${l[0]} ${l[2]}`), ['write 1', 'confirmed 1'])
+    assert.equal(b.told() >= 1, true)
+    assert.deepEqual(b.errors, [])
+    /* A unit that holds another number is still said, with the number. */
+    b.unit.holds = -4
+    await press(b, 'Volume up')
+    await b.wait(900)
+    assert.equal(b.errors.length, 1)
+    assert.match(b.errors[0], /^The volume didn’t take\. You asked for \+2\.0 dB; the unit says −4\.0 dB\.$/)
   })
 
   test('an AM4’s volume: with it not offered, an AM4’s pop-up is what it always was, and every other unit’s is untouched by the hook', async () => {

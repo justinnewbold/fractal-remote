@@ -16964,7 +16964,8 @@ export function run(test) {
     assert.deepEqual(a.sent, [true], 'the old value was written the other way after a newer one had gone')
     assert.equal(a.reads(), 0, 'a value nobody wants was read back')
     assert.ok(!a.logs.some((l) => /did not take|read 1 of 2/.test(l)), a.logs.join(' | '))
-    assert.ok(a.logs.some((l) => /a newer value was asked for while 1\.5 was being checked/.test(l)), a.logs.join(' | '))
+    /* The line says what the function knows (no longer wanted: a newer value, or what it was for has gone), never that a thumb did it, and with nothing read it gives no number. */
+    assert.ok(a.logs.some((l) => /1\.5 is no longer wanted \(a newer value was asked for, or what it was for has gone\)/.test(l) && /not judged; nothing more is read or sent for it/.test(l)), a.logs.join(' | '))
     /* Superseded WHILE the first read was out (his log): what it read is the newer press, which is not a miss and is not logged as one. */
     let asks = 0
     const b = bench({ answers: [0.5, -0.5] })
@@ -16972,6 +16973,8 @@ export function run(test) {
     assert.equal(b.reads(), 1)
     assert.deepEqual(b.sent, [true])
     assert.ok(!b.logs.some((l) => /did not take|read 1 of 2/.test(l)), b.logs.join(' | '))
+    /* And the line keeps what that read said: his log's "asked 1.5, read 0.5" had it, and a line with no number could not say what the unit held. */
+    assert.ok(b.logs.some((l) => /1\.5 is no longer wanted/.test(l) && /not judged, the last read said 0\.5;/.test(l)), b.logs.join(' | '))
     /* Superseded between the two reads: the second read is not made. */
     let between = 0
     const b2 = bench({ answers: [0.5, -0.5] })
@@ -16992,7 +16995,10 @@ export function run(test) {
     /* Superseded during the second way's check: said as superseded, not as a miss. */
     let m = 0
     const d2 = bench({ answers: [2, 2, 2, 2] })
-    assert.equal((await d2.made.setParamConfirmed(42, 0, 1.5, row, { still: () => m++ < 5 })).superseded, true)
+    const gone2 = await d2.made.setParamConfirmed(42, 0, 1.5, row, { still: () => m++ < 5 })
+    assert.equal(gone2.superseded, true)
+    /* The other way HAD gone by then, and the answer says so. */
+    assert.equal(gone2.retried, true, 'a check let go of after the other way was sent says nothing more was tried')
     assert.deepEqual(d2.sent, [true, false])
     assert.ok(!d2.logs.some((l) => /did not take/.test(l)), d2.logs.join(' | '))
     /* And with nothing handed in, a miss is a miss, as before. */
@@ -17002,10 +17008,57 @@ export function run(test) {
     let k = 0
     const f = bench({ answers: [1.5] })
     assert.deepEqual(await f.made.setParamConfirmed(42, 0, 1.5, row, { still: () => k++ < 1 }), { ok: true, continuous: true, retried: false })
+    /*
+     * AND ON THE UNITS HIS LOG WAS ABOUT (an independent read, 9 December
+     * 2026): every case above is a unit with two ways, and ignoring `still`
+     * for a one-way unit, or for an AM4's own level, passed the whole suite.
+     * A gen-3 knob (one way), and an AM4's level (one way, -20 to +20, its
+     * preset in the row): let go of before a read, during the first read
+     * (his log's own numbers) and between the two. Flipped by what has
+     * happened on the bench, never by how many times `still` was asked.
+     */
+    const AM4 = { slotModel: 'linear', slotCount: 4 }
+    const am4Row = { id: 0, name: 'Level', unit: 'dB', min: -20, max: 20, at: 5 }
+    for (const [what, unitOf, r] of [
+      ['a gen-3 knob', { oneWay: true }, row],
+      ['an AM4’s own level', { caps: AM4 }, am4Row]
+    ]) {
+      /* Before any read. */
+      let want = true
+      const g1 = bench({ answers: [0.5, -0.5], ...unitOf })
+      const out1 = g1.made.setParamConfirmed(42, 0, 1.5, r, { still: () => want })
+      want = false
+      assert.deepEqual(await out1, { ok: false, superseded: true, continuous: null, retried: false, actual: null }, what)
+      assert.equal(g1.reads(), 0, `${what}: a value nobody wants was read back`)
+      assert.equal(g1.sent.length, 1, `${what}: more than the one write went`)
+      /* During the first read: the read is the newer press, 0.5, as in his log. */
+      const g2 = bench({ answers: [0.5, -0.5], ...unitOf })
+      assert.deepEqual(await g2.made.setParamConfirmed(42, 0, 1.5, r, { still: () => g2.reads() < 1 }), { ok: false, superseded: true, continuous: null, retried: false, actual: 0.5 }, what)
+      assert.equal(g2.reads(), 1, `${what}: a second read was made for a value let go of`)
+      assert.equal(g2.sent.length, 1, what)
+      assert.ok(!g2.logs.some((l) => /did not take|read 1 of 2|never sent the other way/.test(l)), `${what}: ${g2.logs.join(' | ')}`)
+      /* Between the two reads: the first read's miss is logged as a read (it was one), the second is never made, and no "did not take". */
+      let afterFirst = false
+      const g3 = bench({ answers: [0.5, -0.5], ...unitOf })
+      const out3 = g3.made.setParamConfirmed(42, 0, 1.5, r, {
+        still: () => {
+          if (g3.logs.some((l) => /read 1 of 2/.test(l))) afterFirst = true
+          return !afterFirst
+        }
+      })
+      assert.equal((await out3).superseded, true, what)
+      assert.equal(g3.reads(), 1, `${what}: the second read was made`)
+      assert.ok(!g3.logs.some((l) => /did not take|never sent the other way/.test(l)), `${what}: ${g3.logs.join(' | ')}`)
+      /* And with nothing handed in, the same unit's miss is a miss. */
+      const g4 = bench({ answers: [0.5, -0.5], ...unitOf })
+      assert.deepEqual(await g4.made.setParamConfirmed(42, 0, 1.5, r), { ok: false, continuous: null, retried: false, actual: -0.5 }, what)
+      assert.ok(g4.logs.some((l) => /did not take/.test(l)), what)
+    }
     /* The pop-up hands it in, for the level and for a scene's level, by the value and by the turn. */
     const vol = read('mobile/src/components/Volume.js')
     assert.match(vol, /const wanted = \(\) => level\.current === v && settle\.current\.turn === turn\n\s*const res = await setParamConfirmed\(block, p\.id, v, p, \{ still: wanted \}\)/)
     assert.match(vol, /const wanted = \(\) => sceneLanding\.current\.turn === turn && sceneAt\.current\[p\.id\] === v\n\s*const res = await setParamConfirmed\(out, p\.id, v, p, \{ still: wanted \}\)/)
+    /* What the pop-up does with the answer is run, on device.js's own function: test/volume-drag.mjs (the bench's `real`). */
   })
 
   test('an AM4’s level through a computer: written only after a read the driven computer marked, the engine’s refusals said as the wire’s, and never by the engine’s other door', async () => {
