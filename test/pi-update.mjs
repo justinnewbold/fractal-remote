@@ -338,6 +338,14 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.askBusy({ now, otherLocalAt: now - 1 * MIN }), 'busy', 'Axiom used it a minute ago')
     assert.equal(updates.askBusy({ now, lanSeenAt: now - 4 * MIN }), 'busy', 'a phone’s browser on the Wi-Fi used it four minutes ago')
     assert.equal(updates.askBusy({ now, lanSeenAt: now - 6 * MIN }), null)
+    /* WHICH sign it is, for the log: the window where it was touched in time, else the NEWEST of the other three that is still inside its own time; never one that has aged out, and nobody for nobody. */
+    assert.equal(updates.busySign({ now }), null)
+    assert.deepEqual(updates.busySign({ now, windowTouchedAt: now - 1 * MIN, unitActiveAt: now - 1000 }), { sign: 'screen', agoMs: 1 * MIN })
+    assert.deepEqual(updates.busySign({ now, unitActiveAt: now - 90000, otherLocalAt: now - 5000, lanSeenAt: now - 4 * MIN }), { sign: 'program', agoMs: 5000 }, 'the log names the oldest sign that makes it busy, not the newest')
+    assert.deepEqual(updates.busySign({ now, unitActiveAt: now - 5000, otherLocalAt: now - 90000 }), { sign: 'unit', agoMs: 5000 })
+    assert.deepEqual(updates.busySign({ now, unitActiveAt: now - 3 * MIN, lanSeenAt: now - 4 * MIN }), { sign: 'wifi', agoMs: 4 * MIN }, 'a sign that has aged out of its own time is named over one that has not')
+    assert.deepEqual(updates.busySign({ now, windowTouchedAt: now - 3 * MIN, otherLocalAt: now - 1 * MIN }), { sign: 'program', agoMs: 1 * MIN })
+    assert.equal(updates.busySign({ now, windowTouchedAt: now - 3 * MIN, unitActiveAt: now - 3 * MIN, otherLocalAt: now - 3 * MIN, lanSeenAt: now - 6 * MIN }), null)
   })
 
   test('the phones are told how the update is going in exactly these words and no others', async () => {
