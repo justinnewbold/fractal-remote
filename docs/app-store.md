@@ -285,12 +285,13 @@ from your phone", which, under the name Fractal Remote, reads as Fractal's
 own remote for your Fractal. Since 18 October 2026 it says whose app it is
 not instead, cut to fit, in ordinary letters. It opened "Requires a computer
 and our desktop app" until 30 October 2026, when Bluetooth made that untrue:
-now the two ways, the computer first, 76 of 80. Play changes it any time:
+now the two ways, Bluetooth first since Justin set it so in Play Console
+(read from Play on 9 December 2026), 75 of 80. Play changes it any time:
 Play Console → Grow users → Store presence → Store listings → Short
 description.
 
 ```
-Through a computer, or by Bluetooth. Not made or supported by Fractal Audio.
+By Bluetooth or through a computer. Not made or supported by Fractal Audio.
 ```
 
 ### Google Play from GitHub (play-text)
@@ -358,15 +359,18 @@ WIDI are names, not emphasis). And while Google is reviewing anything
 else for the app, such as a new Android build, the job tells Google to say
 no rather than cancel that review, so nothing is sent until it is over.
 
-**store/google-play/en-US was filled from this file, not read from Play**
-(4 November 2026): the Name, the short description above, and *Description,
-from 1.89.0*, the last full description this file says went onto Play
-(*Submission day*, step 17). Its UNCHECKED.txt keeps Write it refused until
-Play's live text has been copied in from a run without it and the marker
-deleted, in one pull request; if Play's short description differs from the
-block above, the block changes with it. The seed could not go live as it
-is anyway: its BLUETOOTH paragraph says what has been tried. From then on
-test/play-text.mjs holds the repo's copy to every rule above.
+**store/google-play/en-US is Play's own text since 9 December 2026**, read
+from Play that day with a run without Write it (Justin had rewritten the
+listing in Play Console himself: Bluetooth first, no "requires a computer"),
+with the lines 2.0.0 made untrue put right on top: a computer is optional
+(less lag and a steadier connection), a USB cable into the phone is said,
+editing and saving are no longer "with a computer" or missing over
+Bluetooth, the FM3's "never" is the warning, and the line that the app
+gets nothing from its links to the parts is gone (they carry his Amazon
+tag since 9 November). The marker UNCHECKED.txt is deleted, so Write it
+would send it. Write it is still ticked only when Justin has asked for that
+change on Google Play. test/play-text.mjs holds the repo's copy to every
+rule above.
 
 **The log is public**, as the repository is: the listing and the pictures
 are public anyway, and vitals prints rates and each problem's kind, place,

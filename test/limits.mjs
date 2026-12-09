@@ -3041,7 +3041,7 @@ export function run(test) {
     /* Sentence case on Play alone: its help for this field says "Do not use
        capitalization for emphasis", and its metadata policy calls ALL CAPS
        outside a brand name a violation. */
-    assert.match(short, /^Through a computer, or by Bluetooth\./, 'the Play summary does not open on the two ways, the computer first')
+    assert.match(short, /^By Bluetooth or through a computer\./, 'the Play summary does not open on the two ways, Bluetooth first (as Justin set it on Play, read 9 December 2026)')
     assert.ok(!/requires a computer/i.test(short), 'the Play summary still says a computer is required, and Bluetooth needs none')
     assert.ok(!/\b[A-Z]{4,}\b/.test(short), 'the Play summary shouts, which Google asks it not to')
     assert.match(subtitle ?? '', /computer/i, 'the subtitle no longer says it needs a computer')
