@@ -516,6 +516,8 @@ export function run(test, { loadDesktopMain, ticks }) {
       if (path === '/cloud/status') {
         state.whoAsked += 1
         if (state.signedIn === 'unreachable') return { ok: false, status: 502, json: async () => ({}) }
+        /* A device server with no account support: it cannot say who is signed in. */
+        if (state.signedIn === 'disabled') return { ok: true, status: 200, json: async () => ({ enabled: false, user: null }) }
         /* The account service not answering: the device server's answer never comes. */
         if (state.signedIn === 'hangs') return new Promise(() => {})
         const user = state.signedIn === 'no-id' ? { email: 'j@x.com' } : state.signedIn ? { id: state.signedIn, email: 'j@x.com' } : null
@@ -1164,6 +1166,8 @@ export function run(test, { loadDesktopMain, ticks }) {
     const touched = await piMain({ outFor: 1 * HOUR })
     const toldTouched = await request(touched, async (pi) => pi.main.heard['window:touched']({ senderFrame: { origin: 'http://localhost:5056' } }))
     assert.equal(toldTouched.result, 'screen', 'a phone restarts the Pi under somebody who touched its screen while GitHub was asked')
+    /* And the log names the sign that arrived meanwhile, not what was seen before GitHub was asked (nobody). */
+    assert.ok(touched.main.logs.some((l) => l.startsWith('[updates] a phone asked; not now (screen: this computer’s own window touched, ')), touched.main.logs.filter((l) => /a phone asked/.test(l)).join(' | '))
     const played = await piMain({ outFor: 1 * HOUR })
     const toldPlayed = await request(played, async (pi) => {
       pi.event({ type: 'scene', scene: 2 })
@@ -1880,7 +1884,7 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(late.state.installs.length, 1, 'a Pi whose arm never named its account refuses its own account for the rest of the run')
     assert.equal(late.main.run('accountId'), OWNER_OF_PI)
     /* The device server not answering, or answering with no id: what the last arm said stands. */
-    for (const cannot of ['unreachable', 'no-id']) {
+    for (const cannot of ['unreachable', 'no-id', 'disabled']) {
       const pi = await asking()
       pi.state.signedIn = cannot
       pi.state.ask = from(2, 2)
