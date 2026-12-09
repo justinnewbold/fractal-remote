@@ -5752,6 +5752,39 @@ are his to do in Associates Central.
 
 **No Amazon link is behind the purchase (2.7.4, 7 December 2026).** Amazon's Associates review refused the app: "users need to pay in order to download your app ... all Amazon links must be accessible without paying for access" (its example was the App Store page, where the app is free with an in-app purchase). The app IS free to download; but the View on Amazon buttons were only on the Bluetooth page's How to connect, which is behind the full version or a trial. So the purchase page's "Which adapter do I need?" lists every part with its link and Amazon's sentence at the foot (components/PartsLinks, from `PARTS`), and the signed-out screens already open the website's guide, which is free. A new Amazon link in the app must also be reachable from a screen somebody who has not paid can open; test/bluetooth.mjs holds the purchase page's.
 
+**And every Amazon link is reachable without paying (7 December 2026).**
+Amazon's Associates review, which Justin pasted: "We noticed that users need
+to pay in order to download your app. Your app must be free to download and
+all Amazon links must be accessible without paying for access", with this
+app's App Store page (id6812916461) as its example. The app is free to
+download, but its only in-app Amazon links, How to connect's View on Amazon
+buttons, opened only off the Bluetooth page, behind the purchase or a
+running trial, and four of the nine tagged parts (the WIDI Master, its
+Type-A adapters and the two WIDI Jack bundles) were on no free page. Since
+2.7.4 the purchase page lists every part (above); since 2.7.5 My rig has
+a Bluetooth adapters row where the Bluetooth row is not,
+opening the same page look-only where Settings is open and the Bluetooth
+page is not, on a copy that opens Bluetooth to customers and a device that
+has it (Settings `buyHelpHere`; BluetoothWays `lookOnly`, whose unit chips
+pick what is read and never the unit kept). In practice that is the demo: a
+signed-in account with no purchase or trial is put on the purchase page and
+never reaches Settings, which is why the purchase page's links matter. THE ROW REACHES ANDROID'S 2.0.0 COPIES AND
+iPHONES ON 2.3.5 ONLY (TestFlight build 34, the App Store's once Apple
+approves it): the App Store's 2.0.0 iPhone and iPad copies stay on update
+2.4.6, where the buttons are still behind the purchase or a trial, so until
+2.3.5 is live there the only free place for them, Amazon's reviewer
+included, is the website. The free guide (bluetooth-guide.html)
+links every part the app links (test/limits.mjs holds it to PARTS). So a new
+tagged link goes on the guide too, and never anywhere only a buyer reaches.
+The guides' lines about the full version say the app's feature is part of
+it, never "You need the full version" above the links. Still his to do:
+Rig Remote (paid) must not be on his Associates site list, and Amazon says a
+rejected application is not reassessed. The app's line under the parts
+(SELLERS_LINE) said the app "gets nothing from these links" right above
+Amazon's own sentence until 2.7.5; never say that again of a tagged link.
+The Google Play description still says it ("gets nothing from the app's
+links to them"), and changes only when he asks.
+
 A bare `link.amazon/…` link from him is his own Associates short link for
 a product he wants linked. It redirects to an amazon.com/dp/ address with
 his tag; read the ten-character product number from there, find what it is

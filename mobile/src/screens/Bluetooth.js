@@ -1199,8 +1199,8 @@ export default function BluetoothPage({ purchase, admin = false, onReport = null
 }
 
 /* The units of step 1, on this page, on How to connect and on Troubleshooting: the same pick, the same rule (not while it is on), drawn as tabs (components/Tabs). */
-function UnitChips({ units, picked, disabled }) {
-  return <Tabs name="Your unit" items={units.map((u) => ({ key: u.key, label: u.name }))} picked={picked} disabled={disabled} onPick={(key) => setBluetoothUnit(key)} />
+function UnitChips({ units, picked, disabled, look = null }) {
+  return <Tabs name="Your unit" items={units.map((u) => ({ key: u.key, label: u.name }))} picked={picked} disabled={disabled} onPick={look || ((key) => setBluetoothUnit(key))} />
 }
 
 /* The same units while Bluetooth is on: a tap switches (lib/bluetooth switchUnitNow), which stops Bluetooth first. Never step 1's chips, which change the unit with it running. */
@@ -1294,8 +1294,22 @@ function ResetCard({ unit, steps, at, reconnect = null, onStill, onSettings = nu
  * device a unit can plug into by cable, its U2MIDI Pro straight in with no
  * adapter is said under them (lib/cableWords FM3_CABLE_WAY).
  */
-export function BluetoothWays() {
-  const b = useBluetooth()
+/*
+ * LOOK ONLY (`lookOnly`), since 7 December 2026: the same page for somebody
+ * the Bluetooth page is not open to yet (in practice the demo: a signed-in
+ * account with no purchase or trial is on the purchase page, whose "Which
+ * adapter do I need?" has the links), opened from Settings → My rig →
+ * Bluetooth adapters. Amazon's Associates review: "all Amazon links must be
+ * accessible without paying for access", and the View on Amazon buttons
+ * were reached only through the Bluetooth page, behind the purchase or a
+ * trial. There the unit chips choose what is read and nothing more (`look`):
+ * the unit kept for the connection is never changed, the chips are never
+ * shut, and nothing connects.
+ */
+export function BluetoothWays({ lookOnly = false } = {}) {
+  const real = useBluetooth()
+  const [looked, setLooked] = useState(null)
+  const b = lookOnly ? { ...real, unit: looked || real.unit, on: false } : real
   const units = offeredUnits()
   const ways = waysFor(b.unit, deviceNoun())
   const tabs = adapterTabsFor(b.unit)
@@ -1307,7 +1321,7 @@ export function BluetoothWays() {
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
         <Heading>Your unit</Heading>
-        <UnitChips units={units} picked={b.unit} disabled={b.on} />
+        <UnitChips units={units} picked={b.unit} disabled={b.on} look={lookOnly ? setLooked : null} />
         {b.on ? <Hint>To change the unit, tap Stop on the Bluetooth page first.</Hint> : null}
       </View>
       {!b.unit ? <Hint>Pick your unit to see what to buy and how it plugs in.</Hint> : null}

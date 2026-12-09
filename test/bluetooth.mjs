@@ -7792,7 +7792,8 @@ export function run(test) {
      * server: with no signal at a gig it answers nobody, and the row, the
      * page and its Stop button would vanish with Bluetooth still on.
      */
-    assert.match(one, /import \{ appleScreenOpens, bluetoothSupported, lookForAdapterAgain, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks \} from '\.\.\/lib\/bluetooth'/)
+    /* openForCustomersHere since 7 December 2026: only for the look-only How to connect page (buyHelpHere), never the Bluetooth page's gate. */
+    assert.match(one, /import \{ appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks \} from '\.\.\/lib\/bluetooth'/)
     assert.match(one, /const bluetoothAllowed = useBluetoothAllowed\(\)/)
     assert.ok(!/bluetoothAllowed = [^\n;]*account/.test(code('mobile/src/screens/Settings.js')), 'the row asks the account server whose phone this is')
     /* Every way onto the row and the page goes through that gate: no other mention of either. */
@@ -8739,6 +8740,22 @@ export function run(test) {
     assert.ok(settings.includes(`const bluetoothOffered = ${GATE}`), 'Phone & computer’s Bluetooth button is behind another gate')
     assert.match(settings, /\{bluetoothOffered && !demo \? \( <Press label=\{bluetooth \? 'Bluetooth' : 'Connect over Bluetooth'\}[^}]*\}[^]*?onPress=\{\(\) => setPage\('bluetooth'\)\}/, 'the button on Phone & computer is not behind the gate')
     for (const sub of ['bt-ways', 'bt-trouble', 'bt-limits']) assert.ok(settings.includes(`{page === '${sub}' && bluetoothOffered ? (`), `the ${sub} page is not behind the gate`)
+    /*
+     * WHAT TO BUY, WITH NO PURCHASE (7 December 2026, Amazon's Associates
+     * review: "all Amazon links must be accessible without paying"). The
+     * How to connect page also opens look-only, off My rig's Bluetooth
+     * adapters row, for anybody on a copy that opens Bluetooth to customers,
+     * on a device that has it: never behind the purchase, an account or a
+     * trial. The row is only where the Bluetooth row is not.
+     */
+    assert.ok(settings.includes('const buyHelpHere = openForCustomersHere() && bluetoothSupported()'), 'the look-only How to connect page is behind more than the store version and the device')
+    assert.ok(settings.includes("{!bluetoothOffered && buyHelpHere ? <SetupRow title={BUY_ROW} status={BUY_ROW_STATUS} onPress={() => setPage('bt-buy')} /> : null}"), 'My rig has no Bluetooth adapters row for somebody the Bluetooth page is not open to')
+    assert.ok(settings.includes("{page === 'bt-buy' && buyHelpHere ? ( <> {head(BUY_ROW, 'back')} <BluetoothWays lookOnly /> </> ) : null}"), 'the Bluetooth adapters row opens something other than the look-only How to connect page')
+    /* Look-only reads and links: its unit chips never change the unit Bluetooth keeps. */
+    const ways = flat('mobile/src/screens/Bluetooth.js')
+    assert.ok(ways.includes('export function BluetoothWays({ lookOnly = false } = {}) { const real = useBluetooth() const [looked, setLooked] = useState(null) const b = lookOnly ? { ...real, unit: looked || real.unit, on: false } : real'), 'the look-only page reads the unit some other way')
+    assert.ok(ways.includes('<UnitChips units={units} picked={b.unit} disabled={b.on} look={lookOnly ? setLooked : null} />'), 'the look-only page’s unit chips change the unit Bluetooth keeps')
+    assert.ok(ways.includes('onPick={look || ((key) => setBluetoothUnit(key))}'), 'the unit chips pick another way')
     assert.ok(settings.includes(`{${GATE} ? ( <SetupRow title="Bluetooth"`), 'the row is not behind the gate')
     assert.ok(settings.includes(`{page === 'bluetooth' && ${GATE} ? (`), 'the page is not behind the gate')
     assert.ok(settings.includes('const bluetoothAllowed = useBluetoothAllowed()') && settings.includes('const bluetoothAdmin = useBluetoothAdmin()'), 'the row’s gate is read from something other than lib/bluetooth')
@@ -9838,7 +9855,7 @@ export function run(test) {
      * App health → Tried ("we just need to keep track of it ourselves in the
      * developer menu", Justin).
      */
-    assert.match(page, /function UnitChips\(\{ units, picked, disabled \}\) \{ return <Tabs name="Your unit" items=\{units\.map\(\(u\) => \(\{ key: u\.key, label: u\.name \}\)\)\} picked=\{picked\} disabled=\{disabled\} onPick=\{\(key\) => setBluetoothUnit\(key\)\} \/> \}/)
+    assert.match(page, /function UnitChips\(\{ units, picked, disabled, look = null \}\) \{ return <Tabs name="Your unit" items=\{units\.map\(\(u\) => \(\{ key: u\.key, label: u\.name \}\)\)\} picked=\{picked\} disabled=\{disabled\} onPick=\{look \|\| \(\(key\) => setBluetoothUnit\(key\)\)\} \/> \}/)
     /* The row itself is components/Tabs since 15 November 2026 (the unit's adapters are tabs too): the app's own buttons, lit when picked, wrapping, never scrolled off the edge. */
     assert.match(flat('mobile/src/components/Tabs.js'), /\{items\.map\(\(it\) => \( <Press key=\{it\.key\} label=\{it\.label\} tone="signal" on=\{it\.key === picked\} disabled=\{disabled\} height=\{44\}/)
     assert.match(flat('mobile/src/components/Tabs.js'), /flexWrap: 'wrap'/)
@@ -9849,7 +9866,9 @@ export function run(test) {
     assert.match(page, /tone=\{offerMain \? undefined : 'live'\} disabled=\{!canStart \|\| searching\} onPress=\{start\}/, 'Connect can be pressed with no unit picked')
     /* And the unit cannot be changed while it is on: one mis-tap would send another unit's messages to the one on the adapter. */
     assert.match(flat('mobile/src/components/Tabs.js'), /on=\{it\.key === picked\} disabled=\{disabled\}/, 'the unit can be changed while connected')
-    assert.equal((page.match(/<UnitChips units=\{units\} picked=\{b\.unit\} disabled=\{b\.on\} \/>/g) || []).length, 3, 'a unit chip somewhere can be changed while connected')
+    /* How to connect's carries `look` (its look-only page, 7 December 2026), whose chips change only what is read, never the unit connected: there b.on is false on purpose. */
+    assert.equal((page.match(/<UnitChips units=\{units\} picked=\{b\.unit\} disabled=\{b\.on\}(?: look=\{lookOnly \? setLooked : null\})? \/>/g) || []).length, 3, 'a unit chip somewhere can be changed while connected')
+    assert.ok(page.includes('const b = lookOnly ? { ...real, unit: looked || real.unit, on: false } : real'), 'the look-only page’s chips are shut off from the real unit some other way')
     /* And there is no other row of them: one drawn without disabled={b.on} would not be in the count above, and would pass it. */
     assert.equal((page.match(/<UnitChips /g) || []).length, 3, 'a row of unit chips that this test does not know, maybe one that can be changed while connected')
     /*
@@ -11348,9 +11367,10 @@ export function run(test) {
     assert.equal(gear.partsFor('am4', 'iPad')[0].does, 'The Bluetooth adapter. Your iPad connects to it.')
     assert.equal(gear.partsFor('am4')[0].does, 'The Bluetooth adapter. Your phone connects to it.')
     assert.match(gear.hookupFor('axefx3', 'tablet').join(' '), /Not THRU: the tablet would only hear itself there\./)
-    /* Who makes the parts, and that the app is not them and gets nothing from the links: the guide has said it all along. */
+    /* Who makes the parts, and that the app is not them. Never that it earns nothing: the links carry the Associates tag, and Amazon's sentence is under this one. */
     /* Without "connected", which on this page is the Bluetooth link: under a CME adapter it read as the app failing to reach it. */
-    assert.equal(gear.SELLERS_LINE, 'CME, Yamaha, LOOTOOLS, Eldraqth and Anker make these parts. Fractal Remote has nothing to do with them or with Amazon, and gets nothing from these links.')
+    assert.equal(gear.SELLERS_LINE, 'CME, Yamaha, LOOTOOLS, Eldraqth and Anker make these parts. Fractal Remote has nothing to do with them.')
+    assert.ok(!/gets nothing|earns nothing|Amazon/i.test(gear.SELLERS_LINE), 'the app says its tagged Amazon links earn nothing')
     assert.ok(!/connect/i.test(gear.SELLERS_LINE), 'the sellers’ line reads as a connection status')
     /* One thing driving the unit at a time, until the two together have been tried. */
     assert.match(gear.ONE_AT_A_TIME, /^While you use Bluetooth, quit the Fractal Remote app on the computer, or unplug the unit’s USB cable/)
@@ -11685,7 +11705,7 @@ export function run(test) {
       /* In the app: once, and the last line of How to connect, after the sellers' line. */
       const page = src('mobile/src/screens/Bluetooth.js')
       assert.equal(page.split('<Hint>{AMAZON_DISCLOSURE}</Hint>').length - 1, 1, 'the app says the Associates sentence more than once, or not at all')
-      const ways = page.slice(page.indexOf('export function BluetoothWays()'))
+      const ways = page.slice(page.indexOf('export function BluetoothWays('))
       const end = ways.slice(0, ways.indexOf('\n}\n'))
       assert.match(end, /<Hint>\{SELLERS_LINE\}<\/Hint> : null\}\n(?:\s*\{\/\*[^\n]*\*\/\}\n)?\s*\{way && [^\n]*<Hint>\{AMAZON_DISCLOSURE\}<\/Hint> : null\}\n\s*<\/View>\n\s*\)\s*$/, 'the Associates sentence is not the last line of How to connect')
     }

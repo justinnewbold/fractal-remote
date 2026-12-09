@@ -79,7 +79,7 @@ import WatchPageOrder from '../components/WatchPageOrder'
 import WatchTunerStays from '../components/WatchTunerStays'
 import LineUp from '../components/LineUp'
 import { useWatchPages } from '../lib/watchPages'
-import { appleScreenOpens, bluetoothSupported, lookForAdapterAgain, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks } from '../lib/bluetooth'
+import { appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks } from '../lib/bluetooth'
 import { CABLE_LOOK_AGAIN, CABLE_NO_SIGNAL, CABLE_PAGE_SUB, CABLE_ROW_ON, cableChain, cableComputerNote, cableRowWord } from '../lib/cableWords'
 import { BLUETOOTH_ROW_OFF, BLUETOOTH_WAYS_SHORT, NO_SIGNAL_BLUETOOTH, quietCardLine } from '../lib/bluetooth-gear'
 import { overBluetooth } from '../lib/bleSwitch'
@@ -500,6 +500,22 @@ export default function Settings({
   /* Whether this account is offered the Bluetooth page at all: the row, its pages, and the button on Phone & computer all ask this. */
   const bluetoothOffered = mayDriveBluetooth(purchase, bluetoothAdmin) && bluetoothAllowed && bluetoothSupported()
   /*
+   * WHAT TO BUY, FOR EVERYBODY, since 7 December 2026 (Amazon's Associates
+   * review: "all Amazon links must be accessible without paying for
+   * access"). The How to connect page, with its View on Amazon buttons,
+   * opened only off the Bluetooth page, behind the purchase or a trial. On
+   * a copy that opens Bluetooth to customers, on a device that has it, the
+   * same page opens look-only (BluetoothWays lookOnly) wherever Settings
+   * is open and the Bluetooth page is not: in practice the demo (and an
+   * account let in while the store can't be asked). A signed-in account
+   * with no purchase or trial never reaches Settings (App.js puts it on the
+   * purchase page), and gets the same links there, under "Which adapter do
+   * I need?" (components/PartsLinks). Its row is in My rig where the
+   * Bluetooth row is not, and the page stays open if a trial starts
+   * meanwhile. It reads and links; nothing connects.
+   */
+  const buyHelpHere = openForCustomersHere() && bluetoothSupported()
+  /*
    * SETTINGS → SIRI, where the links are open (lib/siri useSiriLinksOpen):
    * on an iPhone or iPad whose copy has the Siri phrases, on Android from
    * the store version after 1.87.11, and on Justin's account anywhere. That
@@ -860,6 +876,8 @@ export default function Settings({
                 onPress={() => setPage('bluetooth')}
               />
             ) : null}
+            {/* Where the Bluetooth row is not: what to buy and how it plugs in, look-only, with no purchase (buyHelpHere, above). */}
+            {!bluetoothOffered && buyHelpHere ? <SetupRow title={BUY_ROW} status={BUY_ROW_STATUS} onPress={() => setPage('bt-buy')} /> : null}
             {/*
               One row for the whole chain: this phone, the computer, and the
               unit plugged into it — the status says how far along it gets.
@@ -1897,6 +1915,13 @@ export default function Settings({
           <BluetoothWays />
         </>
       ) : null}
+      {/* The same page, look-only, off My rig's Bluetooth adapters row: open with no purchase (buyHelpHere). Back is Settings. */}
+      {page === 'bt-buy' && buyHelpHere ? (
+        <>
+          {head(BUY_ROW, 'back')}
+          <BluetoothWays lookOnly />
+        </>
+      ) : null}
       {page === 'bt-trouble' && bluetoothOffered ? (
         <>
           {head(troubleWay === 'cable' ? 'Troubleshooting the USB cable' : 'Troubleshooting Bluetooth', 'back')}
@@ -2733,6 +2758,9 @@ const OPEN_GROUPS = new Set()
  * every one of those is that the account cannot be reached.
  */
 const KEPT_OFFLINE = 'Can’t reach your account now. Password and account options come back when it can.'
+/* My rig's row for the look-only How to connect page (buyHelpHere), where the Bluetooth row is not. */
+const BUY_ROW = 'Bluetooth adapters'
+const BUY_ROW_STATUS = 'What to buy and how it plugs in'
 
 /*
  * `email` is the account service's, or the one kept on the phone while it

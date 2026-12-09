@@ -12,10 +12,14 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-07",
     "day": "7 December 2026",
-    "version": "2.7.4",
+    "version": "2.7.5",
     "lines": [
       {
         "text": "On the page where you unlock the full version, “Which adapter do I need?” now links each Bluetooth part, so you can look one up before you buy anything.",
+        "only": null
+      },
+      {
+        "text": "In the demo, Settings → My rig → Bluetooth adapters shows what to buy for Bluetooth, how it plugs in, and where to buy each part.",
         "only": null
       }
     ]
