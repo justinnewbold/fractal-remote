@@ -732,6 +732,7 @@ export function run(test) {
     const first = h.logNote(null, { name: 'pedalboard', update: a, now: T0 })
     assert.ok(first, 'the first note of a computer is not written')
     assert.equal(h.logNote(first, { name: 'pedalboard', update: a, now: T0 + 60000 }), null, 'the same note is written again')
+    assert.equal(h.logNote(first, { name: 'pedalboard', update: a, now: T0 + 6 * h.WAITS_LOG_MS }), null, 'the same note is written again every ten minutes, for as long as the Pi waits')
     assert.equal(h.logNote(first, { name: 'pedalboard', update: later, now: T0 + 60000 }), null)
     assert.equal(h.logNote(first, { name: 'pedalboard', update: b, now: T0 + 60000 }), null, 'two signs taking turns write a line at every read')
     assert.equal(h.logNote(first, { name: 'pedalboard', update: b, now: T0 + h.WAITS_LOG_MS - 1 }), null)
