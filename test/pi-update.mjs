@@ -516,6 +516,8 @@ export function run(test, { loadDesktopMain, ticks }) {
       if (path === '/cloud/status') {
         state.whoAsked += 1
         if (state.signedIn === 'unreachable') return { ok: false, status: 502, json: async () => ({}) }
+        /* The account service not answering: the device server's answer never comes. */
+        if (state.signedIn === 'hangs') return new Promise(() => {})
         const user = state.signedIn === 'no-id' ? { email: 'j@x.com' } : state.signedIn ? { id: state.signedIn, email: 'j@x.com' } : null
         return { ok: true, status: 200, json: async () => ({ enabled: true, user }) }
       }
@@ -1886,6 +1888,30 @@ export function run(test, { loadDesktopMain, ticks }) {
       assert.equal(pi.state.installs.length, 1, `${cannot}: a request is refused because the device server could not say who is signed in`)
       assert.equal(pi.state.whoAsked, 1)
     }
+    /*
+     * The device server never answering (it asks the account service each
+     * time): the request waits five seconds and no longer, then goes by
+     * what the last arm said. And it is TAKEN before that wait, so a look
+     * that begins meanwhile does not act on it a second time.
+     */
+    const slow = await asking()
+    slow.state.signedIn = 'hangs'
+    slow.state.ask = from(2, 2)
+    slow.clock.now += 10000
+    slow.main.run('lookAtAsk()')
+    for (let i = 0; i < 6; i++) await ticks()
+    assert.equal(slow.state.installs.length, 0, 'a request was put in before the device server said who is signed in, or gave up being asked')
+    assert.equal(slow.state.whoAsked, 1)
+    slow.main.run('lookAtAsk()')
+    for (let i = 0; i < 6; i++) await ticks()
+    assert.equal(slow.state.whoAsked, 1, 'a second look acts on the request the first is still waiting on')
+    const limit = slow.main.timers.filter((t) => t.ms === 5000).at(-1)
+    assert.ok(limit, 'a request waits on the account service for as long as it takes')
+    limit.fn()
+    for (let i = 0; i < 8; i++) await ticks()
+    assert.equal(slow.state.installs.length, 1, 'a device server that never says who is signed in leaves the request unanswered')
+    assert.equal(slow.main.run('asked').result, 'installing')
+    assert.equal(slow.state.writes.filter((w) => w.startsWith('PUT /store/config/host.update ')).length, 1, 'the request was answered and cleared more than once')
     /* Asked once for a request that turns on it, and never for one that does not: another computer's, or one refused for something else. */
     const elsewhere = await asking()
     elsewhere.state.ask = from(2, 2, { host: 'another-pi' })

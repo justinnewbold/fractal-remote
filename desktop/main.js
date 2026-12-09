@@ -834,10 +834,12 @@ async function lookAtAsk() {
   /* Somebody at this computer, as askBusy counts them, and which sign says so (busySign), for the log. */
   const seenAt = (at) => ({ now: at, windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
   let busyBy = updateRules.busySign(seenAt(now))
+  /* The mark as this look found it: the request is taken (askMark moves) before anything is waited for, so a look that begins meanwhile finds it taken and does nothing, and the second answer below is still made against the mark it was new to. */
+  const before = askMark
   const answer = (account) =>
     updateRules.updateAsk({
       doc,
-      mark: askMark,
+      mark: before,
       ownName: phoneName,
       accountId: account,
       update,
@@ -848,6 +850,8 @@ async function lookAtAsk() {
       busy: updateRules.askBusy(seenAt(now))
     })
   let said = answer(accountId)
+  askMark = said.mark
+  if (!said.act) return
   /* Whose computer this is, asked afresh where the answer turns on it (signedInNow). An account it names is kept; "nobody" is this request's answer only. */
   if (said.act === 'install' || (said.act === 'refuse' && (said.why === 'other-account' || said.why === 'no-account'))) {
     const fresh = await signedInNow()
@@ -856,8 +860,6 @@ async function lookAtAsk() {
       said = answer(fresh)
     }
   }
-  askMark = said.mark
-  if (!said.act) return
   /* A person asked, so no answer from GitHub is no reason to wait; a release found pulled is. */
   if (said.act === 'install') {
     const standing = await heldStandingNow()
@@ -948,19 +950,32 @@ function useSaid() {
  * in to it. So a request that would be put in, or refused for the account it
  * names, has the device server asked once more (one call, made only then):
  * the account's id, null for nobody signed in, undefined where it cannot say
- * (not reached, no account support, or an answer with no id), and then what
- * the last arm said stands.
+ * (not reached, no account support, an answer with no id, or no answer in
+ * WHO_ASK_MS: the device server asks the account service, and a request is
+ * never left waiting on that), and then what the last arm said stands.
  */
+const WHO_ASK_MS = 5000
 async function signedInNow() {
+  const asking = (async () => {
+    try {
+      const res = await askLocal(`http://localhost:${hostAt.port}/cloud/status`)
+      if (!res?.ok) return undefined
+      const body = await res.json()
+      if (!body || typeof body !== 'object' || body.enabled !== true) return undefined
+      if (!body.user) return null
+      return body.user.id ? String(body.user.id) : undefined
+    } catch {
+      return undefined
+    }
+  })()
+  let limit = null
+  const tooLong = new Promise((resolve) => {
+    limit = later(() => resolve(undefined), WHO_ASK_MS)
+  })
   try {
-    const res = await askLocal(`http://localhost:${hostAt.port}/cloud/status`)
-    if (!res?.ok) return undefined
-    const body = await res.json()
-    if (!body || typeof body !== 'object' || body.enabled !== true) return undefined
-    if (!body.user) return null
-    return body.user.id ? String(body.user.id) : undefined
-  } catch {
-    return undefined
+    return await Promise.race([asking, tooLong])
+  } finally {
+    cancel(limit)
   }
 }
 
