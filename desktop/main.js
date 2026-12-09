@@ -237,11 +237,14 @@ let lastInstallWhy = null
  * WHY A READY UPDATE WAITS, FOR THE PHONES (updateNote's `waits`, since
  * 2.7.10). The reason's code as last decided at the end of a look
  * (waitCode in lib/autostart.mjs, or this file's own two), and what it was
- * last said as, so the phones are told again when it changes and not every
- * minute.
+ * last said as and when, so the phones are told again when it changes and
+ * not every minute (waitsBecause).
  */
 let waitCodeNow = null
 let waitSaid = null
+let waitSaidAt = null
+/** After the first saying for a version, a change in why it waits is said at most this often; the regular tell (TELL_PHONES_MS) carries the newest in between. */
+const WAITS_SAY_MS = 5 * 60 * 1000
 /** When a phone APP's note last changed (phoneSeenAt counts a browser on the Wi-Fi too). */
 let phoneNoteAt = null
 /** Which of the unit's events last counted as somebody playing ('scene', 'param', 'tuner', 'preset' or 'grid'), and how many have since the app started. */
@@ -522,6 +525,24 @@ function armAnswered(result) {
   const unseen = (result?.reason === 'signed-out' || result?.reason === 'failed') && Boolean(relay?.enabled)
   phone = unseen ? { ...result, email: result.email || phone?.email || null } : result
   if (!unseen) relay = null
+  return unseen
+}
+
+/*
+ * Whose computer this is after an arm's answer, for a phone's request and
+ * the owner's own Pis (lib/updates.mjs). KEPT when an answer does not say
+ * (since 2.7.10): the device server asks the account service who is signed
+ * in each time, and with the network down for a moment it answers "nobody",
+ * which is also the moment the link is asked about again. The id went to
+ * null there, and until the next answer the owner's Pi waited a day like
+ * anybody's and a phone's request met silence. An answer that names an
+ * account always replaces it, and "signed out" from a device server whose
+ * switch the last look did NOT find on is believed (armAnswered's `unseen`
+ * is the other case): signing out in the app switches the remote off first.
+ * A phone's request asks afresh in any case (signedInNow).
+ */
+function accountAfter(result, unseen) {
+  return result?.accountId || (result?.reason === 'signed-out' && !unseen ? null : accountId)
 }
 
 /*
@@ -810,27 +831,44 @@ async function lookAtAsk() {
   if (!updateRules || !hostAt?.port) return
   const doc = await awakeRules.readConfigDoc({ port: hostAt.port, id: updateRules.HOST_UPDATE_ID, fetch: askLocal })
   const now = uptime()
-  let said = updateRules.updateAsk({
-    doc,
-    mark: askMark,
-    ownName: phoneName,
-    accountId,
-    update,
-    selfUpdating: selfUpdating(),
-    deb: debInstall(),
-    stuck: updateOutcome === 'stuck',
-    pulled: heldPulled(),
-    busy: updateRules.askBusy({ now, windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
-  })
+  /* Somebody at this computer, as askBusy counts them, and which sign says so (busySign), for the log. */
+  const seenAt = (at) => ({ now: at, windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
+  let busyBy = updateRules.busySign(seenAt(now))
+  const answer = (account) =>
+    updateRules.updateAsk({
+      doc,
+      mark: askMark,
+      ownName: phoneName,
+      accountId: account,
+      update,
+      selfUpdating: selfUpdating(),
+      deb: debInstall(),
+      stuck: updateOutcome === 'stuck',
+      pulled: heldPulled(),
+      busy: updateRules.askBusy(seenAt(now))
+    })
+  let said = answer(accountId)
+  /* Whose computer this is, asked afresh where the answer turns on it (signedInNow). An account it names is kept; "nobody" is this request's answer only. */
+  if (said.act === 'install' || (said.act === 'refuse' && (said.why === 'other-account' || said.why === 'no-account'))) {
+    const fresh = await signedInNow()
+    if (fresh !== undefined && fresh !== accountId) {
+      if (fresh) accountId = fresh
+      said = answer(fresh)
+    }
+  }
   askMark = said.mark
   if (!said.act) return
   /* A person asked, so no answer from GitHub is no reason to wait; a release found pulled is. */
   if (said.act === 'install') {
     const standing = await heldStandingNow()
     /* Somebody can arrive while GitHub is asked: the busy check is made again on what is seen now. Not for a request that said to go ahead though somebody may be here (updateAsk's `forced`). */
-    const busyNow = said.forced ? null : updateRules.askBusy({ now: uptime(), windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
+    const after = seenAt(uptime())
+    const busyNow = said.forced ? null : updateRules.askBusy(after)
     if (!updateRules.heldGoes({ standing, how: 'phone' })) said = { ...said, act: 'refuse', why: 'pulled' }
-    else if (busyNow) said = { ...said, act: 'refuse', why: busyNow === 'screen' ? 'screen' : 'busy' }
+    else if (busyNow) {
+      said = { ...said, act: 'refuse', why: busyNow === 'screen' ? 'screen' : 'busy' }
+      busyBy = updateRules.busySign(after)
+    }
   }
   const result = said.act === 'install' ? 'installing' : said.why
   asked = { at: said.at, result, since: now }
@@ -850,7 +888,9 @@ async function lookAtAsk() {
     console.error(`[updates] a phone asked${said.forced ? ', and said to go ahead though somebody may be using this computer' : ''}; installing ${update?.version || 'the update'} now`)
     installNow().catch((err) => console.error('[updates] could not install', err?.message || err))
   } else {
-    console.error(`[updates] a phone asked; not now (${result}${result === 'busy' || result === 'screen' ? `: ${useSaid()}` : ''})`)
+    /* Which sign refused it, as askBusy counted it: never the newest sign of all, which is very often the asking phone's own note. */
+    const by = result === 'busy' || result === 'screen' ? signSaid(busyBy) : null
+    console.error(`[updates] a phone asked; not now (${result}${by ? `: ${by}` : ''})`)
   }
 }
 
@@ -887,11 +927,41 @@ const USE_WORDS = {
   start: 'the first full look'
 }
 const READ_WORDS = { note: 'the phone’s note', wifi: 'the Wi-Fi’s connections', programs: 'other programs on this computer', unit: 'the unit’s events' }
+/* One sign of use and how long ago, in the log's words: { sign, agoMs } as newestUse and busySign give it. */
+function signSaid(use) {
+  if (!use) return null
+  const what = use.sign === 'unit' && unitUseWhat ? ` (${unitUseWhat}, ${unitUses} since the app started)` : ''
+  return `${USE_WORDS[use.sign]}${what}, ${Math.floor(use.agoMs / 60000)} min ago`
+}
 function useSaid() {
   const use = updateRules?.newestUse({ now: uptime(), ...usesNow() })
-  if (!use) return 'no sign of use on record'
-  const what = use.sign === 'unit' && unitUseWhat ? ` (${unitUseWhat}, ${unitUses} since the app started)` : ''
-  return `the newest sign of use is ${USE_WORDS[use.sign]}${what}, ${Math.floor(use.agoMs / 60000)} min ago`
+  return use ? `the newest sign of use is ${signSaid(use)}` : 'no sign of use on record'
+}
+
+/*
+ * WHO IS SIGNED IN HERE, ASKED AFRESH FOR A PHONE'S REQUEST. `accountId` is
+ * what the last arm said, and nothing arms again when somebody signs out in
+ * the window and signs in as another account: the id is then the old
+ * account's for the rest of the run. Wrong either way for a request: the new
+ * account's phone was told this computer is signed in to another account,
+ * and a request naming the old one was obeyed by a computer no longer signed
+ * in to it. So a request that would be put in, or refused for the account it
+ * names, has the device server asked once more (one call, made only then):
+ * the account's id, null for nobody signed in, undefined where it cannot say
+ * (not reached, no account support, or an answer with no id), and then what
+ * the last arm said stands.
+ */
+async function signedInNow() {
+  try {
+    const res = await askLocal(`http://localhost:${hostAt.port}/cloud/status`)
+    if (!res?.ok) return undefined
+    const body = await res.json()
+    if (!body || typeof body !== 'object' || body.enabled !== true) return undefined
+    if (!body.user) return null
+    return body.user.id ? String(body.user.id) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /*
@@ -1307,21 +1377,11 @@ async function start() {
     armHost({ port, version: app.getVersion(), os: computerOs, log: phoneLog })
       .then((result) => {
         const cameOn = Boolean(result?.on) && !phone?.on
-        armAnswered(result)
+        const unseen = armAnswered(result)
         const again = boot.phoneRetryDelay(result, uptime() - phoneSince)
         if (again) phoneTimer = later(arm, again)
         if (cameOn) networkIsUp()
-        /*
-         * Whose computer this is, for a phone's request and the owner's own
-         * Pis (lib/updates.mjs). KEPT when an answer does not say (since
-         * 2.7.10): the device server asks the account service who is signed
-         * in each time, and with the network down for a moment it answers
-         * "nobody", which is also the moment the link is asked about again.
-         * The id went to null there, and until the next answer the owner's Pi
-         * waited a day like anybody's and a phone's request met silence. An
-         * answer that names an account always replaces it.
-         */
-        accountId = result?.accountId || accountId
+        accountId = accountAfter(result, unseen)
         if (tray) drawTray()
         return tell()
       })
@@ -2154,6 +2214,7 @@ function heardUpdate(state) {
   if (state?.kind !== 'ready' || state?.version !== update?.version) {
     waitCodeNow = null
     waitSaid = null
+    waitSaidAt = null
   }
   update = state
   /*
@@ -2449,6 +2510,17 @@ const publishedNow = () => update?.published || publishedByTag.get(update?.versi
  * minutes going by. The phones are told the same (updateNote's `waits`),
  * again only when it changes. `code` is the reason as the phones are told
  * it; without one, it is whatever waitCode makes of the sentence.
+ *
+ * AND AT MOST ONCE IN WAITS_SAY_MS after the first saying for a version.
+ * Two signs take turns on a Pi in use: a phone app open (its note is new at
+ * every other look) while somebody plays (the unit says a scene or a setting
+ * in between), so the newest sign is another one at every look, and each
+ * look would write a line and tell the phones (a write to the device
+ * server's store and a read back), once a minute for as long as somebody
+ * plays. A reason that comes and goes (a read that fails every other look)
+ * is the same. What is said late is not lost: what the phones are told is
+ * worked out afresh at every tell (waitsNow), and the regular tell is every
+ * TELL_PHONES_MS.
  */
 function waitsBecause(why, code = boot.waitCode(why)) {
   const here = startHidden || selfUpdating() || boot.pedalboardBox({ platform: process.platform, arch: process.arch })
@@ -2460,7 +2532,10 @@ function waitsBecause(why, code = boot.waitCode(why)) {
   const use = code === 'used' ? updateRules.newestUse({ now: uptime(), ...usesNow() }) : null
   const said = code === 'used' ? `used:${use?.sign || ''}:${use?.sign === 'unit' ? unitUseWhat || '' : ''}` : code === 'look' ? `look:${lookMissing.join(',')}` : code ? String(code) : null
   if (said === waitSaid) return
+  const now = uptime()
+  if (waitSaid !== null && waitSaidAt !== null && now - waitSaidAt < WAITS_SAY_MS) return
   waitSaid = said
+  waitSaidAt = said === null ? null : now
   if (!here) return
   if (code === 'used') console.error(`[updates] ${update?.version || 'An update'} waits: ${useSaid()}.`)
   if (code === 'look') console.error(`[updates] ${update?.version || 'An update'} waits: the last look could not read ${lookMissing.map((read) => READ_WORDS[read]).join(', ') || 'everything'}.`)

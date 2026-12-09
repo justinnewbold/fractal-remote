@@ -733,11 +733,32 @@ export function waitsNote(raw) {
  * The phone app's notes are left out on purpose: the phone asking writes
  * them itself.
  */
-export function askBusy({ now = 0, windowTouchedAt = null, unitActiveAt = null, lanSeenAt = null, otherLocalAt = null } = {}) {
+export function askBusy(seen = {}) {
+  const by = busySign(seen)
+  return by ? (by.sign === 'screen' ? 'screen' : 'busy') : null
+}
+
+/**
+ * WHICH sign makes askBusy answer as it does, for the computer's own log:
+ * { sign, agoMs }, the window where it was touched inside its time (askBusy's
+ * 'screen'), else the newest of the unit, another program and a browser on the
+ * Wi-Fi that is still inside its own; null for nobody. The signs are
+ * USE_SIGNS' names. Never the phone app's note, the first look, a wake or the
+ * unit's events joined again, which askBusy does not count: the newest sign
+ * of use of ALL of them (newestUse) is very often the asking phone's own
+ * note, which can never be why a request is refused.
+ */
+export function busySign({ now = 0, windowTouchedAt = null, unitActiveAt = null, lanSeenAt = null, otherLocalAt = null } = {}) {
   const within = (t, ms) => typeof t === 'number' && now - t < ms
-  if (within(windowTouchedAt, WINDOW_BUSY_MS)) return 'screen'
-  if (within(unitActiveAt, UNIT_BUSY_MS) || within(otherLocalAt, UNIT_BUSY_MS) || within(lanSeenAt, LAN_BUSY_MS)) return 'busy'
-  return null
+  if (within(windowTouchedAt, WINDOW_BUSY_MS)) return { sign: 'screen', agoMs: now - windowTouchedAt }
+  const newest = [
+    ['unit', unitActiveAt, UNIT_BUSY_MS],
+    ['program', otherLocalAt, UNIT_BUSY_MS],
+    ['wifi', lanSeenAt, LAN_BUSY_MS]
+  ]
+    .filter(([, at, ms]) => within(at, ms))
+    .sort((a, b) => b[1] - a[1])[0]
+  return newest ? { sign: newest[0], agoMs: now - newest[1] } : null
 }
 
 /**
