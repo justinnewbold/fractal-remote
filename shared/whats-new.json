@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-09",
+      "version": "2.7.6",
+      "lines": [
+        "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts."
+      ]
+    },
+    {
       "date": "2026-12-07",
       "version": "2.7.5",
       "lines": [
