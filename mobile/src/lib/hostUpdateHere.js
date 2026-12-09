@@ -14,7 +14,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { bluetoothAdmin, subscribeBluetooth, useBluetoothAdmin } from './bluetooth'
 import { logDebug } from './debugLog'
 import { COMPUTER_UPDATE_FOR_EVERYONE } from './features'
-import { HOST_UPDATE_PATH, askUpdate, busySending, computerUpdateOn, factsAt, hostFactsFrom, noteLogKey, noteSaid, sameNameTwice, stillSo, whyNotAsk } from './hostUpdate'
+import { HOST_UPDATE_PATH, askUpdate, busySending, computerUpdateOn, factsAt, hostFactsFrom, logNote, noteSaid, sameNameTwice, stillSo, whyNotAsk } from './hostUpdate'
 import { linkState, linkVia, readHostAgain, subscribeLink } from './link'
 import { keptAccount, remoteHosts, remoteRequest, remoteRollCall, remoteUserId, sendingHere } from './relay'
 
@@ -26,15 +26,15 @@ export const computerUpdateNow = () => computerUpdateOn({ admin: bluetoothAdmin(
 export const useOwnComputer = () => useBluetoothAdmin() === true
 
 /* What the computer said about its update, in the log when it changes: only where the switch is on, so no other account's log grows a line. */
-let saidKey
+let logged = null
 subscribeLink((s) => {
   /* How the last Update now ended goes once it no longer describes the computer driven: another computer, another version, another note. */
   if (run.result && !run.phase && !stillSo(run.at, s)) clearUpdateRun()
   if (!computerUpdateNow()) return
-  /* And why a ready one waits, when that changes (hostUpdate noteLogKey): the line his Pis' logs never had. */
-  const key = s.link === 'connected' && s.macName ? `${s.macName}|${noteLogKey(s.hostUpdate)}` : null
-  if (key === null || key === saidKey) return
-  saidKey = key
+  /* And why a ready one waits, when that changes (hostUpdate logNote): the line his Pis' logs never had, and no more than one every ten minutes for a reason that only changes its sign. */
+  const next = logNote(logged, { name: s.link === 'connected' ? s.macName : null, update: s.hostUpdate, now: Date.now() })
+  if (!next) return
+  logged = next
   logDebug('update', noteSaid(s.macName, s.hostUpdate))
 })
 

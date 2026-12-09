@@ -42,14 +42,6 @@ export const HOST_UPDATE_PATH = `/store/config/${HOST_UPDATE_ID}`
 export const UPDATE_SAYS_FROM = '1.92.0'
 /** The first computer app on which a Raspberry Pi with a window puts a downloaded update in when it is switched on. */
 export const OFF_AND_ON_FROM = '1.90.86'
-/**
- * The first computer app that says why a ready update has not gone in yet
- * (`waits`), and takes "go ahead anyway" (`force`) from a phone: the
- * computer release that came with 2.7.10. An older one ignores the word and
- * refuses again, so the phone does not offer it there.
- */
-export const ANYWAY_FROM = '2.7.10'
-
 /** How long after this device last sent the computer something the request still waits: a save, a capture or a change just sent is let land. */
 export const SENT_QUIET_MS = 10 * 1000
 /** How often the computer's document is read again while a request is out (the computer looks for one every ten seconds). */
@@ -105,6 +97,8 @@ export function noteOf(raw) {
   if (raw.asked && typeof raw.asked === 'object' && Number.isFinite(raw.asked.at) && typeof raw.asked.result === 'string') {
     note.asked = { at: raw.asked.at, result: raw.asked.result.slice(0, 20) }
   }
+  /* The computer app takes "go ahead anyway" (updateNote's `anyway`, said only by an app that does: Update anyway is offered on its word, never by its version). */
+  if (note.canNow && raw.anyway === true) note.anyway = true
   /* Why it has not gone in yet: only on a note that offers Update now, as the computer writes it. */
   const waits = note.canNow ? waitsOf(raw.waits) : null
   if (waits) note.waits = waits
@@ -180,8 +174,8 @@ export const mayAskUpdate = (facts = {}) => whyNotAsk(facts) === null
  * it is signed in to), and a number of this device's own (`at`), which the
  * computer gives back with its answer. Nothing else, but `force` where the
  * person was told somebody may be using the computer and said to go ahead
- * (Update anyway): a computer app from ANYWAY_FROM on then goes past "busy",
- * and an older one does not know the word.
+ * (Update anyway): a computer app that says it takes the word (its note's
+ * `anyway`) then goes past "busy"; one that does not say so is never sent it.
  */
 export function updateRequest({ name, version, account, at, force = false }) {
   return { data: { host: String(name), version: String(version), account: String(account), at, ...(force === true ? { force: true } : {}) }, origin: 'fractal' }
@@ -210,9 +204,11 @@ export const anywayWords = (name) => ({
   button: 'Update anyway'
 })
 
-/** Whether "go ahead anyway" may be offered after an answer: the computer said somebody is using it or its screen, it still offers the update, and its app knows the word (ANYWAY_FROM; a version that is not said does not). */
-export const anywayAfter = ({ result = null, update = null, version = null } = {}) =>
-  result?.state === 'refused' && (result.result === 'busy' || result.result === 'screen') && noteOf(update)?.canNow === true && isOlder(version, ANYWAY_FROM) === false
+/** Whether "go ahead anyway" may be offered after an answer: the computer said somebody is using it or its screen, it still offers the update, and its app says it takes the word (its note's `anyway`; an app from before the word says nothing, and is never offered it). */
+export const anywayAfter = ({ result = null, update = null } = {}) => {
+  const note = noteOf(update)
+  return result?.state === 'refused' && (result.result === 'busy' || result.result === 'screen') && note?.canNow === true && note.anyway === true
+}
 
 /** Why Update now was not written, in words, for the reasons a person can do something about. */
 export function notAskedWords(why, name) {
@@ -245,7 +241,7 @@ export function answerWords(result, { name, version } = {}) {
     case 'other-account':
       return `${name} is signed in to another account, so it can't be updated from here.`
     case 'no-account':
-      return `${name} can't tell which account it is signed in to right now. Try again in a minute.`
+      return `${name} can't tell which account it is signed in to right now. Try again in a few minutes.`
     default:
       return `${name} didn't update.`
   }
@@ -272,7 +268,7 @@ export function waitsWords(waits, { name, owner = false } = {}) {
     const when = ago(w.mins)
     switch (w.sign) {
       case 'phone':
-        return `Not in yet: a phone or tablet with the app open was connected to ${name} ${when}. It needs half an hour with nothing using it.`
+        return `Not in yet: the app, or the website signed in to your account, was connected to ${name} ${when}. It needs half an hour with nothing connected to it, this app included.`
       case 'wifi':
         return `Not in yet: a web browser on the Wi-Fi was using ${name} ${when}. It needs half an hour with nothing using it.`
       case 'screen':
@@ -294,7 +290,7 @@ export function waitsWords(waits, { name, owner = false } = {}) {
   if (w.why === 'day') return owner === true ? `Not in yet: ${name} is waiting for the version to have been out a day.` : null
   if (w.why === 'starting') return `Not in yet: ${name} was just switched on. It goes in after a few minutes with nothing using it.`
   if (w.why === 'github') return `Not in yet: ${name} couldn't check that the version is still out, so it waits and checks again.`
-  if (w.why === 'changed') return `Not in yet: ${name} was about to put it in and something changed. It looks again in a minute.`
+  if (w.why === 'changed') return `Not in yet: ${name} was about to put it in and something changed. It looks again by itself.`
   return null
 }
 const UNIT_SAID = {
@@ -323,7 +319,7 @@ const READ_SAID = { note: "the app's note", wifi: 'the Wi-Fi connections', progr
  * it ended (askUpdate's answer). Both say more than the computer's note, so
  * they come first.
  */
-export function computerUpdateWords({ name, version = null, os = null, update = null, sending = null, result = null, owner = false } = {}) {
+export function computerUpdateWords({ name, version = null, os = null, update = null, sending = null, result = null, owner = false, twice = false } = {}) {
   /* When a ready version goes in by itself: a customer's computer waits for it to have been out a day, his own does not (`owner`, above). */
   const goesIn = owner === true ? `once nobody has used ${name} for half an hour` : `once it has been out for a day and nobody has used ${name} for half an hour`
   const none = { line: null, button: false, link: null, tone: 'hint', waits: null, anyway: false }
@@ -336,8 +332,8 @@ export function computerUpdateWords({ name, version = null, os = null, update = 
     const offersNewer = newer?.kind === 'ready' && isOlder(result.version, newer.version) === true
     if (result.state === 'updated' && !offersNewer) return { ...none, line: `${name} is on ${v(result.version)}.`, tone: 'hint' }
     if (result.state === 'refused') {
-      /* Somebody is using it, the computer says: where its app knows the word, the way past that is offered beside trying again. */
-      const anyway = anywayAfter({ result, update, version })
+      /* Somebody is using it, the computer says: where its app takes the word, the way past that is offered beside trying again. Not where two computers answer to the name (`twice`): the card draws no button there, so the line names none. */
+      const anyway = twice !== true && anywayAfter({ result, update })
       const said = answerWords(result.result, { name, version: result.asked })
       return { ...none, line: anyway ? `${said} Or tap Update anyway.` : said, tone: 'warn', button: again, anyway }
     }
@@ -435,6 +431,30 @@ export const noteLogKey = (raw) => {
   if (key === null) return null
   const w = noteOf(raw)?.waits
   return w ? `${key}|${w.why}|${w.sign ?? ''}|${w.what ?? ''}|${(w.blind || []).join(',')}|${Number.isFinite(w.mins) ? Math.floor(w.mins / 15) : ''}` : key
+}
+
+/** How long a line about WHY it waits stands before another one is written for the same note (logNote). */
+export const WAITS_LOG_MS = 10 * 60 * 1000
+
+/**
+ * Whether the computer's note is written to the log now, and what to
+ * remember if it is: `last` is what this gave when a line was last written
+ * (null before any), and the answer is the next `last`, or null for no line.
+ *
+ * A line when the note itself changes (noteKey: another computer, another
+ * kind, another version, an answer), at once. Why it waits is the rest of
+ * noteLogKey, and it moves by itself: on a Pi somebody is playing through,
+ * the newest sign is the app's note at one read and the unit at the next, and
+ * the log is 400 lines for everything. So a change in the reason alone is a
+ * line only once WAITS_LOG_MS has gone by since the last line.
+ */
+export function logNote(last, { name = null, update = null, now = 0 } = {}) {
+  if (!name) return null
+  const key = `${name}|${noteKey(update)}`
+  const full = `${name}|${noteLogKey(update)}`
+  if (last && last.full === full) return null
+  if (last && last.key === key && now - last.at < WAITS_LOG_MS) return null
+  return { key, full, at: now }
 }
 
 /* ------------------------------------------------------------ STILL SO? */

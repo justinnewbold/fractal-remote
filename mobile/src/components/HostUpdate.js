@@ -36,9 +36,11 @@ export default function HostUpdate({ demo = false, throughAdapter = false, onOpe
   const [notAsked, setNotAsked] = useState(null)
   if (!on || demo || throughAdapter || s.link !== 'connected' || !s.macName) return null
   const name = s.macName
-  const words = computerUpdateWords({ name, version: s.hostVersion, os: s.hostOs, update: s.hostUpdate, owner, ...runSays(run, s) })
+  /* Two computers answering to this one's name: neither is asked, so no button is drawn and no line names one (computerUpdateWords' `twice`). */
+  const clash = sameNameTwice(remoteHosts(), name)
+  const words = computerUpdateWords({ name, version: s.hostVersion, os: s.hostOs, update: s.hostUpdate, owner, twice: clash, ...runSays(run, s) })
   const said = notAsked && stillSo(notAsked.at, s) ? notAsked.text : null
-  const twice = words.button && sameNameTwice(remoteHosts(), name)
+  const twice = words.button && clash
   /* One Update now at a time, for any computer: no button while one is out. */
   const offer = words.button && !twice && !run.phase
   const tap = async (force = false) => {

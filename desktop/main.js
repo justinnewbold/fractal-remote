@@ -917,7 +917,7 @@ function waitsNow() {
 
 /* The newest sign of use, in this computer's own log's words. */
 const USE_WORDS = {
-  phone: 'a phone app’s note',
+  phone: 'the app’s note (a phone, a tablet, or the website signed in)',
   wifi: 'a browser on the Wi-Fi',
   screen: 'this computer’s own window touched',
   unit: 'the unit',

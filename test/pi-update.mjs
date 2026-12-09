@@ -353,7 +353,11 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.updateNote(null), null)
     assert.equal(updates.updateNote({ kind: 'idle' }), null)
     const ready = { kind: 'ready', version: '1.92.2', published: '2026-11-17T12:00:00Z', line: 'x', error: 'y', detail: 'z' }
-    assert.deepEqual(updates.updateNote(ready, { selfUpdating: true }), { kind: 'ready', version: '1.92.2', goesIn: 'idle', canNow: true }, 'a Pi’s ready update is not offered, or carries more than it should')
+    /* `anyway` beside canNow: this computer app takes "go ahead anyway" from a phone, said by the app itself so no phone goes by a version number for it. Never where Update now is not offered. */
+    assert.deepEqual(updates.updateNote(ready, { selfUpdating: true }), { kind: 'ready', version: '1.92.2', goesIn: 'idle', canNow: true, anyway: true }, 'a Pi’s ready update is not offered, or carries more than it should')
+    for (const [state, opts] of [[ready, {}], [ready, { deb: true }], [ready, { selfUpdating: true, stuck: true }], [ready, { selfUpdating: true, pulled: true }], [{ kind: 'downloading', version: '1.92.2', percent: 3 }, { selfUpdating: true }], [{ kind: 'current' }, { selfUpdating: true }]]) {
+      assert.equal('anyway' in updates.updateNote(state, opts), false, `"go ahead anyway" is said where Update now is not offered: ${JSON.stringify([state.kind, opts])}`)
+    }
     assert.deepEqual(updates.updateNote(ready, {}), { kind: 'ready', version: '1.92.2', goesIn: 'quit', canNow: false }, 'a Mac is offered Update now')
     assert.deepEqual(updates.updateNote(ready, { deb: true }), { kind: 'ready', version: '1.92.2', goesIn: 'password', canNow: false })
     assert.deepEqual(updates.updateNote(ready, { selfUpdating: true, stuck: true }), { kind: 'ready', version: '1.92.2', goesIn: 'idle', canNow: false }, 'an install that did not take is offered again')
@@ -367,7 +371,7 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.updateNote(ready, { asked: { at: 1, result: 'whatever the store said' } }).asked, undefined, 'an answer the phone does not know is carried')
     assert.equal(updates.updateNote({ kind: 'ready', version: '1.92.2-a-very-long-version-name' }).version.length, 20)
     // No key outside the list, whatever the state carries.
-    const keys = new Set(['kind', 'version', 'percent', 'goesIn', 'canNow', 'asked'])
+    const keys = new Set(['kind', 'version', 'percent', 'goesIn', 'canNow', 'anyway', 'asked'])
     for (const state of [ready, { kind: 'trouble', message: 'm', error: 'e', line: 'l' }, { kind: 'stuck', version: '1', detail: 'macOS said…' }, { kind: 'downloading', percent: 5, total: 9 }]) {
       for (const key of Object.keys(updates.updateNote(state, { selfUpdating: true, asked: { at: 1, result: 'installing' } }))) {
         assert.ok(keys.has(key), `the phones are told ${key}, which nobody decided they should be`)
@@ -1516,7 +1520,7 @@ export function run(test, { loadDesktopMain, ticks }) {
     const autostart = await import('../desktop/lib/autostart.mjs')
     const ready = { kind: 'ready', version: '2.7.10' }
     const note = (waits, opts = {}) => updates.updateNote(ready, { selfUpdating: true, waits, ...opts })
-    assert.deepEqual(note({ why: 'used', sign: 'phone', agoMs: 14 * MIN }), { kind: 'ready', version: '2.7.10', goesIn: 'idle', canNow: true, waits: { why: 'used', sign: 'phone', mins: 10 } })
+    assert.deepEqual(note({ why: 'used', sign: 'phone', agoMs: 14 * MIN }), { kind: 'ready', version: '2.7.10', goesIn: 'idle', canNow: true, anyway: true, waits: { why: 'used', sign: 'phone', mins: 10 } })
     assert.deepEqual(note({ why: 'used', sign: 'unit', what: 'param', agoMs: 59 * 1000 }).waits, { why: 'used', sign: 'unit', what: 'param', mins: 0 })
     assert.deepEqual(note({ why: 'used', sign: 'unit', what: 'the moon', agoMs: 0 }).waits, { why: 'used', sign: 'unit', mins: 0 })
     assert.deepEqual(note({ why: 'used', sign: 'wifi', what: 'scene', agoMs: 0 }).waits, { why: 'used', sign: 'wifi', mins: 0 }, 'a unit’s event is told of a sign that is not the unit')
@@ -1588,14 +1592,14 @@ export function run(test, { loadDesktopMain, ticks }) {
     await pi.look()
     assert.deepEqual(waits(pi), { why: 'used', sign: 'phone', mins: 0 })
     assert.equal(tells.n, 2)
-    assert.ok(said(pi).at(-1) === '[updates] 1.92.2 waits: the newest sign of use is a phone app’s note, 0 min ago.', said(pi).join(' | '))
+    assert.ok(said(pi).at(-1) === '[updates] 1.92.2 waits: the newest sign of use is the app’s note (a phone, a tablet, or the website signed in), 0 min ago.', said(pi).join(' | '))
     /* And every two minutes after, as a phone left open on Play writes it: still one line, still one tell, and never an install. */
     for (let i = 3; i < 40; i++) {
       pi.state.note = changed(i)
       await pi.look(2)
     }
     assert.equal(pi.state.installs.length, 0, 'the case itself: a phone left open does not hold the update')
-    assert.equal(said(pi).filter((l) => /a phone app’s note/.test(l)).length, 1, 'the same sign is written to the SD card again and again')
+    assert.equal(said(pi).filter((l) => /the app’s note \(a phone, a tablet, or the website signed in\)/.test(l)).length, 1, 'the same sign is written to the SD card again and again')
     assert.equal(tells.n, 2, 'the phones are told again while nothing has changed')
     assert.deepEqual(waits(pi), { why: 'used', sign: 'phone', mins: 0 })
 

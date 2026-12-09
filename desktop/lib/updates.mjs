@@ -646,6 +646,16 @@ export function updateNote(state, { selfUpdating = false, deb = false, stuck = f
   if (kind === 'downloading' && Number.isFinite(state.percent)) note.percent = Math.max(0, Math.min(100, Math.round(state.percent)))
   note.goesIn = selfUpdating && !pulled ? 'idle' : deb ? 'password' : 'quit'
   note.canNow = kind === 'ready' && Boolean(selfUpdating) && !stuck && !pulled
+  /*
+   * And that this computer app takes "go ahead anyway" (updateAsk's
+   * `force`): said, so a phone offers Update anyway by what the computer
+   * itself says and never by its version number. Several changes are
+   * merged a day and each takes the next number, so a number written on the
+   * phone could name a computer release that does not carry the word; that
+   * computer would ignore it, answer "busy" again, and be offered the same
+   * button again.
+   */
+  if (note.canNow) note.anyway = true
   if (asked && Number.isFinite(asked.at) && ASKED_RESULTS.includes(asked.result)) note.asked = { at: asked.at, result: cut(asked.result) }
   const why = note.canNow ? waitsNote(waits) : null
   if (why) note.waits = why
