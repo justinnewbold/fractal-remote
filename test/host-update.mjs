@@ -40,7 +40,7 @@ const BANNED = /this phone|\bbeta\b|\btried\b|\btested\b|official|\bsoon\b|secon
  * its note (updateNote's `asked`) and clears it (`{ done: at }`), and an
  * install comes back as a new run on the new version some seconds later.
  */
-async function standInPi({ fresh = false, account = ACCOUNT, busy = null, restartMs = 20000, takes = true, readable = () => true } = {}) {
+async function standInPi({ fresh = false, account = ACCOUNT, silent = false, busy = null, restartMs = 20000, takes = true, readable = () => true } = {}) {
   const c = await computer()
   const pi = {
     name: 'pedalboard',
@@ -57,6 +57,13 @@ async function standInPi({ fresh = false, account = ACCOUNT, busy = null, restar
     answers: []
   }
   const look = () => {
+    /*
+     * `silent`: a computer that never answers a request (it is not looking:
+     * its device server restarting, or the request lost on the way). Until
+     * 2.7.10 a computer signed in to ANOTHER account was that, and these
+     * tests stood one in with `account`; it answers 'other-account' now.
+     */
+    if (silent) return
     const said = c.updateAsk({ doc: pi.doc, mark: pi.mark, ownName: pi.name, accountId: account, update: pi.state, selfUpdating: true, busy })
     pi.mark = said.mark
     if (!said.act) return
@@ -81,7 +88,8 @@ async function standInPi({ fresh = false, account = ACCOUNT, busy = null, restar
       if (pi.restartAt !== null && pi.clock >= pi.restartAt) {
         pi.restartAt = null
         if (takes) {
-          pi.version = '1.92.3'
+          /* It comes back on the version it had ready (1.92.3, unless a test gave it another). */
+          pi.version = pi.state.version || '1.92.3'
           pi.state = { kind: 'current' }
         }
         pi.asked = null
@@ -311,7 +319,7 @@ export function run(test) {
     // Nothing to say yet (no state, or idle): a computer new enough says nothing, and nothing is added.
     for (const state of [null, { kind: 'idle' }]) {
       assert.equal(c.updateNote(state), null)
-      assert.deepEqual(words(state), { line: null, button: false, link: null, tone: 'hint' }, 'a 1.92.0 computer with nothing to say is called older')
+      assert.deepEqual(words(state), { line: null, button: false, link: null, tone: 'hint', waits: null, anyway: false }, 'a 1.92.0 computer with nothing to say is called older')
     }
     // Only `ready` with canNow ever has the button.
     for (const kind of ['checking', 'found', 'downloading', 'staging', 'current', 'building', 'trouble', 'stuck', 'misplaced']) {
@@ -336,7 +344,7 @@ export function run(test) {
       assert.equal(said.link, 'updating', 'an older computer has no way to the Updating page')
       assert.equal(said.button, false)
     }
-    assert.deepEqual(w(null, PI_OS), { line: null, button: false, link: null, tone: 'hint' })
+    assert.deepEqual(w(null, PI_OS), { line: null, button: false, link: null, tone: 'hint', waits: null, anyway: false })
     assert.equal(w('1.92.0', PI_OS).line, null, 'the computer half itself is called older')
     assert.equal(w('2.0.1', PI_OS).line, null)
     assert.equal(h.computerUpdateWords({ name: null, version: '1.90.63', update: null }).line, null, 'words with no name')
@@ -375,11 +383,11 @@ export function run(test) {
     assert.equal(updatedOn(newer).button, true, 'no Update now for the newer version under "is on version"')
     // The same version offered, or nothing: the line it ended on, with no button.
     for (const update of [c.updateNote({ kind: 'ready', version: '1.92.3' }, { selfUpdating: true }), c.updateNote({ kind: 'current' }, { selfUpdating: true }), null]) {
-      assert.deepEqual(updatedOn(update), { line: 'pedalboard is on version 1.92.3.', button: false, link: null, tone: 'hint' }, `the run's end is not said against ${JSON.stringify(update)}`)
+      assert.deepEqual(updatedOn(update), { line: 'pedalboard is on version 1.92.3.', button: false, link: null, tone: 'hint', waits: null, anyway: false }, `the run's end is not said against ${JSON.stringify(update)}`)
     }
     // A newer version that is only on its way (not ready), or a version that cannot be compared: still the line it ended on.
     for (const update of [c.updateNote({ kind: 'downloading', version: '1.92.5', percent: 40 }, { selfUpdating: true }), { kind: 'ready', version: 'v1.92.5', goesIn: 'idle', canNow: true }, { kind: 'ready', goesIn: 'idle', canNow: true }]) {
-      assert.deepEqual(updatedOn(update), { line: 'pedalboard is on version 1.92.3.', button: false, link: null, tone: 'hint' }, `"is on version 1.92.3" gave way to ${JSON.stringify(update)}`)
+      assert.deepEqual(updatedOn(update), { line: 'pedalboard is on version 1.92.3.', button: false, link: null, tone: 'hint', waits: null, anyway: false }, `"is on version 1.92.3" gave way to ${JSON.stringify(update)}`)
     }
     // A newer version ready that cannot go in from here (it did not go in last time): the computer's own warning, and no button.
     const newerStuck = c.updateNote({ kind: 'ready', version: '1.92.5' }, { selfUpdating: true, stuck: true })
@@ -551,7 +559,189 @@ export function run(test) {
     const here = flat(code(read('mobile/src/lib/hostUpdateHere.js')))
     assert.match(here, /write: \(body\) => remoteRequest\(HOST_UPDATE_PATH, \{ method: 'PUT', body: JSON\.stringify\(body\) \}\)/)
     assert.equal(here.match(/remoteRequest\(/g).length, 1, 'Update now writes somewhere else too')
-    assert.match(flat(code(read('mobile/src/lib/hostUpdate.js'))), /await write\(updateRequest\(\{ name, version, account, at \}\)\)/)
+    assert.match(flat(code(read('mobile/src/lib/hostUpdate.js'))), /await write\(updateRequest\(\{ name, version, account, at, force \}\)\)/)
+
+    /*
+     * UPDATE ANYWAY (2.7.10): the same request with `force`, and nothing
+     * else new in it. The computer's own rule lets it past "somebody is
+     * using it" and past nothing else, and a request without the word is
+     * refused there as it always was.
+     */
+    const anyway = h.updateRequest({ name: 'pedalboard', version: '1.92.3', account: ACCOUNT, at: 1235, force: true })
+    assert.deepEqual(anyway, { data: { host: 'pedalboard', version: '1.92.3', account: ACCOUNT, at: 1235, force: true }, origin: 'fractal' })
+    assert.deepEqual(h.updateRequest({ name: 'pedalboard', version: '1.92.3', account: ACCOUNT, at: 1, force: 'yes' }).data.force, undefined, 'anything but true is taken for the word')
+    for (const busy of ['busy', 'screen']) {
+      assert.equal(judge(body.data, { busy }).why, busy, 'the case itself: a plain request goes past somebody using it')
+      const go = judge(anyway.data, { busy })
+      assert.equal(go.act, 'install', `Update anyway is refused for ${busy}`)
+      assert.equal(go.forced, true, 'the computer does not know it let the request past somebody using it')
+    }
+    for (const [over, why] of [[{ stuck: true }, 'stuck'], [{ pulled: true }, 'pulled'], [{ deb: true }, 'password'], [{ selfUpdating: false }, 'attended'], [{ accountId: 'another' }, 'other-account'], [{ accountId: null }, 'no-account'], [{ update: { kind: 'ready', version: '1.92.4' } }, 'not-ready']]) {
+      assert.equal(judge(anyway.data, { busy: 'busy', ...over }).why, why, `Update anyway goes past ${why}`)
+    }
+    /* And both writes of one tap carry it (askUpdate hands `force` to each). */
+    const forced = await standInPi({ fresh: true, busy: 'busy' })
+    const phoneRules = await phone()
+    let clock = 5_000_000
+    const begun = clock
+    const out = await phoneRules.askUpdate({
+      name: forced.name,
+      version: '1.92.3',
+      from: forced.version,
+      account: ACCOUNT,
+      force: true,
+      write: forced.write,
+      readNote: forced.readNote,
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms
+        forced.advance(clock - begun)
+      },
+      log: () => {}
+    })
+    assert.deepEqual(forced.writes.map((w) => w.data.force), [true, true], 'the second write of an Update anyway is a plain request, which is refused again')
+    assert.deepEqual(forced.answers, ['installing'], 'a computer with somebody using it refused an Update anyway')
+    assert.equal(out.state, 'updated')
+  })
+
+  test('host update: why a ready update has not gone in is the computer’s own reason, key for key, and one plain sentence under the card', async () => {
+    const h = await phone()
+    const c = await computer()
+    /* The two ends name the same reasons, signs, events and reads. */
+    assert.deepEqual(h.WAIT_WHYS, c.WAIT_WHYS)
+    assert.deepEqual(h.USE_SIGNS, c.USE_SIGNS)
+    assert.deepEqual(h.UNIT_WHATS, c.UNIT_WHATS)
+    assert.deepEqual(h.LOOK_READS, c.LOOK_READS)
+    assert.equal(h.ANYWAY_FROM, '2.7.10')
+    const ready = { kind: 'ready', version: '2.7.10' }
+    const said = (waits, opts = {}) => c.updateNote(ready, { selfUpdating: true, waits, ...opts })
+    /* Every reason the computer can give comes through the phone unchanged. */
+    const every = [
+      ...c.USE_SIGNS.map((sign) => ({ why: 'used', sign, agoMs: 7 * 60000, what: 'param' })),
+      { why: 'used', sign: 'unit', what: 'scene', agoMs: 0 },
+      { why: 'used' },
+      { why: 'look', blind: ['unit', 'note'] },
+      { why: 'look' },
+      { why: 'day' },
+      { why: 'starting' },
+      { why: 'github' },
+      { why: 'changed' }
+    ]
+    for (const waits of every) {
+      const note = said(waits)
+      assert.ok(note.waits, `the computer says nothing for ${JSON.stringify(waits)}`)
+      assert.deepEqual(h.noteOf(note), note, `the phone’s copy of ${JSON.stringify(note.waits)} is not the computer’s`)
+      const words = h.computerUpdateWords({ name: 'pedalboard', version: '2.7.9', os: PI_OS, update: note, owner: true })
+      assert.equal(typeof words.waits, 'string', `no sentence for ${JSON.stringify(note.waits)}`)
+      assert.match(words.waits, /^Not in yet: /)
+      assert.equal(words.button, true, 'the reason took Update now away')
+      assert.equal(words.line, 'Version 2.7.10 is ready. It goes in by itself once nobody has used pedalboard for half an hour.', 'the reason changed the ready line')
+    }
+    /* The minutes are the computer's, rounded down to five; nothing under five is "about 0 minutes ago". */
+    assert.deepEqual(said({ why: 'used', sign: 'phone', agoMs: 14 * 60000 }).waits, { why: 'used', sign: 'phone', mins: 10 })
+    assert.deepEqual(said({ why: 'used', sign: 'phone', agoMs: 90000 }).waits, { why: 'used', sign: 'phone', mins: 0 })
+    assert.deepEqual(said({ why: 'used', sign: 'unit', what: 'param', agoMs: 6 * 60000 }).waits, { why: 'used', sign: 'unit', what: 'param', mins: 5 })
+    assert.deepEqual(said({ why: 'used', sign: 'phone', what: 'param', agoMs: 0 }).waits, { why: 'used', sign: 'phone', mins: 0 }, 'a unit’s event is said of a sign that is not the unit')
+    assert.deepEqual(said({ why: 'look', blind: ['unit', 'the moon', 'note'] }).waits, { why: 'look', blind: ['note', 'unit'] })
+    const line = (waits, owner = true) => h.computerUpdateWords({ name: 'pedalboard', version: '2.7.10', os: PI_OS, update: said(waits), owner }).waits
+    assert.equal(line({ why: 'used', sign: 'phone', agoMs: 90000 }), 'Not in yet: a phone or tablet with the app open was connected to pedalboard in the last few minutes. It needs half an hour with nothing using it.')
+    assert.equal(line({ why: 'used', sign: 'phone', agoMs: 14 * 60000 }), 'Not in yet: a phone or tablet with the app open was connected to pedalboard about 10 minutes ago. It needs half an hour with nothing using it.')
+    assert.equal(line({ why: 'used', sign: 'program', agoMs: 0 }), 'Not in yet: another program on pedalboard was using it in the last few minutes, such as a web page left open there. It needs half an hour with nothing using it.')
+    assert.equal(line({ why: 'used', sign: 'unit', what: 'param', agoMs: 0 }), 'Not in yet: a setting changed on the unit in the last few minutes. It needs half an hour with nothing changing.')
+    assert.equal(line({ why: 'used', sign: 'unit', agoMs: 0 }), 'Not in yet: something changed on the unit in the last few minutes. It needs half an hour with nothing changing.')
+    assert.equal(line({ why: 'used', sign: 'screen', agoMs: 0 }), 'Not in yet: the screen on pedalboard was touched in the last few minutes. It needs half an hour with nothing using it.')
+    assert.equal(line({ why: 'look', blind: ['programs'] }), "Not in yet: pedalboard can't tell whether anybody is using it right now (it couldn't read its other programs), so it waits.")
+    /* The day's wait is in a customer's ready line already, so it is not said twice; his own computer skips the day, so if it IS waiting one, that is said. */
+    assert.equal(line({ why: 'day' }, false), null)
+    assert.equal(line({ why: 'day' }, true), 'Not in yet: pedalboard is waiting for the version to have been out a day.')
+    /* Only on a note that offers Update now: not for one whose install did not take, a release pulled, the .deb, a Mac. */
+    for (const opts of [{ stuck: true }, { pulled: true }, { selfUpdating: false }, { selfUpdating: false, deb: true }]) {
+      assert.equal(said({ why: 'used', sign: 'phone', agoMs: 0 }, opts).waits, undefined, `a reason is said with ${JSON.stringify(opts)}`)
+    }
+    assert.equal(c.updateNote({ kind: 'downloading', percent: 4 }, { selfUpdating: true, waits: { why: 'used' } }).waits, undefined)
+    /* And a shape the phone does not know is nothing to say, never a guess. */
+    for (const raw of [{ why: 'the moon' }, 'used', null, { sign: 'phone' }]) assert.equal(h.waitsOf(raw), null)
+    assert.deepEqual(h.waitsOf({ why: 'used', sign: 'a ghost', mins: 5 }), { why: 'used' })
+    assert.equal(h.waitsWords({ why: 'used' }, { name: 'pedalboard' }), 'Not in yet: something used pedalboard in the last half hour.')
+    assert.equal(h.noteOf({ kind: 'ready', version: '2.7.10', goesIn: 'idle', canNow: false, waits: { why: 'used' } }).waits, undefined, 'a reason is kept on a note that does not offer Update now')
+
+    /*
+     * THE LOG'S LINE has the reason, and is written again when the reason,
+     * the sign or what was missing changes (and the minutes only in steps of
+     * fifteen). What the card's own state hangs on (noteKey, for stillSo)
+     * does NOT move with it: a refusal's line and its Update anyway would
+     * go from under a thumb every few minutes.
+     */
+    const a = said({ why: 'used', sign: 'phone', agoMs: 60000 })
+    const b = said({ why: 'used', sign: 'program', agoMs: 60000 })
+    const later = said({ why: 'used', sign: 'phone', agoMs: 6 * 60000 })
+    const muchLater = said({ why: 'used', sign: 'phone', agoMs: 16 * 60000 })
+    assert.equal(h.noteSaid('pedalboard', a), 'pedalboard says its update: ready 2.7.10, goes in: idle, Update now offered, waits: used (phone, 0 min ago or a little more)')
+    assert.equal(h.noteSaid('pedalboard', said({ why: 'used', sign: 'unit', what: 'param', agoMs: 11 * 60000 })), 'pedalboard says its update: ready 2.7.10, goes in: idle, Update now offered, waits: used (unit param, 10 min ago or a little more)')
+    assert.equal(h.noteSaid('pedalboard', said({ why: 'look', blind: ['programs', 'unit'] })), 'pedalboard says its update: ready 2.7.10, goes in: idle, Update now offered, waits: the look could not read programs, unit')
+    assert.equal(h.noteSaid('pedalboard', said({ why: 'github' })), 'pedalboard says its update: ready 2.7.10, goes in: idle, Update now offered, waits: github')
+    assert.equal(h.noteKey(a), h.noteKey(b), 'the card’s own state moves with the reason')
+    assert.equal(h.noteKey(a), h.noteKey(said(null)))
+    assert.notEqual(h.noteLogKey(a), h.noteLogKey(b), 'the log is not written again when the sign changes')
+    assert.equal(h.noteLogKey(a), h.noteLogKey(later), 'the log is written again every five minutes')
+    assert.notEqual(h.noteLogKey(a), h.noteLogKey(muchLater), 'the log never says how long the wait has gone on')
+    assert.equal(h.noteLogKey(said(null)), h.noteKey(said(null)))
+    const here = flat(code(read('mobile/src/lib/hostUpdateHere.js')))
+    assert.match(here, /const key = s\.link === 'connected' && s\.macName \? `\$\{s\.macName\}\|\$\{noteLogKey\(s\.hostUpdate\)\}` : null/)
+    /* The card draws it as its own line, under the ready line. */
+    const comp = flat(code(read('mobile/src/components/HostUpdate.js')))
+    assert.match(comp, /\{words\.line \? <Note tone=\{words\.tone\}>\{words\.line\}<\/Note> : null\} \{words\.waits \? <Note>\{words\.waits\}<\/Note> : null\}/)
+  })
+
+  test('host update: Update anyway is offered only after the computer said somebody is using it, only while it still offers the update, and only where its app knows the word', async () => {
+    const h = await phone()
+    const c = await computer()
+    const offering = c.updateNote({ kind: 'ready', version: '2.7.11' }, { selfUpdating: true })
+    const words = (result, { version = '2.7.10', update = offering } = {}) => h.computerUpdateWords({ name: 'pedalboard', version, os: PI_OS, update, result })
+    for (const result of ['busy', 'screen']) {
+      const w = words({ state: 'refused', result, asked: '2.7.11' })
+      assert.equal(w.anyway, true, `no way past "${result}"`)
+      assert.equal(w.button, true, 'trying again was taken away')
+      assert.equal(w.line, `${h.answerWords(result, { name: 'pedalboard' })} Or tap Update anyway.`)
+      assert.equal(w.tone, 'warn')
+      /* A computer app from before the word refuses a forced request again, so it is not offered there: the line is what it always was. */
+      for (const version of ['2.7.9', '2.5.5', '1.92.0', null, 'soon']) {
+        const old = words({ state: 'refused', result, asked: '2.7.11' }, { version })
+        assert.equal(old.anyway, false, `Update anyway is offered through computer app ${version}`)
+        assert.equal(old.line, h.answerWords(result, { name: 'pedalboard' }))
+      }
+      /* And not once the computer no longer offers the update. */
+      assert.equal(words({ state: 'refused', result, asked: '2.7.11' }, { update: c.updateNote({ kind: 'current' }, { selfUpdating: true }) }).anyway, false)
+    }
+    /* Never for any other answer, or any other ending. */
+    for (const result of ['not-ready', 'stuck', 'pulled', 'attended', 'password', 'other-account', 'no-account', 'whatever']) {
+      assert.equal(words({ state: 'refused', result, asked: '2.7.11' }).anyway, false, `Update anyway after "${result}"`)
+    }
+    for (const state of ['updated', 'gave-up', 'no-take', 'not-sent', 'left']) assert.equal(words({ state, version: '2.7.10', why: 'busy' }).anyway, false, state)
+    assert.equal(words(null).anyway, false, 'Update anyway is offered before anything was asked')
+    assert.equal(h.computerUpdateWords({ name: 'pedalboard', version: '2.7.10', update: offering, sending: 'asking' }).anyway, false)
+    /* Its own question, which says what it goes past. */
+    const ask = h.anywayWords('pedalboard')
+    assert.equal(ask.title, 'Update pedalboard anyway?')
+    assert.match(ask.body, /^pedalboard says somebody is using it\. If anybody is playing through it, their remote stops while it restarts, then comes back by itself\./)
+    assert.equal(ask.yes, 'Update anyway')
+    assert.equal(ask.button, 'Update anyway')
+
+    /* Run whole on the bench: refused as busy, then Update anyway installs, and the request that did it carried the word. */
+    const t = await hereOnABench()
+    const pi = await t.drive(await standInPi({ busy: 'busy' }))
+    pi.version = '2.7.10'
+    pi.state = { kind: 'ready', version: '2.7.11' }
+    t.link.setLink({ hostVersion: '2.7.10', hostUpdate: c.updateNote(pi.state, { selfUpdating: true }) })
+    const refused = await t.here.updateNow('pedalboard')
+    assert.deepEqual(refused, { state: 'refused', result: 'busy', asked: '2.7.11' })
+    assert.equal(t.words().anyway, true, t.line())
+    assert.equal(pi.writes[0].data.force, undefined, 'a plain Update now said to go ahead anyway')
+    const went = await t.here.updateNow('pedalboard', { force: true })
+    assert.equal(pi.writes.at(-1).data.force, true, 'Update anyway wrote a plain request')
+    assert.deepEqual(pi.answers, ['busy', 'installing'])
+    assert.deepEqual(went, { state: 'updated', version: '2.7.11' })
+    assert.ok(t.bench.logged.some((l) => /Update now: asked pedalboard to put in version 2\.7\.11, anyway \(somebody may be using it\)/.test(l)), t.bench.logged.join('\n'))
   })
 
   test('host update: one tap writes once, once more at 30 s only when the computer has not answered, and never a third time', async () => {
@@ -580,13 +770,31 @@ export function run(test) {
     assert.deepEqual(pi.answers, ['installing'])
     assert.equal(tap.result.state, 'updated')
 
-    // A Pi signed in to another account never answers: two writes, then the phone gives up at three minutes.
-    pi = await standInPi({ account: 'another' })
+    // A Pi that never answers: two writes, then the phone gives up at three minutes.
+    pi = await standInPi({ silent: true })
     tap = await tapOn(pi)
     assert.equal(pi.writes.length, 2, `written ${pi.writes.length} times for one tap`)
     assert.deepEqual(tap.result, { state: 'gave-up', version: '1.92.0' })
     assert.ok(tap.took >= 180000 && tap.took <= 180000, `gave up after ${tap.took} ms`)
     assert.ok(tap.logs.some((l) => /gave up — pedalboard did not answer in 3 minutes, and is still on version 1\.92\.0/.test(l)))
+
+    /*
+     * A Pi signed in to another account ANSWERS, since 2.7.10, and so does
+     * one that cannot say which account it is on: one write, the reason in
+     * words within the first look, and nothing installed. Until then both
+     * were three minutes of silence and "didn't update".
+     */
+    pi = await standInPi({ account: 'another' })
+    tap = await tapOn(pi)
+    assert.deepEqual(tap.result, { state: 'refused', result: 'other-account', asked: '1.92.3' })
+    assert.equal(pi.writes.length, 1, 'a computer on another account is asked twice')
+    assert.ok(tap.took <= 30000, `the answer took ${tap.took} ms`)
+    assert.deepEqual(pi.answers, ['other-account'])
+    pi = await standInPi({ account: null })
+    tap = await tapOn(pi)
+    assert.deepEqual(tap.result, { state: 'refused', result: 'no-account', asked: '1.92.3' })
+    assert.equal(pi.writes.length, 1)
+    assert.equal(h.answerWords('no-account', { name: 'pedalboard' }), "pedalboard can't tell which account it is signed in to right now. Try again in a minute.")
 
     // Refused: said, and never asked again.
     pi = await standInPi({ busy: 'screen' })
@@ -608,27 +816,27 @@ export function run(test) {
     assert.equal(pi.writes.length, 0, 'written while this device was sending a save')
 
     // And the second write asks the rules again: a save started meanwhile holds it back.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     let asks = 0
     tap = await tapOn(pi, { mayWrite: () => (++asks > 1 ? 'busy' : null) })
     assert.equal(pi.writes.length, 1, 'the second request went while this device was sending')
     assert.ok(asks >= 2)
     assert.ok(tap.logs.includes('Update now: not written to pedalboard again (busy)'))
     // Held back at 30 s and let go at 45: the second goes then, and still no third.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     asks = 0
     tap = await tapOn(pi, { mayWrite: () => (++asks === 2 ? 'busy' : null) })
     assert.equal(pi.writes.length, 2, 'a request held back once is never written')
     assert.equal(tap.result.state, 'gave-up')
 
     // Another phone's answer in the note is not this tap's.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     pi.asked = { at: 1, result: 'busy' }
     tap = await tapOn(pi)
     assert.equal(tap.result.state, 'gave-up', 'an answer to another request is taken for this one’s')
 
     // A computer that now offers another version is not asked again for the old one.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     const later = pi.readNote
     pi.readNote = async () => {
       const note = await later()
@@ -638,7 +846,7 @@ export function run(test) {
     assert.equal(pi.writes.length, 1, 'asked again for a version the computer no longer has')
 
     // And only while the computer still offers it.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     const offer = pi.readNote
     pi.readNote = async () => {
       const note = await offer()
@@ -838,7 +1046,11 @@ export function run(test) {
   test('host update: Update now is reached only from the yes of the question before it', async () => {
     const comp = flat(code(read('mobile/src/components/HostUpdate.js')))
     assert.equal((comp.match(/updateNow\(/g) || []).length, 1, 'Update now is started somewhere other than the question’s yes')
-    assert.match(comp, /const ask = confirmWords\(name\) Alert\.alert\(ask\.title, ask\.body, \[ \{ text: ask\.no, style: 'cancel' \}, \{ text: ask\.yes, onPress: \(\) => updateNow\(name\) \} \]\) \}/)
+    /* One question for Update now and another for Update anyway (the computer said somebody is using it): each write is behind its own yes, and `force` goes only with the second. */
+    assert.match(comp, /const ask = force \? anywayWords\(name\) : confirmWords\(name\) Alert\.alert\(ask\.title, ask\.body, \[ \{ text: ask\.no, style: 'cancel' \}, \{ text: ask\.yes, onPress: \(\) => updateNow\(name, \{ force \}\) \} \]\) \}/)
+    assert.match(comp, /\{offer \? <Press label="Update now" tone="live" height=\{48\} onPress=\{\(\) => tap\(false\)\} \/> : null\}/, 'Update now is asked as Update anyway')
+    assert.match(comp, /\{offer && words\.anyway \? <Press label=\{anywayWords\(name\)\.button\} height=\{44\} onPress=\{\(\) => tap\(true\)\} \/> : null\}/, 'Update anyway is offered where the computer did not say somebody is using it, or with no question')
+    assert.equal((comp.match(/tap\(true\)/g) || []).length, 1, 'something else asks the computer to go ahead anyway')
   })
 
   /* ---------------------------------------------- the right computer only */
@@ -847,7 +1059,7 @@ export function run(test) {
     const h = await phone()
     const c = await computer()
     // Pedalboard asked; the relay then drives studio, on a higher version than pedalboard was asked for.
-    let pi = await standInPi({ account: 'another' })
+    let pi = await standInPi({ silent: true })
     const own = pi.readNote
     let away = false
     pi.readNote = async () => (away ? { name: 'studio', version: '1.92.4', update: c.updateNote({ kind: 'current' }) } : own())
@@ -881,7 +1093,7 @@ export function run(test) {
     assert.equal(h.computerUpdateWords({ name: 'pedalboard', version: pi.version, os: PI_OS, update: c.updateNote(pi.state, { selfUpdating: true }), result: tap.result }).line, 'pedalboard is on version 1.92.3.')
 
     // One early read of studio, then pedalboard's own reads to the give-up: pedalboard's own answer, not "another computer".
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     const mine = pi.readNote
     let reads = 0
     let early = 0
@@ -904,23 +1116,23 @@ export function run(test) {
     const h = await phone()
     assert.equal(h.RETRY_UNTIL_MS, 2 * h.RETRY_AFTER_MS)
     // The app in the background for twenty minutes, from the first look: the computer's answer has gone, and nothing more is written.
-    let pi = await standInPi({ account: 'another' })
+    let pi = await standInPi({ silent: true })
     let looks = 0
     let tap = await tapOn(pi, { stretch: (ms) => (++looks === 1 ? 20 * 60 * 1000 : ms) })
     assert.deepEqual(pi.writtenAt, [0], 'the second request went twenty minutes after the tap')
     assert.equal(tap.result.state, 'gave-up')
     // Just past the window: not written.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     looks = 0
     tap = await tapOn(pi, { stretch: (ms) => (++looks === 1 ? h.RETRY_UNTIL_MS : ms) })
     assert.deepEqual(pi.writtenAt, [0], 'the second request went at the end of its window')
     // Just inside it: written once more, still.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     looks = 0
     tap = await tapOn(pi, { stretch: (ms) => (++looks === 1 ? h.RETRY_UNTIL_MS - 1000 : ms) })
     assert.deepEqual(pi.writtenAt, [0, h.RETRY_UNTIL_MS - 1000])
     // Held past the give-up time after a busy answer was cleared: nothing.
-    pi = await standInPi({ account: 'another' })
+    pi = await standInPi({ silent: true })
     looks = 0
     tap = await tapOn(pi, { stretch: (ms) => (++looks === 1 ? h.GIVE_UP_MS + 1 : ms) })
     assert.deepEqual(pi.writtenAt, [0])
@@ -1011,7 +1223,7 @@ export function run(test) {
   test('host update: one run at a time for any computer, and a run that loses its computer never says it updated', async () => {
     const c = await computer()
     const t = await hereOnABench()
-    const pedalboard = await t.drive(await standInPi({ account: 'another' }))
+    const pedalboard = await t.drive(await standInPi({ silent: true }))
     const studio = await standInPi()
     studio.name = 'studio'
     studio.version = '1.92.4'

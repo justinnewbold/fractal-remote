@@ -42,6 +42,13 @@ export const HOST_UPDATE_PATH = `/store/config/${HOST_UPDATE_ID}`
 export const UPDATE_SAYS_FROM = '1.92.0'
 /** The first computer app on which a Raspberry Pi with a window puts a downloaded update in when it is switched on. */
 export const OFF_AND_ON_FROM = '1.90.86'
+/**
+ * The first computer app that says why a ready update has not gone in yet
+ * (`waits`), and takes "go ahead anyway" (`force`) from a phone: the
+ * computer release that came with 2.7.10. An older one ignores the word and
+ * refuses again, so the phone does not offer it there.
+ */
+export const ANYWAY_FROM = '2.7.10'
 
 /** How long after this device last sent the computer something the request still waits: a save, a capture or a change just sent is let land. */
 export const SENT_QUIET_MS = 10 * 1000
@@ -61,6 +68,27 @@ export const computerUpdateOn = ({ admin = false, everyone = false } = {}) => ev
 
 const KINDS = ['checking', 'downloading', 'ready', 'current', 'building', 'trouble', 'stuck', 'misplaced']
 const GOES_IN = ['idle', 'password', 'quit']
+/* Why a ready update waits, as the computer says it: desktop/lib/updates.mjs WAIT_WHYS, USE_SIGNS, UNIT_WHATS and LOOK_READS, held equal by a test. */
+export const WAIT_WHYS = ['used', 'look', 'day', 'starting', 'github', 'changed']
+export const USE_SIGNS = ['phone', 'wifi', 'screen', 'unit', 'program', 'woke', 'watch', 'start']
+export const UNIT_WHATS = ['scene', 'param', 'tuner', 'preset', 'grid']
+export const LOOK_READS = ['note', 'wifi', 'programs', 'unit']
+
+/** The computer's reason a ready update waits, kept to what it can say (waitsNote's keys and no others), or null. */
+export function waitsOf(raw) {
+  if (!raw || typeof raw !== 'object' || !WAIT_WHYS.includes(raw.why)) return null
+  const waits = { why: raw.why }
+  if (raw.why === 'used' && USE_SIGNS.includes(raw.sign)) {
+    waits.sign = raw.sign
+    if (raw.sign === 'unit' && UNIT_WHATS.includes(raw.what)) waits.what = raw.what
+    if (Number.isFinite(raw.mins) && raw.mins >= 0) waits.mins = Math.min(995, Math.floor(raw.mins))
+  }
+  if (raw.why === 'look' && Array.isArray(raw.blind)) {
+    const blind = LOOK_READS.filter((read) => raw.blind.includes(read))
+    if (blind.length) waits.blind = blind
+  }
+  return waits
+}
 
 /**
  * The computer's `update` note as read, kept to what it can say
@@ -77,6 +105,9 @@ export function noteOf(raw) {
   if (raw.asked && typeof raw.asked === 'object' && Number.isFinite(raw.asked.at) && typeof raw.asked.result === 'string') {
     note.asked = { at: raw.asked.at, result: raw.asked.result.slice(0, 20) }
   }
+  /* Why it has not gone in yet: only on a note that offers Update now, as the computer writes it. */
+  const waits = note.canNow ? waitsOf(raw.waits) : null
+  if (waits) note.waits = waits
   return note
 }
 
@@ -147,10 +178,13 @@ export const mayAskUpdate = (facts = {}) => whyNotAsk(facts) === null
  * computer's own name as it writes it in host.name, the version it has
  * ready, the signed-in account's id (the computer acts only for the account
  * it is signed in to), and a number of this device's own (`at`), which the
- * computer gives back with its answer. Nothing else.
+ * computer gives back with its answer. Nothing else, but `force` where the
+ * person was told somebody may be using the computer and said to go ahead
+ * (Update anyway): a computer app from ANYWAY_FROM on then goes past "busy",
+ * and an older one does not know the word.
  */
-export function updateRequest({ name, version, account, at }) {
-  return { data: { host: String(name), version: String(version), account: String(account), at }, origin: 'fractal' }
+export function updateRequest({ name, version, account, at, force = false }) {
+  return { data: { host: String(name), version: String(version), account: String(account), at, ...(force === true ? { force: true } : {}) }, origin: 'fractal' }
 }
 
 /* ------------------------------------------------------------------ WORDS */
@@ -166,6 +200,19 @@ export const confirmWords = (name) => ({
   yes: 'Update now',
   no: 'Not now'
 })
+
+/** The confirm before Update anyway: the computer said somebody is using it, and this goes past that. */
+export const anywayWords = (name) => ({
+  title: `Update ${name} anyway?`,
+  body: `${name} says somebody is using it. If anybody is playing through it, their remote stops while it restarts, then comes back by itself. Don't save or send a capture until it's back.`,
+  yes: 'Update anyway',
+  no: 'Not now',
+  button: 'Update anyway'
+})
+
+/** Whether "go ahead anyway" may be offered after an answer: the computer said somebody is using it or its screen, it still offers the update, and its app knows the word (ANYWAY_FROM; a version that is not said does not). */
+export const anywayAfter = ({ result = null, update = null, version = null } = {}) =>
+  result?.state === 'refused' && (result.result === 'busy' || result.result === 'screen') && noteOf(update)?.canNow === true && isOlder(version, ANYWAY_FROM) === false
 
 /** Why Update now was not written, in words, for the reasons a person can do something about. */
 export function notAskedWords(why, name) {
@@ -197,16 +244,77 @@ export function answerWords(result, { name, version } = {}) {
       return `${name} needs its password to update, so put it in at the computer.`
     case 'other-account':
       return `${name} is signed in to another account, so it can't be updated from here.`
+    case 'no-account':
+      return `${name} can't tell which account it is signed in to right now. Try again in a minute.`
     default:
       return `${name} didn't update.`
   }
 }
 
+/** How long ago, as the computer rounds it (whole minutes, down to five). */
+const ago = (mins) => (Number.isFinite(mins) && mins >= 5 ? `about ${mins} minutes ago` : 'in the last few minutes')
+
+/**
+ * Why a ready update has not gone in yet, in one sentence, from what the
+ * computer says (`waits`: waitsOf). Null where it says nothing, and for the
+ * day's wait on a customer's computer, which the ready line already says.
+ *
+ * The signs are the computer's own, and each sentence says only what that
+ * sign is: a phone app's note is written while the app is open and
+ * connected to that computer, another program is anything on the computer
+ * itself with a connection open to it (a web page left open, such as
+ * Axiom's), the unit is one of its own events.
+ */
+export function waitsWords(waits, { name, owner = false } = {}) {
+  const w = waitsOf(waits)
+  if (!w || !name) return null
+  if (w.why === 'used') {
+    const when = ago(w.mins)
+    switch (w.sign) {
+      case 'phone':
+        return `Not in yet: a phone or tablet with the app open was connected to ${name} ${when}. It needs half an hour with nothing using it.`
+      case 'wifi':
+        return `Not in yet: a web browser on the Wi-Fi was using ${name} ${when}. It needs half an hour with nothing using it.`
+      case 'screen':
+        return `Not in yet: the screen on ${name} was touched ${when}. It needs half an hour with nothing using it.`
+      case 'unit':
+        return `Not in yet: ${UNIT_SAID[w.what] || 'something changed on the unit'} ${when}. It needs half an hour with nothing changing.`
+      case 'program':
+        return `Not in yet: another program on ${name} was using it ${when}, such as a web page left open there. It needs half an hour with nothing using it.`
+      case 'woke':
+        return `Not in yet: ${name} woke from sleep ${when}. It needs half an hour with nothing using it.`
+      case 'watch':
+      case 'start':
+        return `Not in yet: ${name} started watching for half an hour of quiet ${when}.`
+      default:
+        return `Not in yet: something used ${name} in the last half hour.`
+    }
+  }
+  if (w.why === 'look') return `Not in yet: ${name} can't tell whether anybody is using it right now${w.blind ? ` (it couldn't read ${w.blind.map((read) => READ_SAID[read]).join(', ')})` : ''}, so it waits.`
+  if (w.why === 'day') return owner === true ? `Not in yet: ${name} is waiting for the version to have been out a day.` : null
+  if (w.why === 'starting') return `Not in yet: ${name} was just switched on. It goes in after a few minutes with nothing using it.`
+  if (w.why === 'github') return `Not in yet: ${name} couldn't check that the version is still out, so it waits and checks again.`
+  if (w.why === 'changed') return `Not in yet: ${name} was about to put it in and something changed. It looks again in a minute.`
+  return null
+}
+const UNIT_SAID = {
+  scene: 'a scene changed on the unit',
+  param: 'a setting changed on the unit',
+  tuner: 'the tuner was open on the unit',
+  preset: 'the preset changed on the unit',
+  grid: 'the chain changed on the unit'
+}
+const READ_SAID = { note: "the app's note", wifi: 'the Wi-Fi connections', programs: 'its other programs', unit: "the unit's changes" }
+
 /**
  * The line under the computer's card on Phone & computer, and whether Update
  * now is offered:
  *
- *   { line, button, link, tone }
+ *   { line, button, link, tone, waits, anyway }
+ *
+ * `waits` is a second line, why a ready version has not gone in by itself
+ * yet (waitsWords), or null. `anyway` is whether Update anyway is offered
+ * after the computer answered that somebody is using it (anywayAfter).
  *
  * `line` null for nothing to add (the card already names the computer and its
  * version). `link` is 'updating' where the line opens the Updating the
@@ -218,7 +326,7 @@ export function answerWords(result, { name, version } = {}) {
 export function computerUpdateWords({ name, version = null, os = null, update = null, sending = null, result = null, owner = false } = {}) {
   /* When a ready version goes in by itself: a customer's computer waits for it to have been out a day, his own does not (`owner`, above). */
   const goesIn = owner === true ? `once nobody has used ${name} for half an hour` : `once it has been out for a day and nobody has used ${name} for half an hour`
-  const none = { line: null, button: false, link: null, tone: 'hint' }
+  const none = { line: null, button: false, link: null, tone: 'hint', waits: null, anyway: false }
   if (!name) return none
   if (result) {
     /* Said only while it still describes the computer (runSays); Update now stays where the computer still offers it, so "try again" can be done. A run that 'left' says nothing. */
@@ -227,7 +335,12 @@ export function computerUpdateWords({ name, version = null, os = null, update = 
     const newer = noteOf(update)
     const offersNewer = newer?.kind === 'ready' && isOlder(result.version, newer.version) === true
     if (result.state === 'updated' && !offersNewer) return { ...none, line: `${name} is on ${v(result.version)}.`, tone: 'hint' }
-    if (result.state === 'refused') return { ...none, line: answerWords(result.result, { name, version: result.asked }), tone: 'warn', button: again }
+    if (result.state === 'refused') {
+      /* Somebody is using it, the computer says: where its app knows the word, the way past that is offered beside trying again. */
+      const anyway = anywayAfter({ result, update, version })
+      const said = answerWords(result.result, { name, version: result.asked })
+      return { ...none, line: anyway ? `${said} Or tap Update anyway.` : said, tone: 'warn', button: again, anyway }
+    }
     if (result.state === 'gave-up') return { ...none, line: `${name} didn't update. It stays on ${v(result.version)}. The new version goes in by itself ${goesIn}.`, tone: 'warn', button: again }
     if (result.state === 'no-take') return { ...none, line: `${name} didn't update. It stays on ${v(result.version)}.`, tone: 'warn', button: again }
     if (result.state === 'not-sent') return { ...none, line: notAskedWords(result.why, name) || `${name} wasn't asked. Try again.`, tone: 'warn', button: again }
@@ -261,7 +374,7 @@ export function computerUpdateWords({ name, version = null, os = null, update = 
       return { ...none, line: `Move Fractal Remote to Applications on ${name} to get updates.`, link: 'updating', tone: 'warn' }
     case 'ready':
       /* A customer's computer: the computer's own window's words (src/lib/desktop.js), the day's wait in them. His own: the same, with no day (`owner`). */
-      if (note.canNow) return { ...none, line: `${V(note.version)} is ready. It goes in by itself ${goesIn}.`, button: true }
+      if (note.canNow) return { ...none, line: `${V(note.version)} is ready. It goes in by itself ${goesIn}.`, button: true, waits: waitsWords(note.waits, { name, owner }) }
       if (note.goesIn === 'idle') return { ...none, line: `${V(note.version)} is ready, but it didn't go in last time. Put it in at ${name}: Restart to update on its own screen.`, tone: 'warn' }
       if (note.goesIn === 'password') return { ...none, line: `${V(note.version)} is ready. It needs the computer's password, so put it in at ${name}.` }
       return { ...none, line: `${V(note.version)} is ready. It goes in the next time the computer app is quit and opened again.` }
@@ -292,14 +405,36 @@ export function noteSaid(name, raw) {
   const bits = [note.kind, note.version || null, note.kind === 'downloading' && Number.isFinite(note.percent) ? `${note.percent}%` : null].filter(Boolean)
   const how = note.kind === 'ready' ? `, goes in: ${note.goesIn}${note.canNow ? ', Update now offered' : ''}` : ''
   const asked = note.asked ? `, answered request ${note.asked.at}: ${note.asked.result}` : ''
-  return `${name || 'the computer'} says its update: ${bits.join(' ')}${how}${asked}`
+  return `${name || 'the computer'} says its update: ${bits.join(' ')}${how}${waitsSaid(note.waits)}${asked}`
 }
 
-/** What changes the log line: the note's own words, not a percentage creeping up. */
+/** Why it waits, for the log: the computer's own words for it, as they came. */
+export function waitsSaid(waits) {
+  const w = waitsOf(waits)
+  if (!w) return ''
+  if (w.why === 'used') return `, waits: used${w.sign ? ` (${w.sign}${w.what ? ` ${w.what}` : ''}${Number.isFinite(w.mins) ? `, ${w.mins} min ago or a little more` : ''})` : ''}`
+  if (w.why === 'look') return `, waits: the look could not read ${w.blind ? w.blind.join(', ') : 'everything'}`
+  return `, waits: ${w.why}`
+}
+
+/**
+ * What the card's own state hangs on (stillSo): the note's own words, not a
+ * percentage creeping up, and NOT why it waits, which moves by itself every
+ * few minutes and would take a refusal's line and its Update anyway away
+ * from under a thumb.
+ */
 export const noteKey = (raw) => {
   const note = noteOf(raw)
   if (!note) return null
   return JSON.stringify([note.kind, note.version ?? null, note.goesIn, note.canNow, note.asked?.at ?? null, note.asked?.result ?? null])
+}
+
+/** What changes the LOG's line: noteKey, and why it waits (the reason, the sign and what was missing; the minutes only in steps of fifteen). */
+export const noteLogKey = (raw) => {
+  const key = noteKey(raw)
+  if (key === null) return null
+  const w = noteOf(raw)?.waits
+  return w ? `${key}|${w.why}|${w.sign ?? ''}|${w.what ?? ''}|${(w.blind || []).join(',')}|${Number.isFinite(w.mins) ? Math.floor(w.mins / 15) : ''}` : key
 }
 
 /* ------------------------------------------------------------ STILL SO? */
@@ -336,7 +471,8 @@ export function runSays(run, s) {
  * Everything it touches is handed in: `write(body)` sends the request,
  * `readNote()` reads host.name ({ version, update } or undefined when it
  * could not be read, as while the computer restarts), `now`, `sleep`, `log`
- * and `onState(phase)` ('asking' or 'installing').
+ * and `onState(phase)` ('asking' or 'installing'). `force` is Update anyway
+ * (updateRequest): both writes of one tap carry it.
  *
  * Answers, by `state`:
  *   'updated'  — the computer came back on a newer version ({ version })
@@ -351,7 +487,7 @@ export function runSays(run, s) {
  * The second write goes only between RETRY_AFTER_MS and RETRY_UNTIL_MS after
  * the tap, so never once GIVE_UP_MS has passed either.
  */
-export async function askUpdate({ name, version, from = null, account, write, readNote, mayWrite = () => null, now = Date.now, sleep, log = () => {}, onState = () => {} }) {
+export async function askUpdate({ name, version, from = null, account, force = false, write, readNote, mayWrite = () => null, now = Date.now, sleep, log = () => {}, onState = () => {} }) {
   const ats = []
   const send = async (attempt) => {
     const why = mayWrite()
@@ -362,8 +498,8 @@ export async function askUpdate({ name, version, from = null, account, write, re
     const at = now()
     ats.push(at)
     try {
-      await write(updateRequest({ name, version, account, at }))
-      log(`Update now: asked ${name} to put in version ${version} (request ${at}, ${attempt} of ${MOST_WRITES})`)
+      await write(updateRequest({ name, version, account, at, force }))
+      log(`Update now: asked ${name} to put in version ${version}${force === true ? ', anyway (somebody may be using it)' : ''} (request ${at}, ${attempt} of ${MOST_WRITES})`)
       return null
     } catch (err) {
       log(`Update now: could not write the request to ${name} — ${err?.message || String(err)}`)

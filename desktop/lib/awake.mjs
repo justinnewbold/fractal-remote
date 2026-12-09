@@ -313,6 +313,12 @@ export function awakeChange({ holding = false, lastPhoneAt = null, now = 0, forM
  * calls; the device server's side of every connection is on the port, not
  * to it.
  *
+ * TO THIS MACHINE'S port, since 2.7.10: the far end has to be this computer
+ * too (a loopback address, or one of its own). It asked only for the port's
+ * number, so a browser on the Pi with ANOTHER computer's Wi-Fi page open (a
+ * second Pi's, on the same port) read as another program using this one's
+ * device server, every minute, and no update could ever go in by itself.
+ *
  *   a number — how many such connections there are now
  *   null     — the text could not be read
  */
@@ -330,6 +336,8 @@ export function otherLocalClients({ tcpText = '', port, ownInodes = new Set(), o
     if (parseInt(rp, 16) !== port) continue
     const local = procAddress(la)
     if (!local || !(isLoopback(local) || mine.has(local))) continue
+    const remote = procAddress(ra)
+    if (!remote || !(isLoopback(remote) || mine.has(remote))) continue
     const inode = String(cols[9] || '')
     if (!/^\d+$/.test(inode) || inode === '0' || ownInodes.has(inode)) continue
     count++
@@ -345,13 +353,29 @@ export function otherLocalClients({ tcpText = '', port, ownInodes = new Set(), o
  * null when a process's list cannot be read: nothing is known, so the look
  * is not complete. A single link that has gone between the list and the read
  * is skipped: that file is closed, and a closed socket is no connection.
+ *
+ * And one of Electron's HELPER processes that has gone is skipped the same
+ * way, since 2.7.10 (`helpers`: ENOENT or ESRCH on its list). They come and
+ * go, the list of them is a moment older than the read, and a process that
+ * has ended holds no connection; it made the whole look incomplete, for that
+ * minute. The app itself and its device server (`pids`) are never gone, so
+ * for them, and for any other failure (a list this app may not read), it is
+ * still nothing known.
  */
-export function ownSocketInodes({ pids = [], readdir, readlink } = {}) {
+export function ownSocketInodes({ pids = [], helpers = [], readdir, readlink } = {}) {
   try {
     const seen = new Set()
-    for (const pid of pids) {
+    const mayBeGone = new Set(helpers.filter((pid) => !pids.includes(pid)))
+    for (const pid of [...pids, ...mayBeGone]) {
       const dir = `/proc/${pid}/fd`
-      for (const fd of readdir(dir)) {
+      let fds
+      try {
+        fds = readdir(dir)
+      } catch (err) {
+        if (mayBeGone.has(pid) && (err?.code === 'ENOENT' || err?.code === 'ESRCH')) continue
+        throw err
+      }
+      for (const fd of fds) {
         let target
         try {
           target = String(readlink(`${dir}/${fd}`))

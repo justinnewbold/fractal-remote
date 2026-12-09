@@ -14,7 +14,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { bluetoothAdmin, subscribeBluetooth, useBluetoothAdmin } from './bluetooth'
 import { logDebug } from './debugLog'
 import { COMPUTER_UPDATE_FOR_EVERYONE } from './features'
-import { HOST_UPDATE_PATH, askUpdate, busySending, computerUpdateOn, factsAt, hostFactsFrom, noteKey, noteSaid, sameNameTwice, stillSo, whyNotAsk } from './hostUpdate'
+import { HOST_UPDATE_PATH, askUpdate, busySending, computerUpdateOn, factsAt, hostFactsFrom, noteLogKey, noteSaid, sameNameTwice, stillSo, whyNotAsk } from './hostUpdate'
 import { linkState, linkVia, readHostAgain, subscribeLink } from './link'
 import { keptAccount, remoteHosts, remoteRequest, remoteRollCall, remoteUserId, sendingHere } from './relay'
 
@@ -31,7 +31,8 @@ subscribeLink((s) => {
   /* How the last Update now ended goes once it no longer describes the computer driven: another computer, another version, another note. */
   if (run.result && !run.phase && !stillSo(run.at, s)) clearUpdateRun()
   if (!computerUpdateNow()) return
-  const key = s.link === 'connected' && s.macName ? `${s.macName}|${noteKey(s.hostUpdate)}` : null
+  /* And why a ready one waits, when that changes (hostUpdate noteLogKey): the line his Pis' logs never had. */
+  const key = s.link === 'connected' && s.macName ? `${s.macName}|${noteLogKey(s.hostUpdate)}` : null
   if (key === null || key === saidKey) return
   saidKey = key
   logDebug('update', noteSaid(s.macName, s.hostUpdate))
@@ -81,18 +82,21 @@ export async function whyNotNow(name) {
  * answered or given up on within hostUpdate GIVE_UP_MS. Answers the run's
  * end (askUpdate's answer). A second tap while one is out, for this computer
  * or any other, does nothing and answers null.
+ *
+ * `force` is Update anyway (hostUpdate anywayAfter): the computer answered
+ * that somebody is using it, and the person said to go ahead.
  */
-export async function updateNow(name) {
+export async function updateNow(name, { force = false } = {}) {
   if (going) return null
   going = true
   try {
-    return await runOnce(name)
+    return await runOnce(name, force === true)
   } finally {
     going = false
   }
 }
 
-async function runOnce(name) {
+async function runOnce(name, force = false) {
   const s = linkState()
   const version = s.hostUpdate?.version
   const from = s.hostVersion
@@ -105,6 +109,7 @@ async function runOnce(name) {
       version,
       from,
       account,
+      force,
       write: (body) => remoteRequest(HOST_UPDATE_PATH, { method: 'PUT', body: JSON.stringify(body) }),
       readNote: readHostAgain,
       mayWrite: () => {

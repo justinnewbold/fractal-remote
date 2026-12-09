@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-09",
     "day": "9 December 2026",
-    "version": "2.7.9",
+    "version": "2.7.10",
     "lines": [
+      {
+        "text": "When a Raspberry Pi has an update ready and hasn’t put it in yet, Settings → Phone & computer now says what it is waiting for. If it says somebody is using it and nobody is, Update anyway puts the update in.",
+        "only": null
+      },
       {
         "text": "On an iPhone or iPad, a fix for Bluetooth not finding your adapter after the app has refreshed itself for a new version.",
         "only": "ios"

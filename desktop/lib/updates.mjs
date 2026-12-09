@@ -617,7 +617,7 @@ const NOTE_KINDS = {
   stuck: 'stuck',
   misplaced: 'misplaced'
 }
-const ASKED_RESULTS = ['installing', 'not-ready', 'stuck', 'pulled', 'attended', 'password', 'screen', 'busy', 'other-account']
+const ASKED_RESULTS = ['installing', 'not-ready', 'stuck', 'pulled', 'attended', 'password', 'screen', 'busy', 'other-account', 'no-account']
 
 /**
  * What the phones are told about this computer's update, beside its name in
@@ -633,8 +633,12 @@ const ASKED_RESULTS = ['installing', 'not-ready', 'stuck', 'pulled', 'attended',
  * pulled (heldStanding): that one is not offered, and goes in only when a
  * person at the computer presses Restart to update or quits. `asked` is the answer to
  * the last request ({ at, result }), at the phone's own `at`.
+ *
+ * And since 2.7.10, `waits`: why a ready update that goes in by itself has
+ * not gone in yet (waitsNote, below), only on a note that offers Update now.
+ * A phone that does not know the key leaves it alone.
  */
-export function updateNote(state, { selfUpdating = false, deb = false, stuck = false, pulled = false, asked = null } = {}) {
+export function updateNote(state, { selfUpdating = false, deb = false, stuck = false, pulled = false, asked = null, waits = null } = {}) {
   const kind = NOTE_KINDS[state?.kind]
   if (!kind) return null
   const note = { kind }
@@ -643,6 +647,77 @@ export function updateNote(state, { selfUpdating = false, deb = false, stuck = f
   note.goesIn = selfUpdating && !pulled ? 'idle' : deb ? 'password' : 'quit'
   note.canNow = kind === 'ready' && Boolean(selfUpdating) && !stuck && !pulled
   if (asked && Number.isFinite(asked.at) && ASKED_RESULTS.includes(asked.result)) note.asked = { at: asked.at, result: cut(asked.result) }
+  const why = note.canNow ? waitsNote(waits) : null
+  if (why) note.waits = why
+  return note
+}
+
+/*
+ * WHY A READY UPDATE HAS NOT GONE IN BY ITSELF, said to the phones.
+ *
+ * "Yeah, the apps aren't updating for Raspberry Pi like they're supposed to
+ * either" (Justin, 9 December 2026: his Pi 5 had held one version ready for
+ * a week). The rules that hold an update back (unattendedInstall in
+ * autostart.mjs) wrote their reason in this computer's own log, which nobody
+ * at a phone can read, so nothing could say WHICH of them was holding a Pi
+ * that is left on: a phone left open on Play, a web page left open on the
+ * Pi, the unit saying something changed, a sign the look could not read. So
+ * the reason goes beside the update in what the phones are told:
+ *
+ *   { why, sign?, what?, mins?, blind? }
+ *
+ *   why    'used'     — somebody used it in the last half hour
+ *          'look'     — the last look could not read every sign
+ *          'day'      — the release has not been out a day
+ *          'starting' — just switched on, watching a few minutes first
+ *          'github'   — GitHub could not be asked whether it is still out
+ *          'changed'  — how it would go in changed while GitHub was asked
+ *   sign   for 'used', the newest sign of use (newestUse): a phone app's
+ *          note, a browser on the Wi-Fi, the window touched, the unit,
+ *          another program on this computer, a wake, the unit's events
+ *          joined again, or the first full look
+ *   what   for the unit, which of its events it was ('scene', 'param',
+ *          'tuner', 'preset' or 'grid')
+ *   mins   how long ago that was, in whole minutes rounded down to five,
+ *          so what the phones are told does not change every minute
+ *   blind  for 'look', which reads were missing: the phone's note, the
+ *          Wi-Fi's connections, other programs, the unit's events
+ *
+ * Nothing in it is about anybody: no address, no name, no time of day.
+ */
+export const WAIT_WHYS = ['used', 'look', 'day', 'starting', 'github', 'changed']
+export const USE_SIGNS = ['phone', 'wifi', 'screen', 'unit', 'program', 'woke', 'watch', 'start']
+export const UNIT_WHATS = ['scene', 'param', 'tuner', 'preset', 'grid']
+export const LOOK_READS = ['note', 'wifi', 'programs', 'unit']
+
+/**
+ * The newest sign that somebody used this computer: { sign, agoMs }, or null
+ * with none. Every time is on main.js's uptime(), the clock quietFor counts
+ * on, and the order of USE_SIGNS settles a tie (a person before a wake).
+ */
+export function newestUse({ now = 0, ...at } = {}) {
+  let best = null
+  for (const sign of USE_SIGNS) {
+    const t = at[sign]
+    if (typeof t !== 'number' || !Number.isFinite(t) || t > now) continue
+    if (!best || t > best.t) best = { sign, t }
+  }
+  return best ? { sign: best.sign, agoMs: now - best.t } : null
+}
+
+/** A wait's reason kept to what it can say (the keys above and no others), or null. */
+export function waitsNote(raw) {
+  if (!raw || typeof raw !== 'object' || !WAIT_WHYS.includes(raw.why)) return null
+  const note = { why: raw.why }
+  if (raw.why === 'used' && USE_SIGNS.includes(raw.sign)) {
+    note.sign = raw.sign
+    if (raw.sign === 'unit' && UNIT_WHATS.includes(raw.what)) note.what = raw.what
+    if (Number.isFinite(raw.agoMs) && raw.agoMs >= 0) note.mins = Math.min(995, Math.floor(raw.agoMs / (5 * 60 * 1000)) * 5)
+  }
+  if (raw.why === 'look' && Array.isArray(raw.blind)) {
+    const blind = LOOK_READS.filter((read) => raw.blind.includes(read))
+    if (blind.length) note.blind = blind
+  }
   return note
 }
 
@@ -674,12 +749,26 @@ export function askBusy({ now = 0, windowTouchedAt = null, unitActiveAt = null, 
  * (awake.mjs) compares the phone's note: a request is acted on once, when it
  * changes. The first read of a run only learns it (one already there could be
  * days old; the phone writes again when nothing happens). A request for
- * another computer, or with no computer named, or from another account (or
- * with this computer's account unknown) is not this computer's to answer.
- * The rest are answered: refused, in this order, or installed. An install
- * is then still asked of GitHub (heldGoes) before it goes, and refused as
- * 'pulled' if the release has been pulled; `pulled` here is that answer
- * already known this run.
+ * another computer, or with no computer or no account named, is not this
+ * computer's to answer. The rest are answered: refused, in this order, or
+ * installed. An install is then still asked of GitHub (heldGoes) before it
+ * goes, and refused as 'pulled' if the release has been pulled; `pulled`
+ * here is that answer already known this run.
+ *
+ * AN ACCOUNT THAT IS NOT THIS COMPUTER'S IS ANSWERED, NEVER OBEYED (since
+ * 2.7.10). It used to be met with silence, and so was any request while this
+ * computer could not say which account it is signed in to: the phone then
+ * waited three minutes and said only that the computer did not update. Now
+ * it is told 'other-account', or 'no-account' where this computer does not
+ * know its own. Neither installs anything, and neither says which account
+ * this computer is on.
+ *
+ * `force` (the request's own word, since 2.7.10): the person at the phone was
+ * told somebody may be using this computer and said to go ahead. It lets a
+ * request past `busy` and nothing else: never a computer whose last install
+ * did not take, a release found pulled, the .deb, or one that waits for a
+ * quit. An install it let through says so (`forced`), so the second look
+ * after GitHub is asked does not refuse it for the same thing.
  */
 export function updateAsk({ doc, mark, ownName, accountId, update, selfUpdating = false, deb = false, stuck = false, pulled = false, busy = null } = {}) {
   if (doc === undefined) return { act: null, mark }
@@ -687,14 +776,17 @@ export function updateAsk({ doc, mark, ownName, accountId, update, selfUpdating 
   if (mark === undefined || next === null || next === mark) return { act: null, mark: next }
   const data = doc.data && typeof doc.data === 'object' ? doc.data : {}
   if (typeof data.host !== 'string' || !data.host || data.host !== ownName) return { act: null, mark: next }
-  if (!accountId || typeof data.account !== 'string' || data.account !== accountId) return { act: null, mark: next }
+  if (typeof data.account !== 'string' || !data.account) return { act: null, mark: next }
   const at = Number.isFinite(data.at) ? data.at : null
   const refuse = (why) => ({ act: 'refuse', why, mark: next, at })
+  if (!accountId) return refuse('no-account')
+  if (data.account !== accountId) return refuse('other-account')
   if (update?.kind !== 'ready' || String(data.version ?? '') !== String(update.version ?? '')) return refuse('not-ready')
   if (stuck) return refuse('stuck')
   if (pulled) return refuse('pulled')
   if (deb) return refuse('password')
   if (!selfUpdating) return refuse('attended')
-  if (busy) return refuse(busy === 'screen' ? 'screen' : 'busy')
-  return { act: 'install', why: null, mark: next, at }
+  const forced = data.force === true
+  if (busy && !forced) return refuse(busy === 'screen' ? 'screen' : 'busy')
+  return { act: 'install', why: null, mark: next, at, ...(forced ? { forced: true } : {}) }
 }

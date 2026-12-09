@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Alert, View } from 'react-native'
 
-import { computerUpdateWords, confirmWords, factsAt, hostCardVersion, notAskedWords, runSays, sameNameTwice, stillSo } from '../lib/hostUpdate'
+import { anywayWords, computerUpdateWords, confirmWords, factsAt, hostCardVersion, notAskedWords, runSays, sameNameTwice, stillSo } from '../lib/hostUpdate'
 import { updateNow, useComputerUpdate, useHostFacts, useOwnComputer, useUpdateRun, whyNotNow } from '../lib/hostUpdateHere'
 import { linkState, subscribeLink } from '../lib/link'
 import { remoteHosts } from '../lib/relay'
@@ -20,6 +20,12 @@ import UnitCard from './UnitCard'
  * demo, where there is no computer to update. The tap asks the rules again
  * (two computers by this name, something still being sent), then asks the
  * person, then writes (lib/hostUpdateHere updateNow).
+ *
+ * SINCE 2.7.10: under a ready update that has not gone in by itself, a
+ * second line says why, as the computer says it (computerUpdateWords'
+ * `waits`); and where the computer answered that somebody is using it, and
+ * its app knows the word, Update anyway is offered beside trying again
+ * (`anyway`), with a confirm of its own.
  */
 export default function HostUpdate({ demo = false, throughAdapter = false, onOpenUpdating = null }) {
   const on = useComputerUpdate()
@@ -35,26 +41,28 @@ export default function HostUpdate({ demo = false, throughAdapter = false, onOpe
   const twice = words.button && sameNameTwice(remoteHosts(), name)
   /* One Update now at a time, for any computer: no button while one is out. */
   const offer = words.button && !twice && !run.phase
-  const tap = async () => {
+  const tap = async (force = false) => {
     setNotAsked(null)
     const why = await whyNotNow(name)
     if (why) {
       setNotAsked({ text: notAskedWords(why, name), at: factsAt(linkState()) })
       return
     }
-    const ask = confirmWords(name)
+    const ask = force ? anywayWords(name) : confirmWords(name)
     Alert.alert(ask.title, ask.body, [
       { text: ask.no, style: 'cancel' },
-      { text: ask.yes, onPress: () => updateNow(name) }
+      { text: ask.yes, onPress: () => updateNow(name, { force }) }
     ])
   }
   if (!words.line && !said) return null
   return (
     <View style={{ gap: space.sm }}>
       {words.line ? <Note tone={words.tone}>{words.line}</Note> : null}
+      {words.waits ? <Note>{words.waits}</Note> : null}
       {words.link === 'updating' && onOpenUpdating ? <Press label="How to update it" height={44} onPress={onOpenUpdating} /> : null}
       {twice ? <Note tone="warn">{notAskedWords('clash', name)}</Note> : null}
-      {offer ? <Press label="Update now" tone="live" height={48} onPress={tap} /> : null}
+      {offer ? <Press label="Update now" tone="live" height={48} onPress={() => tap(false)} /> : null}
+      {offer && words.anyway ? <Press label={anywayWords(name).button} height={44} onPress={() => tap(true)} /> : null}
       {said ? <Note tone="warn">{said}</Note> : null}
     </View>
   )
