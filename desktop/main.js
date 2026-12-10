@@ -233,12 +233,36 @@ let phoneName = null
 let updateOutcome = null
 /** The last reason logged for not installing, so a look a minute does not say the same thing 1,440 times a day. */
 let lastInstallWhy = null
+/*
+ * WHY A READY UPDATE WAITS, FOR THE PHONES (updateNote's `waits`, since
+ * 2.7.10). The reason's code as last decided at the end of a look
+ * (waitCode in lib/autostart.mjs, or this file's own two), and what it was
+ * last said as and when, so the phones are told again when it changes and
+ * not every minute (waitsBecause).
+ */
+let waitCodeNow = null
+let waitSaid = null
+let waitSaidAt = null
+/** After the first saying for a version, a change in why it waits is said at most this often; the regular tell (TELL_PHONES_MS) carries the newest in between. */
+const WAITS_SAY_MS = 5 * 60 * 1000
+/** When a phone APP's note last changed (phoneSeenAt counts a browser on the Wi-Fi too). */
+let phoneNoteAt = null
+/** Which of the unit's events last counted as somebody playing ('scene', 'param', 'tuner', 'preset' or 'grid'), and how many have since the app started. */
+let unitUseWhat = null
+let unitUses = 0
+/** Which reads the last look could not make ('note', 'wifi', 'programs', 'unit'): a look with none is complete. */
+let lookMissing = []
+/** When GitHub published a version, where the look for updates did not say (heldStandingNow reads it off the release it asks about). */
+const publishedByTag = new Map()
 /** Write what the phones are told now: set by start() once lib/host.mjs has loaded. */
 let tellNow = async () => {}
 /** This computer's own device server, asked by the app itself (tests stand it in). */
 let askLocal = (url, init) => fetch(url, init)
 /** Whether the unit's events are being heard now. */
 let unitHeard = false
+/** The unbroken run of tuner readings so far (awake.mjs tunerUse), and whether its going past ten minutes has been logged. */
+let tunerRun = null
+let tunerRunSaid = false
 let unitWatching = false
 /** The unit's events joined again after they dropped (watchUnit), waiting. */
 let unitRetry = null
@@ -504,6 +528,24 @@ function armAnswered(result) {
   const unseen = (result?.reason === 'signed-out' || result?.reason === 'failed') && Boolean(relay?.enabled)
   phone = unseen ? { ...result, email: result.email || phone?.email || null } : result
   if (!unseen) relay = null
+  return unseen
+}
+
+/*
+ * Whose computer this is after an arm's answer, for a phone's request and
+ * the owner's own Pis (lib/updates.mjs). KEPT when an answer does not say
+ * (since 2.7.10): the device server asks the account service who is signed
+ * in each time, and with the network down for a moment it answers "nobody",
+ * which is also the moment the link is asked about again. The id went to
+ * null there, and until the next answer the owner's Pi waited a day like
+ * anybody's and a phone's request met silence. An answer that names an
+ * account always replaces it, and "signed out" from a device server whose
+ * switch the last look did NOT find on is believed (armAnswered's `unseen`
+ * is the other case): signing out in the app switches the remote off first.
+ * A phone's request asks afresh in any case (signedInNow).
+ */
+function accountAfter(result, unseen) {
+  return result?.accountId || (result?.reason === 'signed-out' && !unseen ? null : accountId)
 }
 
 /*
@@ -626,6 +668,7 @@ function watchForPhones() {
       const told = awakeRules.phoneNoteChange(phoneNoteMark, note)
       phoneNoteMark = told.mark
       if (seen?.size || told.used) phoneSeenAt = uptime()
+      if (told.used) phoneNoteAt = uptime()
       if (seen?.size) lanSeenAt = uptime()
       /*
        * Another program on this computer using the device server (Axiom, in
@@ -636,7 +679,8 @@ function watchForPhones() {
       const others = process.platform === 'linux' ? otherProgramsNow(own) : 0
       if (others > 0) otherLocalAt = uptime()
       /* Complete only when every sign could be read: an install is never decided on what could not be seen. */
-      lookComplete = note !== undefined && seen !== null && seen !== undefined && others !== null && unitHeard
+      lookMissing = [note === undefined && 'note', (seen === null || seen === undefined) && 'wifi', others === null && 'programs', !unitHeard && 'unit'].filter(Boolean)
+      lookComplete = lookMissing.length === 0
       if (lookComplete && firstLookAt === null) firstLookAt = uptime()
       stayAwakeWhileUsed()
       /* And only now, at the end of a fresh look, is a ready update put in by itself: never on facts a minute old. */
@@ -665,8 +709,11 @@ function otherProgramsNow(own) {
     } catch {
       metrics = []
     }
-    const pids = [process.pid, server?.pid, ...metrics.map((m) => m?.pid)].filter((pid) => Number.isInteger(pid) && pid > 0)
-    const inodes = () => awakeRules.ownSocketInodes({ pids, readdir: (path) => readdirSync(path), readlink: (path) => readlinkSync(path) })
+    const real = (pid) => Number.isInteger(pid) && pid > 0
+    const pids = [process.pid, server?.pid].filter(real)
+    /* Electron's other processes (the window's among them), which come and go: one that has ended since the list was made holds nothing. */
+    const helpers = metrics.map((m) => m?.pid).filter(real)
+    const inodes = () => awakeRules.ownSocketInodes({ pids, helpers, readdir: (path) => readdirSync(path), readlink: (path) => readlinkSync(path) })
     const before = inodes()
     let text = ''
     for (const path of ['/proc/net/tcp', '/proc/net/tcp6']) {
@@ -719,7 +766,25 @@ function watchUnit() {
           } catch {
             continue
           }
-          if (awakeRules.unitUse(event)) unitActiveAt = uptime()
+          if (awakeRules.unitUse(event)) {
+            /* A tuner left open is not somebody tuning for ever: an unbroken run of readings counts for ten minutes (awake.mjs tunerUse). */
+            if (event.type === 'tuner') {
+              const tuner = awakeRules.tunerUse(tunerRun, uptime())
+              const sameRun = tunerRun !== null && tuner.run.from === tunerRun.from
+              tunerRun = tuner.run
+              if (!sameRun) tunerRunSaid = false
+              if (!tuner.used) {
+                if (!tunerRunSaid) {
+                  tunerRunSaid = true
+                  console.error('[updates] the tuner has sent readings without a break for ten minutes; it is no longer counted as somebody using the unit, until it stops')
+                }
+                continue
+              }
+            }
+            unitActiveAt = uptime()
+            unitUseWhat = event.type === 'changed' ? event.scope : event.type
+            unitUses += 1
+          }
         }
       }
     } catch {
@@ -783,27 +848,46 @@ async function lookAtAsk() {
   if (!updateRules || !hostAt?.port) return
   const doc = await awakeRules.readConfigDoc({ port: hostAt.port, id: updateRules.HOST_UPDATE_ID, fetch: askLocal })
   const now = uptime()
-  let said = updateRules.updateAsk({
-    doc,
-    mark: askMark,
-    ownName: phoneName,
-    accountId,
-    update,
-    selfUpdating: selfUpdating(),
-    deb: debInstall(),
-    stuck: updateOutcome === 'stuck',
-    pulled: heldPulled(),
-    busy: updateRules.askBusy({ now, windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
-  })
+  /* Somebody at this computer, as askBusy counts them, and which sign says so (busySign), for the log. */
+  const seenAt = (at) => ({ now: at, windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
+  let busyBy = updateRules.busySign(seenAt(now))
+  /* The mark as this look found it: the request is taken (askMark moves) before anything is waited for, so a look that begins meanwhile finds it taken and does nothing, and the second answer below is still made against the mark it was new to. */
+  const before = askMark
+  const answer = (account) =>
+    updateRules.updateAsk({
+      doc,
+      mark: before,
+      ownName: phoneName,
+      accountId: account,
+      update,
+      selfUpdating: selfUpdating(),
+      deb: debInstall(),
+      stuck: updateOutcome === 'stuck',
+      pulled: heldPulled(),
+      busy: updateRules.askBusy(seenAt(now))
+    })
+  let said = answer(accountId)
   askMark = said.mark
   if (!said.act) return
+  /* Whose computer this is, asked afresh where the answer turns on it (signedInNow). An account it names is kept; "nobody" is this request's answer only. */
+  if (said.act === 'install' || (said.act === 'refuse' && (said.why === 'other-account' || said.why === 'no-account'))) {
+    const fresh = await signedInNow()
+    if (fresh !== undefined && fresh !== accountId) {
+      if (fresh) accountId = fresh
+      said = answer(fresh)
+    }
+  }
   /* A person asked, so no answer from GitHub is no reason to wait; a release found pulled is. */
   if (said.act === 'install') {
     const standing = await heldStandingNow()
-    /* Somebody can arrive while GitHub is asked: the busy check is made again on what is seen now. */
-    const busyNow = updateRules.askBusy({ now: uptime(), windowTouchedAt, unitActiveAt, lanSeenAt, otherLocalAt })
+    /* Somebody can arrive while GitHub is asked: the busy check is made again on what is seen now. Not for a request that said to go ahead though somebody may be here (updateAsk's `forced`). */
+    const after = seenAt(uptime())
+    const busyNow = said.forced ? null : updateRules.askBusy(after)
     if (!updateRules.heldGoes({ standing, how: 'phone' })) said = { ...said, act: 'refuse', why: 'pulled' }
-    else if (busyNow) said = { ...said, act: 'refuse', why: busyNow === 'screen' ? 'screen' : 'busy' }
+    else if (busyNow) {
+      said = { ...said, act: 'refuse', why: busyNow === 'screen' ? 'screen' : 'busy' }
+      busyBy = updateRules.busySign(after)
+    }
   }
   const result = said.act === 'install' ? 'installing' : said.why
   asked = { at: said.at, result, since: now }
@@ -820,10 +904,12 @@ async function lookAtAsk() {
     console.error('[updates] could not clear the request:', err?.message || err)
   }
   if (said.act === 'install') {
-    console.error(`[updates] a phone asked; installing ${update?.version || 'the update'} now`)
+    console.error(`[updates] a phone asked${said.forced ? ', and said to go ahead though somebody may be using this computer' : ''}; installing ${update?.version || 'the update'} now`)
     installNow().catch((err) => console.error('[updates] could not install', err?.message || err))
   } else {
-    console.error(`[updates] a phone asked; not now (${result})`)
+    /* Which sign refused it, as askBusy counted it: never the newest sign of all, which is very often the asking phone's own note. */
+    const by = result === 'busy' || result === 'screen' ? signSaid(busyBy) : null
+    console.error(`[updates] a phone asked; not now (${result}${by ? `: ${by}` : ''})`)
   }
 }
 
@@ -831,7 +917,83 @@ async function lookAtAsk() {
 function updateNoteNow() {
   if (!updateRules) return null
   const shown = asked && uptime() - asked.since < updateRules.ASKED_SHOWN_MS ? { at: asked.at, result: asked.result } : null
-  return updateRules.updateNote(update, { selfUpdating: selfUpdating(), deb: debInstall(), stuck: updateOutcome === 'stuck', pulled: heldPulled(), asked: shown })
+  return updateRules.updateNote(update, { selfUpdating: selfUpdating(), deb: debInstall(), stuck: updateOutcome === 'stuck', pulled: heldPulled(), asked: shown, waits: waitsNow() })
+}
+
+/* Every sign of use, by the name the phones are told it under (USE_SIGNS in lib/updates.mjs), each on uptime(). */
+const usesNow = () => ({ phone: phoneNoteAt, wifi: lanSeenAt, screen: windowTouchedAt, unit: unitActiveAt, program: otherLocalAt, woke: resumedAt, watch: eventsSince, start: firstLookAt })
+
+/* Why the ready update waits now, for the phones (waitsNote in lib/updates.mjs): the reason as last decided, with the newest sign of use as it is this moment. */
+function waitsNow() {
+  if (!waitCodeNow || !updateRules || update?.kind !== 'ready') return null
+  if (waitCodeNow === 'used') {
+    const use = updateRules.newestUse({ now: uptime(), ...usesNow() })
+    return { why: 'used', sign: use?.sign, agoMs: use?.agoMs, what: use?.sign === 'unit' ? unitUseWhat : undefined }
+  }
+  if (waitCodeNow === 'look') return { why: 'look', blind: lookMissing }
+  return { why: waitCodeNow }
+}
+
+/* The newest sign of use, in this computer's own log's words. */
+const USE_WORDS = {
+  phone: 'the app’s note (a phone, a tablet, or the website signed in)',
+  wifi: 'a browser on the Wi-Fi',
+  screen: 'this computer’s own window touched',
+  unit: 'the unit',
+  program: 'another program on this computer',
+  woke: 'this computer woke',
+  watch: 'the unit’s events were joined again',
+  start: 'the first full look'
+}
+const READ_WORDS = { note: 'the phone’s note', wifi: 'the Wi-Fi’s connections', programs: 'other programs on this computer', unit: 'the unit’s events' }
+/* One sign of use and how long ago, in the log's words: { sign, agoMs } as newestUse and busySign give it. */
+function signSaid(use) {
+  if (!use) return null
+  const what = use.sign === 'unit' && unitUseWhat ? ` (${unitUseWhat}, ${unitUses} since the app started)` : ''
+  return `${USE_WORDS[use.sign]}${what}, ${Math.floor(use.agoMs / 60000)} min ago`
+}
+function useSaid() {
+  const use = updateRules?.newestUse({ now: uptime(), ...usesNow() })
+  return use ? `the newest sign of use is ${signSaid(use)}` : 'no sign of use on record'
+}
+
+/*
+ * WHO IS SIGNED IN HERE, ASKED AFRESH FOR A PHONE'S REQUEST. `accountId` is
+ * what the last arm said, and nothing arms again when somebody signs out in
+ * the window and signs in as another account: the id is then the old
+ * account's for the rest of the run. Wrong either way for a request: the new
+ * account's phone was told this computer is signed in to another account,
+ * and a request naming the old one was obeyed by a computer no longer signed
+ * in to it. So a request that would be put in, or refused for the account it
+ * names, has the device server asked once more (one call, made only then):
+ * the account's id, null for nobody signed in, undefined where it cannot say
+ * (not reached, no account support, an answer with no id, or no answer in
+ * WHO_ASK_MS: the device server asks the account service, and a request is
+ * never left waiting on that), and then what the last arm said stands.
+ */
+const WHO_ASK_MS = 5000
+async function signedInNow() {
+  const asking = (async () => {
+    try {
+      const res = await askLocal(`http://localhost:${hostAt.port}/cloud/status`)
+      if (!res?.ok) return undefined
+      const body = await res.json()
+      if (!body || typeof body !== 'object' || body.enabled !== true) return undefined
+      if (!body.user) return null
+      return body.user.id ? String(body.user.id) : undefined
+    } catch {
+      return undefined
+    }
+  })()
+  let limit = null
+  const tooLong = new Promise((resolve) => {
+    limit = later(() => resolve(undefined), WHO_ASK_MS)
+  })
+  try {
+    return await Promise.race([asking, tooLong])
+  } finally {
+    cancel(limit)
+  }
 }
 
 /*
@@ -1247,12 +1409,11 @@ async function start() {
     armHost({ port, version: app.getVersion(), os: computerOs, log: phoneLog })
       .then((result) => {
         const cameOn = Boolean(result?.on) && !phone?.on
-        armAnswered(result)
+        const unseen = armAnswered(result)
         const again = boot.phoneRetryDelay(result, uptime() - phoneSince)
         if (again) phoneTimer = later(arm, again)
         if (cameOn) networkIsUp()
-        // Whose computer this is, for a phone's request and the owner's own Pis (lib/updates.mjs).
-        accountId = result?.accountId || null
+        accountId = accountAfter(result, unseen)
         if (tray) drawTray()
         return tell()
       })
@@ -2081,6 +2242,12 @@ function publish(state) {
 /* What the updater says, as it says it (wireUpdates' onState). */
 function heardUpdate(state) {
   const was = update?.kind
+  /* A reason for waiting is one ready version's: another version, or none ready, starts with none until a look decides (waitsBecause). */
+  if (state?.kind !== 'ready' || state?.version !== update?.version) {
+    waitCodeNow = null
+    waitSaid = null
+    waitSaidAt = null
+  }
   update = state
   /*
    * What to do about it first, and only then the drawing: a menu that
@@ -2289,7 +2456,20 @@ function updatesAfterWake() {
 function installIfUnattended() {
   if (installedUnattended || heldWaiting || !boot || !updateRules) return
   const verdict = unattendedVerdict()
-  if (!verdict.install) return waitsBecause(verdict.why)
+  if (!verdict.install) {
+    /*
+     * WAITING A DAY FOR A RELEASE NOBODY SAID THE DAY OF (since 2.7.10). When
+     * a release came out is read at the look that finds it (GitHub's own
+     * list). A look where that list could not be read, and the update
+     * library found the release all the same, left it with no day, and it
+     * then waited "a day" for the rest of the run: for ever, on a Pi left
+     * on. So where the day is the reason and is not known, the release's
+     * own page is asked (the ask an install makes anyway, at most once in
+     * HELD_LOOK_MS), and its day is kept for the next look.
+     */
+    if (boot.waitCode(verdict.why) === 'day' && update?.version && !publishedNow()) heldStandingNow().catch(() => {})
+    return waitsBecause(verdict.why)
+  }
   /*
    * And the release itself, asked about once more (heldStanding in
    * lib/updates.mjs): one pulled since it was downloaded never goes in by
@@ -2311,9 +2491,11 @@ function installIfUnattended() {
       if (installedUnattended || installing || quitting || update?.kind !== 'ready' || update?.version !== version) return
       const again = unattendedVerdict()
       if (!again.install) return waitsBecause(again.why)
-      if (again.how !== verdict.how) return waitsBecause('how it would go in changed while GitHub was asked, so it waits for the next look')
+      if (again.how !== verdict.how) return waitsBecause('how it would go in changed while GitHub was asked, so it waits for the next look', 'changed')
       if (!updateRules.heldGoes({ standing, how: again.how })) {
-        return waitsBecause(standing === 'pulled' ? 'it was pulled from GitHub after it was downloaded, so it never goes in by itself' : 'GitHub could not be asked whether it is still out, so it waits for a later look')
+        return standing === 'pulled'
+          ? waitsBecause('it was pulled from GitHub after it was downloaded, so it never goes in by itself')
+          : waitsBecause('GitHub could not be asked whether it is still out, so it waits for a later look', 'github')
       }
       installedUnattended = true
       installedByItself = true
@@ -2341,19 +2523,56 @@ function unattendedVerdict() {
     quietMs: boot.quietFor({ now, firstLookAt, uses: [...people, resumedAt, eventsSince] }),
     everUsed: people.some((t) => t !== null),
     lookComplete,
-    releaseSettled: updateRules.releaseSettled({ published: update?.published, now: Date.now() }),
+    releaseSettled: updateRules.releaseSettled({ published: publishedNow(), now: Date.now() }),
     ownerBox: updateRules.isOwnerAccount(accountId),
     windowShown,
     restartedByItself
   })
 }
 
-/* Why a ready update waits, said once for each new reason, not once a minute. */
-function waitsBecause(why) {
-  if (why !== lastInstallWhy && (startHidden || selfUpdating() || boot.pedalboardBox({ platform: process.platform, arch: process.arch }))) {
+/* When the ready release came out: as the look for updates said it, else as its own page did (publishedByTag). */
+const publishedNow = () => update?.published || publishedByTag.get(update?.version) || null
+
+/*
+ * Why a ready update waits, said once for each new reason, not once a minute.
+ *
+ * And, since 2.7.10, WHICH sign it was: a second line when the reason is
+ * that somebody used it or that the look could not read everything, said
+ * again only when the sign (or the missing read) changes, never for the
+ * minutes going by. The phones are told the same (updateNote's `waits`),
+ * again only when it changes. `code` is the reason as the phones are told
+ * it; without one, it is whatever waitCode makes of the sentence.
+ *
+ * AND AT MOST ONCE IN WAITS_SAY_MS after the first saying for a version.
+ * Two signs take turns on a Pi in use: a phone app open (its note is new at
+ * every other look) while somebody plays (the unit says a scene or a setting
+ * in between), so the newest sign is another one at every look, and each
+ * look would write a line and tell the phones (a write to the device
+ * server's store and a read back), once a minute for as long as somebody
+ * plays. A reason that comes and goes (a read that fails every other look)
+ * is the same. What is said late is not lost: what the phones are told is
+ * worked out afresh at every tell (waitsNow), and the regular tell is every
+ * TELL_PHONES_MS.
+ */
+function waitsBecause(why, code = boot.waitCode(why)) {
+  const here = startHidden || selfUpdating() || boot.pedalboardBox({ platform: process.platform, arch: process.arch })
+  if (why !== lastInstallWhy && here) {
     console.error(`[updates] ${update?.version || 'An update'} is ready; ${why}.`)
   }
   lastInstallWhy = why
+  waitCodeNow = code
+  const use = code === 'used' ? updateRules.newestUse({ now: uptime(), ...usesNow() }) : null
+  const said = code === 'used' ? `used:${use?.sign || ''}:${use?.sign === 'unit' ? unitUseWhat || '' : ''}` : code === 'look' ? `look:${lookMissing.join(',')}` : code ? String(code) : null
+  if (said === waitSaid) return
+  const now = uptime()
+  if (waitSaid !== null && waitSaidAt !== null && now - waitSaidAt < WAITS_SAY_MS) return
+  waitSaid = said
+  waitSaidAt = said === null ? null : now
+  if (!here) return
+  if (code === 'used') console.error(`[updates] ${update?.version || 'An update'} waits: ${useSaid()}.`)
+  if (code === 'look') console.error(`[updates] ${update?.version || 'An update'} waits: the last look could not read ${lookMissing.map((read) => READ_WORDS[read]).join(', ') || 'everything'}.`)
+  /* With no reason to tell (a release found pulled, say), whoever changed the state has told the phones already. */
+  if (said !== null) tellNow().catch(() => {})
 }
 
 /*
@@ -2385,6 +2604,8 @@ async function heldStandingNow() {
           ])
         : null
       standing = updateRules.heldStanding({ status: got?.status, release: got?.release ?? null, version })
+      /* And when it came out, for a release the look for updates gave no day (installIfUnattended). */
+      if (standing === 'there' && typeof got.release.published_at === 'string') publishedByTag.set(version, got.release.published_at)
     } catch {
       standing = 'unknown'
     }

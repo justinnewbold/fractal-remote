@@ -404,6 +404,26 @@ export function quietFor({ now = 0, firstLookAt = null, uses = [] } = {}) {
  * on the owner's own; otherwise it waits for the idle route like any Pi left
  * on. A real power-on, somebody switching it on, is unchanged.
  */
+/*
+ * WHY IT WAITS, AS A WORD THE PHONES CAN BE TOLD (waitCode, for updateNote's
+ * `waits` in lib/updates.mjs). The sentences are this computer's own log's,
+ * as they always were; the four a self-updating box can sit on have a code.
+ * The rest (the .deb's password, a quit, the next power-on) are said to the
+ * phones another way already (updateNote's goesIn), and have none.
+ */
+const WAITS = {
+  look: 'the last look could not see everything, so it waits for the next one',
+  starting: 'just switched on; watching a few minutes before it goes in',
+  day: 'it waits a day after a new version comes out',
+  used: 'somebody used it in the last half hour, so it waits',
+  /* The same wait with nobody seen at all this run: the half hour is only counted from the first full look, a wake, or the unit's events joined again. It said "somebody used it" there too, which was untrue in the one log a report is read by. */
+  watching: 'nobody has used it, but it has not been watched for half an hour yet, so it waits'
+}
+/* The phones are told both as 'used': which sign it was (the first look, a wake, the app's note) is said beside it. */
+const WAIT_CODES = { look: 'look', starting: 'starting', day: 'day', used: 'used', watching: 'used' }
+/** The code for one of unattendedInstall's reasons ('look', 'starting', 'day', 'used'), or null. */
+export const waitCode = (why) => WAIT_CODES[Object.keys(WAITS).find((key) => WAITS[key] === why)] ?? null
+
 export function unattendedInstall({
   hidden = false,
   platform = '',
@@ -423,21 +443,21 @@ export function unattendedInstall({
   if (platform === 'linux' && !env.APPIMAGE) {
     return { install: false, why: 'the .deb asks for a password to install, so it waits for a quit' }
   }
-  if (!lookComplete) return { install: false, why: 'the last look could not see everything, so it waits for the next one' }
+  if (!lookComplete) return { install: false, why: WAITS.look }
   /* A box started with no window stops being one nobody is at once its window is opened; a Pi's window is its touch screen, and it stays one. */
   const powerOnBox = (hidden && !windowShown) || pedalboardBox({ platform, arch })
   const heldForTheDay = restartedByItself && selfUpdating && !releaseSettled && !ownerBox
   if (powerOnBox && !everUsed && sinceLaunchMs <= POWER_ON_WINDOW_MS && !heldForTheDay) {
     return quietMs >= POWER_ON_QUIET_MS
       ? { install: true, how: 'power-on' }
-      : { install: false, why: 'just switched on; watching a few minutes before it goes in' }
+      : { install: false, why: WAITS.starting }
   }
   if (!selfUpdating) {
     return { install: false, why: powerOnBox ? 'it installs at the next power-on, or when the app quits' : 'somebody is here to choose' }
   }
-  if (!releaseSettled && !ownerBox) return { install: false, why: 'it waits a day after a new version comes out' }
+  if (!releaseSettled && !ownerBox) return { install: false, why: WAITS.day }
   if (quietMs >= IDLE_INSTALL_MS) return { install: true, how: 'idle' }
-  return { install: false, why: 'somebody used it in the last half hour, so it waits' }
+  return { install: false, why: everUsed ? WAITS.used : WAITS.watching }
 }
 
 /**

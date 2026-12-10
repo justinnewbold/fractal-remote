@@ -65,7 +65,10 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(autostart.IDLE_INSTALL_MS, awake.AWAKE_FOR_MS, 'nobody-is-here means two different things on one computer')
     assert.equal(autostart.IDLE_INSTALL_MS, 30 * MIN)
     assert.equal(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).install, false, 'a Pi restarts itself under somebody who played 29 minutes and 59 seconds ago')
-    assert.match(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).why, /last half hour/)
+    assert.match(autostart.unattendedInstall({ ...pi, everUsed: true, quietMs: 30 * MIN - 1000 }).why, /somebody used it in the last half hour/)
+    /* With nobody seen at all this run, the log does not say somebody used it (it did, until 2.7.10). */
+    assert.equal(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).why, 'nobody has used it, but it has not been watched for half an hour yet, so it waits')
+    assert.equal(autostart.waitCode(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN - 1000 }).why), 'used', 'the phones are not told why a Pi nobody has used is waiting')
     assert.deepEqual(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN }), { install: true, how: 'idle' }, 'a Pi left on never puts its update in')
     /* Used earlier in the run is not used now: half an hour of quiet is the whole test. */
     assert.deepEqual(autostart.unattendedInstall({ ...pi, quietMs: 30 * MIN, everUsed: true }), { install: true, how: 'idle' }, 'a Pi that was played once this run never puts its update in')
@@ -269,18 +272,34 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.updateAsk({ ...base, doc: doc(ask, 3), mark: second.mark }).act, null, 'the same request read twice installs twice')
     // Nothing could be read: nothing done, and the mark kept.
     assert.deepEqual(updates.updateAsk({ ...base, doc: undefined, mark: second.mark }), { act: null, mark: second.mark })
-    // Not for this computer, or not from its account: no answer at all.
+    // Not for this computer, or naming no account: no answer at all.
     for (const [data, why] of [
       [{ ...ask, host: undefined }, 'with no computer named'],
       [{ ...ask, host: '' }, 'with an empty computer name'],
       [{ ...ask, host: 'other-pi' }, 'for the other Pi'],
       [{ ...ask, account: undefined }, 'with no account'],
-      [{ ...ask, account: 'acct-2' }, 'from another account'],
+      [{ ...ask, account: '' }, 'with an empty account'],
+      [{ ...ask, account: 7 }, 'with an account that is no word'],
       [{ done: 77 }, 'that is the computer’s own clearing']
     ]) {
       assert.equal(updates.updateAsk({ ...base, doc: doc(data, 9), mark: 'before' }).act, null, `a request ${why} is answered`)
     }
-    assert.equal(updates.updateAsk({ ...base, accountId: null, doc: doc(ask, 9), mark: 'before' }).act, null, 'a computer whose account is not known answers anybody')
+    /*
+     * ANOTHER ACCOUNT'S REQUEST IS ANSWERED, NEVER OBEYED (2.7.10), and so
+     * is any request while this computer does not know its own account. Both
+     * were silence, and the phone waited three minutes to say only that the
+     * computer did not update. Whatever else is so (an update ready, nobody
+     * here, the word to go ahead anyway), neither ever installs.
+     */
+    for (const over of [{}, { busy: 'busy' }, { stuck: true }, { update: null }]) {
+      for (const data of [{ ...ask, account: 'acct-2' }, { ...ask, account: 'acct-2', force: true }]) {
+        assert.deepEqual(updates.updateAsk({ ...base, ...over, doc: doc(data, 9), mark: 'before' }), { act: 'refuse', why: 'other-account', mark: JSON.stringify([9, 1009, data]), at: 77 }, 'another account’s request is obeyed, or met with silence')
+      }
+      for (const data of [ask, { ...ask, force: true }]) {
+        assert.equal(updates.updateAsk({ ...base, ...over, accountId: null, doc: doc(data, 9), mark: 'before' }).why, 'no-account', 'a computer whose account is not known answers as if it were the asker’s, or says nothing')
+        assert.equal(updates.updateAsk({ ...base, ...over, accountId: null, doc: doc(data, 9), mark: 'before' }).act, 'refuse')
+      }
+    }
     // Refused, in order, each for its own reason.
     const refused = (over, data = ask) => {
       const said = updates.updateAsk({ ...base, ...over, doc: doc(data, 9), mark: 'before' })
@@ -295,6 +314,23 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(refused({ busy: 'screen' }), 'screen', 'a phone restarts the Pi under somebody at its screen')
     assert.equal(refused({ busy: 'busy' }), 'busy', 'a phone restarts the Pi while it is being played')
     assert.equal(refused({}), 'install')
+    /*
+     * "GO AHEAD ANYWAY" (the request's `force`, 2.7.10): the person at the
+     * phone was told somebody may be using this computer. It goes past
+     * `busy` and nothing else, only as the word true, and says it did.
+     */
+    const anyway = { ...ask, force: true }
+    for (const busy of ['screen', 'busy']) {
+      assert.deepEqual(updates.updateAsk({ ...base, busy, doc: doc(anyway, 9), mark: 'before' }), { act: 'install', why: null, mark: JSON.stringify([9, 1009, anyway]), at: 77, forced: true }, `the word does not get past ${busy}`)
+      for (const notTheWord of ['true', 1, {}, null]) assert.equal(refused({ busy }, { ...ask, force: notTheWord }), busy, `force: ${JSON.stringify(notTheWord)} is taken for the word`)
+    }
+    assert.equal(updates.updateAsk({ ...base, doc: doc(anyway, 9), mark: 'before' }).forced, true)
+    assert.equal(updates.updateAsk({ ...base, doc: doc(ask, 9), mark: 'before' }).forced, undefined, 'a plain request is marked as forced')
+    assert.equal(refused({ busy: 'busy', stuck: true }, anyway), 'stuck', 'the word puts in an update that did not take')
+    assert.equal(refused({ busy: 'busy', pulled: true }, anyway), 'pulled', 'the word puts in a release that was pulled')
+    assert.equal(refused({ busy: 'busy', deb: true }, anyway), 'password')
+    assert.equal(refused({ busy: 'busy', selfUpdating: false }, anyway), 'attended', 'the word restarts a Mac somebody is sitting at')
+    assert.equal(refused({ busy: 'busy' }, { ...anyway, version: '1.92.3' }), 'not-ready')
     // Who is busy: the screen two minutes, the unit or another program two, a phone's browser five; never the phone's own note.
     const now = 100 * MIN
     assert.equal(updates.askBusy({ now }), null)
@@ -305,6 +341,14 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.askBusy({ now, otherLocalAt: now - 1 * MIN }), 'busy', 'Axiom used it a minute ago')
     assert.equal(updates.askBusy({ now, lanSeenAt: now - 4 * MIN }), 'busy', 'a phone’s browser on the Wi-Fi used it four minutes ago')
     assert.equal(updates.askBusy({ now, lanSeenAt: now - 6 * MIN }), null)
+    /* WHICH sign it is, for the log: the window where it was touched in time, else the NEWEST of the other three that is still inside its own time; never one that has aged out, and nobody for nobody. */
+    assert.equal(updates.busySign({ now }), null)
+    assert.deepEqual(updates.busySign({ now, windowTouchedAt: now - 1 * MIN, unitActiveAt: now - 1000 }), { sign: 'screen', agoMs: 1 * MIN })
+    assert.deepEqual(updates.busySign({ now, unitActiveAt: now - 90000, otherLocalAt: now - 5000, lanSeenAt: now - 4 * MIN }), { sign: 'program', agoMs: 5000 }, 'the log names the oldest sign that makes it busy, not the newest')
+    assert.deepEqual(updates.busySign({ now, unitActiveAt: now - 5000, otherLocalAt: now - 90000 }), { sign: 'unit', agoMs: 5000 })
+    assert.deepEqual(updates.busySign({ now, unitActiveAt: now - 3 * MIN, lanSeenAt: now - 4 * MIN }), { sign: 'wifi', agoMs: 4 * MIN }, 'a sign that has aged out of its own time is named over one that has not')
+    assert.deepEqual(updates.busySign({ now, windowTouchedAt: now - 3 * MIN, otherLocalAt: now - 1 * MIN }), { sign: 'program', agoMs: 1 * MIN })
+    assert.equal(updates.busySign({ now, windowTouchedAt: now - 3 * MIN, unitActiveAt: now - 3 * MIN, otherLocalAt: now - 3 * MIN, lanSeenAt: now - 6 * MIN }), null)
   })
 
   test('the phones are told how the update is going in exactly these words and no others', async () => {
@@ -312,7 +356,11 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.updateNote(null), null)
     assert.equal(updates.updateNote({ kind: 'idle' }), null)
     const ready = { kind: 'ready', version: '1.92.2', published: '2026-11-17T12:00:00Z', line: 'x', error: 'y', detail: 'z' }
-    assert.deepEqual(updates.updateNote(ready, { selfUpdating: true }), { kind: 'ready', version: '1.92.2', goesIn: 'idle', canNow: true }, 'a Pi’s ready update is not offered, or carries more than it should')
+    /* `anyway` beside canNow: this computer app takes "go ahead anyway" from a phone, said by the app itself so no phone goes by a version number for it. Never where Update now is not offered. */
+    assert.deepEqual(updates.updateNote(ready, { selfUpdating: true }), { kind: 'ready', version: '1.92.2', goesIn: 'idle', canNow: true, anyway: true }, 'a Pi’s ready update is not offered, or carries more than it should')
+    for (const [state, opts] of [[ready, {}], [ready, { deb: true }], [ready, { selfUpdating: true, stuck: true }], [ready, { selfUpdating: true, pulled: true }], [{ kind: 'downloading', version: '1.92.2', percent: 3 }, { selfUpdating: true }], [{ kind: 'current' }, { selfUpdating: true }]]) {
+      assert.equal('anyway' in updates.updateNote(state, opts), false, `"go ahead anyway" is said where Update now is not offered: ${JSON.stringify([state.kind, opts])}`)
+    }
     assert.deepEqual(updates.updateNote(ready, {}), { kind: 'ready', version: '1.92.2', goesIn: 'quit', canNow: false }, 'a Mac is offered Update now')
     assert.deepEqual(updates.updateNote(ready, { deb: true }), { kind: 'ready', version: '1.92.2', goesIn: 'password', canNow: false })
     assert.deepEqual(updates.updateNote(ready, { selfUpdating: true, stuck: true }), { kind: 'ready', version: '1.92.2', goesIn: 'idle', canNow: false }, 'an install that did not take is offered again')
@@ -326,7 +374,7 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(updates.updateNote(ready, { asked: { at: 1, result: 'whatever the store said' } }).asked, undefined, 'an answer the phone does not know is carried')
     assert.equal(updates.updateNote({ kind: 'ready', version: '1.92.2-a-very-long-version-name' }).version.length, 20)
     // No key outside the list, whatever the state carries.
-    const keys = new Set(['kind', 'version', 'percent', 'goesIn', 'canNow', 'asked'])
+    const keys = new Set(['kind', 'version', 'percent', 'goesIn', 'canNow', 'anyway', 'asked'])
     for (const state of [ready, { kind: 'trouble', message: 'm', error: 'e', line: 'l' }, { kind: 'stuck', version: '1', detail: 'macOS said…' }, { kind: 'downloading', percent: 5, total: 9 }]) {
       for (const key of Object.keys(updates.updateNote(state, { selfUpdating: true, asked: { at: 1, result: 'installing' } }))) {
         assert.ok(keys.has(key), `the phones are told ${key}, which nobody decided they should be`)
@@ -439,7 +487,8 @@ export function run(test, { loadDesktopMain, ticks }) {
      * about the held version's own release, { status, release } or 'offline';
      * every address asked is kept.
      */
-    const state = { note: null, ask: null, installs: [], writes: [], streams: [], asked: [], github: release ?? { status: 200, release: { tag_name: 'v1.92.2', draft: false, prerelease: false } } }
+    /* `signedIn` is who the device server says is signed in when it is asked afresh (GET /cloud/status): an account's id, null for nobody, 'unreachable' for no answer, 'no-id' for an answer that names nobody's id. `whoAsked` counts the asks. */
+    const state = { note: null, ask: null, installs: [], writes: [], streams: [], asked: [], signedIn: account, whoAsked: 0, github: release ?? { status: 200, release: { tag_name: 'v1.92.2', draft: false, prerelease: false } } }
     main.run('askGitHub = __given', async (url) => {
       state.asked.push({ url, at: clock.now })
       const answer = state.github
@@ -466,6 +515,16 @@ export function run(test, { loadDesktopMain, ticks }) {
         const body = new ReadableStream({ start: (c) => void (control = c) })
         state.streams.push(control)
         return { ok: true, status: 200, body }
+      }
+      if (path === '/cloud/status') {
+        state.whoAsked += 1
+        if (state.signedIn === 'unreachable') return { ok: false, status: 502, json: async () => ({}) }
+        /* A device server with no account support: it cannot say who is signed in. */
+        if (state.signedIn === 'disabled') return { ok: true, status: 200, json: async () => ({ enabled: false, user: null }) }
+        /* The account service not answering: the device server's answer never comes. */
+        if (state.signedIn === 'hangs') return new Promise(() => {})
+        const user = state.signedIn === 'no-id' ? { email: 'j@x.com' } : state.signedIn ? { id: state.signedIn, email: 'j@x.com' } : null
+        return { ok: true, status: 200, json: async () => ({ enabled: true, user }) }
       }
       state.writes.push(`${init.method || 'GET'} ${path} ${init.body || ''}`)
       return { ok: true, status: 200, json: async () => ({}) }
@@ -645,11 +704,34 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal((src.match(/(?<!function )installIfUnattended\(\)/g) || []).length, 2, 'the install is decided somewhere other than the end of a look, or a Mac’s turning ready')
   })
 
+  test('a tuner left open counts as somebody tuning for ten minutes, and no longer', async () => {
+    const awake = await import('../desktop/lib/awake.mjs')
+    assert.equal(awake.TUNER_USE_MS, 10 * MIN)
+    assert.equal(awake.TUNER_GAP_MS, 5000)
+    /* One unbroken run, a reading every 80 ms. */
+    let run = null
+    const at = (now) => { const said = awake.tunerUse(run, now); run = said.run; return said.used }
+    assert.equal(at(1000), true, 'the first reading of a tuner is not somebody using the unit')
+    for (let now = 1080; now < 1000 + 10 * MIN; now += 80) assert.equal(at(now), true, `a tuner open ${now} ms is no longer use`)
+    assert.equal(at(1000 + 10 * MIN), false, 'a tuner left open keeps a Pi from ever updating')
+    assert.equal(at(1000 + 45 * MIN), true, 'a reading after a long silence is a new tuner')
+    /* A gap of five seconds or less is the same run; longer is somebody opening it again. */
+    run = null
+    at(0); assert.equal(run.from, 0)
+    at(5000); assert.equal(run.from, 0, 'a gap of five seconds starts a new run')
+    at(10001); assert.equal(run.from, 10001, 'a gap past five seconds does not start a new run')
+    /* A clock that went backwards starts again, never counts for ever. */
+    at(9000); assert.equal(run.from, 9000)
+    /* And the app asks it, for tuner readings only. */
+    const src = read('desktop/main.js')
+    assert.match(src, /if \(event\.type === 'tuner'\) \{\s*const tuner = awakeRules\.tunerUse\(tunerRun, uptime\(\)\)[\s\S]{0,400}?if \(!tuner\.used\) \{[\s\S]{0,400}?continue\s*\}\s*\}\s*unitActiveAt = uptime\(\)/, 'a tuner left open still counts as somebody using the unit')
+  })
+
   test('the reason it waits is said once, and again only when it changes', async () => {
     const pi = await piMain()
     await pi.look(10)
     const said = () => pi.main.logs.filter((l) => l.startsWith('[updates] 1.92.2 is ready;'))
-    assert.deepEqual(said(), ['[updates] 1.92.2 is ready; somebody used it in the last half hour, so it waits.'], 'the same reason is written to the SD card every minute')
+    assert.deepEqual(said(), ['[updates] 1.92.2 is ready; nobody has used it, but it has not been watched for half an hour yet, so it waits.'], 'the same reason is written to the SD card every minute')
     pi.state.note = undefined
     await pi.look(3)
     pi.state.note = null
@@ -1110,6 +1192,8 @@ export function run(test, { loadDesktopMain, ticks }) {
     const touched = await piMain({ outFor: 1 * HOUR })
     const toldTouched = await request(touched, async (pi) => pi.main.heard['window:touched']({ senderFrame: { origin: 'http://localhost:5056' } }))
     assert.equal(toldTouched.result, 'screen', 'a phone restarts the Pi under somebody who touched its screen while GitHub was asked')
+    /* And the log names the sign that arrived meanwhile, not what was seen before GitHub was asked (nobody). */
+    assert.ok(touched.main.logs.some((l) => l.startsWith('[updates] a phone asked; not now (screen: this computer’s own window touched, ')), touched.main.logs.filter((l) => /a phone asked/.test(l)).join(' | '))
     const played = await piMain({ outFor: 1 * HOUR })
     const toldPlayed = await request(played, async (pi) => {
       pi.event({ type: 'scene', scene: 2 })
@@ -1459,6 +1543,531 @@ export function run(test, { loadDesktopMain, ticks }) {
     for (const line of [words, read('public/raspberry-pi.html').match(/<h2 id="updates">Updates<\/h2>[\s\S]*?<p>([\s\S]*?)<\/p>/)[1]]) {
       assert.doesNotMatch(line, /this phone|beta|official|soon|tried|sound|seconds/i, `"${line}" says something it may not`)
     }
+  })
+
+  /* ------------------------------------------- why it waits, said (2.7.10) */
+
+  test('the reason a ready update waits is told to the phones in exactly these keys, for every reason a Pi can sit on', async () => {
+    const updates = await import('../desktop/lib/updates.mjs')
+    const autostart = await import('../desktop/lib/autostart.mjs')
+    const ready = { kind: 'ready', version: '2.7.10' }
+    const note = (waits, opts = {}) => updates.updateNote(ready, { selfUpdating: true, waits, ...opts })
+    assert.deepEqual(note({ why: 'used', sign: 'phone', agoMs: 14 * MIN }), { kind: 'ready', version: '2.7.10', goesIn: 'idle', canNow: true, anyway: true, waits: { why: 'used', sign: 'phone', mins: 10 } })
+    assert.deepEqual(note({ why: 'used', sign: 'unit', what: 'param', agoMs: 59 * 1000 }).waits, { why: 'used', sign: 'unit', what: 'param', mins: 0 })
+    assert.deepEqual(note({ why: 'used', sign: 'unit', what: 'the moon', agoMs: 0 }).waits, { why: 'used', sign: 'unit', mins: 0 })
+    assert.deepEqual(note({ why: 'used', sign: 'wifi', what: 'scene', agoMs: 0 }).waits, { why: 'used', sign: 'wifi', mins: 0 }, 'a unit’s event is told of a sign that is not the unit')
+    assert.deepEqual(note({ why: 'used', sign: 'nobody', agoMs: 5 }).waits, { why: 'used' })
+    assert.deepEqual(note({ why: 'used', sign: 'phone', agoMs: -5 }).waits, { why: 'used', sign: 'phone' })
+    assert.deepEqual(note({ why: 'look', blind: ['unit', 'nonsense', 'note'] }).waits, { why: 'look', blind: ['note', 'unit'] })
+    assert.deepEqual(note({ why: 'look', blind: [] }).waits, { why: 'look' })
+    for (const why of ['day', 'starting', 'github', 'changed']) assert.deepEqual(note({ why, sign: 'phone', blind: ['unit'], agoMs: 5 }).waits, { why }, `${why} carries more than itself`)
+    /* Nothing to tell: no reason, a reason nobody knows, or a note that does not offer Update now. */
+    for (const raw of [null, undefined, 'used', {}, { why: 'the moon' }, { sign: 'phone' }]) assert.equal('waits' in note(raw), false, JSON.stringify(raw))
+    for (const opts of [{ stuck: true }, { pulled: true }, { selfUpdating: false }, { deb: true, selfUpdating: false }]) assert.equal('waits' in note({ why: 'used' }, opts), false, JSON.stringify(opts))
+    for (const kind of ['checking', 'downloading', 'current', 'building', 'trouble']) assert.equal('waits' in updates.updateNote({ kind, version: '2.7.10' }, { selfUpdating: true, waits: { why: 'used' } }), false, kind)
+    /* The minutes never change what the phones are told more often than every five. */
+    assert.deepEqual([0, 4, 5, 9, 29, 31].map((m) => note({ why: 'used', sign: 'phone', agoMs: m * MIN + 30000 }).waits.mins), [0, 0, 5, 5, 25, 30])
+
+    /* The newest sign of use, on the one clock; a time that has not come yet, or is no number, is no sign. */
+    assert.deepEqual(updates.newestUse({ now: 100, phone: 40, unit: 90, start: 10 }), { sign: 'unit', agoMs: 10 })
+    assert.deepEqual(updates.newestUse({ now: 100, phone: null, start: 10 }), { sign: 'start', agoMs: 90 })
+    assert.deepEqual(updates.newestUse({ now: 100, phone: 50, woke: 50 }), { sign: 'phone', agoMs: 50 }, 'a wake is said before the person who used it at the same moment')
+    assert.equal(updates.newestUse({ now: 100 }), null)
+    assert.equal(updates.newestUse({ now: 100, phone: 200, unit: NaN, wifi: '50' }), null)
+
+    /*
+     * EVERY reason unattendedInstall gives a box that puts in its own
+     * updates, on any inputs, has a code the phones can be told: found by
+     * running the rule over the lot, not by a list kept beside it.
+     */
+    const seen = new Map()
+    const yn = [false, true]
+    for (const lookComplete of yn) for (const releaseSettled of yn) for (const ownerBox of yn) for (const everUsed of yn) for (const restartedByItself of yn) for (const hidden of yn) for (const sinceLaunchMs of [0, 5 * MIN, 2 * HOUR]) for (const quietMs of [0, 4 * MIN, 31 * MIN]) {
+      const said = autostart.unattendedInstall({ platform: 'linux', arch: 'arm64', env: { APPIMAGE: '/x.AppImage' }, selfUpdating: true, hidden, lookComplete, releaseSettled, ownerBox, everUsed, restartedByItself, sinceLaunchMs, quietMs })
+      if (!said.install) seen.set(said.why, autostart.waitCode(said.why))
+    }
+    assert.deepEqual([...new Set(seen.values())].sort(), ['day', 'look', 'starting', 'used'], `a Pi can wait for a reason the phones are never told: ${JSON.stringify([...seen])}`)
+    for (const code of seen.values()) assert.ok(updates.WAIT_WHYS.includes(code), code)
+    assert.equal(autostart.waitCode('somebody is here to choose'), null)
+    assert.equal(autostart.waitCode(undefined), null)
+    /* And the sentences in this computer's own log are word for word what they were. */
+    assert.deepEqual([...seen.keys()].sort(), ['it waits a day after a new version comes out', 'just switched on; watching a few minutes before it goes in', 'nobody has used it, but it has not been watched for half an hour yet, so it waits', 'somebody used it in the last half hour, so it waits', 'the last look could not see everything, so it waits for the next one'])
+  })
+
+  test('a Pi left on tells the phones WHICH sign is holding its update, says it once in its own log, and again only when the sign changes, at most once in five minutes', async () => {
+    const changed = (n) => ({ rev: n, updatedAt: n, data: { at: n } })
+    const waits = (pi) => pi.main.run('updateNoteNow()').waits
+    const said = (pi) => pi.main.logs.filter((l) => l.startsWith('[updates] 1.92.2 waits:'))
+    const telling = (pi) => {
+      const tells = { n: 0 }
+      pi.main.run('tellNow = __given', async () => void tells.n++)
+      return tells
+    }
+
+    /* Nothing decided yet: nothing told. After the first look: it has only just started watching. */
+    const pi = await piMain()
+    const tells = telling(pi)
+    assert.equal(waits(pi), undefined, 'a reason is told before any look has decided one')
+    await pi.look()
+    assert.deepEqual(waits(pi), { why: 'used', sign: 'start', mins: 0 }, 'the first full look is not what it says it is waiting from')
+    assert.equal(tells.n, 1, 'the phones are not told the reason when it is first known')
+    /* The minutes go by: nothing more is said or told, and the note moves only in fives. */
+    await pi.look(8)
+    assert.equal(tells.n, 1, 'the phones are told again every minute')
+    assert.equal(said(pi).length, 1, said(pi).join(' | '))
+    assert.equal(waits(pi).mins, 5)
+
+    /* A phone app's note (the app open and connected): the sign changes, said once and told once. */
+    pi.state.note = changed(1)
+    await pi.look()
+    pi.state.note = changed(2)
+    await pi.look()
+    assert.deepEqual(waits(pi), { why: 'used', sign: 'phone', mins: 0 })
+    assert.equal(tells.n, 2)
+    assert.ok(said(pi).at(-1) === '[updates] 1.92.2 waits: the newest sign of use is the app’s note (a phone, a tablet, or the website signed in), 0 min ago.', said(pi).join(' | '))
+    /* And every two minutes after, as a phone left open on Play writes it: still one line, still one tell, and never an install. */
+    for (let i = 3; i < 40; i++) {
+      pi.state.note = changed(i)
+      await pi.look(2)
+    }
+    assert.equal(pi.state.installs.length, 0, 'the case itself: a phone left open does not hold the update')
+    assert.equal(said(pi).filter((l) => /the app’s note \(a phone, a tablet, or the website signed in\)/.test(l)).length, 1, 'the same sign is written to the SD card again and again')
+    assert.equal(tells.n, 2, 'the phones are told again while nothing has changed')
+    assert.deepEqual(waits(pi), { why: 'used', sign: 'phone', mins: 0 })
+
+    /* The unit: which of its events it was, and how many there have been. */
+    const unit = await piMain()
+    const unitTells = telling(unit)
+    await unit.look(7)
+    unit.event({ type: 'param', effectId: 58, paramId: 11, norm: 0.4 })
+    unit.event({ type: 'tempo', bpm: 120 })
+    unit.event({ type: 'param', effectId: 58, paramId: 11, norm: 0.5 })
+    await ticks()
+    await unit.look()
+    assert.deepEqual(waits(unit), { why: 'used', sign: 'unit', what: 'param', mins: 0 })
+    assert.ok(said(unit).includes('[updates] 1.92.2 waits: the newest sign of use is the unit (param, 2 since the app started), 1 min ago.'), said(unit).join(' | '))
+    assert.equal(unitTells.n, 2)
+    /* What it did changes a minute later: what the phones are told is worked out afresh at every tell, but nothing is said for it inside five minutes of the last saying… */
+    unit.event({ type: 'changed', scope: 'grid' })
+    await ticks()
+    await unit.look()
+    assert.deepEqual(waits(unit), { why: 'used', sign: 'unit', what: 'grid', mins: 0 }, 'a chain changed on the unit is told as the knob before it')
+    assert.equal(unitTells.n, 2, 'a change a minute after the last saying is told at once: two signs taking turns would tell the phones every minute')
+    assert.equal(said(unit).length, 2, said(unit).join(' | '))
+    unit.event({ type: 'changed', scope: 'config' })
+    await ticks()
+    assert.equal(unit.main.run('unitUses'), 3, 'something the unit says by itself is counted as somebody playing')
+    /* …and once five minutes have gone by, what it did is a change that is said. */
+    await unit.look(5)
+    assert.equal(unitTells.n, 3, 'what the unit did is not part of what is said: a Pi whose unit goes from a knob to its chain never says so')
+    assert.ok(said(unit).at(-1).includes('the unit (grid, 3 since the app started)'), said(unit).join(' | '))
+
+    /*
+     * TWO SIGNS TAKING TURNS, which is a Pi in use: a phone app open (a new
+     * note at every other look) while somebody plays (the unit says a
+     * setting in between). The newest sign is another one at every look. An
+     * hour of it is a dozen sayings, not sixty.
+     */
+    const turns = await piMain()
+    const turnTells = telling(turns)
+    for (let i = 1; i <= 30; i++) {
+      turns.state.note = changed(i)
+      await turns.look()
+      turns.clock.now += 20000
+      turns.event({ type: 'param', effectId: 58, paramId: 11, norm: i / 100 })
+      await ticks()
+      await turns.look()
+    }
+    assert.deepEqual(waits(turns), { why: 'used', sign: 'unit', what: 'param', mins: 0 }, 'the case itself: the newest sign is not another one at every look')
+    assert.equal(turns.state.installs.length, 0)
+    assert.ok(turnTells.n >= 3 && turnTells.n <= 13, `two signs taking turns told the phones ${turnTells.n} times in an hour`)
+    assert.ok(said(turns).length >= 3 && said(turns).length <= 13, `two signs taking turns wrote ${said(turns).length} lines in an hour`)
+
+    /* A browser on the Wi-Fi, and the unit's events joined again after they dropped: two more of the signs, each told as itself. */
+    const wifi = await piMain({ awakeOver: { phonesUsing: async () => new Set(['192.168.1.20']) } })
+    await wifi.look(2)
+    assert.deepEqual(waits(wifi), { why: 'used', sign: 'wifi', mins: 0 }, 'a browser on the Wi-Fi is not told as what holds the update')
+    assert.ok(said(wifi).some((l) => l.includes('a browser on the Wi-Fi')), said(wifi).join(' | '))
+    const rejoined = await piMain()
+    await rejoined.look(3)
+    rejoined.main.run('eventsSince = uptime()')
+    await rejoined.look()
+    assert.deepEqual(waits(rejoined), { why: 'used', sign: 'watch', mins: 0 }, 'the unit’s events joined again is not told as what holds the update')
+
+    /* Another program on the Pi (a web page left open there), every minute: the sign that never ages. */
+    const axiom = await piMain()
+    axiom.main.disk.set('/proc/net/tcp', [HEAD, LISTEN, WINDOW, AXIOM].join('\n'))
+    assert.equal(await axiom.until(60), null, 'the case itself: a page left open on the Pi does not hold the update')
+    assert.deepEqual(waits(axiom), { why: 'used', sign: 'program', mins: 0 })
+    assert.equal(said(axiom).filter((l) => /another program on this computer/.test(l)).length, 1)
+
+    /* The window touched, and a wake. */
+    const touched = await piMain()
+    touched.main.run('where = { local: "http://localhost:5056", all: [] }; listenForTouches()')
+    await touched.look(2)
+    touched.main.heard['window:touched']({ senderFrame: { origin: 'http://localhost:5056' } })
+    await touched.look()
+    assert.deepEqual(waits(touched), { why: 'used', sign: 'screen', mins: 0 })
+    const woke = await piMain()
+    woke.main.run('noteWakes()')
+    await woke.look(2)
+    woke.main.power.resume.at(-1)()
+    await woke.look()
+    assert.deepEqual(waits(woke), { why: 'used', sign: 'woke', mins: 0 })
+
+    /* A look that could not read everything says WHICH read was missing, and a look later that cannot read another says that one, once the five minutes are up. */
+    const blind = await piMain()
+    const blindTells = telling(blind)
+    await blind.look(6)
+    blind.state.note = undefined
+    await blind.look()
+    assert.deepEqual(waits(blind), { why: 'look', blind: ['note'] })
+    assert.ok(said(blind).includes('[updates] 1.92.2 waits: the last look could not read the phone’s note.'), said(blind).join(' | '))
+    assert.equal(blindTells.n, 2)
+    blind.state.note = null
+    blind.main.run('awakeRules = __given', { ...blind.main.run('awakeRules'), phonesUsing: async () => null })
+    await blind.look(6)
+    assert.deepEqual(waits(blind), { why: 'look', blind: ['wifi'] })
+    assert.equal(blindTells.n, 3, 'another read going missing is not said')
+    assert.ok(said(blind).at(-1) === '[updates] 1.92.2 waits: the last look could not read the Wi-Fi’s connections.', said(blind).join(' | '))
+    const deaf = await piMain({ links: {} })
+    deaf.state.streams.at(-1).close()
+    await ticks()
+    await deaf.look()
+    assert.deepEqual(waits(deaf), { why: 'look', blind: ['programs', 'unit'] })
+    assert.ok(said(deaf).includes('[updates] 1.92.2 waits: the last look could not read other programs on this computer, the unit’s events.'), said(deaf).join(' | '))
+    const noWifi = await piMain({ awakeOver: { phonesUsing: async () => null } })
+    await noWifi.look()
+    assert.deepEqual(waits(noWifi), { why: 'look', blind: ['wifi'] })
+
+    /* The day, for somebody else's Pi; and just switched on. */
+    const theirs = await piMain({ outFor: 1 * HOUR })
+    await theirs.look(2)
+    assert.deepEqual(waits(theirs), { why: 'day' })
+    const fresh = await piMain({ upFor: 0 })
+    await fresh.look()
+    assert.deepEqual(waits(fresh), { why: 'starting' })
+
+    /* GitHub not answering holds the idle route, and that is said too. */
+    const offline = await piMain({ release: 'offline' })
+    assert.equal(await offline.until(40), null)
+    assert.deepEqual(waits(offline), { why: 'github' })
+
+    /* Another version turning ready, or none ready, starts with no reason until a look decides one. */
+    pi.main.run('heardUpdate(__given)', { kind: 'ready', version: '1.92.3', published: new Date(Date.now() - 25 * HOUR).toISOString() })
+    assert.equal(pi.main.run('updateNoteNow()').waits, undefined, 'the last version’s reason is told for the new one')
+    /* …and the new version's first reason is said at once, whatever was said of the last one a moment ago. */
+    pi.state.note = changed(100)
+    await pi.look()
+    const before = tells.n
+    pi.main.run('heardUpdate(__given)', { kind: 'ready', version: '1.92.4', published: new Date(Date.now() - 25 * HOUR).toISOString() })
+    pi.state.note = changed(101)
+    await pi.look()
+    assert.equal(tells.n, before + 1, 'a new version’s reason waits for the five minutes of the last one’s')
+    assert.deepEqual(pi.main.run('updateNoteNow()').waits, { why: 'used', sign: 'phone', mins: 0 })
+    pi.main.run('heardUpdate(__given)', { kind: 'current' })
+    assert.equal(pi.main.run('updateNoteNow()').waits, undefined)
+
+    /* A Mac says no reason: nothing there goes in by itself. */
+    const mac = await piMain({ platform: 'darwin', model: '', env: {}, argv: [] })
+    await mac.look(3)
+    assert.equal(mac.main.run('updateNoteNow()').waits, undefined)
+    assert.equal(said(mac).length, 0)
+  })
+
+  test('a phone’s "go ahead anyway" puts the update in under somebody the Pi sees, and a plain request is still refused', async () => {
+    const from = (at, rev, over = {}) => ({ rev, updatedAt: rev, data: { host: 'pedalboard', version: '1.92.2', account: OWNER_OF_PI, at, ...over } })
+    const tick = async (pi) => {
+      pi.clock.now += 10000
+      pi.main.run('askLook').fn()
+      for (let i = 0; i < 4; i++) await ticks()
+    }
+    const noted = (n) => ({ rev: n, updatedAt: n, data: { at: n } })
+    for (const [what, busyWith, refusal, sign] of [
+      ['a page left open on the Pi', (pi) => pi.main.disk.set('/proc/net/tcp', [HEAD, LISTEN, WINDOW, AXIOM].join('\n')), 'busy', 'another program on this computer, 0 min ago'],
+      ['the unit saying a setting changed', (pi) => pi.event({ type: 'param', effectId: 58, paramId: 1, norm: 0.2 }), 'busy', 'the unit (param, 1 since the app started), 1 min ago'],
+      [
+        'the screen touched',
+        (pi) => {
+          pi.main.run('where = { local: "http://localhost:5056", all: [] }; listenForTouches()')
+          pi.main.heard['window:touched']({ senderFrame: { origin: 'http://localhost:5056' } })
+        },
+        'screen',
+        'this computer’s own window touched, 1 min ago'
+      ]
+    ]) {
+      const pi = await piMain()
+      pi.main.run('watchAsks()')
+      pi.state.ask = from(1, 1)
+      await tick(pi)
+      /* The asking phone's app is open, as it always is: its note is new at the look AFTER whatever makes the Pi busy, so it is the newest sign of use of all. */
+      pi.state.note = noted(1)
+      await pi.look()
+      await busyWith(pi)
+      await ticks()
+      pi.state.note = noted(2)
+      await pi.look()
+      assert.equal(pi.main.run('updateRules.newestUse({ now: uptime(), ...usesNow() }).sign'), 'phone', `${what}: the case itself`)
+      /* A plain request: refused, and this computer's own log says which sign refused it. Never the phone's own note, which askBusy does not count. */
+      pi.state.ask = from(2, 2)
+      await tick(pi)
+      assert.equal(pi.state.installs.length, 0, `${what}: a plain request restarted the Pi`)
+      assert.equal(pi.main.run('asked').result, refusal, what)
+      assert.ok(pi.main.logs.includes(`[updates] a phone asked; not now (${refusal}: ${sign})`), `${what}: ${pi.main.logs.filter((l) => /a phone asked/.test(l)).join(' | ')}`)
+      /* The same request with the word: it goes in, once, and the log says the person said to. */
+      await busyWith(pi)
+      await ticks()
+      pi.state.ask = from(3, 3, { force: true })
+      await tick(pi)
+      assert.equal(pi.state.installs.length, 1, `${what}: "go ahead anyway" was refused`)
+      assert.equal(pi.main.run('asked').result, 'installing')
+      assert.ok(pi.main.logs.includes('[updates] a phone asked, and said to go ahead though somebody may be using this computer; installing 1.92.2 now'), what)
+    }
+    /* The word does not put in a release found pulled, nor one whose install did not take. */
+    const pulled = await piMain({ release: { status: 200, release: { tag_name: 'v1.92.2', draft: false, prerelease: true } } })
+    pulled.main.run('watchAsks()')
+    pulled.state.ask = from(1, 1)
+    await tick(pulled)
+    pulled.state.ask = from(2, 2, { force: true })
+    await tick(pulled)
+    assert.equal(pulled.state.installs.length, 0, 'the word put a pulled release in')
+    assert.equal(pulled.main.run('asked').result, 'pulled')
+    const stuck = await piMain()
+    stuck.main.run('updateOutcome = "stuck"; watchAsks()')
+    stuck.state.ask = from(1, 1)
+    await tick(stuck)
+    stuck.state.ask = from(2, 2, { force: true })
+    await tick(stuck)
+    assert.equal(stuck.state.installs.length, 0)
+    assert.equal(stuck.main.run('asked').result, 'stuck')
+    /* Another account's request, and any request while this Pi does not know its own account, is answered and never obeyed. */
+    const other = await piMain()
+    other.main.run('watchAsks()')
+    other.state.ask = from(1, 1)
+    await tick(other)
+    other.state.ask = from(2, 2, { account: 'somebody-else', force: true })
+    await tick(other)
+    assert.equal(other.state.installs.length, 0, 'another account restarted the Pi')
+    assert.deepEqual(other.main.run('updateNoteNow()').asked, { at: 2, result: 'other-account' }, 'another account’s request is met with silence')
+    assert.equal(other.state.whoAsked, 1, 'a request refused for its account is answered without asking who is signed in now')
+    const unknown = await piMain({ account: null })
+    unknown.main.run('watchAsks()')
+    unknown.state.ask = from(1, 1)
+    await tick(unknown)
+    unknown.state.ask = from(2, 2)
+    await tick(unknown)
+    assert.equal(unknown.state.installs.length, 0)
+    assert.deepEqual(unknown.main.run('updateNoteNow()').asked, { at: 2, result: 'no-account' }, 'a Pi that does not know its account says nothing to the phone that asked')
+  })
+
+  test('who is signed in is asked afresh for a phone’s request: an account changed in the window, a sign-out, and a Pi that had not heard its account yet', async () => {
+    const from = (at, rev, over = {}) => ({ rev, updatedAt: rev, data: { host: 'pedalboard', version: '1.92.2', account: OWNER_OF_PI, at, ...over } })
+    const tick = async (pi) => {
+      pi.clock.now += 10000
+      pi.main.run('askLook').fn()
+      for (let i = 0; i < 6; i++) await ticks()
+    }
+    const asking = async (over = {}) => {
+      const pi = await piMain(over)
+      pi.main.run('watchAsks()')
+      pi.state.ask = from(1, 1)
+      await tick(pi)
+      assert.equal(pi.state.whoAsked, 0, 'who is signed in is asked for a request that is only being learned')
+      return pi
+    }
+    /*
+     * Somebody signed out in the Pi's window and signed in as another
+     * account: nothing arms again, so the app still holds the old account.
+     * The new account's phone was told "signed in to another account".
+     */
+    const moved = await asking({ account: 'acct-old' })
+    moved.state.signedIn = OWNER_OF_PI
+    moved.state.ask = from(2, 2)
+    await tick(moved)
+    assert.equal(moved.state.installs.length, 1, 'the account now signed in on the computer is refused as another account')
+    assert.equal(moved.main.run('asked').result, 'installing')
+    assert.equal(moved.main.run('accountId'), OWNER_OF_PI, 'the account the device server names is not kept')
+    /* And the old account's request, on that same computer, is another account's now. */
+    const old = await asking({ account: OWNER_OF_PI })
+    old.state.signedIn = 'acct-new'
+    old.state.ask = from(2, 2, { force: true })
+    await tick(old)
+    assert.equal(old.state.installs.length, 0, 'a request naming the account this computer was signed in to before is obeyed')
+    assert.equal(old.main.run('asked').result, 'other-account')
+    /* Signed out for real: a request naming the old account is not obeyed, with the word or without; the kept account is not thrown away for it. */
+    const out = await asking()
+    out.state.signedIn = null
+    out.state.ask = from(2, 2, { force: true })
+    await tick(out)
+    assert.equal(out.state.installs.length, 0, 'a computer nobody is signed in to obeys a request naming the account it had')
+    assert.equal(out.main.run('asked').result, 'no-account')
+    assert.equal(out.main.run('accountId'), OWNER_OF_PI, '"nobody" for one request forgets whose computer this is')
+    /* A Pi that had not heard its account (the arm answered "nobody" with no network yet) and has one by now. */
+    const late = await asking({ account: null })
+    late.state.signedIn = OWNER_OF_PI
+    late.state.ask = from(2, 2)
+    await tick(late)
+    assert.equal(late.state.installs.length, 1, 'a Pi whose arm never named its account refuses its own account for the rest of the run')
+    assert.equal(late.main.run('accountId'), OWNER_OF_PI)
+    /* The device server not answering, or answering with no id: what the last arm said stands. */
+    for (const cannot of ['unreachable', 'no-id', 'disabled']) {
+      const pi = await asking()
+      pi.state.signedIn = cannot
+      pi.state.ask = from(2, 2)
+      await tick(pi)
+      assert.equal(pi.state.installs.length, 1, `${cannot}: a request is refused because the device server could not say who is signed in`)
+      assert.equal(pi.state.whoAsked, 1)
+    }
+    /*
+     * The device server never answering (it asks the account service each
+     * time): the request waits five seconds and no longer, then goes by
+     * what the last arm said. And it is TAKEN before that wait, so a look
+     * that begins meanwhile does not act on it a second time.
+     */
+    const slow = await asking()
+    slow.state.signedIn = 'hangs'
+    slow.state.ask = from(2, 2)
+    slow.clock.now += 10000
+    slow.main.run('lookAtAsk()')
+    for (let i = 0; i < 6; i++) await ticks()
+    assert.equal(slow.state.installs.length, 0, 'a request was put in before the device server said who is signed in, or gave up being asked')
+    assert.equal(slow.state.whoAsked, 1)
+    slow.main.run('lookAtAsk()')
+    for (let i = 0; i < 6; i++) await ticks()
+    assert.equal(slow.state.whoAsked, 1, 'a second look acts on the request the first is still waiting on')
+    const limit = slow.main.timers.filter((t) => t.ms === 5000).at(-1)
+    assert.ok(limit, 'a request waits on the account service for as long as it takes')
+    limit.fn()
+    for (let i = 0; i < 8; i++) await ticks()
+    assert.equal(slow.state.installs.length, 1, 'a device server that never says who is signed in leaves the request unanswered')
+    assert.equal(slow.main.run('asked').result, 'installing')
+    assert.equal(slow.state.writes.filter((w) => w.startsWith('PUT /store/config/host.update ')).length, 1, 'the request was answered and cleared more than once')
+    /* Asked once for a request that turns on it, and never for one that does not: another computer's, or one refused for something else. */
+    const elsewhere = await asking()
+    elsewhere.state.ask = from(2, 2, { host: 'another-pi' })
+    await tick(elsewhere)
+    assert.equal(elsewhere.state.whoAsked, 0, 'another computer’s request has this one ask who is signed in')
+    const stuck = await asking()
+    stuck.main.run('updateOutcome = "stuck"')
+    stuck.state.ask = from(2, 2)
+    await tick(stuck)
+    assert.equal(stuck.main.run('asked').result, 'stuck')
+    assert.equal(stuck.state.whoAsked, 0, 'a request refused for another reason has the account service asked')
+  })
+
+  test('a release nobody said the day of gets its day from its own page, so it does not wait "a day" for the rest of the run', async () => {
+    const OLD = new Date(Date.now() - 3 * 24 * HOUR).toISOString()
+    const NEW = new Date(Date.now() - 1 * HOUR).toISOString()
+    const there = (published_at) => ({ status: 200, release: { tag_name: 'v1.92.2', draft: false, prerelease: false, ...(published_at ? { published_at } : {}) } })
+    /* The look for updates gave no day (GitHub's list could not be read, and the library found the release all the same). */
+    const noDay = async (opts = {}) => {
+      const pi = await piMain(opts)
+      pi.main.run('update = __given', { kind: 'ready', version: '1.92.2' })
+      return pi
+    }
+    /* Out three days by its own page: it goes in after the half hour, like any release that had its day. */
+    const pi = await noDay({ release: there(OLD) })
+    assert.equal(await pi.until(60), 31, 'a release with no day waits for ever on a Pi left on')
+    assert.ok(pi.state.asked.length >= 1 && pi.state.asked.every((a) => tagOf(a.url)), 'something other than the release’s own page was asked')
+    assert.ok(pi.state.asked.length <= 4, `GitHub was asked ${pi.state.asked.length} times in half an hour`)
+    /* Out an hour by its own page: it waits the day, and is not asked about again and again. */
+    const young = await noDay({ release: there(NEW) })
+    assert.equal(await young.until(60), null, 'a release an hour old went in on somebody else’s Pi')
+    assert.equal(young.state.asked.length, 1, 'a release whose day is known is asked about again')
+    assert.deepEqual(young.main.run('updateNoteNow()').waits, { why: 'day' })
+    /* Its page says no day either, or GitHub cannot be asked: it waits, asking no more than every ten minutes. */
+    const never = await noDay({ release: there(null) })
+    assert.equal(await never.until(60), null)
+    assert.ok(never.state.asked.length >= 5 && never.state.asked.length <= 7, `asked ${never.state.asked.length} times in an hour`)
+    const offline = await noDay({ release: 'offline' })
+    assert.equal(await offline.until(60), null)
+    assert.ok(offline.state.asked.length >= 5 && offline.state.asked.length <= 7, `asked ${offline.state.asked.length} times in an hour`)
+    /* A release found pulled that way never goes in by itself. */
+    const pulled = await noDay({ release: { status: 200, release: { tag_name: 'v1.92.2', draft: false, prerelease: true, published_at: OLD } } })
+    assert.equal(await pulled.until(60), null, 'a pulled release went in because its page was asked for its day')
+    assert.equal(pulled.main.run('updateNoteNow()').canNow, false)
+    /* The owner's own Pi skips the day, so nothing is asked for it: only the ask before the install. */
+    const { ADMINS } = await import('../shared/admin.mjs')
+    const his = await noDay({ account: ADMINS[0], release: there(NEW) })
+    assert.equal(await his.until(60), 31)
+    assert.equal(his.state.asked.length, 1)
+    /* A release whose day the look DID say is never asked about for it. */
+    const known = await piMain({ outFor: 1 * HOUR })
+    await known.look(40)
+    assert.equal(known.state.asked.length, 0, 'GitHub is asked for a day the app already has')
+  })
+
+  test('the account this computer is signed in to is kept through an answer that does not say, and two ways the look for other programs misread are closed', async () => {
+    /* main.js: an answer with no account (the account service not reachable for a moment) no longer forgets whose computer this is. */
+    const main = read('desktop/main.js')
+    {
+      const pi = await piMain({ account: 'acct-A' })
+      const after = (result, unseen) => pi.main.run('accountAfter(__given.result, __given.unseen)', { result, unseen })
+      assert.equal(after({ on: false, reason: 'signed-out' }, true), 'acct-A', 'an answer that does not say who is signed in forgets the account, and the owner’s Pi waits a day like anybody’s')
+      assert.equal(after({ on: false, reason: 'failed' }, false), 'acct-A')
+      assert.equal(after({ on: false, reason: 'no-server' }, false), 'acct-A')
+      assert.equal(after({ on: false, reason: 'turned-off', email: 'j@x.com' }, false), 'acct-A')
+      assert.equal(after({ on: true, email: 'k@x.com', accountId: 'acct-B' }, false), 'acct-B', 'an answer that names another account does not replace the old one')
+      /* A sign-out that is believed (the last look did not find the switch on) lets go of the account. */
+      assert.equal(after({ on: false, reason: 'signed-out' }, false), null, 'a computer somebody signed out of goes on answering as the old account')
+      /* armAnswered says which it is, and the arm goes by both. */
+      pi.main.run('relay = { enabled: true, connected: false }')
+      assert.equal(pi.main.run('armAnswered(__given)', { on: false, reason: 'signed-out' }), true)
+      pi.main.run('relay = { enabled: false, connected: false }')
+      assert.equal(pi.main.run('armAnswered(__given)', { on: false, reason: 'signed-out' }), false, '"signed out" from a device server whose switch is off is taken for a moment with no network')
+      assert.match(main, /const unseen = armAnswered\(result\)\n/)
+      assert.match(main, /\n        accountId = accountAfter\(result, unseen\)\n/)
+      assert.doesNotMatch(main, /accountId = result\?\.accountId/)
+    }
+    const awake = await import('../desktop/lib/awake.mjs')
+    const row = (n, local, remote, st, inode) => `  ${n}: ${local} ${remote} ${st} 00000000:00000000 00:00000000 00000000  1000        0 ${inode} 1`
+    const head = '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode'
+    const own = ['192.168.1.10']
+    /*
+     * TO THIS MACHINE'S port: a browser on this Pi with ANOTHER computer's
+     * page open, on the same port number (a second Pi's Wi-Fi page), is not
+     * another program using THIS device server. It was counted every
+     * minute, and no update could go in by itself.
+     */
+    const elsewhere = [head, row(0, '0A01A8C0:E100', '1401A8C0:13C0', '01', 700), row(1, '0100007F:E101', '0101A8C0:13C0', '01', 701)].join('\n')
+    assert.equal(awake.otherLocalClients({ tcpText: elsewhere, port: 5056, ownInodes: new Set(), own }), 0, 'a connection to another computer’s port is taken for a program using this one')
+    const here = [head, row(0, '0A01A8C0:E100', '0A01A8C0:13C0', '01', 700), row(1, '0100007F:E101', '0100007F:13C0', '01', 701)].join('\n')
+    assert.equal(awake.otherLocalClients({ tcpText: here, port: 5056, ownInodes: new Set(), own }), 2, 'the case itself: a program on this computer using its own server is missed')
+    const v6 = `${head}\n   0: 0000000000000000FFFF00000A01A8C0:E500 0000000000000000FFFF00001401A8C0:13C0 01 00000000:00000000 00:00000000 00000000  1000 0 556 1`
+    assert.equal(awake.otherLocalClients({ tcpText: v6, port: 5056, ownInodes: new Set(), own }), 0)
+
+    /* One of Electron's helper processes that has gone since the list was made holds nothing; the app itself and its device server are never gone. */
+    const gone = (path) => Object.assign(new Error(`ENOENT: no such file or directory, scandir '${path}'`), { code: 'ENOENT' })
+    const denied = (path) => Object.assign(new Error(`EACCES: permission denied, scandir '${path}'`), { code: 'EACCES' })
+    const fds = { '/proc/1/fd': { 3: 'socket:[111]' }, '/proc/2/fd': { 5: 'socket:[777]' }, '/proc/7/fd': { 8: 'socket:[888]' } }
+    const readdir = (p) => {
+      if (p === '/proc/9/fd') throw denied(p)
+      if (!fds[p]) throw gone(p)
+      return Object.keys(fds[p])
+    }
+    const readlink = (p) => {
+      const [, pid, fd] = /^\/proc\/(\d+)\/fd\/(\d+)$/.exec(p)
+      return fds[`/proc/${pid}/fd`][fd]
+    }
+    assert.deepEqual([...awake.ownSocketInodes({ pids: [1, 2], helpers: [7, 404], readdir, readlink })].sort(), ['111', '777', '888'], 'a helper that has ended makes the whole look incomplete')
+    assert.equal(awake.ownSocketInodes({ pids: [1, 404], helpers: [7], readdir, readlink }), null, 'the app itself gone is taken for a process with no sockets')
+    assert.equal(awake.ownSocketInodes({ pids: [1], helpers: [9], readdir, readlink }), null, 'a helper this app may not read is taken for one with no sockets')
+    assert.deepEqual([...awake.ownSocketInodes({ pids: [1], helpers: [1, 7], readdir, readlink })].sort(), ['111', '888'])
+    /* Electron's own list names the app itself too (getAppMetrics has the main process): named in both, it is still the app, and never one that may be gone. */
+    assert.equal(awake.ownSocketInodes({ pids: [1, 404], helpers: [404, 7], readdir, readlink }), null, 'a process named twice is read as a helper that may be gone')
+    /* A helper that ended is ENOENT, or ESRCH where the kernel says it so. */
+    const noSuch = (p) => {
+      if (p === '/proc/505/fd') throw Object.assign(new Error('ESRCH: no such process'), { code: 'ESRCH' })
+      return readdir(p)
+    }
+    assert.deepEqual([...awake.ownSocketInodes({ pids: [1], helpers: [505, 7], readdir: noSuch, readlink })].sort(), ['111', '888'], 'a helper gone as "no such process" makes the whole look incomplete')
+    /* main.js hands them in apart: the app and its device server, then Electron's own list. */
+    assert.match(main, /const pids = \[process\.pid, server\?\.pid\]\.filter\(real\)\n[^\n]*\n\s*const helpers = metrics\.map\(\(m\) => m\?\.pid\)\.filter\(real\)\n\s*const inodes = \(\) => awakeRules\.ownSocketInodes\(\{ pids, helpers, /)
+    /* Run: a helper in Electron's list that has ended does not blind the look. */
+    const pi = await piMain({ links: { '/proc/4242/fd': { 7: 'socket:[111]' } } })
+    pi.main.run('app.getAppMetrics = __given', () => [{ pid: 4242 }, { pid: 5151 }])
+    assert.equal(pi.main.run('otherProgramsNow([])'), 0, 'a helper process that has ended makes the look for other programs unreadable')
+    assert.equal(await pi.until(), 31)
   })
 
   test('COMPUTER_NEEDED does not move for a Pi that puts in its own updates', async () => {
