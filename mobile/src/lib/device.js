@@ -779,19 +779,8 @@ const inCaptureLane = (run) => {
 }
 const captureAsks = (path, onWire = {}, throughComputer = undefined, needsComputer = CAPTURES_NEED_COMPUTER) =>
   inCaptureLane(() => captureAsksNow(path, onWire, throughComputer, needsComputer))
-/*
- * A REASON NOT TO ASK AT ALL, said by whoever knows the unit linked (lib/ownBlocksHere): an FM9 that has not shown a
- * NAM block on this device is asked nothing of its captures, through a computer as over the device's own wire, since
- * its firmware may be older than the block (13.00). A sentence, or nothing.
- */
-let captureHold = null
-export const setCaptureHold = (fn) => {
-  captureHold = typeof fn === 'function' ? fn : null
-}
 const captureAsksNow = async (path, onWire, throughComputer, needsComputer) => {
   if (demoDevice() || onVp4) throw Object.assign(new Error(CAPTURES_NEED_A_UNIT), { status: 501 })
-  const held = captureHold ? captureHold() : null
-  if (typeof held === 'string' && held) throw Object.assign(new Error(held), { status: 409 })
   const ble = bluetoothWire()
   /* A unit that is not an Axe-Fx III (or an account the captures are not open to: lib/bluetooth capturesOverBluetooth) is answered "unsupported" by the wire, which is no sentence: the computer's own words for it. */
   if (ble) {

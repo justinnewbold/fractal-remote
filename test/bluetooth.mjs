@@ -24327,6 +24327,37 @@ export function run(test) {
     assert.deepEqual(nams(await three.get('/blocks')), [])
   })
 
+  test('fm9 nam: the app’s record that an FM9 has shown a NAM block is kept once, told to every listener with the snapshot, and one that throws stops nobody hearing', async () => {
+    /*
+     * The real lib/bluetooth, on its bench. A first cut told its listeners
+     * with a bare call: bleLink's listener reads the snapshot it is handed,
+     * threw on nothing, and every screen subscribed after it was never told
+     * (an independent read, before it went out).
+     */
+    const bench = await bluetoothOnABench({ mod: iphoneModule('allowedAlways').mod })
+    try {
+      assert.equal(bench.ble.fm9NamSeen(), false, 'an FM9 is taken to have a NAM block before one has shown it')
+      const got = []
+      const stops = [
+        bench.ble.subscribeBluetooth((s) => got.push(['first', typeof s.on])),
+        bench.ble.subscribeBluetooth(() => { throw new Error('a listener that throws') }),
+        bench.ble.subscribeBluetooth((s) => got.push(['after', typeof s.on]))
+      ]
+      assert.equal(bench.ble.noteFm9Nam(), true, 'the first sighting is not said as the first')
+      assert.deepEqual(got, [['first', 'boolean'], ['after', 'boolean']], 'a listener was handed no snapshot, or one after a throw was never told')
+      assert.equal(bench.ble.fm9NamSeen(), true)
+      assert.equal(bench.ble.noteFm9Nam(), false, 'a second sighting is said as new')
+      assert.equal(got.length, 2, 'the same answer again redraws for nothing')
+      stops.forEach((stop) => stop())
+      /* A screen reads it through the hook, which goes through the module's own subscribe. */
+      const before = bench.subscribed.length
+      assert.equal(bench.ble.useFm9Nam(), true)
+      assert.equal(bench.subscribed.length, before + 1, 'useFm9Nam does not go through useSyncExternalStore')
+    } finally {
+      bench.done?.()
+    }
+  })
+
   test('fm9 nam: the wire tells the app when an FM9’s status read lists NAM 1 or 2, names and switches it whatever the app knew, and never tells it of any other unit', async () => {
     const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
     const run = async (kind, blocks, fm9Nam = () => false) => {

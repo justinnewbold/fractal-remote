@@ -66,6 +66,20 @@ export const ownUnit = (deviceSlug) => UNIT_OF[String(deviceSlug || '').toLowerC
 export const turnsThroughComputer = (unit, slug, knobs) =>
   unit === 'fm9' ? slug === 'nam' && (knobs === true || knobs === 'nam') : unit === 'axefx3' && OWN_FAMILIES.includes(slug) && (knobs === true || (knobs === 'nam' && slug === 'nam'))
 
+/**
+ * WHEN AN FM9'S NAM BLOCK, SEEN THROUGH A COMPUTER, IS BELIEVED. A chain that names a NAM block on an FM9 is a
+ * sighting; it is believed (`note`) when another such chain comes FM9_NAM_SURE_MS or more after the first, with no
+ * chain between them that was not an FM9's or had no NAM block. One chain alone is not: on an account with two
+ * computers a link's first reads can be answered by the other one's unit. `first` is when the run of sightings began
+ * (null for none), handed back in for the next chain.
+ */
+export const FM9_NAM_SURE_MS = 3000
+export function fm9NamSighting(first, { fm9 = false, nam = false, now = 0 } = {}) {
+  if (fm9 !== true || nam !== true) return { first: null, note: false }
+  if (!Number.isFinite(first) || now < first) return { first: now, note: false }
+  return { first, note: now - first >= FM9_NAM_SURE_MS }
+}
+
 /** What Edit says where such a block's read came back with no knobs: the computer app is older than its list. */
 export const OWN_KNOBS_NEED_COMPUTER = 'Update the computer app to turn this block’s knobs.'
 

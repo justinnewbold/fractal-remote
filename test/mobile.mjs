@@ -3685,23 +3685,49 @@ export function run(test) {
      * An FM9's NAM is offered only once an FM9 has listed one on this device (firmware 13.00): the namer notes it, through
      * the computer, and only on an FM9 and only where a block it named is NAM. Run as written, on stand-ins.
      */
-    const noteSrc = read('mobile/src/lib/ownBlocksHere.js').match(/const noteNamOnFm9 = \(blocks\) => \{[\s\S]*?\n\s*return blocks\n\}/)
+    const noteSrc = read('mobile/src/lib/ownBlocksHere.js').match(/let namSighting = null\nconst noteNamOnFm9 = \(blocks\) => \{[\s\S]*?\n\s*return blocks\n\}/)
     assert.ok(noteSrc, 'the namer no longer notes an FM9’s NAM block')
-    const { ownUnit } = await import('../mobile/src/lib/ownBlocks.js')
-    const noted = (slug, blocks) => {
-      let n = 0
-      const fn = new Function('ownUnit', 'getState', 'noteFm9Nam', `${noteSrc[0]}; return noteNamOnFm9`)(ownUnit, () => ({ deviceSlug: slug }), () => { n++ })
-      const back = fn(blocks)
-      assert.equal(back, blocks, 'the namer’s note changed the chain it passes on')
-      return n
+    const { ownUnit, fm9NamSighting, FM9_NAM_SURE_MS } = await import('../mobile/src/lib/ownBlocks.js')
+    /* NOT ON ONE CHAIN ALONE: on an account with two computers a link's first reads can be the other one's unit (an Axe-Fx III's NAM read against an FM9). */
+    assert.equal(FM9_NAM_SURE_MS, 3000)
+    assert.deepEqual(fm9NamSighting(null, { fm9: true, nam: true, now: 1000 }), { first: 1000, note: false }, 'one chain alone marked an FM9')
+    assert.deepEqual(fm9NamSighting(1000, { fm9: true, nam: true, now: 3999 }), { first: 1000, note: false }, 'a second chain inside three seconds marked an FM9')
+    assert.deepEqual(fm9NamSighting(1000, { fm9: true, nam: true, now: 4000 }), { first: 1000, note: true })
+    assert.deepEqual(fm9NamSighting(1000, { fm9: true, nam: false, now: 5000 }), { first: null, note: false }, 'a chain with no NAM block between them did not start the count again')
+    assert.deepEqual(fm9NamSighting(1000, { fm9: false, nam: true, now: 5000 }), { first: null, note: false }, 'another unit’s chain counted for an FM9')
+    assert.deepEqual(fm9NamSighting(9000, { fm9: true, nam: true, now: 5000 }), { first: 5000, note: false }, 'a clock gone backwards marked an FM9')
+    assert.deepEqual(fm9NamSighting(undefined, {}), { first: null, note: false })
+    /* And the namer, run as written on stand-ins with a clock the test moves. */
+    const bench = (slug) => {
+      const at = { now: 0, slug, n: 0 }
+      const fn = new Function('ownUnit', 'getState', 'noteFm9Nam', 'fm9NamSighting', 'Date', `${noteSrc[0]}; return noteNamOnFm9`)(ownUnit, () => ({ deviceSlug: at.slug }), () => { at.n++ }, fm9NamSighting, { now: () => at.now })
+      return { at, see: (blocks, ms) => { at.now = ms; assert.equal(fn(blocks), blocks, 'the namer’s note changed the chain it passes on'); return at.n } }
     }
     const withNam = [{ slug: 'amp', effectId: 58 }, { slug: 'nam', name: 'NAM 1', effectId: 206 }]
     const withoutNam = [{ slug: 'amp', effectId: 58 }, { slug: '', name: 'eid_206', effectId: 206, unknown: true }, { slug: 'crossover', effectId: 142 }]
-    assert.equal(noted('fm9', withNam), 1)
-    assert.equal(noted('fm9', withoutNam), 0, 'an FM9 was noted as knowing NAM from a block nobody named NAM')
-    assert.equal(noted('fm9', null), 0)
-    assert.equal(noted('fm9', []), 0)
-    for (const other of ['axefxiii', 'fm3', 'am4', '', null]) assert.equal(noted(other, withNam), 0, String(other))
+    const fm9 = bench('fm9')
+    assert.equal(fm9.see(withNam, 1000), 0, 'an FM9 was marked on its first chain')
+    assert.equal(fm9.see(withNam, 5000), 1, 'an FM9 that lists a NAM block twice is not marked')
+    /* The first seconds of a link with two computers: an Axe-Fx III's chain read against the FM9, then the FM9's own. Never marked. */
+    const two = bench('fm9')
+    assert.equal(two.see(withNam, 100), 0)
+    assert.equal(two.see(withoutNam, 1600), 0)
+    assert.equal(two.see(withNam, 5000), 0, 'a NAM chain after one without was taken as the second sighting')
+    assert.equal(two.see(null, 9000), 0)
+    assert.equal(two.see([], 9500), 0)
+    for (const other of ['axefxiii', 'fm3', 'am4', '', null]) {
+      const b = bench(other)
+      b.see(withNam, 1000)
+      assert.equal(b.see(withNam, 9000), 0, String(other))
+    }
+    /* A unit that turns out not to be an FM9 between the two starts the count again. */
+    const moved = bench('fm9')
+    moved.see(withNam, 1000)
+    moved.at.slug = 'axefxiii'
+    moved.see(withNam, 3000)
+    moved.at.slug = 'fm9'
+    assert.equal(moved.see(withNam, 6000), 0)
+    assert.equal(moved.see(withNam, 9000), 1)
     assert.match(here, /import \{[^}]*\bfm9NamSeen\b[^}]*\bnoteFm9Nam\b[^}]*\} from '\.\/bluetooth'/)
     assert.match(here, /export const ownChainHere = \(blocks\) => ownInChainEditor\(blocks, openHere\(\)\)/)
     const edit = flatCode('mobile/src/screens/Edit.js')

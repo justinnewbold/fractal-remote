@@ -1006,7 +1006,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
             </View>
           ) : null}
           {/* The computer app is too old to have a capture kept: said once, here, as the view opens, so the buttons are not a surprise; a capture whose button was tapped says it under itself instead (lib/captureComputer tooOldUpTop). */}
-          {tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{tooOldWords(computer)}</Note> : null}
+          {tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{u(tooOldWords(computer))}</Note> : null}
           {(models || []).map((m) => {
             const named = captureLabel(m)
             const mine = send?.id === m.id

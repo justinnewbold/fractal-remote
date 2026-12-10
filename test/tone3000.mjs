@@ -488,7 +488,9 @@ export function run(test) {
     assert.deepEqual(reach.sort(), ['captureComputerHere', 'namOnHere', 'namPlayingHere'])
     /* What it reads of the computer, to say one is too old for a capture to be kept (lib/captureComputerHere), it reads off the link and the device's one yes-or-no: nothing sent, nothing asked of the unit. */
     const computerHere = read('mobile/src/lib/captureComputerHere.js').replace(/\/\*[\s\S]*?\*\//g, '')
-    assert.deepEqual(computerHere.match(/^import .*$/gm), ["import { capturesThroughComputer } from './device'", "import { linkState, subscribeLink } from './link'", "import { computerTooOld, oldAfterSend } from './captureComputer'"])
+    assert.deepEqual(computerHere.match(/^import .*$/gm), ["import { capturesThroughComputer } from './device'", "import { linkState, subscribeLink } from './link'", "import { getState } from './rig'", "import { computerTooOld, oldAfterSend } from './captureComputer'"])
+    /* The rig is only READ there, for the unit's name (an FM9's captures need a newer computer app than an Axe-Fx III's): nothing of the rig's that reaches a unit. */
+    assert.deepEqual(computerHere.match(/getState\(\)\.\w+/g), ['getState().deviceName'])
     /* Where the unit is, for the tick on Play it in NAM 1 (lib/namPlayingHere), it reads off the rig's store and the link: nothing sent, nothing asked of the unit. */
     const playingHere = read('mobile/src/lib/namPlayingHere.js').replace(/\/\*[\s\S]*?\*\//g, '')
     assert.deepEqual(playingHere.match(/^import .*$/gm), ["import { getState, useRig } from './rig'", "import { linkState, subscribeLink } from './link'"])

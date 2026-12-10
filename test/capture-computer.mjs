@@ -242,6 +242,16 @@ export function run(test) {
     /* The other computers of that log: the MacBook on 1.90.82 is new enough, and so is the release itself. */
     assert.equal(c.computerTooOld({ through: true, name: 'MacBook Pro SG 566', version: '1.90.82' }), null)
     assert.equal(c.computerTooOld({ through: true, name: 'x', version: '1.90.70' }), null)
+    /* An FM9's captures need a newer computer app still (the release that came with app 2.7.11: FM9 firmware 13.00), and its words name the FM9 and that version, never the III's. */
+    assert.equal(c.FM9_CAPTURES_FROM, '2.7.11')
+    assert.deepEqual(c.computerTooOld({ through: true, name: 'pedalboard', version: '2.7.10', fm9: true }), { name: 'pedalboard', version: '2.7.10', fm9: true })
+    assert.equal(c.computerTooOld({ through: true, name: 'pedalboard', version: '2.7.11', fm9: true }), null)
+    assert.equal(c.computerTooOld({ through: true, name: 'pedalboard', version: '2.7.10' }), null, 'an Axe-Fx III is refused through a computer app that keeps its captures')
+    assert.equal(c.computerTooOld({ through: false, name: 'pedalboard', version: '1.0.0', fm9: true }), null)
+    assert.equal(c.computerTooOld({ through: true, name: 'pedalboard', version: null, fm9: true }), null, 'an FM9 is refused on a guess')
+    const fm9Says = c.tooOldWords({ name: 'pedalboard', version: '2.7.10', fm9: true }, 'phone')
+    assert.equal(fm9Says, 'The computer app on pedalboard is version 2.7.10. Sending a capture to an FM9 needs version 2.7.11 or later. Update the computer app, then send it again. Or connect over Bluetooth, which sends it from this phone.')
+    assert.ok(!/Axe-Fx III|1\.90\.70/.test(fm9Says))
     assert.deepEqual(c.computerTooOld({ through: true, name: 'raspberry pi 3', version: '1.90.69' }), { name: 'raspberry pi 3', version: '1.90.69' })
     /* Never on a guess: a computer that has not said its version, or said something that is not one. */
     for (const version of [null, undefined, '', 'unknown', '1.90']) assert.equal(c.computerTooOld({ through: true, name: 'raspberry pi 5', version }), null, String(version))

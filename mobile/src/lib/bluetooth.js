@@ -286,7 +286,8 @@ export function noteFm9Nam() {
   AsyncStorage.setItem(FM9_NAM_KEY, '1').catch(() => {
     /* Kept for this run all the same; the next preset with a NAM block says it again. */
   })
-  watchers.forEach((fn) => fn())
+  /* As every other change is told (announce): each listener is handed the snapshot, and one that throws stops nobody else hearing. A bare call handed bleLink's listener nothing, which threw and left every screen after it untold (an independent read, before it went out). */
+  announce()
   return true
 }
 /** The same, for a screen: redrawn when it turns true. */
