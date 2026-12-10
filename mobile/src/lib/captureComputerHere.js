@@ -7,12 +7,13 @@
  */
 import { capturesThroughComputer } from './device'
 import { linkState, subscribeLink } from './link'
+import { getState } from './rig'
 import { computerTooOld, oldAfterSend } from './captureComputer'
 
 /** The computer a capture would go through now, where its app has said a version too old to have one kept: `{ name, version }`, else null. Over Bluetooth, the unit's USB cable and the demo, null: those send from the device itself. */
 export const oldComputerHere = () => {
   const l = linkState()
-  return computerTooOld({ through: capturesThroughComputer(), version: l.hostVersion, name: l.macName })
+  return computerTooOld({ through: capturesThroughComputer(), version: l.hostVersion, name: l.macName, fm9: (getState().deviceName || '').trim() === 'FM9' })
 }
 
 /** After a send the unit did not keep: the computer it went through, where that computer did not say which byte went (`old`, lib/captureSend) and its version is not known to be new enough. */

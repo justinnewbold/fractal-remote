@@ -1,6 +1,25 @@
 {
   "days": [
     {
+      "date": "2026-12-10",
+      "day": "10 December 2026",
+      "version": "2.7.11",
+      "lines": [
+        {
+          "text": "NAM on the FM9, with FM9 firmware 13.00: a NAM block in your preset shows on Play as a pedal you can switch, with its knobs in Edit.",
+          "only": null
+        },
+        {
+          "text": "On an FM9, hold the NAM pedal for TONE3000 to search, preview and get captures, or tap Capture in Edit to pick one already on the unit.",
+          "only": null
+        },
+        {
+          "text": "Add the first NAM block on the FM9 or in FM9-Edit. After that the app offers NAM in its own lists too. Through a computer, update the computer app first.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-09",
       "day": "9 December 2026",
       "version": "2.7.10",
@@ -147,37 +166,6 @@
       "lines": [
         {
           "text": "On a tablet, a fold opened up or any wide screen, where holding a pedal opens its knobs beside Play: that panel now has the same buttons as the pop-up on a phone. Swap for a NAM block on an amp, and TONE3000 on a NAM block.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-11-25",
-      "day": "25 November 2026",
-      "version": "2.5.2",
-      "lines": [
-        {
-          "text": "Fit to screen now fits a big preset too. When the tiles are as small as they go and Play would still scroll, the gaps, the preset button and the bottom buttons get a little smaller, so everything is on the screen.",
-          "only": null
-        },
-        {
-          "text": "Fixed: with two computers on your account, each with a unit, the tuner could flip between two readings many times a second. The app now uses only what the computer it is driving sends. Update the computer app on each computer.",
-          "only": null
-        },
-        {
-          "text": "Bluetooth: after you tap Connect, the page shows it is looking for your adapter, and a second tap no longer starts a second search. And with two computers on your account, the app shows a computer’s name only once it knows which one it is driving, so the wrong name no longer appears for a few seconds.",
-          "only": null
-        },
-        {
-          "text": "AM4 through a computer or Raspberry Pi: a slow Rate knob (a chorus’s, a tremolo’s, a flanger’s) now reads with two decimal places, so a small change no longer shows as “did not take”. It needs the computer app update that came with this version.",
-          "only": null
-        },
-        {
-          "text": "From version 2.3.5 of the app, on an iPhone or iPad: the app connects your Bluetooth adapter by itself, and connects it again whenever it drops and comes back, with no trip to Apple’s Bluetooth screen. You still choose the adapter there the first time.",
-          "only": "ios"
-        },
-        {
-          "text": "The “An independent app” card no longer stops you the first time you open the app, the website or the computer app. The same sentence is still on the start screen and in About.",
           "only": null
         }
       ]

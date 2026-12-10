@@ -108,12 +108,25 @@ export function run(test) {
     const iii = c.captureList({ heads: async (from, count) => ({ from, heads: Array.from({ length: count }, (_, i) => ({ slot: from + i, name: '<EMPTY>', empty: true })) }), pause: async () => {}, now: () => 1, rest: () => 0, piece: () => 32 })
     assert.equal((await iii.load()).total, c.CAPTURES_LISTED)
     assert.equal(c.CAPTURES_LISTED, 256)
-    /* On the device: two lists under two keys, and the unit linked says which. */
+    /* On the device: three lists under three keys (an FM9's since its firmware 13.00 gave it the III's NAM block, December 2026), and the unit linked says which. */
     const here = flat(code(read('mobile/src/lib/captureListHere.js')))
-    assert.match(here, /const KEY = 'fractal\.captures' const AM4_KEY = 'fractal\.captures\.am4' const AM4_LISTED = 128/)
-    assert.match(here, /const iii = make\(KEY, undefined\) const am4 = make\(AM4_KEY, AM4_LISTED\)/)
-    assert.match(here, /const onAm4 = \(st\) => \(st\?\.deviceName \|\| ''\) === 'AM4' const here = \(\) => \(onAm4\(getState\(\)\) \? am4 : iii\)/)
-    assert.match(here, /export const useCaptures = \(\) => \{ const which = useRig\(onAm4\) \? am4 : iii return useSyncExternalStore\(which\.subscribe, which\.get, which\.get\) \}/)
+    assert.match(here, /const KEY = 'fractal\.captures' const AM4_KEY = 'fractal\.captures\.am4' const FM9_KEY = 'fractal\.captures\.fm9' const AM4_LISTED = 128/)
+    assert.match(here, /const iii = make\(KEY, undefined\) const am4 = make\(AM4_KEY, AM4_LISTED\) const fm9 = make\(FM9_KEY, undefined\)/)
+    assert.match(here, /const LISTS = \{ am4, fm9, iii \} const here = \(\) => LISTS\[whichOf\(getState\(\)\)\]/)
+    assert.match(here, /export const useCaptures = \(\) => \{ const which = LISTS\[useRig\(whichOf\)\] return useSyncExternalStore\(which\.subscribe, which\.get, which\.get\) \}/)
+    /* Which list, run: an FM9's is never the III's (the same two block ids, another unit's slots), nor an AM4's. */
+    const whichSrc = /const whichOf = (\(st\) => .*?) const LISTS/.exec(here)
+    assert.ok(whichSrc, 'which list is on show is no longer one rule')
+    const whichOf = Function(`return ${whichSrc[1]}`)()
+    assert.equal(whichOf({ deviceName: 'FM9' }), 'fm9')
+    assert.equal(whichOf({ deviceName: 'AM4' }), 'am4')
+    for (const other of ['Axe-Fx III', 'FM3', 'VP4', '', null, undefined]) assert.equal(whichOf({ deviceName: other }), 'iii', String(other))
+    assert.equal(whichOf(null), 'iii')
+    assert.notEqual(whichOf({ deviceName: 'FM9' }), whichOf({ deviceName: 'Axe-Fx III' }))
+    /* Each list keeps only under its own key: no two share one. */
+    const keys = [...here.matchAll(/const (\w*KEY) = '([^']+)'/g)].map((m) => m[2])
+    assert.deepEqual(keys, ['fractal.captures', 'fractal.captures.am4', 'fractal.captures.fm9'])
+    assert.equal(new Set(keys).size, keys.length)
     /* The button over a held AM4 NAM block's channels: which capture is asked of the unit, a pick is the captures' own, and it is drawn only for the pop-up with no knobs. */
     const held = flat(code(read('mobile/src/components/HeldCapture.js')))
     assert.match(held, /namWhichHere\(id\)/)

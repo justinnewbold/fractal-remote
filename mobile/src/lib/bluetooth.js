@@ -258,6 +258,41 @@ const takenIds = () => new Set(Object.entries(byUnit).filter(([key, a]) => key !
  * and to check its plugs first (it never says it has not answered: the app
  * only has no record of it).
  */
+/*
+ * WHETHER AN FM9 HAS SAID IT HAS A NAM BLOCK, on this device.
+ *
+ * FM9 firmware 13.00 (in beta from 10 December 2026) brought the NAM Player
+ * the Axe-Fx III got in firmware 33: two NAM blocks a preset, captures in
+ * slots. An FM9 on firmware 12 has none of it, and the app cannot read an
+ * FM9's firmware. So nothing about NAM is OFFERED on an FM9 (NAM in the list
+ * of blocks to add, Swap for a NAM block, the capture tools' questions)
+ * until a preset on an FM9 has listed a NAM block here once, over Bluetooth
+ * or through a computer: the unit itself saying it knows the block. From
+ * then on it is kept. A NAM block that IS in the preset is named and
+ * switched for everybody whatever this says: the unit listed it.
+ *
+ * So an FM9 on older firmware is shown nothing new and sent nothing new.
+ * The cost: on firmware 13 the first NAM block is added on the unit or in
+ * FM9-Edit, and the help page says so (lib/namHelp).
+ */
+const FM9_NAM_KEY = 'fractal.fm9.nam'
+let fm9Nam = false
+/** Whether an FM9 has listed a NAM block on this device. */
+export const fm9NamSeen = () => fm9Nam
+/** An FM9 has just listed a NAM block: kept from now on. True the first time. */
+export function noteFm9Nam() {
+  if (fm9Nam) return false
+  fm9Nam = true
+  AsyncStorage.setItem(FM9_NAM_KEY, '1').catch(() => {
+    /* Kept for this run all the same; the next preset with a NAM block says it again. */
+  })
+  /* As every other change is told (announce): each listener is handed the snapshot, and one that throws stops nobody else hearing. A bare call handed bleLink's listener nothing, which threw and left every screen after it untold (an independent read, before it went out). */
+  announce()
+  return true
+}
+/** The same, for a screen: redrawn when it turns true. */
+export const useFm9Nam = () => useSyncExternalStore(subscribeBluetooth, fm9NamSeen, fm9NamSeen)
+
 const HEARD_KEY = 'fractal.bluetooth.heard'
 const HEARD_MAX = 8
 const NO_HEARD = { answered: {}, moved: {} }
@@ -1112,6 +1147,11 @@ export async function restoreBluetooth() {
   }
   byUnit = settleByUnit(kept)
   /* What has answered where, and the reset card's place: their own keys, read as the adapters are. */
+  try {
+    if ((await AsyncStorage.getItem(FM9_NAM_KEY)) === '1') fm9Nam = true
+  } catch {
+    /* Not read: the next preset with a NAM block says it again. */
+  }
   try {
     const memo = await AsyncStorage.getItem(HEARD_KEY)
     heard = settleHeard(memo ? JSON.parse(memo) : null)
@@ -2968,6 +3008,9 @@ export function openWire() {
     captures: () => capturesOverBluetooth(),
     /* An Axe-Fx III's own blocks with their knobs in Edit (lib/axefx3-own-knobs): the whole list for every account since lib/features OWN_KNOBS_FOR_EVERYONE (1.91.2; ownKnobsLevel, below); asked at every request and every send. Edit's own door still has to be open (`edit`, above). */
     namKnobs: () => ownKnobsLevel(allUnits === true),
+    /* An FM9's NAM block (firmware 13.00): offered to add, and its captures asked for, only once an FM9 has listed one on this device (lib/fm9Nam). */
+    fm9Nam: () => fm9NamSeen(),
+    sawFm9Nam: () => noteFm9Nam(),
     /* Save from the phone (lib/bleSave): every account's since lib/features SAVE_OVER_BLUETOOTH_FOR_EVERYONE (2.0.0, 17 November 2026; his alone before); asked at every request. Edit's own door still has to be open (`edit`, above). */
     save: () => saveOverBluetooth(),
     /* The chain read as a grid and changed from this device (lib/gen3-grid, lib/am4-chain): every account's since lib/features CHAIN_OVER_BLUETOOTH_FOR_EVERYONE (2.0.0, 17 November 2026; his alone before); asked at every request and every send. Edit's own door still has to be open (`edit`, above). */

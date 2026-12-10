@@ -3,6 +3,15 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-10",
+      "version": "2.7.11",
+      "lines": [
+        "NAM on the FM9, with FM9 firmware 13.00: a NAM block in your preset shows on Play as a pedal you can switch, with its knobs in Edit.",
+        "On an FM9, hold the NAM pedal for TONE3000 to search, preview and get captures, or tap Capture in Edit to pick one already on the unit.",
+        "Add the first NAM block on the FM9 or in FM9-Edit. After that the app offers NAM in its own lists too. Through a computer, update the computer app first."
+      ]
+    },
+    {
       "date": "2026-12-09",
       "version": "2.7.10",
       "lines": [

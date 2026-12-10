@@ -23,13 +23,14 @@ import { AM4_NAM_BLOCKS } from './am4-nam.js'
 import { NAM_BLOCKS } from './nam-install.js'
 
 /** The unit, by the rig's slug for it: the two that have a NAM block. */
-export const swapUnit = (deviceSlug) => {
+export const swapUnit = (deviceSlug, fm9Nam = false) => {
   const s = String(deviceSlug || '').toLowerCase()
-  return s === 'am4' ? 'am4' : s === 'axefxiii' ? 'axefx3' : null
+  /* An FM9 only once one has listed a NAM block on this device (lib/bluetooth fm9NamSeen): firmware before 13.00 has no such block to put in. */
+  return s === 'am4' ? 'am4' : s === 'axefxiii' ? 'axefx3' : s === 'fm9' && fm9Nam === true ? 'fm9' : null
 }
 
 /** Whether the pop-up for `block` offers the swap: an amp, on a unit with a NAM block, for an account it is open to. */
-export const ampToNamFor = (allowed, block, deviceSlug) => allowed === true && !!block && block.slug === 'amp' && swapUnit(deviceSlug) !== null
+export const ampToNamFor = (allowed, block, deviceSlug, fm9Nam = false) => allowed === true && !!block && block.slug === 'amp' && swapUnit(deviceSlug, fm9Nam) !== null
 
 /**
  * The NAM block to put in: the unit's first that the preset does not hold
@@ -39,7 +40,7 @@ export const ampToNamFor = (allowed, block, deviceSlug) => allowed === true && !
 export function namToPlace(unit, cells) {
   const held = new Set((cells || []).map((c) => c?.effectId))
   if (unit === 'am4') return AM4_NAM_BLOCKS.some((id) => held.has(id)) ? null : AM4_NAM_BLOCKS[0]
-  if (unit === 'axefx3') return NAM_BLOCKS.find((id) => !held.has(id)) ?? null
+  if (unit === 'axefx3' || unit === 'fm9') return NAM_BLOCKS.find((id) => !held.has(id)) ?? null
   return null
 }
 
@@ -74,5 +75,5 @@ export const SWAP_HAS_NAM = 'This preset already has a NAM block. Hold it to cho
 export const SWAP_NO_AMP = 'The app couldn’t find the amp in the preset as the unit has it now. Nothing was changed.'
 export const SWAP_NOT_READ = 'The unit didn’t answer when the app asked what is in the preset. Nothing was changed.'
 export const SWAP_MOVED = 'The unit is on another preset now. Nothing was changed.'
-export const swapRefused = (unit) => `The ${unit === 'am4' ? 'AM4' : 'Axe-Fx III'} didn’t take the NAM block. On an AM4 that needs firmware 3.00 or later. The amp may be out of the preset: load the preset again to bring it back.`
+export const swapRefused = (unit) => `The ${unit === 'am4' ? 'AM4' : unit === 'fm9' ? 'FM9' : 'Axe-Fx III'} didn’t take the NAM block. ${unit === 'fm9' ? 'On an FM9 that needs firmware 13.00 or later.' : 'On an AM4 that needs firmware 3.00 or later.'} The amp may be out of the preset: load the preset again to bring it back.`
 export const swapUnjoined = (n) => `The NAM block is in, but the app couldn’t join ${n === 1 ? 'one cable' : `${n} cables`} to it, so there may be no sound. Open Edit chain and tap Join the row.`

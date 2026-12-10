@@ -20,12 +20,17 @@ import { NAM_BLOCKS } from './nam-install.js'
 
 export const III = 'Axe-Fx III'
 export const AM4 = 'AM4'
+export const FM9 = 'FM9'
 
 /** The NAM blocks of the unit `id` is a NAM block of: its own pair, or null for a block that is no NAM. */
 export const namBlocksOf = (id) => (NAM_BLOCKS.includes(id) ? NAM_BLOCKS : AM4_NAM_BLOCKS.includes(id) ? AM4_NAM_BLOCKS : null)
 
-/** The unit's name, by the block. An Axe-Fx III's for anything that is not an AM4's. */
-export const unitOfNam = (id) => (AM4_NAM_BLOCKS.includes(id) ? AM4 : III)
+/**
+ * The unit's name, by the block and, since an FM9 has the Axe-Fx III's two NAM numbers (firmware 13.00), by the name
+ * the rig has for the unit linked (`deviceName`): an AM4's by its own numbers, an FM9's where the unit linked is an
+ * FM9, and an Axe-Fx III's for anything else, as it always was.
+ */
+export const unitOfNam = (id, deviceName) => (AM4_NAM_BLOCKS.includes(id) ? AM4 : String(deviceName || '').trim() === FM9 ? FM9 : III)
 
 /** Whether `id` is an AM4's NAM block. */
 export const onAm4 = (id) => AM4_NAM_BLOCKS.includes(id)

@@ -34,6 +34,7 @@ import { View } from 'react-native'
 import { color, space } from '../lib/theme'
 import { idOf } from '../lib/device'
 import { unitOfNam } from '../lib/captureUnit'
+import { useDeviceName } from '../lib/namPlayingHere'
 import { doorBlock, namNumber, tone3000QuickFor } from '../lib/tone3000Quick'
 import { BACK_TO_CAPTURES, backToChannels, backToKnobs, quickSub, T3K_QUICK } from '../lib/tone3000Words'
 import { useTone3000Quick } from '../lib/useTone3000Quick'
@@ -47,10 +48,11 @@ import Tone3000Test from './Tone3000Test'
  */
 export function useTone3000Door(block, bare = null) {
   const allowed = useTone3000Quick()
+  const deviceName = useDeviceName()
   const held = block || doorBlock(false, bare, bare ? idOf(bare) : null)
   const id = held ? idOf(held) : null
   const offered = tone3000QuickFor(allowed, held, id)
-  return { offered, id: offered ? id : null, n: offered ? namNumber(id) : 0, unit: unitOfNam(offered ? id : null), from: offered && !block ? 'channels' : 'knobs' }
+  return { offered, id: offered ? id : null, n: offered ? namNumber(id) : 0, unit: unitOfNam(offered ? id : null, deviceName), from: offered && !block ? 'channels' : 'knobs' }
 }
 
 /**

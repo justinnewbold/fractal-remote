@@ -278,7 +278,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
   /* The NAM block a preview plays in: the one held, else NAM 1. Never a block that is not a NAM. */
   const playIn = NAM_BLOCKS.includes(block) ? block : NAM_BLOCKS[0]
   /* The unit's name in every sentence here: they are written for an Axe-Fx III, and said of an AM4 where the block is an AM4's. */
-  const unit = unitOfNam(playIn)
+  const unit = unitOfNam(playIn, deviceName)
   const u = (text) => forUnit(text, unit)
   /* And where a Get goes back to from there, for the words only: the block's knobs (or its channels), or the captures on the unit. */
   const where = { n: NAM_BLOCKS.indexOf(playIn) + 1, held: held === true && typeof onDone === 'function', back: backTo === 'captures' ? 'captures' : backTo === 'channels' ? 'channels' : 'knobs' }
@@ -1006,7 +1006,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
             </View>
           ) : null}
           {/* The computer app is too old to have a capture kept: said once, here, as the view opens, so the buttons are not a surprise; a capture whose button was tapped says it under itself instead (lib/captureComputer tooOldUpTop). */}
-          {tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{tooOldWords(computer)}</Note> : null}
+          {tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{u(tooOldWords(computer))}</Note> : null}
           {(models || []).map((m) => {
             const named = captureLabel(m)
             const mine = send?.id === m.id

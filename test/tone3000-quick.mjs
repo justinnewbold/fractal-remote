@@ -48,10 +48,12 @@ export function run(test) {
     assert.equal(doorBlock(false, bare, 206), null)
     assert.equal(doorBlock(false, null, 0xd1), null)
     assert.equal(doorBlock(true, bare, 206), bare)
-    /* Which unit, by the block alone: the two sets share no number. */
+    /* Which unit: an AM4's by its own numbers, whatever the name; the III's two numbers are an FM9's too since its firmware 13.00, so those go by the unit linked. */
     assert.deepEqual([u.unitOfNam(0xd1), u.unitOfNam(0xd2), u.unitOfNam(206), u.unitOfNam(null)], ['AM4', 'AM4', 'Axe-Fx III', 'Axe-Fx III'])
+    assert.deepEqual([u.unitOfNam(0xd1, 'FM9'), u.unitOfNam(0xd2, 'Axe-Fx III'), u.unitOfNam(0xd1, 'AM4')], ['AM4', 'AM4', 'AM4'])
+    assert.deepEqual([u.namBlocksOf(206), u.namBlocksOf(207)].map((b) => [...b]), [[206, 207], [206, 207]])
     assert.deepEqual([[...u.namBlocksOf(0xd2)], [...u.namBlocksOf(207)], u.namBlocksOf(58)], [[0xd1, 0xd2], [206, 207], null])
-    assert.deepEqual([u.firstNamOf('AM4'), u.firstNamOf('Axe-Fx III'), u.firstNamOf(''), u.firstNamOf('FM3')], [0xd1, 206, 206, 206])
+    assert.deepEqual([u.firstNamOf('AM4'), u.firstNamOf('Axe-Fx III'), u.firstNamOf(''), u.firstNamOf('FM3'), u.firstNamOf('FM9')], [0xd1, 206, 206, 206, 206])
     /* The words are the Axe-Fx III's with the name put in: none of them still says Axe-Fx III of an AM4, and of an Axe-Fx III each is untouched. */
     const w = await words()
     const all = [...w.stepsFor({ n: 1, held: true, back: 'channels' }), w.stepsFoot({ n: 1, held: true }), w.capturesNote({ n: 1, held: true, back: 'channels' }), w.getSays('X', { n: 1, held: true, back: 'channels' }), w.previewSays('X', 1), w.ON_UNIT, w.SENT_TO_UNIT, w.SENDING_TO_UNIT, w.NOT_ON_UNIT, 'An Axe-Fx III plays it', 'on an Axe-Fx III']
@@ -70,10 +72,44 @@ export function run(test) {
     assert.match(w.capturesNote({ n: 1, held: true, back: 'channels' }), /takes you back to its channels\./)
     /* The page says each of its sentences through that one door, and plays in the unit's own blocks. */
     const card = flat(code(read('mobile/src/components/Tone3000Test.js')))
-    assert.match(card, /const NAM_BLOCKS = namBlocksOf\(block\) \|\| namBlocksOf\(firstNamOf\(deviceName\)\) const playIn = NAM_BLOCKS\.includes\(block\) \? block : NAM_BLOCKS\[0\] const unit = unitOfNam\(playIn\) const u = \(text\) => forUnit\(text, unit\)/)
+    assert.match(card, /const deviceName = useDeviceName\(\) const NAM_BLOCKS = namBlocksOf\(block\) \|\| namBlocksOf\(firstNamOf\(deviceName\)\) const playIn = NAM_BLOCKS\.includes\(block\) \? block : NAM_BLOCKS\[0\] const unit = unitOfNam\(playIn, deviceName\) const u = \(text\) => forUnit\(text, unit\)/)
     assert.match(card, /head=\{u\(x\.head\)\} line=\{u\(x\.line\)\} more=\{u\(x\.more\)\} sent=\{x\.sent\} of=\{x\.of\} left=\{x\.left\} \/> : <Note key=\{i\}>\{u\(x\.note\)\}<\/Note>/)
     assert.match(card, /\{said \? <Note>\{u\(said\)\}<\/Note> : null\} \{fault \? <Note tone="warn">\{u\(fault\)\}<\/Note> : null\}/)
     assert.ok(!/Axe-Fx III[^'`]*<\//.test(card.replace(/\{u\('[^']*'\)\}/g, '')), 'a sentence drawn on the page names the Axe-Fx III outright')
+  })
+
+  test('tone3000 quick: an FM9’s NAM block (firmware 13.00) is the III’s two ids, and every sentence names the FM9 where an FM9 is linked', async () => {
+    const u = await import('../mobile/src/lib/captureUnit.js')
+    const { tone3000QuickFor, namNumber, doorBlock } = await rule()
+    assert.equal(u.FM9, 'FM9')
+    /* The same two numbers, so the same door and the same NAM 1 and NAM 2. */
+    const nam = (more = {}) => ({ slug: 'nam', name: 'NAM 1', ...more })
+    assert.equal(tone3000QuickFor(true, nam(), 206), true)
+    assert.equal(tone3000QuickFor(true, nam({ name: 'NAM 2' }), 207), true)
+    assert.deepEqual([namNumber(206), namNumber(207)], [1, 2])
+    /* Its pop-up with no knobs is never given the door: that is an AM4's alone. */
+    assert.equal(doorBlock(false, nam({ knobs: false }), 206), null)
+    /* Which unit: the FM9 where an FM9 is linked, the III's otherwise, and an AM4's numbers the AM4's whatever is linked. */
+    assert.equal(u.unitOfNam(206, 'FM9'), 'FM9')
+    assert.equal(u.unitOfNam(207, ' FM9 '), 'FM9')
+    for (const other of ['Axe-Fx III', 'FM3', 'AM4', 'fm9', '', null, undefined]) assert.equal(u.unitOfNam(206, other), 'Axe-Fx III', String(other))
+    assert.equal(u.unitOfNam(206), 'Axe-Fx III')
+    assert.equal(u.unitOfNam(0xd1, 'FM9'), 'AM4')
+    assert.equal(u.unitOfNam(null, 'FM9'), 'FM9')
+    /* The FM9's Preview plays in its first NAM block, the III's own number. */
+    assert.equal(u.firstNamOf('FM9'), 206)
+    /* The III's words with the FM9's name put in: none says Axe-Fx III of an FM9, and "an" stays right. */
+    const w = await words()
+    const all = [...w.stepsFor({ n: 1, held: true, back: 'knobs' }), w.stepsFoot({ n: 1, held: true }), w.capturesNote({ n: 2, held: true, back: 'captures' }), w.getSays('X', { n: 1, held: true, back: 'knobs' }), w.previewSays('X', 2), w.ON_UNIT, w.SENT_TO_UNIT, w.SENDING_TO_UNIT, w.NOT_ON_UNIT, 'An Axe-Fx III plays it', 'on an Axe-Fx III']
+    for (const said of all) {
+      const fm9 = u.forUnit(said, 'FM9')
+      assert.ok(!/Axe-Fx|AM4/.test(fm9), fm9)
+      if (said.includes('Axe-Fx III')) assert.ok(fm9.includes('FM9'), fm9)
+      assert.equal(u.forUnit(said, 'Axe-Fx III'), said)
+    }
+    assert.equal(u.forUnit(w.ON_UNIT, 'FM9'), 'On your FM9')
+    assert.equal(u.forUnit('An Axe-Fx III plays it, on an Axe-Fx III', 'FM9'), 'An FM9 plays it, on an FM9')
+    assert.equal(u.forUnit(null, 'FM9'), null)
   })
 
   test('tone3000 quick: it is offered on a NAM block and nothing else, and only where the account is let in', async () => {
@@ -103,7 +139,9 @@ export function run(test) {
     /* His account by the sign-in kept on the device, as the capture picker's is: never a question asked of the server. */
     assert.match(hook, /import \{ useBluetoothAdmin \} from '\.\/bluetooth' import \{ TONE3000_QUICK_FOR_EVERYONE \} from '\.\/features' export const useTone3000Quick = \(\) => \{ const his = useBluetoothAdmin\(\) return TONE3000_QUICK_FOR_EVERYONE \|\| his \}/)
     const door = flat(code(read('mobile/src/components/Tone3000Quick.js')))
-    assert.match(door, /export function useTone3000Door\(block, bare = null\) \{ const allowed = useTone3000Quick\(\) const held = block \|\| doorBlock\(false, bare, bare \? idOf\(bare\) : null\) const id = held \? idOf\(held\) : null const offered = tone3000QuickFor\(allowed, held, id\) return \{ offered, id: offered \? id : null, n: offered \? namNumber\(id\) : 0, unit: unitOfNam\(offered \? id : null\), from: offered && !block \? 'channels' : 'knobs' \} \}/)
+    assert.match(door, /export function useTone3000Door\(block, bare = null\) \{ const allowed = useTone3000Quick\(\) const deviceName = useDeviceName\(\) const held = block \|\| doorBlock\(false, bare, bare \? idOf\(bare\) : null\) const id = held \? idOf\(held\) : null const offered = tone3000QuickFor\(allowed, held, id\) return \{ offered, id: offered \? id : null, n: offered \? namNumber\(id\) : 0, unit: unitOfNam\(offered \? id : null, deviceName\), from: offered && !block \? 'channels' : 'knobs' \} \}/)
+    /* The unit linked comes from the rig's own name for it, the one hook the capture page reads too. */
+    assert.match(door, /import \{ useDeviceName \} from '\.\.\/lib\/namPlayingHere'/)
 
     /* Play's pop-up. Only the one with the knobs ("the quick edit screen") is asked; the one with the channels alone is held word for word by test/hold-pop.mjs. */
     const stage = flat(code(read('mobile/src/screens/Stage.js')))

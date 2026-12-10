@@ -37,6 +37,12 @@ import { deviceNoun } from './device-word.js'
 
 /** The first computer app that sends a capture's name byte as the phone packed it, and says which byte went: computer release v1.90.70 (ForgeFX 64c44a7). */
 export const CAPTURES_KEPT_FROM = '1.90.70'
+/*
+ * AND AN FM9'S CAPTURES NEED A NEWER ONE STILL: the computer release that came with app 2.7.11 (ForgeFX's FM9 NAM,
+ * FM9 firmware 13.00). A computer app from before it answers an FM9's capture routes "only an Axe-Fx III", so
+ * nothing is sent through one, and the words name the FM9 and that version, never the III's.
+ */
+export const FM9_CAPTURES_FROM = '2.7.11'
 
 /**
  * Whether a capture sent now would go through a computer app too old to
@@ -46,10 +52,11 @@ export const CAPTURES_KEPT_FROM = '1.90.70'
  * hostVersion, macName). A version that is not said, or not three plain
  * numbers, is null: nothing is refused on a guess.
  */
-export function computerTooOld({ through = false, version = null, name = null } = {}) {
+export function computerTooOld({ through = false, version = null, name = null, fm9 = false } = {}) {
   if (through !== true) return null
-  if (isOlder(version, CAPTURES_KEPT_FROM) !== true) return null
-  return { name: typeof name === 'string' ? name.trim() : '', version: String(version).trim() }
+  if (isOlder(version, fm9 === true ? FM9_CAPTURES_FROM : CAPTURES_KEPT_FROM) !== true) return null
+  const said = { name: typeof name === 'string' ? name.trim() : '', version: String(version).trim() }
+  return fm9 === true ? { ...said, fm9: true } : said
 }
 
 /* The computer as the sentence names it: by its own name where it has said one. */
@@ -63,8 +70,10 @@ const remedy = (noun) => `Update the computer app to ${CAPTURES_KEPT_FROM} or la
  * enough for the hold pop-up's sheet. Read when it is shown: it names the
  * device in hand.
  */
-export const tooOldWords = ({ name = '', version = '' } = {}, noun = deviceNoun()) =>
-  `${onIt(name)} is version ${version}. The Axe-Fx III drops most captures sent through one that old. ${remedy(noun)}`
+export const tooOldWords = ({ name = '', version = '', fm9 = false } = {}, noun = deviceNoun()) =>
+  fm9 === true
+    ? `${onIt(name)} is version ${version}. Sending a capture to an FM9 needs version ${FM9_CAPTURES_FROM} or later. Update the computer app, then send it again. Or connect over Bluetooth, which sends it from this ${noun}.`
+    : `${onIt(name)} is version ${version}. The Axe-Fx III drops most captures sent through one that old. ${remedy(noun)}`
 
 /**
  * Whether a capture the unit did not keep went through a computer app too

@@ -131,7 +131,9 @@ const OWN = {
   fm9: [
     { page: 134, slug: 'vocoder', name: 'Vocoder', count: 1 }, // ID_VOCODER1
     { page: 142, slug: 'crossover', name: 'Crossover', count: 2 }, // ID_CROSSOVER1, 2 (142, 143)
-    { page: 170, slug: 'tonematch', name: 'Tone Match', count: 1 } // ID_TONEMATCH1
+    { page: 170, slug: 'tonematch', name: 'Tone Match', count: 1 }, // ID_TONEMATCH1
+    /* NAM 1 and 2, from FM9 firmware 13.00 (in beta, 10 December 2026). THE AXE-FX III'S OWN TWO IDS, NOT READ OFF AN FM9: the gen-3 units share one numbering, and Fractal's notes give the FM9 the same two blocks. An FM9 that lists another number for it says so in the log ("blocks this app has no name for yet"). Named and switched where the unit lists one; OFFERED to add only once an FM9 has listed one on this device (lib/bluetooth fm9NamSeen). */
+    { page: 206, slug: 'nam', name: 'NAM', count: 2 }
   ],
   axefx3: [
     { page: 134, slug: 'vocoder', name: 'Vocoder', count: 1 }, // read off his III, and Fractal's enum

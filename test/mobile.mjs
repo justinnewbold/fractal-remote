@@ -3359,8 +3359,10 @@ export function run(test) {
     assert.deepEqual(marks(true), { 142: [true, undefined], 206: [true, undefined], 207: [true, undefined], 195: [true, undefined], 202: [true, undefined] })
     assert.deepEqual(marks('nam'), { 142: [false, false], 206: [true, undefined], 207: [true, undefined], 195: [false, false], 202: [false, false] })
     for (const none of [false, undefined, null, 'all', 1]) assert.deepEqual(marks(none), { 142: [false, false], 206: [false, false], 207: [false, false], 195: [false, false], 202: [false, false] }, String(none))
-    /* Never an FM9: the computer has no such list for one. */
-    assert.deepEqual(marks(true, 'fm9'), { 142: [false, false] })
+    /* On an FM9 only its NAM block (firmware 13.00), whose list the computer serves: never its Crossover, and never where the account has no knobs. */
+    assert.deepEqual(marks(true, 'fm9'), { 142: [false, false], 206: [true, undefined], 207: [true, undefined] })
+    assert.deepEqual(marks('nam', 'fm9'), { 142: [false, false], 206: [true, undefined], 207: [true, undefined] })
+    for (const none of [false, undefined, null, 'all', 1]) assert.deepEqual(marks(none, 'fm9'), { 142: [false, false], 206: [false, false], 207: [false, false] }, String(none))
     /* Still a New block, `turns` or not: nothing that moves or edits the chain may touch it. */
     for (const b of nameOwnBlocks(marked, 'axefxiii', true, true)) if (b.onPlay) assert.equal(isNewBlock(b), true, `${b.effectId} is no longer protected`)
     /* Closed to the account, the knobs change nothing: the very list back. */
@@ -3374,8 +3376,9 @@ export function run(test) {
     /* A block the computer named is never renamed, whatever its id. */
     assert.equal(by[118], marked[0])
     assert.equal(nameOwnBlocks(markNewBlocks([{ slug: 'drive', name: 'Drive 1', effectId: 206 }]), 'axefxiii', true)[0].slug, 'drive')
-    /* An FM9 has no NAM, IR Player or Dynamic Distortion: only its Crossover of these. */
-    assert.deepEqual(nameOwnBlocks(marked, 'fm9', true).filter((b) => b.onPlay).map((b) => b.effectId), [142])
+    /* An FM9 has no IR Player or Dynamic Distortion: its Crossover of these, and since firmware 13.00 its NAM 1 and 2, named whether or not NAM is offered to add. */
+    const fm9 = nameOwnBlocks(marked, 'fm9', true).filter((b) => b.onPlay)
+    assert.deepEqual(fm9.map((b) => [b.effectId, b.slug, b.name, b.unknown]), [[142, 'crossover', 'Crossover 1', true], [206, 'nam', 'NAM 1', true], [207, 'nam', 'NAM 2', true]])
     /* Closed to the account, another unit, or no unit said yet: the very list back. */
     assert.equal(nameOwnBlocks(marked, 'axefxiii', false), marked)
     assert.equal(nameOwnBlocks(marked, 'axefxiii', undefined), marked)
@@ -3387,7 +3390,7 @@ export function run(test) {
 
     /* Open to every account since the switch said so (2.0.0, 17 November 2026; his alone before), asked at every read, and set in one place. */
     const here = read('mobile/src/lib/ownBlocksHere.js').replace(/\s+/g, ' ')
-    assert.match(here, /setChainNamer\(\(blocks\) => nameAm4Nam\(nameOwnBlocks\(blocks, getState\(\)\.deviceSlug, bluetoothAdmin\(\) === true \|\| OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE, ownKnobsLevel\(bluetoothAdmin\(\) === true\)\), /)
+    assert.match(here, /setChainNamer\(\(blocks\) => nameAm4Nam\(noteNamOnFm9\(nameOwnBlocks\(blocks, getState\(\)\.deviceSlug, bluetoothAdmin\(\) === true \|\| OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE, ownKnobsLevel\(bluetoothAdmin\(\) === true\)\)\), /)
     assert.match(read('mobile/src/lib/features.js'), /export const OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE = true\n/, 'the phone’s own names through a computer are closed to customers on 2.0.0 (open since 17 November 2026)')
     assert.equal((read('mobile/App.js').match(/^import '\.\/src\/lib\/ownBlocksHere'$/gm) || []).length, 1)
     assert.equal(read('mobile/src/lib/ownBlocks.js').match(/^import .*$/gm).join('\n'), "import { catalogFor } from './gen3Catalog.js'")
@@ -3397,6 +3400,8 @@ export function run(test) {
     assert.ok(!/\byet\b|coming|beta|soon|this phone|Bluetooth/i.test(OWN_KNOBS_NEED_COMPUTER))
     assert.match(read('mobile/src/screens/Edit.js'), /\{block\.turns === true && answered && !loading && !params\.length \? <Note>\{OWN_KNOBS_NEED_COMPUTER\}<\/Note> : null\}/)
     assert.deepEqual([turnsThroughComputer('axefx3', 'nam', 'nam'), turnsThroughComputer('axefx3', 'vocoder', 'nam'), turnsThroughComputer('axefx3', 'vocoder', true), turnsThroughComputer('fm9', 'crossover', true), turnsThroughComputer('axefx3', 'amp', true), turnsThroughComputer('axefx3', 'nam', false)], [true, false, true, false, false, false])
+    /* An FM9's NAM block (firmware 13.00) turns through the computer by the same level; nothing else of an FM9's does. */
+    assert.deepEqual([turnsThroughComputer('fm9', 'nam', true), turnsThroughComputer('fm9', 'nam', 'nam'), turnsThroughComputer('fm9', 'nam', false), turnsThroughComputer('fm9', 'vocoder', true), turnsThroughComputer('fm9', 'tonematch', 'nam'), turnsThroughComputer('fm3', 'nam', true)], [true, true, false, false, false, false])
     /* And nothing of it in the files the computer app is made of. */
     for (const f of ['shared/new-block.mjs', 'shared/grid-plan.mjs']) assert.ok(!/\bonPlay\b|\bownBlocks\b|nameOwnBlocks/.test(read(f)), f)
   })
@@ -3438,7 +3443,7 @@ export function run(test) {
       assert.equal(ownInChainEditor(nameAm4Nam(sent, 'am4', true, false, true), true)[0].unknown, false, 'the editor cannot move or remove a NAM block it may add')
       assert.equal(ownInChainEditor(nameAm4Nam(sent, 'am4', true, false), true)[0].unknown, true)
       const here = read('mobile/src/lib/ownBlocksHere.js')
-      assert.ok(here.includes('am4NamInPalette(ownInPalette(list, getState().deviceSlug, openHere()), getState().deviceSlug, am4NamHere() && am4NamAddHere())'))
+      assert.ok(here.includes('am4NamInPalette(ownInPalette(list, getState().deviceSlug, openHere(), fm9NamSeen()), getState().deviceSlug, am4NamHere() && am4NamAddHere())'))
       assert.ok(here.includes('am4NamHere(), am4NamKnobsOverBluetooth(), am4NamAddHere()))'))
       assert.match(read('mobile/src/lib/features.js'), /export const AM4_NAM_ADD_FOR_EVERYONE = true/)
       assert.ok(read('mobile/src/lib/bluetooth.js').includes('export const am4NamAddHere = () => allUnits === true || AM4_NAM_ADD_FOR_EVERYONE'))
@@ -3480,7 +3485,7 @@ export function run(test) {
     /* The wiring: his account or the switch, and the knobs by the switch they have over Bluetooth. */
     const here = read('mobile/src/lib/ownBlocksHere.js').replace(/\s+/g, ' ')
     assert.match(here, /const am4NamHere = \(\) => bluetoothAdmin\(\) === true \|\| AM4_NAM_THROUGH_COMPUTER_FOR_EVERYONE/)
-    assert.match(here, /setChainNamer\(\(blocks\) => nameAm4Nam\(nameOwnBlocks\(.*\), getState\(\)\.deviceSlug, am4NamHere\(\), am4NamKnobsOverBluetooth\(\), am4NamAddHere\(\)\)\)/)
+    assert.match(here, /setChainNamer\(\(blocks\) => nameAm4Nam\(noteNamOnFm9\(nameOwnBlocks\(.*\)\), getState\(\)\.deviceSlug, am4NamHere\(\), am4NamKnobsOverBluetooth\(\), am4NamAddHere\(\)\)\)/)
   })
   test('through the computer, a III’s NAM the phone has named is on Play and switches by its own id, and is still a New block to Edit and the chain', async () => {
     const { nameOwnBlocks } = await import('../mobile/src/lib/ownBlocks.js')
@@ -3607,8 +3612,20 @@ export function run(test) {
     )
     for (const b of more.slice(4)) assert.deepEqual(Object.keys(b), ['page', 'name', 'slug', 'family'])
     assert.equal(list.length, 4, 'the computer’s own list was changed in place')
-    /* An FM9 has three of them, and no NAM. */
+    /* An FM9 has three of them, and no NAM until an FM9 has listed one on this device (firmware 13.00): then NAM 1 and 2 too. */
     assert.deepEqual(ownInPalette(fromComputer(), 'fm9', true).slice(4).map((b) => b.name), ['Vocoder', 'Crossover 1', 'Crossover 2', 'Tone Match'])
+    for (const notYet of [false, undefined, null, 'yes', 1]) assert.deepEqual(ownInPalette(fromComputer(), 'fm9', true, notYet).slice(4).map((b) => b.name), ['Vocoder', 'Crossover 1', 'Crossover 2', 'Tone Match'], String(notYet))
+    assert.deepEqual(
+      ownInPalette(fromComputer(), 'fm9', true, true).slice(4).map((b) => [b.page, b.name, b.slug, b.family]),
+      [[134, 'Vocoder', 'vocoder', 'vocoder'], [142, 'Crossover 1', 'crossover', 'crossover'], [143, 'Crossover 2', 'crossover', 'crossover'], [170, 'Tone Match', 'tonematch', 'tonematch'], [206, 'NAM 1', 'nam', 'nam'], [207, 'NAM 2', 'nam', 'nam']]
+    )
+    /* Seen or not, the FM9's NAM is never offered to an account the list is not open to. */
+    assert.deepEqual(ownInPalette(fromComputer(), 'fm9', false, true), fromComputer())
+    /* A III is the same either way: its NAM was never waiting on anything. */
+    assert.deepEqual(ownInPalette(fromComputer(), 'axefxiii', true, false), more)
+    assert.deepEqual(ownInPalette(fromComputer(), 'axefxiii', true, true), more)
+    /* And an FM3 has none, whatever is passed. */
+    assert.deepEqual(ownInPalette(fromComputer(), 'fm3', true, true), fromComputer())
     /* Nothing twice: a computer app that lists one already keeps its own entry. */
     const lists206 = [...fromComputer(), { page: 206, name: 'NAM', slug: 'nam', family: 'nam' }]
     assert.equal(ownInPalette(lists206, 'axefxiii', true).filter((b) => b.page === 206).length, 1)
@@ -3663,7 +3680,55 @@ export function run(test) {
     const flatCode = (f) => read(f).replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
     const here = flatCode('mobile/src/lib/ownBlocksHere.js')
     assert.match(here, /const openHere = \(\) => bluetoothAdmin\(\) === true \|\| OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE/)
-    assert.match(here, /export const ownPaletteHere = \(list\) => am4NamInPalette\(ownInPalette\(list, getState\(\)\.deviceSlug, openHere\(\)\), getState\(\)\.deviceSlug, am4NamHere\(\) && am4NamAddHere\(\)\)/)
+    assert.match(here, /export const ownPaletteHere = \(list\) => am4NamInPalette\(ownInPalette\(list, getState\(\)\.deviceSlug, openHere\(\), fm9NamSeen\(\)\), getState\(\)\.deviceSlug, am4NamHere\(\) && am4NamAddHere\(\)\)/)
+    /*
+     * An FM9's NAM is offered only once an FM9 has listed one on this device (firmware 13.00): the namer notes it, through
+     * the computer, and only on an FM9 and only where a block it named is NAM. Run as written, on stand-ins.
+     */
+    const noteSrc = read('mobile/src/lib/ownBlocksHere.js').match(/let namSighting = null\nconst noteNamOnFm9 = \(blocks\) => \{[\s\S]*?\n\s*return blocks\n\}/)
+    assert.ok(noteSrc, 'the namer no longer notes an FM9’s NAM block')
+    const { ownUnit, fm9NamSighting, FM9_NAM_SURE_MS } = await import('../mobile/src/lib/ownBlocks.js')
+    /* NOT ON ONE CHAIN ALONE: on an account with two computers a link's first reads can be the other one's unit (an Axe-Fx III's NAM read against an FM9). */
+    assert.equal(FM9_NAM_SURE_MS, 3000)
+    assert.deepEqual(fm9NamSighting(null, { fm9: true, nam: true, now: 1000 }), { first: 1000, note: false }, 'one chain alone marked an FM9')
+    assert.deepEqual(fm9NamSighting(1000, { fm9: true, nam: true, now: 3999 }), { first: 1000, note: false }, 'a second chain inside three seconds marked an FM9')
+    assert.deepEqual(fm9NamSighting(1000, { fm9: true, nam: true, now: 4000 }), { first: 1000, note: true })
+    assert.deepEqual(fm9NamSighting(1000, { fm9: true, nam: false, now: 5000 }), { first: null, note: false }, 'a chain with no NAM block between them did not start the count again')
+    assert.deepEqual(fm9NamSighting(1000, { fm9: false, nam: true, now: 5000 }), { first: null, note: false }, 'another unit’s chain counted for an FM9')
+    assert.deepEqual(fm9NamSighting(9000, { fm9: true, nam: true, now: 5000 }), { first: 5000, note: false }, 'a clock gone backwards marked an FM9')
+    assert.deepEqual(fm9NamSighting(undefined, {}), { first: null, note: false })
+    /* And the namer, run as written on stand-ins with a clock the test moves. */
+    const bench = (slug) => {
+      const at = { now: 0, slug, n: 0 }
+      const fn = new Function('ownUnit', 'getState', 'noteFm9Nam', 'fm9NamSighting', 'Date', `${noteSrc[0]}; return noteNamOnFm9`)(ownUnit, () => ({ deviceSlug: at.slug }), () => { at.n++ }, fm9NamSighting, { now: () => at.now })
+      return { at, see: (blocks, ms) => { at.now = ms; assert.equal(fn(blocks), blocks, 'the namer’s note changed the chain it passes on'); return at.n } }
+    }
+    const withNam = [{ slug: 'amp', effectId: 58 }, { slug: 'nam', name: 'NAM 1', effectId: 206 }]
+    const withoutNam = [{ slug: 'amp', effectId: 58 }, { slug: '', name: 'eid_206', effectId: 206, unknown: true }, { slug: 'crossover', effectId: 142 }]
+    const fm9 = bench('fm9')
+    assert.equal(fm9.see(withNam, 1000), 0, 'an FM9 was marked on its first chain')
+    assert.equal(fm9.see(withNam, 5000), 1, 'an FM9 that lists a NAM block twice is not marked')
+    /* The first seconds of a link with two computers: an Axe-Fx III's chain read against the FM9, then the FM9's own. Never marked. */
+    const two = bench('fm9')
+    assert.equal(two.see(withNam, 100), 0)
+    assert.equal(two.see(withoutNam, 1600), 0)
+    assert.equal(two.see(withNam, 5000), 0, 'a NAM chain after one without was taken as the second sighting')
+    assert.equal(two.see(null, 9000), 0)
+    assert.equal(two.see([], 9500), 0)
+    for (const other of ['axefxiii', 'fm3', 'am4', '', null]) {
+      const b = bench(other)
+      b.see(withNam, 1000)
+      assert.equal(b.see(withNam, 9000), 0, String(other))
+    }
+    /* A unit that turns out not to be an FM9 between the two starts the count again. */
+    const moved = bench('fm9')
+    moved.see(withNam, 1000)
+    moved.at.slug = 'axefxiii'
+    moved.see(withNam, 3000)
+    moved.at.slug = 'fm9'
+    assert.equal(moved.see(withNam, 6000), 0)
+    assert.equal(moved.see(withNam, 9000), 1)
+    assert.match(here, /import \{[^}]*\bfm9NamSeen\b[^}]*\bnoteFm9Nam\b[^}]*\} from '\.\/bluetooth'/)
     assert.match(here, /export const ownChainHere = \(blocks\) => ownInChainEditor\(blocks, openHere\(\)\)/)
     const edit = flatCode('mobile/src/screens/Edit.js')
     assert.match(edit, /const list = ownPaletteHere\(await blockCatalog\(\)\) if \(!stop\) setPalette\(list\)/)

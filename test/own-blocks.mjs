@@ -54,8 +54,18 @@ export function run(test) {
     assert.deepEqual(ownBlock('axefxiii', 206), { slug: 'nam', name: 'NAM 1' })
     assert.deepEqual(ownBlock('axefxiii', 207), { slug: 'nam', name: 'NAM 2' })
     assert.deepEqual(ownBlock('axefxiii', 134), { slug: 'vocoder', name: 'Vocoder' })
-    /* An FM9 has no NAM block, and no other unit has any of them. */
-    assert.equal(ownBlock('fm9', 206), null)
+    /* An FM9 has the III's two NAM ids since its firmware 13.00 (December 2026), named the same; no other unit has any of them. */
+    assert.deepEqual(ownBlock('fm9', 206), { slug: 'nam', name: 'NAM 1' })
+    assert.deepEqual(ownBlock('fm9', 207), { slug: 'nam', name: 'NAM 2' })
+    assert.equal(ownBlock('fm9', 208), null)
+    /* Never offered to add on an FM9 here: this end cannot tell an FM9 on older firmware, which has no such block. */
+    assert.deepEqual(
+      OWN_BLOCKS.fm9.filter((fam) => fam.listed === false).map((fam) => [fam.id, fam.slug, fam.count]),
+      [[206, 'nam', 2]]
+    )
+    assert.ok(OWN_BLOCKS.axefxiii.every((fam) => fam.listed !== false), 'an Axe-Fx III block is left out of its add-list')
+    /* The FM9 still has no IR Player or Dynamic Distortion. */
+    for (const not of [195, 202]) assert.equal(ownBlock('fm9', not), null, String(not))
     for (const other of ['fm3', 'am4', 'vp4', 'axefxii', '', null, undefined]) assert.equal(ownBlock(other, 206), null, String(other))
     for (const not of [201, 174, 208, 205, 199, 144, 133, '206', 206.5, null]) assert.equal(ownBlock('axefxiii', not), null, String(not))
 
@@ -115,11 +125,18 @@ export function run(test) {
     const plain = [{ slug: 'amp', name: 'Amp 1', effectId: 58 }, { slug: '', name: 'eid_240', effectId: 240 }]
     assert.equal(nameOwnBlocks(plain, 'axefxiii', true), plain)
     assert.equal(nameOwnBlocks(null, 'axefxiii', true), null)
-    /* An FM9 gets its three families and no NAM. */
+    /* An FM9 gets its four families: NAM (firmware 13.00) is named and switched where the unit lists it, and the III's IR Player and Dynamic Distortion are not. */
+    const fm9 = nameOwnBlocks(chain, 'fm9', true)
     assert.deepEqual(
-      nameOwnBlocks(chain, 'fm9', true).filter((b) => b.onPlay).map((b) => b.name),
-      ['Vocoder', 'Crossover 2', 'Tone Match']
+      fm9.filter((b) => b.onPlay).map((b) => b.name),
+      ['NAM 1', 'NAM 2', 'Vocoder', 'Crossover 2', 'Tone Match']
     )
+    for (const b of fm9.filter((x) => x.slug === 'nam')) {
+      assert.equal(b.unknown, true, b.name)
+      assert.equal(isNewBlock(b), true, b.name)
+    }
+    assert.deepEqual([fm9.find((b) => b.effectId === 207).bypassed, fm9.find((b) => b.effectId === 206).channel], [true, 'B'])
+    for (const not of [195, 202]) assert.equal(fm9.find((b) => b.effectId === not).slug, '', String(not))
     /* The computer's name for the unit, squeezed the way the page squeezes it. */
     const { deviceSlug } = await import('../shared/device-slug.mjs')
     assert.equal(deviceSlug('Axe-Fx III'), 'axefxiii')
@@ -181,6 +198,14 @@ export function run(test) {
     }
     assert.deepEqual(ownInPalette(fromEngine(), 'axefxiii', true).slice(2).map((b) => b.page), [134, 142, 143, 170, 195, 196, 197, 198, 202, 203, 206, 207])
     assert.deepEqual(ownInPalette(fromEngine(), 'axefxiii', true).find((b) => b.page === 207), { page: 207, name: 'NAM 2', slug: 'nam', family: 'nam' })
+    /* An FM9's list here never gains NAM (listed: false): its three families alone. The phone gives it NAM only once an FM9 has listed one on that device (fm9Nam), which this end cannot know. */
+    assert.deepEqual(ownInPalette(fromEngine(), 'fm9', true).slice(2).map((b) => b.page), [134, 142, 143, 170])
+    assert.deepEqual(phone.ownInPalette(fromEngine(), 'fm9', true, false).slice(2).map((b) => b.page), [134, 142, 143, 170])
+    assert.deepEqual(phone.ownInPalette(fromEngine(), 'fm9', true, true).slice(2).map((b) => b.page), [134, 142, 143, 170, 206, 207])
+    assert.deepEqual(phone.ownInPalette(fromEngine(), 'fm9', true, true).find((b) => b.page === 206), { page: 206, name: 'NAM 1', slug: 'nam', family: 'nam' })
+    for (const seen of [undefined, null, 'yes', 1]) assert.deepEqual(phone.ownInPalette(fromEngine(), 'fm9', true, seen).slice(2).map((b) => b.page), [134, 142, 143, 170], String(seen))
+    /* The III's NAM is offered whatever an FM9 has shown. */
+    assert.deepEqual(phone.ownInPalette(fromEngine(), 'axefxiii', true, false).slice(2).map((b) => b.page), [134, 142, 143, 170, 195, 196, 197, 198, 202, 203, 206, 207])
     /* Nothing twice, and the very same list back for every other unit, an account not shown them, and a list that failed. */
     const has206 = [...fromEngine(), { page: 206, name: 'NAM', slug: 'nam', family: 'nam' }]
     assert.equal(ownInPalette(has206, 'axefxiii', true).filter((b) => b.page === 206).length, 1)
@@ -209,6 +234,19 @@ export function run(test) {
     /* The same chain back where it is not open, on another unit, and where there is none of them. */
     for (const open of [false, undefined, null, 'yes']) assert.equal(ownInChainEditor(chain, 'axefxiii', open), chain, String(open))
     assert.equal(ownInChainEditor(chain, 'fm3', true), chain)
+    /* An FM9's NAM block in the chain is the editor's to move and remove, though it is never offered here. */
+    const fm9Editor = ownInChainEditor(chain, 'fm9', true)
+    assert.deepEqual(fm9Editor.filter((b) => b.slug === 'nam').map((b) => [b.effectId, b.name, b.unknown]), [[206, 'NAM 1', false], [207, 'NAM 2', false]])
+    /* The phone's side: an FM9's NAM block is named in a grid read's log line, and through the computer it turns its knobs (the III's list) where the account has them; the FM9's other own blocks still have none. */
+    assert.equal(phone.ownCellName({ effectId: 206 }, 'fm9'), 'NAM 1')
+    assert.equal(phone.ownCellName({ effectId: 195 }, 'fm9'), null)
+    for (const knobs of [true, 'nam']) assert.equal(phone.turnsThroughComputer('fm9', 'nam', knobs), true, String(knobs))
+    assert.equal(phone.turnsThroughComputer('fm9', 'nam', false), false)
+    for (const slug of ['vocoder', 'crossover', 'tonematch']) assert.equal(phone.turnsThroughComputer('fm9', slug, true), false, slug)
+    const phoneFm9 = phone.nameOwnBlocks(markNewBlocks(III()), 'fm9', true, 'nam')
+    assert.deepEqual(phoneFm9.filter((b) => b.slug === 'nam').map((b) => [b.name, b.turns === true, b.knobs]), [['NAM 1', true, undefined], ['NAM 2', true, undefined]])
+    assert.equal(phoneFm9.find((b) => b.effectId === 134).knobs, false)
+    assert.deepEqual(phone.nameOwnBlocks(markNewBlocks(III()), 'fm9', true, false).filter((b) => b.slug === 'nam').map((b) => b.knobs), [false, false])
     const plain = [{ slug: 'amp', name: 'Amp 1', effectId: 58, row: 1, col: 1 }]
     assert.equal(ownInChainEditor(plain, 'axefxiii', true), plain)
     assert.ok(Object.keys(OWN_BLOCKS).length === 2)
