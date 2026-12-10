@@ -232,7 +232,7 @@ export function run(test) {
     assert.match(stage, /const LANES = \{ flexDirection: 'row', gap: space\.xl,/, 'the gap side by side is not the one the tiles were sized with')
     /* The room ends at the page's own padding, whichever of its two shapes the page has. */
     assert.match(stage, /const pageFoot = shape\.wide \? \(tight \? space\.md : space\.lg\) : tight \? space\.lg : space\.xxl\n/)
-    assert.match(stage, /const fillRoom = viewport - lanesAt - pageFoot\n/)
+    assert.match(stage, /const fillRoom = viewport - lanesAt - pageFoot - underLanes\n/)
     assert.match(stage, /contentContainerStyle=\{\s*shape\.wide\s*\?\s*\{[^}]*paddingBottom: tight \? space\.md : space\.lg\s*\}\s*:\s*\{[^}]*paddingBottom: tight \? space\.lg : space\.xxl\s*\}\s*\}/, 'the page’s padding under the tiles is not the one their room was measured to')
     /* Each kind is drawn at its own size from the plan; a kind the plan has none of, as it always was. */
     assert.match(stage, /const fillScenes = fill && fill\.sceneCols > 0 \? fill\.scene : null\n/)
