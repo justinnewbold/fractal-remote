@@ -7,7 +7,7 @@ import { color, font, radius, space, TAP } from '../lib/theme'
 import { bandTop, pedalName, tileWidth as tileWidthIn } from '../lib/tileGrid'
 import { BIG_FOUR_ACROSS, bigFourOn, bigFourTile, loadBigFour } from '../lib/bigFour'
 import { squeezeKey, squeezeNow } from '../lib/fitSqueeze'
-import { SOURCE_SAID, loadCount, loadSource, loadView, postureOf, presetCols, presetTall, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
+import { SOURCE_SAID, loadCount, loadPlace, loadSource, loadView, postureOf, presetCols, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
 import { notePlayPosture, usePlayViews } from '../lib/usePlayViews'
 import PresetTiles from '../components/PresetTiles'
 import { together } from '../lib/name-fit'
@@ -653,6 +653,9 @@ export default function Stage({
   const scenes = showsScenes(view) ? scenesAll : { ...scenesAll, hasScenes: false }
   const hideChain = !showsPedals(view)
   const [presetGrid, setPresetGrid] = useState(0)
+  /* The whole block of preset tiles as drawn, its heading too: what the layouts that end at the bottom of the page leave for it where it is under them (lib/playView presetsLow). */
+  const [presetBlock, setPresetBlock] = useState(0)
+  const presetsUnder = presetsLow(view, loadPlace(sync))
   const [viewport, setViewport] = useState(0)
   const [content, setContent] = useState(0)
   const [sceneGrid, setSceneGrid] = useState(0)
@@ -897,7 +900,9 @@ export default function Stage({
   const plan = linedPlan({ scenes: scenes.hasScenes ? scenes.count : 0, pedals: fitBlocks })
   /* Where the two halves start down the page: everything above them (the notes, the preset) does not change with the tiles, so their room does not either. */
   const [lanesAt, setLanesAt] = useState(0)
-  const laneRoom = lanesAt > 0 ? viewport - lanesAt - LANE_HEAD - space.sm - (tight ? space.md : space.lg) : viewport / 2
+  /* What the preset tiles take under the scenes and pedals, where they go above the buttons (lib/playView roomUnder): nought everywhere else. */
+  const underLanes = roomUnder({ low: presetsUnder, shown: presetTiles.numbers.length > 0, block: presetBlock, gap: tight ? space.md : space.lg })
+  const laneRoom = lanesAt > 0 ? viewport - lanesAt - LANE_HEAD - space.sm - (tight ? space.md : space.lg) - underLanes : viewport / 2
   const cell = linedTile({ room: laneRoom, rows: plan.rows, gap: space.sm })
   /** What the scenes and the pedals are drawn with: the lined-up cell, or Play's own numbers as they always were. */
   const sceneTall = lined ? cell : tileH
@@ -933,7 +938,7 @@ export default function Stage({
   /* The page's own padding under the tiles: the ScrollView's paddingBottom, below, by the same two questions. */
   const pageFoot = shape.wide ? (tight ? space.md : space.lg) : tight ? space.lg : space.xxl
   /* The height from the top of the scenes' heading to the bottom of Play's page. */
-  const fillRoom = viewport - lanesAt - pageFoot
+  const fillRoom = viewport - lanesAt - pageFoot - underLanes
   /*
    * WHAT SITS ROUND THE PEDALS THAT A PLAN CANNOT KNOW, MEASURED. Tiles that
    * end at the bottom of the page leave no room for anything else in the
@@ -1678,6 +1683,27 @@ export default function Stage({
    */
   useSiriPlay({ step, landing, stuck: () => (!order && noSlotSteps ? vp4StepWords(caps) : null) })
 
+  /* Preset tiles (lib/playView), for an account Play's views are open to: over the scenes and the chain, where everything above the two is room the fit already leaves alone; or under them, right above Play's buttons (`presetsUnder`), where the layouts that end at the bottom of the page leave their measured height (`underLanes`). */
+  const presetBlockDrawn =
+    showsPresets(view) && presetTiles.numbers.length ? (
+      <View key="preset-tiles" onLayout={(e) => setPresetBlock(e.nativeEvent.layout.height)}>
+          <PresetTiles
+            numbers={presetTiles.numbers}
+            current={preset?.number ?? null}
+            cols={presetAcross}
+            tall={presetHigh}
+            row={row}
+            said={SOURCE_SAID[presetTiles.source]}
+            labelOf={(n) => slotLabel(n, caps?.presets?.addressing)}
+            nameOf={nameOf}
+            tagOf={presetTag}
+            onPick={(n) => goTo(n)}
+            onGrid={setPresetGrid}
+            dimmed={Boolean(dim)}
+          />
+      </View>
+    ) : null
+
   return (
     <View style={{ flex: 1 }}>
       {fitted ? (
@@ -1867,23 +1893,7 @@ export default function Stage({
         </View>
         )}
 
-        {/* Preset tiles (lib/playView), for an account Play's views are open to: over the scenes and the chain in every layout, since everything above the two is room the fit already leaves alone. */}
-        {showsPresets(view) && presetTiles.numbers.length ? (
-          <PresetTiles
-            numbers={presetTiles.numbers}
-            current={preset?.number ?? null}
-            cols={presetAcross}
-            tall={presetHigh}
-            row={row}
-            said={SOURCE_SAID[presetTiles.source]}
-            labelOf={(n) => slotLabel(n, caps?.presets?.addressing)}
-            nameOf={nameOf}
-            tagOf={presetTag}
-            onPick={(n) => goTo(n)}
-            onGrid={setPresetGrid}
-            dimmed={Boolean(dim)}
-          />
-        ) : null}
+        {presetsUnder ? null : presetBlockDrawn}
 
         {/* The scenes and the chain: one under the other, as always, or lined up side by side (`lined`). */}
         <View
@@ -2190,6 +2200,8 @@ export default function Stage({
         </View>
         </LaneStack>
         </View>
+
+        {presetsUnder ? presetBlockDrawn : null}
 
         {/* ------------------------------------------------------------ foot */}
         {/*

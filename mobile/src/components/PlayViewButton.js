@@ -11,21 +11,28 @@ import {
   SOURCES,
   SOURCE_EMPTY,
   SOURCE_WORDS,
+  PLACES,
+  PLACE_WORDS,
+  PRESETS_GO,
   TILES_SHOW,
   VIEW_BUTTON,
   VIEW_HINT,
   VIEW_NOTE,
   VIEW_TITLE,
-  VIEW_WORDS,
   loadCount,
+  loadPlace,
+  placeMatters,
+  presetsLow,
   loadSource,
   loadView,
   saveCount,
+  savePlace,
   saveSource,
   saveView,
   showsPedals,
   showsPresets,
   showsScenes,
+  viewWord,
   viewsFor
 } from '../lib/playView'
 import { usePlayPosture } from '../lib/usePlayViews'
@@ -65,8 +72,10 @@ function Glyph({ ink }) {
 
 /* The parts of Play in each view's picture: presets amber, scenes the live blue, pedals the Bluetooth blue. */
 const PART = { presets: () => color.signal, scenes: () => color.live, pedals: () => color.ble }
-function Picture({ view }) {
+function Picture({ view, place }) {
   const parts = [showsPresets(view) ? ['presets', view === 'top' ? 1 : view === 'both' ? 2 : 3] : null, showsScenes(view) ? ['scenes', view === 'both' ? 2 : 3] : null, showsPedals(view) ? ['pedals', 2] : null].filter(Boolean)
+  /* Under the scenes and pedals where the tiles go above the buttons. */
+  if (presetsLow(view, place)) parts.push(parts.shift())
   return (
     <View accessible={false} style={{ height: 56, alignSelf: 'stretch', gap: 3 }}>
       {parts.map(([part, flex]) => (
@@ -116,6 +125,7 @@ export default function PlayViewButton() {
   const view = loadView(sync, posture)
   const source = loadSource(sync)
   const count = loadCount(sync)
+  const place = loadPlace(sync)
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={VIEW_BUTTON} accessibilityHint={VIEW_HINT} hitSlop={10} onPress={() => setOpen(true)}>
@@ -127,13 +137,23 @@ export default function PlayViewButton() {
         <View style={{ gap: space.md }}>
           <View style={ROW}>
             {viewsFor(posture).map((v) => (
-              <Pick key={v} on={v === view} label={VIEW_WORDS[v]} onPress={() => saveView(v, posture, sync)}>
-                <Picture view={v} />
+              <Pick key={v} on={v === view} label={viewWord(v, place)} onPress={() => saveView(v, posture, sync)}>
+                <Picture view={v} place={place} />
               </Pick>
             ))}
           </View>
           {showsPresets(view) ? (
             <>
+              {placeMatters(view) ? (
+                <>
+                  <Text style={[HEADING, { color: color.silkFaint }]}>{PRESETS_GO}</Text>
+                  <View style={ROW}>
+                    {PLACES.map((p) => (
+                      <Pick key={p} on={p === place} label={PLACE_WORDS[p]} onPress={() => savePlace(p, sync)} />
+                    ))}
+                  </View>
+                </>
+              ) : null}
               <Text style={[HEADING, { color: color.silkFaint }]}>{TILES_SHOW}</Text>
               <View style={ROW}>
                 {SOURCES.map((s) => (

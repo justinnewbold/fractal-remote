@@ -59,6 +59,19 @@ export const viewKey = (posture) => `fractal.play.view.${POSTURES.includes(postu
 export const SOURCE_KEY = 'fractal.play.presetTiles.show'
 export const COUNT_KEY = 'fractal.play.presetTiles.count'
 
+/*
+ * WHERE THE PRESET TILES GO, where they share Play with something: over the
+ * scenes and pedals (as they always were), or under them, right above
+ * Previous, Tuner, Edit, Tap and Next. "Can we make an option to where a
+ * user can select to have the presets towards the bottom of the screen right
+ * above the controls instead of at the top of the screen" (Justin, 10
+ * December 2026). One choice for the device, whichever way it is held.
+ */
+export const PLACES = Object.freeze(['top', 'bottom'])
+export const PLACE_KEY = 'fractal.play.presetTiles.place'
+export const PLACE_WORDS = Object.freeze({ top: 'At the top', bottom: 'Above the buttons' })
+export const PRESETS_GO = 'Preset tiles go'
+
 const read = (storage, key) => {
   try {
     return storage?.getItem(key) ?? null
@@ -88,6 +101,12 @@ export function loadSource(storage) {
 }
 export const saveSource = (source, storage) => (SOURCES.includes(source) ? write(storage, SOURCE_KEY, source) : false)
 
+export function loadPlace(storage) {
+  const kept = read(storage, PLACE_KEY)
+  return PLACES.includes(kept) ? kept : 'top'
+}
+export const savePlace = (place, storage) => (PLACES.includes(place) ? write(storage, PLACE_KEY, place) : false)
+
 export function loadCount(storage) {
   const kept = Number(read(storage, COUNT_KEY))
   return COUNTS.includes(kept) ? kept : 8
@@ -106,6 +125,21 @@ export function viewDrawn(kept, { plain = true, short = false } = {}) {
   if (view === 'rig' || short) return 'rig'
   return plain ? view : 'top'
 }
+
+/** Whether the view has a place to choose: the tiles share Play with the scenes, or with the scenes and pedals. Alone, they are the whole page. */
+export const placeMatters = (view) => view === 'top' || view === 'both'
+/** Whether the preset tiles are drawn under the scenes and pedals, right above Play's buttons. */
+export const presetsLow = (view, place) => place === 'bottom' && placeMatters(view)
+/** What a view is called in the View sheet, for where the tiles go. */
+export const viewWord = (view, place) =>
+  presetsLow(view, place) ? (view === 'top' ? 'Presets at the bottom' : 'Scenes & presets') : (VIEW_WORDS[view] ?? VIEW_WORDS.rig)
+/**
+ * What the layouts that end at the bottom of Play's page (the lined-up and
+ * the filled ones) must leave under the scenes and pedals for the tiles:
+ * the block as measured, and the page's gap over it. Nought on top, where
+ * the tiles are above where those layouts start.
+ */
+export const roomUnder = ({ low = false, shown = false, block = 0, gap = 0 } = {}) => (low && shown && block > 0 ? block + gap : 0)
 
 export const showsScenes = (view) => view !== 'presets'
 export const showsPedals = (view) => view === 'rig' || view === 'top'
