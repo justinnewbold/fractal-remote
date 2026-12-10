@@ -3,7 +3,7 @@
  * and the words). The chain editor's own calls and nothing else: the grid
  * read, a block put in a cell, a cable.
  */
-import { useBluetoothAdmin } from './bluetooth'
+import { fm9NamSeen, useBluetoothAdmin } from './bluetooth'
 import { gridCells, idOf, placeBlock, setCable } from './device'
 import { logDebug } from './debugLog'
 import { AMP_TO_NAM_FOR_EVERYONE } from './features'
@@ -23,7 +23,7 @@ export const useAmpToNam = () => {
  * again), or `{ ok: false, words }` with nothing more to do.
  */
 export async function swapAmpForNam(block) {
-  const unit = swapUnit(getState().deviceSlug)
+  const unit = swapUnit(getState().deviceSlug, fm9NamSeen())
   const ampId = idOf(block)
   const n = getState().preset?.number
   const say = (what, how) => logDebug('chain', `amp to NAM: ${what}`, how)

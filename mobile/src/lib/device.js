@@ -748,7 +748,8 @@ const CAPTURING = Object.freeze({ capturing: true })
 /* What is said where there is no unit to send to: the demo, and a VP4. */
 export const CAPTURES_NEED_A_UNIT = 'Sending a capture needs an Axe-Fx III, through a computer, an adapter or its USB cable.'
 export const CAPTURES_NEED_COMPUTER = 'Update the computer app to send a capture through it.'
-export const CAPTURES_ONLY_A_III = 'Only an Axe-Fx III takes captures.'
+/* Said of a unit the capture tools do not answer for: an FM3 or an older unit over the device's own wire, and through a computer app from before it knew the unit (an FM9's NAM came with firmware 13.00, in December 2026, and an AM4's with 3.00). The name is from when only an Axe-Fx III had captures. */
+export const CAPTURES_ONLY_A_III = 'Captures go to an Axe-Fx III, an FM9 or an AM4. If yours is one of those, update the computer app.'
 /* The picker's own words for a computer app from before the list of captures (lib/captureList): it sends nothing, so "send a capture" would be the wrong thing to say. */
 export const CAPTURE_LIST_NEEDS_COMPUTER = 'Update the computer app to choose a capture from here.'
 /* A computer app from before the routes answers 404 to the read and 403 to the writes; a unit that is not a III, 501. */

@@ -529,6 +529,8 @@ export const CHECK_STEPS = {
 /* Errors, in the shapes the app already reads                         */
 /* ------------------------------------------------------------------ */
 
+/** What a capture job says on an FM9 that has not shown a NAM block on this device yet (createBleWire namOffered; lib/bluetooth fm9NamSeen). */
+export const FM9_NAM_NOT_YET = 'This FM9 hasn’t shown a NAM block yet. NAM needs FM9 firmware 13.00 or later. Open a preset that has a NAM block, then try again.'
 const failure = (message, status, extra = {}) => Object.assign(new Error(message), { status, bluetooth: true, ...extra })
 /* The shape shared/unsupported.mjs's isUnsupported reads. */
 const unsupported = () => failure('unsupported', 501, { unsupported: true })
@@ -829,7 +831,7 @@ export function gen3Sender(send, log = () => {}, model, placed = () => null, rea
  * @param {() => boolean} [o.am4Level]  whether an AM4's own Preset Level and scene levels are read and written from this device (lib/am4-level; lib/features AM4_VOLUME_FOR_EVERYONE, his account until then); wants Edit open; asked at every request and every send
  * @param {() => boolean} [o.tunerAsks]  whether an FM9's or an Axe-Fx III's tuner asks the unit for the frequency, the computer app's own way, when its published switch brings no readings (lib/features TUNER_ASKS_FOR_EVERYONE, his account until then), asked at each open
  */
-export function createBleWire({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, backups, am4Level } = {}) {
+export function createBleWire({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, fm9Nam, sawFm9Nam, backups, am4Level } = {}) {
   /* A VP4 is sent presets and scenes by plain MIDI, and nothing this file sends: its own wire, with its own one way out. */
   if (unit === 'vp4') return createVp4Wire({ send, clock, log, onForeign, nameOf: modelName })
   const spec = SPEC[unit]
@@ -924,6 +926,25 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   const cabOn = () => !!tools?.cab && editOn() && typeof cabs === 'function' && cabs() === true
   /* The AM4's NAM Player block (fractal-sysex AM4_NEW_BLOCKS), named and switched only for an account it is open to (lib/features AM4_NAM_FOR_EVERYONE); asked at every request and every send. */
   const am4NamOn = () => typeof am4Nam === 'function' && am4Nam() === true
+  /*
+   * AN FM9'S NAM BLOCK (firmware 13.00; lib/bluetooth fm9NamSeen). An FM9 on older firmware
+   * has none and the app cannot read its firmware, so NAM is OFFERED on an
+   * FM9 (in the list of blocks to add, as a block a cell may be given, and
+   * the capture tools' own questions) only once an FM9 has listed a NAM
+   * block on this device: `fm9Nam`, asked each time. `sawFm9Nam` is told
+   * when this connection's FM9 lists one. A NAM block the unit lists is
+   * named and switched whatever this says. Every other unit: always true.
+   */
+  const namOffered = () => unit !== 'fm9' || (typeof fm9Nam === 'function' && fm9Nam() === true)
+  const noteNam = (states) => {
+    if (unit !== 'fm9' || typeof sawFm9Nam !== 'function') return
+    if (!(states || []).some((b) => NAM_BLOCKS.includes(b?.effectId))) return
+    try {
+      if (sawFm9Nam() === true) say('this FM9 lists a NAM block: NAM is offered on an FM9 on this device from now on')
+    } catch {
+      // Telling the app is never in the way of the read.
+    }
+  }
   /*
    * AND ITS KNOBS IN EDIT (lib/am4-own-knobs.js), a switch of their own
    * (lib/features AM4_NAM_EDIT_FOR_EVERYONE), asked at every request and
@@ -1064,13 +1085,13 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   let readerOpen = null
   /*
    * AN AXE-FX III'S CAPTURES (lib/nam-install; namEmptySlot, namInstall,
-   * namPick below): his account's, on an Axe-Fx III only. `capturing` is
+   * namPick below): on an Axe-Fx III, and on an FM9 that has listed a NAM block (namOffered, above). `capturing` is
    * what the way out is held to, for exactly as long as one of the three is
    * at work; `captureBusy` is an upload in flight, during which the watch
    * asks nothing and nothing else is written; `captureTurn` keeps two of
    * them from running at once.
    */
-  const captureOn = () => (unit === 'axefx3' || (am4 && am4NamOn())) && typeof captures === 'function' && captures() === true
+  const captureOn = () => (unit === 'axefx3' || (unit === 'fm9' && namOffered()) || (am4 && am4NamOn())) && typeof captures === 'function' && captures() === true
   /*
    * THE CAPTURE TOOLS' MESSAGES, BY UNIT. The jobs below (the list, the
    * search for an empty slot, a send, a pick) are one piece of code for an
@@ -3264,6 +3285,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    * his own III answered. Anything else still is.
    */
   function sayStrangers(states) {
+    noteNam(states)
     const known = new Set([...blocks.filter((c) => Number.isInteger(c?.page) && c.slug).map((c) => c.page), ...NOT_BLOCKS])
     const strangers = states.filter((s) => Number.isInteger(s?.effectId) && !known.has(s.effectId))
     const line = strangers
@@ -4805,6 +4827,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   const gen3Palette = () =>
     blocks
       .filter((b) => Number.isInteger(b.page) && typeof b.slug === 'string' && b.slug && !NOT_BLOCKS.includes(b.page))
+      .filter((b) => b.slug !== 'nam' || namOffered())
       .map((b) => ({ slug: b.slug, family: b.family || b.slug, instance: Number.isInteger(b.instance) ? b.instance : 1, name: b.name, page: b.page }))
 
   /* The live read: its answer as it came, and what this app makes of it (null where it makes nothing). */
@@ -5164,6 +5187,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     if (!Number.isInteger(id) || id < 0) return false
     const size = gridSize(model)
     if (id >= SHUNT_FROM) return id < SHUNT_FROM + size.rows * size.cols
+    if (NAM_BLOCKS.includes(id) && !namOffered()) return false
     return !NOT_BLOCKS.includes(id) && blocks.some((b) => b.page === id)
   }
 
@@ -6797,6 +6821,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
       if (part.length === 3 && isNum(part[2])) return editRoute(() => gen3Describe(Number(part[2])))
     }
     /* An Axe-Fx III's captures (lib/nam-install), only when the request says it is theirs and they are open to this account (captureOn: lib/bluetooth capturesOverBluetooth). */
+    /* An FM9 that has not listed a NAM block on this device is asked nothing (namOffered): its firmware may be older than the block, and the reason is said in words. */
+    if (opts?.capturing === true && unit === 'fm9' && !namOffered() && part[0] === 'nam' && typeof captures === 'function' && captures() === true) throw failure(FM9_NAM_NOT_YET, 409)
     if (opts?.capturing === true && captureOn() && part[0] === 'nam') {
       if (method === 'GET' && part.length === 2 && part[1] === 'empty') return editRoute(() => namEmptySlot(opts.onProgress))
       if (method === 'GET' && part.length === 4 && part[1] === 'heads' && isNum(part[2]) && isNum(part[3])) return editRoute(() => namHeads(Number(part[2]), Number(part[3])))

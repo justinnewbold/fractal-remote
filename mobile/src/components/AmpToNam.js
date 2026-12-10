@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { Alert, View } from 'react-native'
 
 import { color } from '../lib/theme'
+import { useFm9Nam } from '../lib/bluetooth'
 import { ampToNamFor, SWAP_LABEL, SWAP_SUB, swapAsk, SWAPPING } from '../lib/ampToNam'
 import { swapAmpForNam, useAmpToNam } from '../lib/ampToNamHere'
 import { useRig } from '../lib/rig'
@@ -19,7 +20,8 @@ import Press from './Press'
 export function useAmpSwap(block) {
   const allowed = useAmpToNam()
   const slug = useRig((s) => s.deviceSlug)
-  return ampToNamFor(allowed, block, slug)
+  const fm9Nam = useFm9Nam()
+  return ampToNamFor(allowed, block, slug, fm9Nam)
 }
 
 export function AmpSwapDoor({ block, onSwapped }) {

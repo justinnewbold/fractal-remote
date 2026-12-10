@@ -57,11 +57,14 @@ export const ownUnit = (deviceSlug) => UNIT_OF[String(deviceSlug || '').toLowerC
  * on a III such a block is marked `turns: true` in place of `knobs: false`:
  * Edit and the hold pop-up open it and ask the computer for its knobs, as
  * they do any block. It is STILL `unknown` to everything that moves or
- * edits the chain. Never an FM9, which the computer has no such list for.
+ * edits the chain. On an FM9 only its NAM block (firmware 13.00), from the
+ * computer release that carries ForgeFX's FM9 NAM list; the FM9's other own
+ * blocks have no list.
  * An older computer app answers no knobs, and Edit says to update it
  * (OWN_KNOBS_NEED_COMPUTER).
  */
-export const turnsThroughComputer = (unit, slug, knobs) => unit === 'axefx3' && OWN_FAMILIES.includes(slug) && (knobs === true || (knobs === 'nam' && slug === 'nam'))
+export const turnsThroughComputer = (unit, slug, knobs) =>
+  unit === 'fm9' ? slug === 'nam' && (knobs === true || knobs === 'nam') : unit === 'axefx3' && OWN_FAMILIES.includes(slug) && (knobs === true || (knobs === 'nam' && slug === 'nam'))
 
 /** What Edit says where such a block's read came back with no knobs: the computer app is older than its list. */
 export const OWN_KNOBS_NEED_COMPUTER = 'Update the computer app to turn this block’s knobs.'
@@ -200,14 +203,19 @@ export function nameAm4Pitch(blocks, deviceSlug, open) {
   return named ? out : blocks
 }
 
-/** The computer's list of blocks to add, with this unit's own blocks added where the list lacks them. The same list back when there is nothing to add or the account is not offered them. */
-export function ownInPalette(list, deviceSlug, open) {
+/**
+ * The computer's list of blocks to add, with this unit's own blocks added where the list lacks them. The same list back
+ * when there is nothing to add or the account is not offered them. `fm9Nam` is whether an FM9 has listed a NAM block on
+ * this device (lib/bluetooth fm9NamSeen): until it has, an FM9's list is not given NAM, since firmware before 13.00 has no such block.
+ */
+export function ownInPalette(list, deviceSlug, open, fm9Nam = false) {
   if (open !== true || !Array.isArray(list) || !list.length) return list
   const unit = ownUnit(deviceSlug)
   if (!unit) return list
   const have = new Set(list.map((b) => b?.page))
   const more = catalogFor(unit)
     .filter((c) => OWN_FAMILIES.includes(c.slug) && !have.has(c.page))
+    .filter((c) => !(unit === 'fm9' && c.slug === 'nam' && fm9Nam !== true))
     .map((c) => ({ page: c.page, name: c.name, slug: c.slug, family: c.family }))
   return more.length ? [...list, ...more] : list
 }

@@ -27,6 +27,8 @@ import { hydrate, sync } from './store'
 const KEY = 'fractal.captures'
 /* An AM4's own (firmware 3.00, lib/am4-nam): 128 slots and one more, which is not offered, as an Axe-Fx III's last is not. Kept apart: a player with both units has two lists. */
 const AM4_KEY = 'fractal.captures.am4'
+/* And an FM9's (firmware 13.00), which has the Axe-Fx III's block numbers and its own captures: a player with both units is never shown one's names on the other. */
+const FM9_KEY = 'fractal.captures.fm9'
 const AM4_LISTED = 128
 
 const make = (key, listed) => {
@@ -50,9 +52,11 @@ const make = (key, listed) => {
 }
 const iii = make(KEY, undefined)
 const am4 = make(AM4_KEY, AM4_LISTED)
-/* The list of the unit linked now, by the name the rig has for it: an AM4's, else the Axe-Fx III's, which is the one there has always been. */
-const onAm4 = (st) => (st?.deviceName || '') === 'AM4'
-const here = () => (onAm4(getState()) ? am4 : iii)
+const fm9 = make(FM9_KEY, undefined)
+/* The list of the unit linked now, by the name the rig has for it: an AM4's, an FM9's, else the Axe-Fx III's, which is the one there has always been. */
+const whichOf = (st) => ((st?.deviceName || '') === 'AM4' ? 'am4' : (st?.deviceName || '') === 'FM9' ? 'fm9' : 'iii')
+const LISTS = { am4, fm9, iii }
+const here = () => LISTS[whichOf(getState())]
 /* For the lines below, which were written when there was one list. */
 const list = { load: (how) => here().load(how), ensure: (slot, how) => here().ensure(slot, how), head: (slot) => here().head(slot), note: (slot, name) => here().note(slot, name), stale: (slot, name) => here().stale(slot, name), turn: (run) => here().turn(run) }
 /* A capture sent from the app (the TONE3000 card): the send says which slot it went into and what the unit said that slot holds afterwards, so it is in the list at once, the newest; the rest of the list is read again. */
@@ -60,7 +64,7 @@ onCaptureSent((got) => list.stale(got?.slot, got?.name))
 
 /** The list as the screen draws it: { list, asked, total, loading, done, stale, at, fault }. */
 export const useCaptures = () => {
-  const which = useRig(onAm4) ? am4 : iii
+  const which = LISTS[useRig(whichOf)]
   return useSyncExternalStore(which.subscribe, which.get, which.get)
 }
 /** Read the list, unless it is here and nothing says it has changed; `{ again: true }` reads it whatever. */

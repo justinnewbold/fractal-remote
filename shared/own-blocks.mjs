@@ -34,7 +34,9 @@ export const OWN_BLOCKS = Object.freeze({
   fm9: Object.freeze([
     Object.freeze({ id: 134, slug: 'vocoder', name: 'Vocoder', count: 1 }),
     Object.freeze({ id: 142, slug: 'crossover', name: 'Crossover', count: 2 }),
-    Object.freeze({ id: 170, slug: 'tonematch', name: 'Tone Match', count: 1 })
+    Object.freeze({ id: 170, slug: 'tonematch', name: 'Tone Match', count: 1 }),
+    /* NAM 1 and 2, from FM9 firmware 13.00 (December 2026): the Axe-Fx III's two ids, not read off an FM9 (the phone's list, mobile/src/lib/gen3Catalog.js OWN). NAMED where the unit lists one, and never ADDED to the list of blocks to put in (`listed: false`): this page cannot tell an FM9 on older firmware, which has no such block. */
+    Object.freeze({ id: 206, slug: 'nam', name: 'NAM', count: 2, listed: false })
   ]),
   /* Read off his own Axe-Fx III (docs/ax3-readings.md), and Fractal's enum; 143, 196 to 198 and 203 are the next ids, not read. */
   axefxiii: Object.freeze([
@@ -137,6 +139,7 @@ export function ownInPalette(list, unitSlug, open) {
   const have = new Set(list.map((b) => b?.page))
   const more = []
   for (const fam of own) {
+    if (fam.listed === false) continue
     for (let i = 0; i < fam.count; i++) {
       const page = fam.id + i
       if (!have.has(page)) more.push({ page, name: fam.count > 1 ? `${fam.name} ${i + 1}` : fam.name, slug: fam.slug, family: fam.slug })

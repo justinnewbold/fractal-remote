@@ -106,6 +106,20 @@ export const NAM_FN = Object.freeze({ begin: 0x54, words: 0x55, end: 0x56, answe
 export const NAM_SUB = Object.freeze({ slotHead: 0x88, typed: 0x09 })
 /** "A transfer is under way": block 1, setting 114, 1 before and 0 after. */
 export const NAM_BUSY = Object.freeze({ block: 1, setting: 114 })
+/*
+ * AND IT IS NOT THE SAME NUMBER ON EVERY UNIT. The Axe-Fx III's Global
+ * setting 114 is its Remote Mute (forgefx-midi GLOBAL_REMOTE_MUTE), which is
+ * what Axe-Edit writes round an upload. On an FM9 the Global block is
+ * numbered otherwise there: its 114 is the TUNER'S SOURCE, and its Remote
+ * Mute is 128 (the codec's FM9 table, "device-true 128 (III 114 would
+ * mis-address)"). So an FM9 is sent 128, never 114, which would have set a
+ * player's tuner source and left it changed. 128 IS THE CODEC'S, NOT SEEN ON
+ * A UNIT: a recording of FM9-Edit loading one capture would settle it.
+ */
+export const FM9_MODEL = 0x12
+export const FM9_NAM_BUSY_SETTING = 128
+/** The "a transfer is under way" setting of the unit with this model byte. */
+export const namBusySetting = (model) => (model === FM9_MODEL ? FM9_NAM_BUSY_SETTING : NAM_BUSY.setting)
 /** The NAM block's setting that says which slot it plays. */
 export const NAM_TYPE_SETTING = 0
 /** An empty slot's name, as the unit says it. */
@@ -303,7 +317,7 @@ export function namAnswer(f, model) {
 }
 
 /** "A transfer is under way" (true) and "it is over" (false), as Axe-Edit says each. */
-export const namBusyFrame = (model, on) => buildEditFrame(model, NAM_SUB.typed, NAM_BUSY.block, NAM_BUSY.setting, floatSeptets(on ? 1 : 0))
+export const namBusyFrame = (model, on) => buildEditFrame(model, NAM_SUB.typed, NAM_BUSY.block, namBusySetting(model), floatSeptets(on ? 1 : 0))
 
 /** Ask for one slot's first 272 bytes. */
 export function namSlotQuery(model, slot) {
@@ -379,7 +393,7 @@ export const NAM_BLOCKS = Object.freeze([206, 207])
 
 /** The unit's answer to namBusyFrame: its own write said back, longer than the write. */
 export const namBusyAnswer = (f, model) =>
-  isFractal(f) && checksumOk(f) && f[4] === model && f[5] === FN.PARAM && f[6] === NAM_SUB.typed && f[7] === 0 && f[8] === NAM_BUSY.block && f[9] === 0 && f[10] === NAM_BUSY.setting && f[11] === 0 && f.length > 23
+  isFractal(f) && checksumOk(f) && f[4] === model && f[5] === FN.PARAM && f[6] === NAM_SUB.typed && f[7] === 0 && f[8] === NAM_BUSY.block && f[9] === 0 && f[10] === (namBusySetting(model) & 0x7f) && f[11] === (namBusySetting(model) >> 7) && f.length > 23
 
 /**
  * THE ONE WAY OUT. Whether these bytes have the shape of anything this file
@@ -395,7 +409,7 @@ export function namShaped(bytes, model) {
   if (bytes[6] !== NAM_SUB.typed || bytes[7] !== 0) return false
   const block = (bytes[8] & 0x7f) | ((bytes[9] & 0x7f) << 7)
   const setting = (bytes[10] & 0x7f) | ((bytes[11] & 0x7f) << 7)
-  return (block === NAM_BUSY.block && setting === NAM_BUSY.setting) || (NAM_BLOCKS.includes(block) && setting === NAM_TYPE_SETTING)
+  return (block === NAM_BUSY.block && setting === namBusySetting(model)) || (NAM_BLOCKS.includes(block) && setting === NAM_TYPE_SETTING)
 }
 
 /**
