@@ -11,7 +11,8 @@
  * (lib/bluetooth bluetoothAdmin, the sign-in kept on the device) until
  * lib/features OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE says everybody.
  */
-import { setChainNamer } from './device'
+import { setCaptureHold, setChainNamer } from './device'
+import { FM9_NAM_NOT_YET } from './nam-install'
 import { getState } from './rig'
 import { am4NamAddHere, am4NamKnobsOverBluetooth, bluetoothAdmin, fm9NamSeen, noteFm9Nam, ownKnobsLevel } from './bluetooth'
 import { AM4_NAM_THROUGH_COMPUTER_FOR_EVERYONE, OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE } from './features'
@@ -37,3 +38,5 @@ const noteNamOnFm9 = (blocks) => {
   return blocks
 }
 setChainNamer((blocks) => nameAm4Nam(noteNamOnFm9(nameOwnBlocks(blocks, getState().deviceSlug, bluetoothAdmin() === true || OWN_BLOCKS_THROUGH_COMPUTER_FOR_EVERYONE, ownKnobsLevel(bluetoothAdmin() === true))), getState().deviceSlug, am4NamHere(), am4NamKnobsOverBluetooth(), am4NamAddHere()))
+/* An FM9 that has not shown a NAM block here is asked nothing of its captures (lib/device captureAsksNow), whichever way it is connected. */
+setCaptureHold(() => (ownUnit(getState().deviceSlug) === 'fm9' && !fm9NamSeen() ? FM9_NAM_NOT_YET : null))

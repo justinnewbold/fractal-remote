@@ -1297,6 +1297,8 @@ async function onTheLine(kind, options = {}) {
       am4Nam: options.am4Nam,
       am4NamKnobs: options.am4NamKnobs,
       am4NamAdd: options.am4NamAdd,
+      fm9Nam: options.fm9Nam,
+      sawFm9Nam: options.sawFm9Nam,
       am4Level: options.am4Level,
       backups: options.backups,
       send: (b) => {
@@ -6993,9 +6995,9 @@ export function run(test) {
     assert.deepEqual(imports(read('am4-knobs.js')), [], 'the AM4 catalog imports something')
     assert.deepEqual(imports(read('gen3-edit.js')), ['./fractal-sysex.mjs'], 'the gen-3 Edit imports something')
     for (const unit of ['fm3', 'fm9', 'axefx3']) {
-      /* And on the III alone, the NAM block's knobs written by hand (lib/axefx3-own-knobs.js: the codec's catalog has none), which are plain data like the catalogs. */
-      const own = unit === 'axefx3' ? ['./axefx3-own-knobs.js'] : []
-      assert.deepEqual(imports(read(`${unit}-edit.js`)).sort(), [`./${unit}-knobs.js`, ...own, './fractal-sysex.mjs', './gen3-edit.js'], `the ${unit}’s Edit imports something else`)
+      /* And on the III, the NAM block's knobs written by hand (lib/axefx3-own-knobs.js: the codec's catalog has none), which are plain data like the catalogs; the FM9 borrows the III's NAM rows from the same file (firmware 13.00 gave it the III's block). Never the FM3. */
+      const own = unit === 'fm3' ? [] : ['./axefx3-own-knobs.js']
+      assert.deepEqual(imports(read(`${unit}-edit.js`)).sort(), [`./${unit}-knobs.js`, ...own, './fractal-sysex.mjs', './gen3-edit.js'].sort(), `the ${unit}’s Edit imports something else`)
       assert.deepEqual(imports(read(`${unit}-knobs.js`)), [], `the ${unit} catalog imports something`)
     }
     assert.deepEqual(imports(read('axefx3-own-knobs.js')), [], 'the III’s hand-written knobs import something')
@@ -12984,8 +12986,8 @@ export function run(test) {
       enhancer: [122, 2, 2], mixer: [126, 4, 4], synth: [130, 1, 2], megatap: [138, 2, 2], gate: [146, 4, 4], ringmod: [150, 1, 1],
       multicomp: [154, 2, 2], tentap: [158, 2, 2], resonator: [162, 2, 2], looper: [166, 1, 1], plex: [178, 1, 2], send: [182, 2, 2],
       return: [186, 2, 2], multiplexer: [191, 2, 2],
-      /* The III's alone: IR Player 1–4 (Fractal's enum, 195–198), and NAM 1 and 2 (firmware 33, 206 and 207, the ids a customer's III listed). */
-      irplayer: [195, 0, 4], nam: [206, 0, 2],
+      /* The III's alone: IR Player 1–4 (Fractal's enum, 195–198). NAM 1 and 2 (firmware 33, 206 and 207, the ids a customer's III listed), and on an FM9 since firmware 13.00 the same two ids (taken to be the III's, not read off an FM9). */
+      irplayer: [195, 0, 4], nam: [206, 2, 2],
       /* Since 1.90.47, the rest the FM3 has none of: the Vocoder, two Crossovers and Tone Match on both (Fractal's enum, and read off Justin's III), and the III's two Dynamic Distortions (202 read off his III, 203 the next id). */
       vocoder: [134, 1, 1], crossover: [142, 2, 2], tonematch: [170, 1, 1], dynadist: [202, 0, 2]
     }
@@ -13012,18 +13014,20 @@ export function run(test) {
       fm9: [39, 40, 44, 52, 53, 56, 57, 59, 63, 67, 104, 105, 120, 139, 148, 149, 155, 159],
       axefx3: [39, 40, 41, 44, 45, 48, 49, 52, 53, 56, 57, 59, 63, 67, 72, 73, 104, 105, 111, 120, 121, 131, 139, 148, 149, 155, 159, 179]
     }
-    const PHONE_OWN = { fm9: [134, 142, 143, 170], axefx3: [134, 142, 143, 170, 195, 196, 197, 198, 202, 203, 206, 207] }
+    const PHONE_OWN = { fm9: [134, 142, 143, 170, 206, 207], axefx3: [134, 142, 143, 170, 195, 196, 197, 198, 202, 203, 206, 207] }
     const fm3 = new Set(catalog.map((b) => b.page))
     for (const [unit, extra] of Object.entries(FORGEFX_EXTRA)) {
       assert.deepEqual(catalogFor(unit).map((b) => b.page).filter((p) => !fm3.has(p)).sort((a, b) => a - b), [...extra, ...PHONE_OWN[unit]].sort((a, b) => a - b), unit)
     }
-    /* What stays off: the RTA, which has no on and off (174), and the ids that are not blocks (Scene MIDI, the Foot Controller, Preset FC, the Performance page). The IR Player, Dynamic Distortion and NAM only off the III. */
+    /* What stays off: the RTA, which has no on and off (174), and the ids that are not blocks (Scene MIDI, the Foot Controller, Preset FC, the Performance page). The IR Player and Dynamic Distortion only off the III; NAM is on both since FM9 firmware 13.00. */
     for (const unit of ['fm9', 'axefx3']) {
       for (const id of [2, 174, 190, 199, 200, 201]) assert.ok(!catalogFor(unit).some((b) => b.page === id), `${unit}: ${id} is drawn`)
     }
-    for (const id of [195, 196, 202, 203, 206, 207]) assert.ok(!catalogFor('fm9').some((b) => b.page === id), `fm9: ${id} is drawn`)
+    for (const id of [195, 196, 202, 203]) assert.ok(!catalogFor('fm9').some((b) => b.page === id), `fm9: ${id} is drawn`)
+    /* An FM9's NAM is the III's: the same two ids, the same slug and names. */
+    assert.deepEqual(catalogFor('fm9').filter((b) => b.slug === 'nam').map((b) => [b.page, b.name]), catalogFor('axefx3').filter((b) => b.slug === 'nam').map((b) => [b.page, b.name]))
     /* And the FM3, which has none of them, lists none of them. */
-    for (const id of [134, 142, 143, 170, 174, 202, 203]) assert.ok(!catalogFor('fm3').some((b) => b.page === id), `fm3: ${id} is drawn`)
+    for (const id of [134, 142, 143, 170, 174, 202, 203, 206, 207]) assert.ok(!catalogFor('fm3').some((b) => b.page === id), `fm3: ${id} is drawn`)
   })
 
   /*
@@ -13193,9 +13197,21 @@ export function run(test) {
       metadata: { name, modeled_by: 'somebody', gear_type: 'amp', tone_type: 'crunch', loudness: -17.5, gain: 0.5, ...(hash ? { weights_hash: `nam-content-v1:${'ab'.repeat(32)}` } : {}) }
     })
   }
-  const capturesLine = async (options = {}) => {
+  /*
+   * `kind`: the unit on the line, an Axe-Fx III unless an FM9 is asked for
+   * (firmware 13.00 gave it the III's NAM block). The pretend FM9 answers
+   * the same capture messages at its own model byte (0x12), takes "a
+   * transfer is under way" at ITS Global setting 128 (its Remote Mute), and
+   * keeps every write that reached its setting 114 (its tuner's source,
+   * which must never be written) in `u.tunerSource`.
+   */
+  const capturesLine = async ({ kind = 'axefx3', ...options } = {}) => {
     const nam = await import('../mobile/src/lib/nam-install.js')
-    const t = await onANamIII({ edit: () => false, captures: () => true, ...options })
+    const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
+    const t = kind === 'axefx3' ? await onANamIII({ edit: () => false, captures: () => true, ...options }) : await onTheLine(kind, { catalog: catalogFor(kind), edit: () => false, captures: () => true, ...options })
+    if (kind !== 'axefx3') t.unit.state.blocks.splice(0, t.unit.state.blocks.length, ...NAM_62().filter((b) => b.eid !== 195))
+    const model = t.sx.MODELS[kind]
+    const busySetting = model === 0x12 ? 128 : 114
     const sx = t.sx
     const bytesOf = (words, n) => {
       const out = []
@@ -13206,7 +13222,7 @@ export function run(test) {
     /* What the unit holds: a slot's first 272 bytes, by slot. The first three are taken. */
     const held = new Map()
     for (const [slot, name] of [[0, 'Brit Crunch'], [1, 'Clean One'], [2, 'High Gain Three']]) held.set(slot, bytesOf(nam.namRecord(A2(name)).words, 68))
-    const u = { held, busy: [], picked: [], begun: [], chunks: [], kept: [], unkept: [], silentAt: null, refuseAt: null, quietBusy: false, quietHeads: 0, quietSlot: null, quietSlotTimes: 0, slowSlot: null, slowBy: 0, slowTimes: 0, quietPick: false, fullNamesOnly: false, keepsNothing: false, lateSlot: null, lateLooks: 0, rule: 'bits', noHash: false }
+    const u = { held, busy: [], picked: [], begun: [], chunks: [], kept: [], unkept: [], tunerSource: [], silentAt: null, refuseAt: null, quietBusy: false, quietHeads: 0, quietSlot: null, quietSlotTimes: 0, slowSlot: null, slowBy: 0, slowTimes: 0, quietPick: false, fullNamesOnly: false, keepsNothing: false, lateSlot: null, lateLooks: 0, rule: 'bits', noHash: false }
     /* `lateSlot`, `lateLooks`: a unit slow to file. The slot it has kept still reads <EMPTY> for that many looks, and then as what it holds. */
     const headOf = (slot) => {
       if (held.has(slot) && u.lateSlot === slot && u.lateLooks > 0) {
@@ -13215,24 +13231,24 @@ export function run(test) {
       }
       return held.get(slot) || empty()
     }
-    const said = (b, payload) => t.say(sx.frame(0x10, 0x01, [...b.slice(6, 12), ...payload]))
+    const said = (b, payload) => t.say(sx.frame(model, 0x01, [...b.slice(6, 12), ...payload]))
     const hear = t.unit.hear
     t.unit.hear = (b) => {
-      if (b[0] !== 0xf0 || b[4] !== 0x10) return hear(b)
+      if (b[0] !== 0xf0 || b[4] !== model) return hear(b)
       const fn = b[5]
       if (fn === 0x54) {
         u.begun.push({ slot: sx.decode14(b[7], b[8]), words: b[9] | (b[10] << 7) | (b[11] << 14) })
         u.chunks = []
-        return t.say(sx.frame(0x10, 0x64, [0x54, 0x00]))
+        return t.say(sx.frame(model, 0x64, [0x54, 0x00]))
       }
       if (fn === 0x55) {
         const n = u.chunks.length
         if (u.silentAt === n) return
-        if (u.refuseAt === n) return t.say(sx.frame(0x10, 0x64, [0x55, 0x03]))
+        if (u.refuseAt === n) return t.say(sx.frame(model, 0x64, [0x55, 0x03]))
         const words = []
         for (let i = 8; i < b.length - 2; i += 5) words.push(sx.fromSeptets32(b, i))
         u.chunks.push({ count: sx.decode14(b[6], b[7]), words })
-        return t.say(sx.frame(0x10, 0x64, [0x55, 0x00]))
+        return t.say(sx.frame(model, 0x64, [0x55, 0x00]))
       }
       if (fn === 0x56) {
         const words = u.chunks.flatMap((c) => c.words)
@@ -13262,7 +13278,7 @@ export function run(test) {
           head[31] = 0
           held.set(slot, head)
         }
-        return t.say(sx.frame(0x10, 0x64, [0x56, 0x00]))
+        return t.say(sx.frame(model, 0x64, [0x56, 0x00]))
       }
       if (fn !== 0x01) return hear(b)
       const sub = sx.decode14(b[6], b[7])
@@ -13282,7 +13298,7 @@ export function run(test) {
         /* Or answer with a byte changed on the way (`damagedSlot`, `damagedTimes`): a whole message whose checksum no longer holds. */
         if (u.damagedSlot === sx.fromSeptets32(b, 12) && u.damagedTimes > 0) {
           u.damagedTimes--
-          const whole = sx.frame(0x10, 0x01, [...b.slice(6, 12), ...sx.septets32(207), 0, 0, ...sx.encode14(272), ...sx.packMsb(headOf(u.damagedSlot))])
+          const whole = sx.frame(model, 0x01, [...b.slice(6, 12), ...sx.septets32(207), 0, 0, ...sx.encode14(272), ...sx.packMsb(headOf(u.damagedSlot))])
           whole[40] ^= 0x01
           return t.say(whole)
         }
@@ -13302,7 +13318,11 @@ export function run(test) {
         }
         return said(b, [...sx.septets32(207), 0, 0, ...sx.encode14(272), ...sx.packMsb(headOf(sx.fromSeptets32(b, 12)))])
       }
-      if (sub === 0x09 && eid === 1 && pid === 114) {
+      if (sub === 0x09 && eid === 1 && pid === 114 && model === 0x12) {
+        u.tunerSource.push(sx.bitsFloat(sx.fromSeptets32(b, 12)))
+        return said(b, [...b.slice(12, 17), 0, 0, ...sx.encode14(32), ...sx.packMsb(new Array(32).fill(0))])
+      }
+      if (sub === 0x09 && eid === 1 && pid === busySetting) {
         u.busy.push(sx.bitsFloat(sx.fromSeptets32(b, 12)))
         if (u.quietBusy) return
         return said(b, [...b.slice(12, 17), 0, 0, ...sx.encode14(32), ...sx.packMsb(new Array(32).fill(0))])
@@ -13321,8 +13341,8 @@ export function run(test) {
     }
     const asks = (path, options2 = {}) => drive(t.clock, t.wire.request(path, { capturing: true, ...options2 }))
     /* Every frame of a capture's shapes that left the phone. */
-    const shaped = () => t.frames().filter((f) => nam.namShaped(f, 0x10))
-    return { t, u, nam, asks, shaped, record: (name, from, said) => nam.namRecord(A2(name, from), said), text: (name, from, hash) => A2(name, from, hash) }
+    const shaped = () => t.frames().filter((f) => nam.namShaped(f, model))
+    return { t, u, nam, asks, shaped, model, record: (name, from, said) => nam.namRecord(A2(name, from), said), text: (name, from, hash) => A2(name, from, hash) }
   }
 
   /* Edit's knobs that follow the unit (lib/liveKnobs, test/live-knobs.mjs): the timer's read never waits half a minute behind a capture, nor goes in the middle of one. */
@@ -13455,6 +13475,101 @@ export function run(test) {
     assert.deepEqual(await t.post('/scene', { index: 2 }), { ok: true })
     /* The next empty slot is the one after. */
     assert.equal((await asks('/nam/empty')).slot, 4)
+  })
+
+  /*
+   * AN FM9'S CAPTURES (firmware 13.00 gave the FM9 the III's NAM block).
+   * The same four jobs at the FM9's own model byte, OFFERED only once an FM9
+   * has listed a NAM block on this device (bleWire namOffered, the wire's
+   * `fm9Nam`). And "a transfer is under way" goes to the FM9's Global
+   * setting 128 (its Remote Mute, nam-install namBusySetting), NEVER 114,
+   * which on an FM9 is the tuner's source and would be left changed.
+   */
+  test('fm9 nam: a capture goes to an FM9 that has shown a NAM block as Axe-Edit sends one to a III, at model 0x12, with "a transfer is under way" at its setting 128 and never at 114', async () => {
+    const { t, u, nam, asks, shaped, record, model } = await capturesLine({ kind: 'fm9', fm9Nam: () => true })
+    assert.equal(model, 0x12)
+    assert.equal(nam.namBusySetting(0x12), 128)
+    assert.equal(nam.namBusySetting(0x10), 114)
+    t.sent.length = 0
+    const found = await asks('/nam/empty')
+    assert.equal(found.slot, 3)
+    assert.deepEqual(shaped().map((f) => t.sx.toHex(f)), [0, 1, 2, 3].map((slot) => t.sx.toHex(nam.namSlotQuery(0x12, slot))))
+    const rec = record('Plexi Dimed 57', 7)
+    t.sent.length = 0
+    const got = await asks('/nam/slots/3', { method: 'POST', body: { words: rec.words } })
+    assert.deepEqual([got.slot, got.name], [3, 'Plexi Dimed 57'])
+    assert.deepEqual(u.begun, [{ slot: 3, words: 16384 }])
+    assert.deepEqual(u.kept.map((k) => k.words), [rec.words], 'the FM9 was not sent the record, word for word')
+    /* The two writes round it went to setting 128, and the tuner's source was never touched. */
+    assert.deepEqual(u.busy, [1, 0])
+    assert.deepEqual(u.tunerSource, [], 'the FM9’s tuner source (Global setting 114) was written')
+    const want = [nam.namSlotQuery(0x12, 3), nam.namBusyFrame(0x12, true), ...nam.namUploadFrames(0x12, 3, rec.words), nam.namBusyFrame(0x12, false), nam.namSlotQuery(0x12, 3)]
+    assert.equal(shaped().length, want.length)
+    assert.ok(shaped().every((f, i) => t.sx.sameBytes(f, want[i])), 'a capture message left the phone that is not the one for an FM9, or out of its order')
+    for (const on of [true, false]) {
+      const f = nam.namBusyFrame(0x12, on)
+      assert.deepEqual([f[4], t.sx.decode14(f[8], f[9]), t.sx.decode14(f[10], f[11])], [0x12, 1, 128])
+    }
+    const atGlobal = (pid) => t.frames().filter((f) => f[4] === 0x12 && f[5] === 0x01 && t.sx.decode14(f[8], f[9]) === 1 && t.sx.decode14(f[10], f[11]) === pid)
+    assert.deepEqual(atGlobal(114), [], 'something went to the FM9’s Global setting 114')
+    assert.equal(atGlobal(128).length, 2)
+    /* The III's frame for it is not the FM9's: the way out of the capture tools takes 114 at the III and 128 at the FM9, and neither at the other. */
+    assert.equal(nam.namShaped(nam.namBusyFrame(0x12, true), 0x12), true)
+    const iiiAt114 = nam.namBusyFrame(0x10, true)
+    const nineAt114 = t.sx.frame(0x12, 0x01, [...iiiAt114.slice(6, -2)])
+    assert.equal(nam.namShaped(nineAt114, 0x12), false, 'a write at an FM9’s setting 114 has a capture’s shape')
+    /* A pick: NAM 1 pointed at the slot, the FM9's own frame. */
+    t.sent.length = 0
+    assert.deepEqual(await asks('/nam/blocks/206/slot', { method: 'POST', body: { slot: 3 } }), { block: 206, slot: 3, name: 'Plexi Dimed 57' })
+    assert.deepEqual(u.picked, [[206, 3]])
+    assert.deepEqual(shaped().map((f) => t.sx.toHex(f)), [t.sx.toHex(nam.namPickFrame(0x12, 206, 3))])
+    /* And the list's own piece. */
+    const piece = await asks('/nam/heads/0/3')
+    assert.deepEqual(piece.heads.map((h) => h.name), ['Brit Crunch', 'Clean One', 'High Gain Three'])
+    assert.deepEqual(u.tunerSource, [])
+  })
+
+  test('fm9 nam: an FM9 that has not shown a NAM block on this device is refused every capture job in words, FM9_NAM_NOT_YET, and is sent nothing', async () => {
+    const { FM9_NAM_NOT_YET } = await import(WIRE)
+    assert.match(FM9_NAM_NOT_YET, /firmware 13\.00/)
+    for (const fm9Nam of [undefined, () => false, () => 'yes']) {
+      const { t, u, asks, shaped, record } = await capturesLine({ kind: 'fm9', fm9Nam })
+      await t.get('/preset/blocks')
+      t.sent.length = 0
+      const rec = record('Plexi Dimed 57', 7)
+      const jobs = [
+        () => asks('/nam/empty'),
+        () => asks('/nam/heads/0/3'),
+        () => asks('/nam/slots/3', { method: 'POST', body: { words: rec.words } }),
+        () => asks('/nam/blocks/206/slot', { method: 'POST', body: { slot: 1 } })
+      ]
+      for (const job of jobs) await assert.rejects(job(), (e) => e.status === 409 && e.message === FM9_NAM_NOT_YET)
+      assert.deepEqual(t.sent, [], 'something went to an FM9 that has not shown a NAM block')
+      assert.deepEqual(shaped(), [])
+      assert.deepEqual([u.begun, u.busy, u.picked, u.tunerSource], [[], [], [], []])
+    }
+    /* Closed to the account (captures off), the FM9 is answered as any unit the captures are not open to, not with the firmware sentence. */
+    const shut = await capturesLine({ kind: 'fm9', fm9Nam: () => true, captures: () => false })
+    shut.t.sent.length = 0
+    await assert.rejects(shut.asks('/nam/empty'), (e) => e.message !== FM9_NAM_NOT_YET)
+    assert.deepEqual(shut.shaped(), [])
+    /* Asked at each request: the same wire refuses, then once an FM9 has shown a NAM block, answers. */
+    let seen = false
+    const live = await capturesLine({ kind: 'fm9', fm9Nam: () => seen })
+    await assert.rejects(live.asks('/nam/empty'), (e) => e.message === FM9_NAM_NOT_YET)
+    seen = true
+    assert.equal((await live.asks('/nam/empty')).slot, 3)
+  })
+
+  test('fm9 nam: an Axe-Fx III’s capture tools are what they were whatever the FM9’s word says', async () => {
+    for (const fm9Nam of [undefined, () => false, () => true]) {
+      const { t, u, nam, asks, shaped } = await capturesLine({ fm9Nam })
+      assert.equal((await asks('/nam/empty')).slot, 3)
+      t.sent.length = 0
+      assert.deepEqual(await asks('/nam/blocks/206/slot', { method: 'POST', body: { slot: 1 } }), { block: 206, slot: 1, name: 'Clean One' })
+      assert.deepEqual(shaped().map((f) => t.sx.toHex(f)), [t.sx.toHex(nam.namPickFrame(0x10, 206, 1))])
+      assert.deepEqual(u.tunerSource, [])
+    }
   })
 
   /*
@@ -15326,7 +15441,7 @@ export function run(test) {
     assert.match(settings, /\{page === 'tone3000' \? \(/)
   })
 
-  test('on an Axe-Fx III, NAM 1 and 2 and the IR Player are on Play by name, with a colour, a picture and three letters; the FM3 and FM9 have none of them', async () => {
+  test('on an Axe-Fx III, NAM 1 and 2 and the IR Player are on Play by name, with a colour, a picture and three letters; the FM9 has NAM 1 and 2 (firmware 13.00) and no IR Player; the FM3 has none of them', async () => {
     const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
     const iii = catalogFor('axefx3')
     const own = iii.filter((b) => ['nam', 'irplayer'].includes(b.slug)).map((b) => [b.page, b.slug, b.family, b.name, b.instance])
@@ -15338,11 +15453,15 @@ export function run(test) {
       [206, 'nam', 'nam', 'NAM 1', 1],
       [207, 'nam', 'nam', 'NAM 2', 2]
     ])
-    /* The FM3's list is blocks.json as it was, and neither the FM3 nor the FM9 has a NAM or an IR Player. */
+    /* The FM3's list is blocks.json as it was, and neither the FM3 nor the AM4 has a NAM or an IR Player. */
     assert.deepEqual(catalogFor('fm3'), catalog)
-    for (const unit of ['fm3', 'fm9', 'am4']) {
+    for (const unit of ['fm3', 'am4']) {
       assert.ok(!catalogFor(unit).some((b) => ['nam', 'irplayer'].includes(b.slug) || (b.page >= 195 && b.page <= 207)), `${unit} has the III's own blocks`)
     }
+    /* The FM9 has the III's NAM 1 and 2 since firmware 13.00, by the III's ids, slug and names, and none of the III's other own blocks (195 to 205). */
+    const nine = catalogFor('fm9')
+    assert.deepEqual(nine.filter((b) => b.slug === 'nam').map((b) => [b.page, b.slug, b.family, b.name, b.instance]), own.filter((r) => r[1] === 'nam'))
+    assert.ok(!nine.some((b) => b.slug === 'irplayer' || (b.page >= 195 && b.page <= 205)), 'fm9 has the III’s other own blocks')
 
     /* The chain the wire hands Play from preset 62's status answer. */
     const t = await onANamIII()
@@ -15460,12 +15579,12 @@ export function run(test) {
     await t.get('/preset/blocks')
     assert.equal(said(t).length, 1)
     assert.match(said(t).at(-1), /on preset 63: id 208 \(off, channel D\)$/)
-    /* On an FM9 the III's own are strangers still, and Preset FC is not. */
+    /* On an FM9 the III's IR Player is a stranger still; NAM 1 and 2 are not since firmware 13.00 (gen3Catalog OWN.fm9), and Preset FC is not. */
     const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
     const nine = await onTheLine('fm9', { catalog: catalogFor('fm9') })
     nine.unit.state.blocks.splice(0, nine.unit.state.blocks.length, ...NAM_62())
     await nine.get('/preset/blocks')
-    assert.match(said(nine)[0], /: id 195 \(off, channel A\); id 206 \(on, channel B\); id 207 \(off, channel A\)$/)
+    assert.match(said(nine)[0], /: id 195 \(off, channel A\)$/)
   })
 
   /*
@@ -15587,13 +15706,14 @@ export function run(test) {
     await assert.rejects(t.post('/preset/blocks/174/channel', { channel: 'B' }), (e) => e.status === 400)
     assert.deepEqual(t.frames(), [], 'something went to the RTA')
 
-    /* On an FM9 the III's own are still strangers, and the three it has are not: only the Dynamic Distortion, the IR Player and the NAM are said. */
+    /* On an FM9 the III's own are still strangers, and the four it has are not (NAM since firmware 13.00): only the Dynamic Distortion and the IR Player are said. */
     const nine = await onPreset385('fm9')
     const all = await nine.get('/preset/blocks')
-    assert.deepEqual(all.map((b) => b.effectId).sort((a, b) => a - b), [118, 134, 142, 170])
+    assert.deepEqual(all.map((b) => b.effectId).sort((a, b) => a - b), [118, 134, 142, 170, 206])
+    assert.deepEqual(all.filter((b) => b.effectId === 206).map((b) => [b.slug, b.name]), [['nam', 'NAM 1']])
     const said = nine.logs.filter((l) => /no name for yet/.test(l))
     assert.equal(said.length, 1)
-    assert.match(said[0], /: id 202 \(on, channel A\); id 206 \(on, channel A\); id 195 \(on, channel A\)$/)
+    assert.match(said[0], /: id 202 \(on, channel A\); id 195 \(on, channel A\)$/)
     /* And on an FM3, which has none of them, they are strangers as they were, and nothing of theirs is on Play. */
     const three = await onTheLine('fm3')
     three.unit.state.blocks.splice(0, three.unit.state.blocks.length, ...PRESET_385())
@@ -16096,13 +16216,35 @@ export function run(test) {
       assert.equal(untold(f), 'refused')
       assert.equal(noEdit(f), 'refused', 'the NAM block’s knobs opened Edit')
     }
-    /* Another unit has no NAM, open or not. */
-    for (const m of [0x11, 0x12]) {
-      const other = gen3Sender((b) => went.push(b), () => {}, m, () => placed, () => null, () => true)
-      assert.equal(other(g3.buildReadAll(m, 206)), 'refused')
-      assert.equal(other(g3.buildKnob(m, 206, 10, 0.5)), 'refused')
-    }
+    /* An FM3 has no NAM, open or not. */
+    const fm3 = gen3Sender((b) => went.push(b), () => {}, 0x11, () => placed, () => null, () => true)
+    assert.equal(fm3(g3.buildReadAll(0x11, 206)), 'refused')
+    assert.equal(fm3(g3.buildKnob(0x11, 206, 10, 0.5)), 'refused')
     assert.equal(went.length, NAMS.length)
+    /*
+     * AN FM9 HAS THE III'S NAM BLOCK SINCE FIRMWARE 13.00 (fm9-edit withNam,
+     * the III's rows): open, its read, its knobs and its switches go as the
+     * III's do, at model 0x12; closed, nothing of a NAM's; and never what
+     * the III's list never passes.
+     */
+    let nineOpen = false
+    const nineWent = []
+    const nine = gen3Sender((b) => nineWent.push(b), () => {}, 0x12, () => placed, () => null, () => nineOpen)
+    const NINE_NAMS = [e.buildReadAll(0x12, 206), e.buildReadAll(0x12, 207), g3.buildKnob(0x12, 206, 10, 0.7), g3.buildKnob(0x12, 207, 15, 0.5), g3.buildTyped(0x12, 207, NAM_SWITCH, 11), g3.buildTyped(0x12, 206, 3, 1)]
+    const NINE_NEVER = [g3.buildTyped(0x12, 206, 5, 0.5), g3.buildKnob(0x12, 206, 0, 0.5), g3.buildTyped(0x12, 206, 0, 28), g3.buildTyped(0x12, 206, NAM_SWITCH, 12), g3.buildKnob(0x12, 206, 16, 0.5), g3.buildTyped(0x12, 206, 4, 1)]
+    for (const f of [...NINE_NAMS, ...NINE_NEVER]) assert.equal(nine(f), 'refused', `${hex(f)} went to an FM9’s NAM with its knobs closed`)
+    nineOpen = true
+    for (const f of NINE_NAMS) assert.equal(nine(f), 'sent', `${hex(f)} was refused on an FM9 with the NAM block’s knobs open`)
+    for (const f of NINE_NEVER) assert.equal(nine(f), 'refused', `${hex(f)} went to an FM9’s NAM with its knobs open`)
+    assert.deepEqual(nineWent, NINE_NAMS)
+    /* And the FM9's NAM rows are the III's, row for row; its codec catalog is untouched. */
+    const f9 = await import('../mobile/src/lib/fm9-edit.js')
+    for (const id of [206, 207]) {
+      assert.deepEqual(f9.withNam.editBlock(id), e.withNam.editBlock(id))
+      assert.equal(f9.editBlock(id), null, `the FM9’s own Edit has ${id}`)
+    }
+    assert.equal(f9.namOnly, f9.withNam)
+    for (const id of [134, 142, 170, 195, 202]) assert.equal(f9.withNam.editBlock(id), f9.editBlock(id), `the FM9’s NAM Edit changed ${id}`)
     /* What Play sends a NAM goes as it always went, open or closed. */
     for (const o of [false, true]) {
       open = o
@@ -16240,12 +16382,28 @@ export function run(test) {
     await assert.rejects(drive(shut.clock, shut.wire.request('/preset/blocks/206/params', { editing: true })))
     await assert.rejects(drive(shut.clock, shut.wire.request('/preset/blocks/206/params/10', { editing: true, method: 'PUT', body: JSON.stringify({ value: 0.5 }) })))
     assert.ok(shut.frames().every((f) => f[5] !== 0x1f && !(f[5] === 0x01 && (f[6] === 0x52 || f[6] === 0x09))), 'the NAM block’s knobs opened Edit')
-    /* An FM9 has no NAM whoever asks: 206 is nobody's block there. */
+    /* An FM9 has the III's NAM block since firmware 13.00 (fm9-edit withNam): its NAM 1 is read on its channel by the FM9's own frame (model 0x12), with the III's rows, and a knob is turned the one way. Closed, nothing of a NAM's is read or sent. */
     const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
-    const nine = await onTheLine('fm9', { catalog: catalogFor('fm9'), edit: () => true, namKnobs: () => true, settings: namSettings() })
+    let nineOpen = false
+    const nine = await onTheLine('fm9', { catalog: catalogFor('fm9'), edit: () => true, namKnobs: () => nineOpen, settings: namSettings() })
     nine.unit.state.blocks.splice(0, nine.unit.state.blocks.length, ...NAM_62())
-    await assert.rejects(drive(nine.clock, nine.wire.request('/preset/blocks/206/params', { editing: true })), (err) => err.status === 400)
-    assert.ok(nine.frames().every((f) => f[5] !== 0x1f))
+    await nine.get('/preset/blocks')
+    await assert.rejects(drive(nine.clock, nine.wire.request('/preset/blocks/206/params', { editing: true })))
+    assert.ok(nine.frames().every((f) => !(f[5] === 0x1f && nine.sx.decode14(f[6], f[7]) === 206)), 'an FM9’s NAM was read with its knobs closed')
+    nineOpen = true
+    nine.sent.length = 0
+    const nineOne = await drive(nine.clock, nine.wire.request('/preset/blocks/206/params', { editing: true }))
+    assert.deepEqual(nine.frames().filter((f) => f[5] === 0x1f).map(hex), [hex(e.buildReadAll(0x12, 206))])
+    assert.deepEqual(nineOne.named.map((p) => p.value), [-10, 0, 10, 2, 7, 10, -10, 10], 'an FM9’s NAM 1 was read off another channel')
+    assert.deepEqual(nineOne.capture, { slot: 28 })
+    nine.sent.length = 0
+    assert.deepEqual(await drive(nine.clock, nine.wire.request('/preset/blocks/206/params/10', { editing: true, method: 'PUT', body: JSON.stringify({ value: 0.25, continuous: true }) })), { ok: true })
+    assert.deepEqual(nine.frames().filter((f) => f[5] === 0x01 && f[6] === 0x52).map(hex), [hex(g3.buildKnob(0x12, 206, 10, 0.25))])
+    /* And the FM3 has none: 206 is nobody's block there. */
+    const three = await onTheLine('fm3', { edit: () => true, namKnobs: () => true, settings: namSettings() })
+    three.unit.state.blocks.splice(0, three.unit.state.blocks.length, ...NAM_62())
+    await assert.rejects(drive(three.clock, three.wire.request('/preset/blocks/206/params', { editing: true })), (err) => err.status === 400)
+    assert.ok(three.frames().every((f) => f[5] !== 0x1f))
     /* The developer's reader, on his wire, now lists the NAMs and the IR Player with the blocks the app knows, to check the reader against. */
     const mine = await onANamIII({ edit: () => true, reader: () => true, namKnobs: () => true, settings: namSettings() })
     const list = await drive(mine.clock, mine.wire.request('/reader/blocks', { reading: true }))
@@ -16654,7 +16812,7 @@ export function run(test) {
     /* lib/bluetooth hands the wire the level: all of the list, for his account (allUnits) and, since OWN_KNOBS_FOR_EVERYONE (1.91.2), for everybody; the NAM block alone (`'nam'`) is what the NAM switch gives once that one is off. Beside Edit's own door and the reader's. */
     const ble = code('mobile/src/lib/bluetooth.js').replace(/\s+/g, ' ')
     assert.match(ble, /import \{ AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, AM4_VOLUME_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE \} from '\.\/features'/)
-    assert.match(ble, /edit: \(\) => editOverBluetooth\(unit\), reader: \(\) => allUnits === true, captures: \(\) => capturesOverBluetooth\(\), namKnobs: \(\) => ownKnobsLevel\(allUnits === true\), save: \(\) => saveOverBluetooth\(\), chain: \(\) => chainOverBluetooth\(\), live: \(\) => liveKnobsOverBluetooth\(\), tunerAsks: \(\) => tunerAsksOverBluetooth\(\), chainEditor: \(\) => chainEditorOverBluetooth\(\), editTools: \(\) => editToolsOverBluetooth\(\), looper: \(\) => looperOverBluetooth\(\), unitClick: \(\) => unitClickOverBluetooth\(\), modifiers: \(\) => modifiersOverBluetooth\(\), cabs: \(\) => cabPickerOverBluetooth\(\), footswitches: \(\) => footswitchesOverBluetooth\(\), .*am4Nam: \(\) => am4NamOverBluetooth\(\), am4NamKnobs: \(\) => am4NamKnobsOverBluetooth\(\), .*am4NamAdd: \(\) => am4NamAddHere\(\), backups: \(\) => backupsOverBluetooth\(\) \}\)/)
+    assert.match(ble, /edit: \(\) => editOverBluetooth\(unit\), reader: \(\) => allUnits === true, captures: \(\) => capturesOverBluetooth\(\), namKnobs: \(\) => ownKnobsLevel\(allUnits === true\), fm9Nam: \(\) => fm9NamSeen\(\), sawFm9Nam: \(\) => noteFm9Nam\(\), save: \(\) => saveOverBluetooth\(\), chain: \(\) => chainOverBluetooth\(\), live: \(\) => liveKnobsOverBluetooth\(\), tunerAsks: \(\) => tunerAsksOverBluetooth\(\), chainEditor: \(\) => chainEditorOverBluetooth\(\), editTools: \(\) => editToolsOverBluetooth\(\), looper: \(\) => looperOverBluetooth\(\), unitClick: \(\) => unitClickOverBluetooth\(\), modifiers: \(\) => modifiersOverBluetooth\(\), cabs: \(\) => cabPickerOverBluetooth\(\), footswitches: \(\) => footswitchesOverBluetooth\(\), .*am4Nam: \(\) => am4NamOverBluetooth\(\), am4NamKnobs: \(\) => am4NamKnobsOverBluetooth\(\), .*am4NamAdd: \(\) => am4NamAddHere\(\), backups: \(\) => backupsOverBluetooth\(\) \}\)/)
     assert.match(ble, /export const ownKnobsLevel = \(admin\) => \(admin === true \|\| OWN_KNOBS_FOR_EVERYONE \? true : NAM_KNOBS_FOR_EVERYONE \? 'nam' : false\)/)
     assert.equal((ble.match(/NAM_KNOBS_FOR_EVERYONE/g) || []).length, 2, 'the switch is read somewhere else in lib/bluetooth')
     assert.equal((ble.match(/OWN_KNOBS_FOR_EVERYONE/g) || []).length, 2)
@@ -16685,10 +16843,11 @@ export function run(test) {
     assert.equal((wire.match(/withNam/g) || []).length, 3, 'the Edit with the whole list in it is reached some other way')
     assert.equal((wire.match(/namOnly/g) || []).length, 2, 'the Edit with the NAM block alone is reached some other way')
     assert.ok(!/g3Edit\.(editBlock|blockParamsOf|knobFrame|modelFrame|modelsOf|editAllowed)\(/.test(wire), 'a route reads the III’s catalog past the gate')
-    /* Only the III has them. */
+    /* Only the III and the FM9 have them. */
     const { GEN3_EDIT, ownEditOf, gen3Sender } = await import(WIRE)
-    assert.deepEqual(Object.keys(GEN3_EDIT).filter((u) => GEN3_EDIT[u].withNam), ['axefx3'])
-    assert.deepEqual(Object.keys(GEN3_EDIT).filter((u) => GEN3_EDIT[u].namOnly), ['axefx3'])
+    /* The III, and since firmware 13.00 the FM9, whose list is the NAM block alone (fm9-edit withNam is namOnly). Never the FM3. */
+    assert.deepEqual(Object.keys(GEN3_EDIT).filter((u) => GEN3_EDIT[u].withNam), ['fm9', 'axefx3'])
+    assert.deepEqual(Object.keys(GEN3_EDIT).filter((u) => GEN3_EDIT[u].namOnly), ['fm9', 'axefx3'])
     const e = await import('../mobile/src/lib/axefx3-edit.js')
     const g3 = await import('../mobile/src/lib/gen3-edit.js')
     /* THE THREE LEVELS: the codec's catalog, with the NAM block, with the whole list. Anything else is the first. */
@@ -16696,7 +16855,11 @@ export function run(test) {
     assert.equal(ownEditOf(e, 'nam'), e.namOnly)
     for (const level of [false, undefined, null, 'all', 1, 'NAM']) assert.equal(ownEditOf(e, level), e, String(level))
     const fm9 = await import('../mobile/src/lib/fm9-edit.js')
-    for (const level of [true, 'nam', false]) assert.equal(ownEditOf(fm9, level), fm9, 'an FM9 has an Edit of its own blocks')
+    assert.equal(ownEditOf(fm9, true), fm9.withNam, 'an FM9 has no Edit with its NAM block')
+    assert.equal(ownEditOf(fm9, 'nam'), fm9.withNam)
+    assert.equal(ownEditOf(fm9, false), fm9, 'an FM9 with the knobs closed has its NAM in Edit')
+    const fm3 = await import('../mobile/src/lib/fm3-edit.js')
+    for (const level of [true, 'nam', false]) assert.equal(ownEditOf(fm3, level), fm3, 'an FM3 has an Edit of its own blocks')
     /* THE NAM BLOCK ALONE: both NAMs as the whole list has them, row for row, and none of the other five; everything the codec has is the same block. */
     const k = await import('../mobile/src/lib/axefx3-knobs.js')
     for (const id of [206, 207]) assert.deepEqual(e.namOnly.editBlock(id), e.withNam.editBlock(id))
@@ -24116,6 +24279,82 @@ export function run(test) {
     assert.equal(list.length, 17)
     list[0].name = 'changed'
     assert.notEqual((await t.get('/blocks'))[0].name, 'changed', 'the list handed out is the wire’s own copy')
+  })
+
+  /*
+   * AN FM9'S NAM BLOCK IS OFFERED TO ADD ONLY ONCE AN FM9 HAS LISTED ONE ON
+   * THIS DEVICE (firmware 13.00; the app cannot read an FM9's firmware). The
+   * wire's `fm9Nam` says whether one has (lib/bluetooth fm9NamSeen), asked
+   * at each request; `sawFm9Nam` is told when this connection's FM9 lists
+   * 206 or 207. Until then an FM9 on older firmware is offered nothing new
+   * and sent nothing new.
+   */
+  test('fm9 nam: an FM9 is offered NAM in the blocks to add, and a cell may be given one, only once an FM9 has shown a NAM block; an Axe-Fx III is as it was', async () => {
+    const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
+    const nams = (list) => list.filter((b) => b.slug === 'nam').map((b) => [b.page, b.name])
+    for (const fm9Nam of [undefined, () => false]) {
+      const t = await onTheLine('fm9', { grid: BARE3, catalog: catalogFor('fm9'), ...CHAIN_OPEN, fm9Nam })
+      const list = await t.get('/blocks')
+      assert.deepEqual(nams(list), [], 'an FM9 that has not shown a NAM block is offered one')
+      assert.ok(list.some((b) => b.slug === 'amp'), 'the rest of the list went with it')
+      for (const blockId of [206, 207]) await assert.rejects(sendTo(t, 'PUT', '/preset/grid/cell', { row: 2, col: 2, blockId }), (e) => e.status === 400)
+      assert.equal(t.sent.length, 0, 'something went to an FM9 for a NAM block it may not have')
+      /* Read first, as the chain editor does: still refused, and nothing of a cell's is sent. */
+      await drive(t.clock, t.wire.request('/preset/grid', {}))
+      t.sent.length = 0
+      await assert.rejects(sendTo(t, 'PUT', '/preset/grid/cell', { row: 2, col: 2, blockId: 206 }), (e) => e.status === 400)
+      assert.equal(t.sent.length, 0)
+      /* Any other block still goes. */
+      assert.equal((await sendTo(t, 'PUT', '/preset/grid/cell', { row: 2, col: 2, blockId: 118 })).ok, true)
+    }
+    let seen = false
+    const t = await onTheLine('fm9', { grid: BARE3, catalog: catalogFor('fm9'), ...CHAIN_OPEN, fm9Nam: () => seen })
+    assert.deepEqual(nams(await t.get('/blocks')), [])
+    seen = true
+    assert.deepEqual(nams(await t.get('/blocks')), [[206, 'NAM 1'], [207, 'NAM 2']], 'asked once, not at each request')
+    await drive(t.clock, t.wire.request('/preset/grid', {}))
+    assert.equal((await sendTo(t, 'PUT', '/preset/grid/cell', { row: 2, col: 2, blockId: 206 })).ok, true)
+    assert.ok(t.frames().some((f) => f[4] === 0x12 && f[5] === 0x01 && f[6] === 0x32), 'the block was not put in the cell')
+    /* An Axe-Fx III is offered its NAM and given it whatever the FM9's word says. */
+    for (const fm9Nam of [undefined, () => false, () => true]) {
+      const iii = await onTheLine('axefx3', { grid: BARE3, catalog: catalogFor('axefx3'), ...CHAIN_OPEN, fm9Nam })
+      assert.deepEqual(nams(await iii.get('/blocks')), [[206, 'NAM 1'], [207, 'NAM 2']])
+      await drive(iii.clock, iii.wire.request('/preset/grid', {}))
+      assert.equal((await sendTo(iii, 'PUT', '/preset/grid/cell', { row: 2, col: 2, blockId: 206 })).ok, true)
+    }
+    /* And an FM3 never. */
+    const three = await onTheLine('fm3', { grid: BARE3, ...CHAIN_OPEN, fm9Nam: () => true })
+    assert.deepEqual(nams(await three.get('/blocks')), [])
+  })
+
+  test('fm9 nam: the wire tells the app when an FM9’s status read lists NAM 1 or 2, names and switches it whatever the app knew, and never tells it of any other unit', async () => {
+    const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
+    const run = async (kind, blocks, fm9Nam = () => false) => {
+      const told = []
+      const t = await onTheLine(kind, { catalog: catalogFor(kind), fm9Nam, sawFm9Nam: () => (told.push(kind), told.length === 1) })
+      t.unit.state.blocks.splice(0, t.unit.state.blocks.length, ...blocks)
+      const chain = await t.get('/preset/blocks')
+      return { t, told, chain }
+    }
+    const base = NAM_62().filter((b) => b.eid !== 206 && b.eid !== 207 && b.eid !== 195)
+    /* An FM9 with no NAM block: not told. */
+    assert.deepEqual((await run('fm9', base)).told, [])
+    /* One with NAM 1, and one with NAM 2 alone: told, and the log says so; the block is named and switched with the app never having known. */
+    for (const eid of [206, 207]) {
+      const { t, told, chain } = await run('fm9', [...base, { eid, bypassed: false, channel: 1 }])
+      assert.ok(told.length >= 1 && told.every((k) => k === 'fm9'), `an FM9 listing ${eid} was not told`)
+      assert.ok(t.logs.some((l) => /this FM9 lists a NAM block/.test(l)), t.logs.join(' | '))
+      assert.deepEqual(chain.filter((b) => b.effectId === eid).map((b) => [b.slug, b.channel]), [['nam', 'B']])
+      t.sent.length = 0
+      assert.deepEqual(await t.post(`/preset/blocks/${eid}/bypass`, { bypassed: true }), { ok: true })
+      assert.deepEqual(t.frames().map(hex), [hex(t.sx.buildSetBypass(0x12, eid, true))])
+    }
+    /* A throw from the app is never in the way of the read. */
+    const t = await onTheLine('fm9', { catalog: catalogFor('fm9'), sawFm9Nam: () => { throw new Error('storage') } })
+    t.unit.state.blocks.splice(0, t.unit.state.blocks.length, ...NAM_62())
+    assert.ok((await t.get('/preset/blocks')).some((b) => b.effectId === 206))
+    /* An Axe-Fx III, an FM3 and an AM4 listing the same ids: never told. */
+    for (const kind of ['axefx3', 'fm3']) assert.deepEqual((await run(kind, NAM_62())).told, [], `${kind} told the app an FM9 has NAM`)
   })
 
   test('the grid is read from the preset until a preset with a cable has borne the live read out, and live after that', async () => {

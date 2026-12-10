@@ -117,6 +117,8 @@ export const NAM_BUSY = Object.freeze({ block: 1, setting: 114 })
  * A UNIT: a recording of FM9-Edit loading one capture would settle it.
  */
 export const FM9_MODEL = 0x12
+/** What a capture job says on an FM9 that has not shown a NAM block on this device yet: its firmware may be older than the block, so it is asked nothing (lib/bluetooth fm9NamSeen). */
+export const FM9_NAM_NOT_YET = 'This FM9 hasn’t shown a NAM block yet. NAM needs FM9 firmware 13.00 or later. Open a preset that has a NAM block, then try again.'
 export const FM9_NAM_BUSY_SETTING = 128
 /** The "a transfer is under way" setting of the unit with this model byte. */
 export const namBusySetting = (model) => (model === FM9_MODEL ? FM9_NAM_BUSY_SETTING : NAM_BUSY.setting)

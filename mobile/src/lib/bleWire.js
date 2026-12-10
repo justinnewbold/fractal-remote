@@ -115,6 +115,7 @@ import { AM4_NAM_BLOCKS, AM4_NAM_SLOTS, am4NamAllowed, am4NamBusyAnswer, am4NamB
 import { AM4_LEVEL, AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SETTINGS, AM4_LEVEL_UNREAD, am4LevelAllowed, am4LevelDb, am4LevelFromPlace, am4LevelGuess, am4LevelName, am4LevelRow, am4LevelShaped, am4SceneOf, buildAm4LevelRead, buildAm4LevelWrite, isAm4LevelSetting, readAm4Level, readAm4LevelSet } from './am4-level.js'
 import { ANSWER_MS, describeAllowed, describeBlock, describeEcho } from './gen3-describe.js'
 import {
+  FM9_NAM_NOT_YET,
   NAM_BLOCKS,
   NAM_HEADS_MOST,
   NAM_RECORD_WORDS,
@@ -529,8 +530,8 @@ export const CHECK_STEPS = {
 /* Errors, in the shapes the app already reads                         */
 /* ------------------------------------------------------------------ */
 
-/** What a capture job says on an FM9 that has not shown a NAM block on this device yet (createBleWire namOffered; lib/bluetooth fm9NamSeen). */
-export const FM9_NAM_NOT_YET = 'This FM9 hasn’t shown a NAM block yet. NAM needs FM9 firmware 13.00 or later. Open a preset that has a NAM block, then try again.'
+/* What a capture job says on an FM9 that has not shown a NAM block on this device yet (createBleWire namOffered; lib/bluetooth fm9NamSeen): lib/nam-install FM9_NAM_NOT_YET. */
+export { FM9_NAM_NOT_YET }
 const failure = (message, status, extra = {}) => Object.assign(new Error(message), { status, bluetooth: true, ...extra })
 /* The shape shared/unsupported.mjs's isUnsupported reads. */
 const unsupported = () => failure('unsupported', 501, { unsupported: true })
