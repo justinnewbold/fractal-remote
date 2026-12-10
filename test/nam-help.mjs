@@ -21,12 +21,15 @@ const lib = () => import('../mobile/src/lib/namHelp.js')
 export function run(test) {
   test('NAM help: the steps in order for each unit, and the tab that opens is the linked unit’s', async () => {
     const h = await lib()
-    assert.deepEqual(h.NAM_HELP_UNITS.map((u) => [u.key, u.label]), [['axefx3', 'Axe-Fx III'], ['am4', 'AM4']])
+    /* The FM9 has a NAM block since its firmware 13.00 (December 2026): a tab of its own, between the III's and the AM4's. */
+    assert.deepEqual(h.NAM_HELP_UNITS.map((u) => [u.key, u.label]), [['axefx3', 'Axe-Fx III'], ['fm9', 'FM9'], ['am4', 'AM4']])
     assert.equal(h.namHelpTab('AM4'), 'am4')
     assert.equal(h.namHelpTab(' AM4 '), 'am4')
-    for (const other of ['Axe-Fx III', 'FM3', 'FM9', 'VP4', '', null, undefined]) assert.equal(h.namHelpTab(other), 'axefx3', `${other} opens the wrong tab`)
+    assert.equal(h.namHelpTab('FM9'), 'fm9')
+    assert.equal(h.namHelpTab(' FM9 '), 'fm9')
+    for (const other of ['Axe-Fx III', 'FM3', 'fm9', 'FM9 Turbo', 'VP4', '', null, undefined]) assert.equal(h.namHelpTab(other), 'axefx3', `${other} opens the wrong tab`)
 
-    for (const unit of ['axefx3', 'am4']) {
+    for (const unit of ['axefx3', 'fm9', 'am4']) {
       const page = h.namHelpPage(unit)
       assert.deepEqual(
         page.map((s) => s.title),
@@ -88,15 +91,16 @@ export function run(test) {
 
     /* Each unit's page names that unit where a capture goes, and never the other. */
     for (const i of [2, 3]) {
-      assert.ok(said('axefx3', i).includes('Axe-Fx III') && !said('axefx3', i).includes('AM4'))
-      assert.ok(said('am4', i).includes('AM4') && !said('am4', i).includes('Axe-Fx III'))
+      assert.ok(said('axefx3', i).includes('Axe-Fx III') && !said('axefx3', i).includes('AM4') && !said('axefx3', i).includes('FM9'))
+      assert.ok(said('am4', i).includes('AM4') && !said('am4', i).includes('Axe-Fx III') && !said('am4', i).includes('FM9'))
+      assert.ok(said('fm9', i).includes('FM9') && !said('fm9', i).includes('Axe-Fx III') && !said('fm9', i).includes('AM4'))
     }
   })
 
   test('NAM help: the two ways in to TONE3000 are the app’s own, and a capture is never said to be thrown away', async () => {
     const h = await lib()
     const words = await import('../mobile/src/lib/tone3000Words.js')
-    for (const unit of ['axefx3', 'am4']) {
+    for (const unit of ['axefx3', 'fm9', 'am4']) {
       const open = h.namHelpPage(unit)[1].lines.join(' ')
       assert.ok(open.includes(words.T3K_QUICK), 'the button it names is not the one on the pop-up')
       assert.match(open, /hold the NAM pedal/)
@@ -116,6 +120,35 @@ export function run(test) {
     const settings = read('mobile/src/screens/Settings.js')
     const rig = settings.slice(settings.indexOf('<Group title="My rig"'), settings.indexOf('<Group title="Help"'))
     assert.match(rig, /title=\{T3K_ROW_TITLE\}/)
+  })
+
+  test('NAM help: an FM9 is told firmware 13.00, and that its first NAM block goes in on the unit or in FM9-Edit, never from the app', async () => {
+    const h = await lib()
+    const page = h.namHelpPage('fm9')
+    const first = page[0].lines
+    /* The app cannot read an FM9's firmware, so it offers NAM only once an FM9 has shown one (lib/bluetooth fm9NamSeen): the first block is the unit's or FM9-Edit's. */
+    assert.match(first[0], /FM9 needs firmware 13\.00/)
+    assert.match(first[1], /first NAM block/)
+    assert.match(first[1], /on the FM9 itself or in FM9-Edit/)
+    assert.match(first[1], /shows on Play as a pedal called NAM/)
+    /* What the app offers comes only after the first block, and says so. */
+    const from = first.findIndex((l) => /Edit chain|Quick build|Swap for a NAM block/.test(l))
+    assert.ok(from > 1, 'an FM9 is told the app adds its first NAM block')
+    assert.match(first[from], /^From then on/)
+    for (const l of first.slice(0, from)) {
+      for (const not of ['Edit chain', 'Quick build', 'Tap Add', 'pick NAM from the list']) assert.ok(!l.includes(not), `an FM9 owner is told to add the first block with ${not}`)
+    }
+    /* Never the AM4's or the III's way to add one, nor their names, anywhere on the page. */
+    const all = page.flatMap((s) => s.lines).join(' ')
+    for (const not of ['Axe-Edit III', 'AM4-Edit', 'firmware 3.00', 'Axe-Fx III', 'AM4']) assert.ok(!all.includes(not), `the FM9's page says ${not}`)
+    /* Missing a pedal: the firmware is the FM9's. */
+    assert.match(page[4].lines[0], /FM9 is on firmware older than 13\.00/)
+    /* am4Adds is about an AM4 alone: an FM9's page is the same either way. */
+    assert.deepEqual(h.namHelpPage('fm9', { am4Adds: true }), page)
+    /* And it is not the III's or the AM4's page. */
+    assert.notDeepEqual(page, h.namHelpPage('axefx3'))
+    assert.notDeepEqual(page, h.namHelpPage('am4'))
+    assert.match(h.NAM_HELP_INTRO, /FM9/)
   })
 
   test('NAM help: a row in Help, for everybody, and its page goes back to Settings', async () => {

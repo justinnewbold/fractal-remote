@@ -15,7 +15,15 @@ export const WHATS_NEW = [
     "version": "2.7.11",
     "lines": [
       {
-        "text": "NAM on the FM9. With FM9 firmware 13.00, a NAM block in your preset shows on Play as a pedal you can switch, with its knobs in Edit. Hold it for TONE3000 to search, preview and get captures, or tap Capture in Edit to pick one already on the FM9. Add the first NAM block on the FM9 or in FM9-Edit; after that the app offers NAM in its own lists too. Through a computer, update the computer app first.",
+        "text": "NAM on the FM9, with FM9 firmware 13.00: a NAM block in your preset shows on Play as a pedal you can switch, with its knobs in Edit.",
+        "only": null
+      },
+      {
+        "text": "On an FM9, hold the NAM pedal for TONE3000 to search, preview and get captures, or tap Capture in Edit to pick one already on the unit.",
+        "only": null
+      },
+      {
+        "text": "Add the first NAM block on the FM9 or in FM9-Edit. After that the app offers NAM in its own lists too. Through a computer, update the computer app first.",
         "only": null
       }
     ]

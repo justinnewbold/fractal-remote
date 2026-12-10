@@ -35,6 +35,43 @@ export function run(test) {
     assert.ok(flat(read('mobile/src/lib/ampToNamHere.js')).includes('export const useAmpToNam = () => { const his = useBluetoothAdmin() return AMP_TO_NAM_FOR_EVERYONE || his }'))
   })
 
+  test('amp to NAM: an FM9 is offered it only once an FM9 has shown a NAM block on this device, and is given the III’s two ids', async () => {
+    const m = await import('../mobile/src/lib/ampToNam.js')
+    const amp = { slug: 'amp', name: 'Amp 1' }
+    /* Firmware before 13.00 has no NAM block, and the app cannot read an FM9's firmware: nothing is offered until one has been seen. */
+    assert.equal(m.swapUnit('fm9'), null)
+    assert.equal(m.swapUnit('FM9', false), null)
+    for (const seen of [undefined, null, 'yes', 1, {}]) assert.equal(m.swapUnit('fm9', seen), null, String(seen))
+    assert.equal(m.swapUnit('fm9', true), 'fm9')
+    assert.equal(m.swapUnit('FM9', true), 'fm9')
+    assert.equal(m.ampToNamFor(true, amp, 'fm9'), false)
+    assert.equal(m.ampToNamFor(true, amp, 'fm9', false), false)
+    assert.equal(m.ampToNamFor(true, amp, 'fm9', true), true)
+    assert.equal(m.ampToNamFor(false, amp, 'fm9', true), false)
+    assert.equal(m.ampToNamFor(true, { slug: 'drive' }, 'fm9', true), false)
+    /* What an FM9 has shown changes nothing for the others: an FM3 never, the III and the AM4 always. */
+    for (const seen of [true, false]) {
+      assert.equal(m.swapUnit('fm3', seen), null)
+      assert.equal(m.swapUnit('axefxiii', seen), 'axefx3')
+      assert.equal(m.swapUnit('am4', seen), 'am4')
+    }
+    /* The III's two NAM blocks, the first the preset does not hold. */
+    assert.equal(m.namToPlace('fm9', [{ effectId: 58 }]), 206)
+    assert.equal(m.namToPlace('fm9', [{ effectId: 206 }]), 207)
+    assert.equal(m.namToPlace('fm9', [{ effectId: 206 }, { effectId: 207 }]), null)
+    /* A refusal names the FM9 and its own firmware, never the AM4's. */
+    const refused = m.swapRefused('fm9')
+    assert.match(refused, /^The FM9 didn’t take the NAM block\./)
+    assert.match(refused, /firmware 13\.00/)
+    assert.doesNotMatch(refused, /AM4|Axe-Fx|\b3\.00/)
+    assert.doesNotMatch(refused, /this phone/i)
+    /* The swap asks lib/bluetooth whether an FM9 has shown one, at the door and in the swap itself. */
+    assert.ok(flat(read('mobile/src/lib/ampToNamHere.js')).includes('const unit = swapUnit(getState().deviceSlug, fm9NamSeen())'))
+    const door = flat(read('mobile/src/components/AmpToNam.js'))
+    assert.ok(door.includes('const fm9Nam = useFm9Nam()'))
+    assert.ok(door.includes('return ampToNamFor(allowed, block, slug, fm9Nam)'))
+  })
+
   test('amp to NAM: the unit’s first NAM block the preset does not hold goes in, an AM4 only ever its first, and the cell’s cables are the ones to keep', async () => {
     const m = await import('../mobile/src/lib/ampToNam.js')
     assert.equal(m.namToPlace('axefx3', [{ effectId: 58 }]), 206)
