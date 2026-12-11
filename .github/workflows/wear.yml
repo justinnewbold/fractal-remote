@@ -1,0 +1,479 @@
+# THE WEAR OS WATCH: built, tested, pictured and, by hand, sent to Google
+# Play's Wear OS internal track. Free, on GitHub's computers. No Expo build is
+# ever spent on the watch.
+#
+# The watch app is a Gradle project of its own (wear/), outside the phone's
+# Expo project on purpose: nothing in it can move the phone's fingerprint, it
+# is not tied to the phone's Kotlin, and a watch fix is a watch release, not
+# an Android build (docs/wear/README.md says the rest). So it has its own
+# workflow, the watch's counterpart of watch.yml:
+#
+#   1. `model`     the watch's own tests on the JVM: it reads what the phone
+#                  sends exactly as the phone's code wrote it (the fixtures in
+#                  mobile/watch-ci/Tests/WatchModelTests, which test/run.mjs
+#                  keeps), writes each command byte for byte as the phone
+#                  expects it, the link's rules, the metronome's clock, and
+#                  every page drawn on a small round, a large round and a
+#                  square watch with nothing past the edge.
+#   2. `screens`   those pages as pictures, kept as the "wear-screens"
+#                  artifact to be looked at.
+#   3. `bundle`    lint, and the release bundle built the way a release is,
+#                  then read back: a watch app only (android.hardware.type.watch,
+#                  never required="false"), the phone's companion
+#                  (com.google.android.wearable.standalone false), the
+#                  listener for the phone's messages and the name the phone
+#                  looks for (android_wear_capabilities, which the resource
+#                  shrinker would otherwise drop), 64-bit native code wherever
+#                  there is 32-bit, 16 KB aligned, and the version code
+#                  wear/version.json makes. Signed here with Android's debug
+#                  key (wear/app/build.gradle.kts), which Play refuses, so
+#                  nothing built here can ever be sent.
+#   4. `emulator`  the debug build on a Wear OS emulator, in demo: each page
+#                  opened, the pages swiped through, a pedal held for quick
+#                  edit, the app swiped away from its left edge, and a
+#                  picture of each page at the screen's own size, 1:1, kept
+#                  as "wear-play-screens": the watch screenshots Google Play
+#                  asks for. THIS JOB MAY FAIL AND THE RUN STILL PASSES
+#                  (continue-on-error, on this job only): nobody had seen an
+#                  android-wear image boot on GitHub's runners when it was
+#                  written (11 December 2026). If it will not boot, its log
+#                  says so, and the fallbacks are, in order: api-level 33;
+#                  then no emulator at all, the pictures from `screens`, and
+#                  the Play screenshots taken on Justin's own watch.
+#   5. `release`   only by hand, only from main, only with "send" ticked, and
+#                  only after 1 and 3 have passed: the key fetched, the bundle
+#                  built and signed with the phone app's own upload key, its
+#                  signature checked against that key, kept as the
+#                  "wear-release-bundle" artifact whatever happens next, and
+#                  sent to Play's Wear OS internal track (wear:qa) by
+#                  scripts/wear-release.mjs. NEVER PRODUCTION: that script
+#                  cannot name another track, and the watch reaches everyone
+#                  only by Justin pressing Promote in Play Console.
+#
+# THE KEY, with nothing for Justin to handle: scripts/wear-keystore.mjs takes
+# the phone's Android upload key from Expo with the EXPO_SECRET token the
+# other workflows already use (the same request eas-cli makes), writes it
+# under RUNNER_TEMP for this run, and the last step removes it whatever
+# happened. The four WEAR_KEYSTORE secrets, when set, are used instead.
+# THE GOOGLE ROBOT: WEAR_PLAY_KEY, a robot of the watch's own given only
+# "Release to testing tracks", when it is set: the narrower way. Else
+# GOOGLE_PLAY_KEY, the listing robot, once "Release to testing tracks" is
+# ticked for it in Play Console (the run says so in words when it is
+# missing). That tick is for the whole app: it also lets the listing robot
+# release to the phone's internal, closed and open testing tracks, never to
+# production. Every secret is handed to the one step that needs it, by its
+# environment, and never printed.
+name: wear
+
+on:
+  pull_request:
+    paths:
+      - 'wear/**'
+      - 'shared/wear-link.mjs'
+      - 'shared/watch-link.mjs'
+      - 'mobile/watch-ci/Tests/WatchModelTests/*.json'
+      - 'mobile/targets/watch/**'
+      - 'mobile/app.json'
+      - 'scripts/wear-keystore.mjs'
+      - 'scripts/wear-release.mjs'
+      - 'scripts/play-auth.mjs'
+      - '.github/workflows/wear.yml'
+  # On main as well, so Gradle's and Robolectric's caches are main's, where
+  # every pull request can read them (a cache made on a pull request is that
+  # pull request's alone).
+  push:
+    branches: [main]
+    paths:
+      - 'wear/**'
+      - 'shared/wear-link.mjs'
+      - 'shared/watch-link.mjs'
+      - 'mobile/watch-ci/Tests/WatchModelTests/*.json'
+      - 'mobile/targets/watch/**'
+      - 'mobile/app.json'
+      - '.github/workflows/wear.yml'
+  workflow_dispatch:
+    inputs:
+      send:
+        description: Send the watch to Google Play's Wear OS internal testing (unticked only builds and checks it)
+        type: boolean
+        default: false
+      notes:
+        description: What testers read about this watch release (left empty, a sentence about what the watch does)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  # Google's own tool for reading a bundle, the release jar, checked by its
+  # SHA-256 before it is run.
+  BUNDLETOOL_VERSION: '1.18.1'
+  BUNDLETOOL_SHA256: '675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c'
+  # Robolectric fetches its Android jar by itself; kept in ~/.m2 below so a
+  # busy Maven Central cannot fail a run.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: wear
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # 21, not 17: Robolectric runs the watch's targetSdk (35), which wants
+      # JDK 21 at test time. AGP 8.12 builds on 21 as well.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Checks the committed Gradle wrapper against Gradle's own published
+      # ones before it is run, and keeps Gradle's caches.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('wear/gradle/libs.versions.toml') }}
+
+      - name: The watch's own tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: wear-test-report
+          path: wear/app/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: wear
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('wear/gradle/libs.versions.toml') }}
+
+      # Roborazzi writes its pictures only when asked to record: a plain test
+      # run checks the pages and writes nothing.
+      - name: A picture of every page, on three watches
+        run: ./gradlew :app:recordRoborazziDebug --tests '*.ui.ScreensTest'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wear-screens
+          path: wear/app/build/outputs/roborazzi
+          if-no-files-found: ignore
+          # For looking at a pull request, not for keeping.
+          retention-days: 3
+
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Lint, Android's own and Wear OS's
+        working-directory: wear
+        run: ./gradlew :app:lintRelease
+
+      - name: The release bundle and the debug app
+        working-directory: wear
+        run: ./gradlew :app:bundleRelease :app:assembleDebug
+
+      - name: Google's bundle reader
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          echo "${BUNDLETOOL_SHA256}  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+
+      # What Google Play reads to offer it to watches only, paired with a
+      # phone, and what the phone looks for to find it. Each line says what
+      # it is looking for when it is not there.
+      - name: The bundle is a watch app, the phone's companion
+        run: |
+          set -euo pipefail
+          AAB=wear/app/build/outputs/bundle/release/app-release.aab
+          BT="java -jar $RUNNER_TEMP/bundletool.jar"
+          $BT dump manifest --bundle "$AAB" > "$RUNNER_TEMP/manifest.xml"
+          M="$RUNNER_TEMP/manifest.xml"
+          need() { grep -qE "$1" "$M" || { echo "::error::The watch's manifest has no $2"; exit 1; }; }
+          need 'package="cloud\.newbold\.fractalremote"' 'package cloud.newbold.fractalremote (the phone app'"'"'s own, which the Data Layer and Play both want)'
+          need '<uses-feature android:name="android\.hardware\.type\.watch"' 'uses-feature android.hardware.type.watch'
+          if grep -E 'android\.hardware\.type\.watch"[^>]*android:required="false"' "$M"; then echo "::error::android.hardware.type.watch is marked required=\"false\", which Play refuses for a watch app"; exit 1; fi
+          need 'android:name="com\.google\.android\.wearable\.standalone" android:value="false"' 'com.google.android.wearable.standalone set to false (the phone'"'"'s companion)'
+          need 'android:name="cloud\.newbold\.fractalremote\.wear\.link\.PhoneListener"' 'listener for the phone'"'"'s messages (link.PhoneListener)'
+          need 'android:pathPrefix="/fractal/"' 'pathPrefix /fractal/ on the listener'
+          need 'android:name="cloud\.newbold\.fractalremote\.wear\.MainActivity"' 'MainActivity'
+          need 'android:targetSdkVersion="35"' 'targetSdkVersion 35, which Play asks of a Wear OS app'
+          CODE="$($BT dump manifest --bundle "$AAB" --xpath /manifest/@android:versionCode)"
+          WANT="$(node scripts/wear-release.mjs --code)"
+          [ "$CODE" = "$WANT" ] || { echo "::error::The bundle's version code is $CODE, and wear/version.json makes $WANT"; exit 1; }
+          echo "Version code $CODE, as wear/version.json makes it."
+          $BT dump resources --bundle "$AAB" --resource array/android_wear_capabilities --values > "$RUNNER_TEMP/capabilities.txt"
+          cat "$RUNNER_TEMP/capabilities.txt"
+          grep -q 'fractal_remote_watch' "$RUNNER_TEMP/capabilities.txt" \
+            || { echo "::error::The bundle has lost android_wear_capabilities (fractal_remote_watch): the phone could not find the watch. res/raw/keep_wear.xml keeps it from the shrinker."; exit 1; }
+
+      # Google: every Wear OS app has to carry 64-bit code since 15 September
+      # 2026. The watch writes no native code of its own, but Compose brings
+      # a small library in four builds; each 32-bit one needs its 64-bit
+      # twin, and each 64-bit one has to be 16 KB aligned.
+      - name: The bundle's native code is 64-bit and 16 KB aligned
+        run: |
+          set -euo pipefail
+          AAB=wear/app/build/outputs/bundle/release/app-release.aab
+          LIST="$(unzip -Z1 "$AAB" | grep -E '^base/lib/[^/]+/.+\.so$' || true)"
+          if [ -z "$LIST" ]; then echo "No native code in the bundle."; exit 0; fi
+          echo "$LIST"
+          for so in $(echo "$LIST" | grep -E '/(armeabi-v7a|x86)/' || true); do
+            name="${so##*/}"
+            twin=arm64-v8a; case "$so" in */x86/*) twin=x86_64 ;; esac
+            echo "$LIST" | grep -qx "base/lib/$twin/$name" || { echo "::error::$so has no 64-bit twin under $twin"; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/so"
+          for so in $(echo "$LIST" | grep -E '/(arm64-v8a|x86_64)/'); do
+            unzip -o -q "$AAB" "$so" -d "$RUNNER_TEMP/so"
+            for align in $(readelf -lW "$RUNNER_TEMP/so/$so" | awk '$1=="LOAD" {print $NF}'); do
+              (( 16#${align#0x} >= 16384 )) || { echo "::error::$so has a LOAD segment aligned $align, under 16 KB"; exit 1; }
+            done
+            echo "$so: 64-bit, 16 KB aligned"
+          done
+
+      - name: The bundle is signed
+        run: |
+          set -euo pipefail
+          jarsigner -verify wear/app/build/outputs/bundle/release/app-release.aab | tee "$RUNNER_TEMP/verify.txt"
+          grep -q 'jar verified' "$RUNNER_TEMP/verify.txt"
+          keytool -printcert -jarfile wear/app/build/outputs/bundle/release/app-release.aab | grep -E 'Owner|SHA256'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wear-debug-apk
+          path: wear/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wear-lint
+          path: wear/app/build/reports/lint-results-release.html
+          retention-days: 7
+          if-no-files-found: ignore
+
+  emulator:
+    needs: bundle
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # The one job allowed to fail with the run still passing: see the head of
+    # this file for why, and what to do if it never boots.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wear-debug-apk
+          path: wear-apk
+
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator runner runs its `script` a line at a time, so the steps
+      # are written to one file first and that file is what it runs.
+      - name: The steps on the watch
+        run: |
+          cat > "$RUNNER_TEMP/wear-on-watch.sh" <<'SH'
+          set -euo pipefail
+          OUT=wear-play-screens
+          mkdir -p "$OUT"
+          APP=cloud.newbold.fractalremote/cloud.newbold.fractalremote.wear.MainActivity
+          PKG=cloud.newbold.fractalremote
+          adb install -r wear-apk/app-debug.apk
+          front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q "$PKG"; }
+          open() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$APP" --ez demo true "$@" >/dev/null; sleep 4; }
+          shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "picture: $1"; }
+          # One picture of each page, opened at it.
+          for page in scenes pedals presets tempo tuner; do open --es page "$page"; shot "$page"; done
+          open --es page tuner --ez tunerDemo true; shot tuner-on
+          open --es page pedals --ez quickDemo true --es pick 58; shot quick-edit
+          # The pages swiped through from the first: the app stays in front.
+          open --es page scenes
+          SIZE="$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -n 1)"
+          W="${SIZE% *}"; H="${SIZE#* }"
+          for i in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 300; sleep 1; shot "swiped-$i"; done
+          front || { echo "::error::Swiping through the pages took the watch out of the app"; exit 1; }
+          # Held to quick edit, then swiped away from its left edge: back on the pages, still in the app.
+          open --es page pedals --ez quickDemo true --es pick 58
+          adb shell input swipe 2 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 250; sleep 2
+          front || { echo "::error::Swiping quick edit away left the app altogether"; exit 1; }
+          shot after-quick-dismissed
+          # And from the pages themselves, the same swipe leaves the app (Google's swipe to dismiss).
+          adb shell input swipe 2 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 250; sleep 2
+          if front; then echo "::error::A swipe from the left edge did not leave the app"; exit 1; fi
+          # Google Play's watch screenshots are square (1:1), the app alone.
+          for f in "$OUT"/*.png; do
+            python3 - "$f" <<'PY'
+          import struct, sys
+          with open(sys.argv[1], 'rb') as fh:
+              head = fh.read(24)
+          w, h = struct.unpack('>II', head[16:24])
+          print('%s: %dx%d' % (sys.argv[1], w, h))
+          sys.exit(0 if w == h else 1)
+          PY
+          done
+          SH
+          echo "Written: $RUNNER_TEMP/wear-on-watch.sh"
+
+      - name: On a Wear OS emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: android-wear
+          profile: wearos_large_round
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash "$RUNNER_TEMP/wear-on-watch.sh"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wear-play-screens
+          path: wear-play-screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    # By hand, with "send" ticked, after the watch's tests and its bundle
+    # checks have passed on the same commit.
+    if: github.event_name == 'workflow_dispatch' && inputs.send
+    needs: [model, bundle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: wear-release
+      cancel-in-progress: false
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::The watch is sent to Google Play from main only, and this run is on ${GITHUB_REF}. Start it again from main (Run workflow, Branch: main)."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The phone app's own upload key, for this run only (scripts/wear-keystore.mjs
+      # says how, and what it checks). It hands the build the key's path and
+      # passwords, masked, through GITHUB_ENV, and the certificate's SHA-256 as
+      # WEAR_UPLOAD_SHA256.
+      - name: The signing key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_SECRET }}
+          WEAR_KEYSTORE_B64: ${{ secrets.WEAR_KEYSTORE_B64 }}
+          WEAR_KEYSTORE_PASSWORD: ${{ secrets.WEAR_KEYSTORE_PASSWORD }}
+          WEAR_KEY_ALIAS: ${{ secrets.WEAR_KEY_ALIAS }}
+          WEAR_KEY_PASSWORD: ${{ secrets.WEAR_KEY_PASSWORD }}
+        run: node scripts/wear-keystore.mjs
+
+      - name: The release bundle, signed with it
+        working-directory: wear
+        run: ./gradlew :app:bundleRelease
+
+      # The bundle has to be signed by the key just fetched, or Play refuses
+      # it; read off the bundle itself, not taken on trust from the build.
+      - name: The bundle carries that key
+        run: |
+          set -euo pipefail
+          AAB=wear/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" | grep -q 'jar verified'
+          GOT="$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA256: *//p' | head -n 1)"
+          [ "$GOT" = "$WEAR_UPLOAD_SHA256" ] || { echo "::error::The bundle is signed by $GOT, not the key fetched ($WEAR_UPLOAD_SHA256)"; exit 1; }
+          echo "Signed by the upload key, $GOT."
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          echo "${BUNDLETOOL_SHA256}  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          CODE="$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" --xpath /manifest/@android:versionCode)"
+          echo "WEAR_CODE=$CODE" >> "$GITHUB_ENV"
+
+      # Kept before it is sent, so a refusal from Google still leaves the
+      # signed bundle to upload by hand in Play Console.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wear-release-bundle
+          path: wear/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: To Google Play's Wear OS internal testing
+        env:
+          WEAR_PLAY_KEY: ${{ secrets.WEAR_PLAY_KEY }}
+          GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
+          WEAR_NOTES: ${{ inputs.notes }}
+        run: node scripts/wear-release.mjs --aab wear/app/build/outputs/bundle/release/app-release.aab --code "$WEAR_CODE" --record "$RUNNER_TEMP/released.json"
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: wear-released
+          path: ${{ runner.temp }}/released.json
+          retention-days: 90
+
+      - name: The key is removed
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/wear-key"

@@ -71,10 +71,41 @@ const watchHash = () => {
   return h.digest('hex')
 }
 
+/*
+ * AND THE WEAR OS WATCH, WHICH IS NO EXPO BUILD AT ALL. Its app is a Gradle
+ * project of its own at the top of the repository (wear/), built and sent
+ * to Google Play by .github/workflows/wear.yml on GitHub, for free, and
+ * released on its own: a change there costs no build of either phone and
+ * stops no update. So it is said, as the watch's is, by every file git knows
+ * of under the folder, path and contents, in order, and NEVER counted as
+ * moved: the three lines above keep their meaning, a Wear-only change stays
+ * Unchanged here, and nothing is written for it into mobile/fingerprint.json
+ * (what Play has is the release job's to record, in wear/released.json).
+ * "none" while the folder is not there.
+ */
+const wearHash = () => {
+  const list = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'wear'], { cwd: root, encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean)
+    .sort()
+  if (!list.length) return 'none'
+  const h = createHash('sha1')
+  for (const f of list) {
+    h.update(`${f}\0`)
+    h.update(readFileSync(join(root, f)))
+    h.update('\0')
+  }
+  return h.digest('hex')
+}
+
 const recorded = JSON.parse(readFileSync(file, 'utf8'))
 const now = { android: hashFor('android'), ios: hashFor('ios'), watch: watchHash() }
 
 const moved = ['android', 'ios', 'watch'].filter((p) => recorded[p] !== now[p])
+
+/* Said whatever the rest says, and never a reason to stop: see wearHash. */
+const wear = wearHash()
+console.log(`${'wear'.padEnd(8)} ${wear}   (Wear OS watch app: ${wear === 'none' ? 'not in this checkout yet' : 'a release from wear.yml, free on GitHub, never an Expo build'})`)
 
 if (write) {
   writeFileSync(file, `${JSON.stringify({ ...recorded, ...now }, null, 2)}\n`)

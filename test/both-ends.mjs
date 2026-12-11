@@ -1118,8 +1118,11 @@ export function run(test) {
     /* A row at one end only, and why. Same contract as AREAS: unexplained
        fails, explained passes, and the list is the open questions. */
     const ONE_END = {
+      /* WEAR_TITLE: "Wear OS watch", the Android phone's own (lib/wearHere), beside the Apple Watch's row. */
+      WEAR_TITLE:
+        'Android phone only — a Wear OS watch pairs with an Android phone and works through its app; a browser has no watch. Only on a build with the Android half of the link, his account first (features WEAR_WATCH_FOR_EVERYONE)',
       'Apple Watch':
-        'iPhone only — the watch app comes with the iPhone app and works through it; a browser has no watch, and there is no Android watch app',
+        'iPhone only — the watch app comes with the iPhone app and works through it; a browser has no watch; an Android phone has its own Wear OS watch row (WEAR_TITLE)',
       'Bluetooth':
         'phone only — a browser cannot reach a Bluetooth MIDI adapter; the phone does it through its own native module, and only where it is open: Justin’s account on every copy since 11 October 2026, and a customer’s only on a store copy built to open it (useBluetoothAllowed, mobile/src/lib/bluetooth.js, and the rule in mobile/src/lib/ble-rule.js)',
       /* BUY_ROW: "Bluetooth adapters", My rig's look-only How to connect where the Bluetooth row is not (7 December 2026, Amazon's Associates review). */

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The splash screen's icon: the same drawing as the app's icon, 48 dp, on the
+  black the splash is drawn on (Wear OS asks for a 48 dp icon on black). The
+  system shows it in a circle, so the drawing sits well inside one.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#ECE8DF" android:pathData="M256,32a224,224 0,1 1,0 448a224,224 0,1 1,0 -448z" />
+    <path
+        android:pathData="M118,256h52M342,256h52M170,256l28,-63 35,126 35,-126 28,63"
+        android:strokeWidth="26"
+        android:strokeColor="#C77A12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:fillColor="#0E8FA0" android:pathData="M118,235a21,21 0,1 1,0 42a21,21 0,1 1,0 -42z" />
+    <path android:fillColor="#0E8FA0" android:pathData="M394,235a21,21 0,1 1,0 42a21,21 0,1 1,0 -42z" />
+</vector>

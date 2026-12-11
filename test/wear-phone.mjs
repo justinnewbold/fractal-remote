@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+/*
+ * A WEAR OS WATCH, FROM THE ANDROID PHONE'S SIDE (lib/wearHere, lib/
+ * watchBridge, Settings, Play's tip), and the fingerprint's `wear` line.
+ *
+ * The Android half of the link is native and waits for the 3.0 Android
+ * build, so everything here has to be ASLEEP on every copy out today (no
+ * FractalWatch module on Android: requireOptionalNativeModule answers null),
+ * and asleep for every account but his even where the module is there, until
+ * features WEAR_WATCH_FOR_EVERYONE. And the Apple Watch's own gates and words
+ * are untouched: their own tests (both-ends, watch-pages, watch-quick, run)
+ * pin them byte for byte, and are not loosened for this.
+ */
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (p) => readFileSync(join(ROOT, p), 'utf8')
+const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, '')
+
+/*
+ * lib/watchBridge itself, run on a bench as an Android or an iPhone, with
+ * lib/wearHere as it is (only its own imports stood in for). `module` is
+ * what requireOptionalNativeModule('FractalWatch') answers: null on every
+ * Android copy out today. The first effect of useWatchBridge is run once,
+ * as on Play; `listening` says whether it asked the module for its requests.
+ */
+async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false }) {
+  const dir = mkdtempSync(join(tmpdir(), 'wear-phone-'))
+  const bench = { listening: false, sent: 0 }
+  const native =
+    module === null
+      ? 'null'
+      : `{ addListener: (name) => { if (name === 'onCommand') bench.listening = true; return { remove() {} } }, sendState() { bench.sent++ }, isPaired: () => ${module.paired === true}, wakes: () => false }`
+  const files = {
+    'package.json': '{ "type": "module" }',
+    'bench.mjs': 'export const bench = globalThis.__wearBench\n',
+    'react.mjs': 'let n = 0\nexport const useEffect = (fn) => { if (n++ === 0) fn() }\nexport const useRef = (v) => ({ current: v })\n',
+    'react-native.mjs': `export const AppState = { currentState: 'active' }\nexport const Platform = { OS: '${os}' }\n`,
+    'expo.mjs': `import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = (name) => (name === 'FractalWatch' ? ${native} : null)\n`,
+    'bluetooth.mjs': `export const bluetoothAdmin = () => ${his === true}\n`,
+    'features.mjs': `export const WEAR_WATCH_FOR_EVERYONE = ${everyone === true}\n`
+  }
+  /* Everything else the bridge imports: a stand-in that does nothing, with the few answers watchHow reads said outright. */
+  let src = read('mobile/src/lib/watchBridge.js')
+  const names = new Set()
+  src = src.replace(/^import \{([^}]*)\} from '\.\/([\w-]+)'$/gm, (all, list, from) => {
+    if (from === 'wearHere') return all.replace("'./wearHere'", "'./wearHere.mjs'")
+    for (const n of list.split(',').map((x) => x.trim()).filter(Boolean)) names.add(n)
+    return `import {${list}} from './stub.mjs'`
+  })
+  src = src.replace("from 'react'", "from './react.mjs'").replace("from 'react-native'", "from './react-native.mjs'").replace("from 'expo'", "from './expo.mjs'")
+  const said = { watchHasTempo: `() => ${tempo === true}`, tunerStaysToSend: '() => null', watchChecksIn: '() => false' }
+  files['stub.mjs'] = [...names].map((n) => `export const ${n} = ${said[n] || '() => () => {}'}`).join('\n') + '\n'
+  files['watchBridge.mjs'] = src
+  files['wearHere.mjs'] = read('mobile/src/lib/wearHere.js')
+    .replace("from 'react-native'", "from './react-native.mjs'")
+    .replace("from './bluetooth'", "from './bluetooth.mjs'")
+    .replace("from './features'", "from './features.mjs'")
+  const left = [...files['watchBridge.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm), ...files['wearHere.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)]
+    .map((m) => m[1])
+    .filter((m) => !m.endsWith('.mjs'))
+  assert.deepEqual(left, [], 'lib/watchBridge or lib/wearHere imports something the bench has no stand-in for')
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
+  globalThis.__wearBench = bench
+  try {
+    const bridge = await import(pathToFileURL(join(dir, 'watchBridge.mjs')).href)
+    const here = await import(pathToFileURL(join(dir, 'wearHere.mjs')).href)
+    bridge.useWatchBridge({ chain: [] }, () => {})
+    return { bridge, here, bench }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/* The wear line's own function, out of scripts/fingerprint.mjs, run as it is against a repository of its own. */
+function wearHashIn(root) {
+  const script = read('scripts/fingerprint.mjs')
+  const start = script.indexOf('const wearHash = () => {')
+  assert.ok(start > 0, 'scripts/fingerprint.mjs has no wearHash; this check reads it')
+  const end = script.indexOf('\n}\n', start) + 2
+  const fn = new Function('execFileSync', 'createHash', 'readFileSync', 'join', 'root', `${script.slice(start, end)}\nreturn wearHash()`)
+  return fn(execFileSync, createHash, readFileSync, join, root)
+}
+
+export function run(test) {
+  test('wear phone: the switch is off, so a Wear OS watch is his account’s first', () => {
+    assert.match(read('mobile/src/lib/features.js'), /^export const WEAR_WATCH_FOR_EVERYONE = false$/m, 'the Wear OS watch was opened to everybody: that is on his word, on or before Android 3.0’s release day, with its What’s new line')
+  })
+
+  test('wear phone: the rule is an Android phone, and his account or the switch; never an iPhone', async () => {
+    const { here } = await bridgeOn({ os: 'android' })
+    const f = here.wearAllowedFor
+    assert.equal(f({ os: 'android', his: true }), true)
+    assert.equal(f({ os: 'android', everyone: true }), true)
+    assert.equal(f({ os: 'android' }), false, 'another account was let in with the switch off')
+    assert.equal(f({ os: 'ios', his: true, everyone: true }), false, 'an iPhone was offered a Wear OS watch')
+    assert.equal(f({ os: 'android', his: 'yes' }), false, 'an answer that is not exactly yes was taken for his account')
+    assert.equal(f(), false)
+  })
+
+  test('wear phone: asleep on every Android copy out today, which has no watch module', async () => {
+    for (const his of [false, true]) {
+      const { bridge, here, bench } = await bridgeOn({ os: 'android', module: null, his, everyone: his })
+      assert.equal(bridge.watchSupported(), false)
+      assert.equal(bridge.wearOpen(), false, 'a Wear OS row is offered on a copy that cannot talk to a watch')
+      assert.equal(bridge.watchPaired(), false)
+      assert.equal(bench.listening, false)
+      assert.equal(here.onWear(), true)
+    }
+  })
+
+  test('wear phone: with the module, every other account’s phone sends its watch nothing, and his does', async () => {
+    const other = await bridgeOn({ os: 'android', module: { paired: true } })
+    assert.equal(other.bridge.watchSupported(), true)
+    assert.equal(other.bridge.wearOpen(), false, 'another account is offered the Wear OS watch with the switch off')
+    assert.equal(other.bridge.watchPaired(), false, 'Play’s tip would come up for another account')
+    assert.equal(other.here.wearShut(), true)
+    assert.equal(other.bench.listening, false, 'another account’s phone listens for its watch')
+    const his = await bridgeOn({ os: 'android', module: { paired: true }, his: true })
+    assert.equal(his.bridge.wearOpen(), true)
+    assert.equal(his.bridge.watchPaired(), true)
+    assert.equal(his.bench.listening, true, 'his phone does not listen for its watch')
+    const all = await bridgeOn({ os: 'android', module: { paired: false }, everyone: true })
+    assert.equal(all.bridge.wearOpen(), true, 'the switch does not open it to everybody')
+    assert.equal(all.bridge.watchPaired(), false, 'a watch is said to be there that the module says is not')
+    assert.equal(all.bench.listening, true)
+  })
+
+  test('wear phone: an iPhone is exactly as it was, whatever the switch and the account', async () => {
+    for (const [his, everyone] of [[false, false], [true, true]]) {
+      const { bridge, here, bench } = await bridgeOn({ os: 'ios', module: { paired: true }, his, everyone })
+      assert.equal(here.wearShut(), false, 'an iPhone’s Apple Watch was shut by the Wear OS switch')
+      assert.equal(bridge.wearOpen(), false)
+      assert.equal(bridge.watchPaired(), true)
+      assert.equal(bench.listening, true)
+      for (const tempo of [false, true]) {
+        const b = await bridgeOn({ os: 'ios', module: { paired: true }, tempo })
+        const want = tempo
+          ? [b.bridge.WATCH_HOW_OPEN, b.bridge.WATCH_HOW_PAGES_TEMPO, b.bridge.WATCH_HOW[2], b.bridge.WATCH_HOW_TEMPO, b.bridge.WATCH_HOW[3]]
+          : b.bridge.WATCH_HOW
+        assert.deepEqual(b.bridge.watchHow(), want, 'the Apple Watch’s lines changed')
+      }
+    }
+  })
+
+  test('wear phone: on an Android phone the how-to lines are a Wear OS watch’s, line for line, and never an Apple Watch’s', async () => {
+    for (const tempo of [false, true]) {
+      const { bridge } = await bridgeOn({ os: 'android', module: { paired: true }, his: true, tempo })
+      const lines = bridge.watchHow()
+      assert.equal(lines.length, tempo ? 5 : 4)
+      assert.equal(lines[0], bridge.WEAR_HOW_OPEN)
+      assert.equal(lines[1], tempo ? bridge.WEAR_HOW_PAGES_TEMPO : bridge.WEAR_HOW_PAGES)
+      for (const line of lines) assert.ok(!/iPhone|Apple|Digital Crown|watchOS/.test(line), `“${line}” is an Apple Watch’s line on an Android phone`)
+    }
+  })
+
+  test('wear phone: every word a person reads is a guitarist’s, names a Wear OS watch, and never says this phone', async () => {
+    const { bridge, here } = await bridgeOn({ os: 'android' })
+    const words = [
+      bridge.WEAR_HOW_OPEN,
+      bridge.WEAR_HOW_PAGES,
+      bridge.WEAR_HOW_PAGES_TEMPO,
+      ...Object.entries(here)
+        .filter(([k]) => /^WEAR_/.test(k))
+        .flatMap(([, v]) => (Array.isArray(v) ? v : [v]))
+    ]
+    assert.ok(words.length >= 15)
+    for (const line of words) {
+      assert.equal(typeof line, 'string')
+      assert.ok(!/this (phone|device|iPhone)/i.test(line), `“${line}” says this phone`)
+      assert.ok(!/Apple Watch|iPhone|Digital Crown|watchOS|Android Wear/.test(line), `“${line}” names the wrong watch`)
+      assert.ok(!/\bbeta\b|—/i.test(line), `“${line}” says beta or has a dash a guitarist does not write`)
+      assert.ok(!/\b(node|capability|Data Layer|module|API|sync)\b/i.test(line), `“${line}” is a developer’s word`)
+    }
+    assert.equal(here.WEAR_TITLE, 'Wear OS watch')
+    assert.equal(here.WEAR_TIP_TITLE, 'Your Wear OS watch')
+    /* The bridge's tips between the Apple Watch's first line and watchWakes promise no hold (test/run.mjs): the Wear words are kept out of that stretch. */
+    const src = read('mobile/src/lib/watchBridge.js')
+    assert.ok(src.indexOf('export const WEAR_HOW_OPEN') > src.indexOf('export function watchWakes'))
+  })
+
+  test('wear phone: Settings has two Android gates beside the Apple Watch’s two, and one page for both watches', () => {
+    const settings = read('mobile/src/screens/Settings.js')
+    const flat = code(settings).replace(/\s+/g, ' ')
+    assert.equal((settings.match(/Platform\.OS === 'android' && wearOpen\(\)/g) || []).length, 2, 'the Wear OS watch is offered somewhere besides its row and the metronome’s switch, or not at both')
+    assert.equal((settings.match(/Platform\.OS === 'ios' && deviceKind\(\) !== 'ipad' && watchSupported\(\)/g) || []).length, 2, 'the Apple Watch’s two gates moved')
+    assert.match(flat, /\{Platform\.OS === 'android' && wearOpen\(\) \? \( <SetupRow title=\{WEAR_TITLE\} status=\{watchPaired\(\) \? WEAR_ROW_ON : WEAR_ROW_OFF\} onPress=\{\(\) => setPage\('watch'\)\} \/> \) : null\}/)
+    assert.match(flat, /\{Platform\.OS === 'android' && wearOpen\(\) \? \( <> <Section>\{WEAR_TITLE\}<\/Section> <Press label=\{clickSetting\.watch \? 'Tap on the watch: on' : 'Tap on the watch: off'\} tone="live" on=\{clickSetting\.watch\} onPress=\{\(\) => changeClick\(\{ watch: !clickSetting\.watch \}\)\} \/>/, 'the Wear OS watch’s metronome switch is not the same setting as the Apple Watch’s')
+    /* One page, so its rows are drawn once (test/watch-pages.mjs counts them), in a Wear OS watch's words on Android. */
+    assert.equal((settings.match(/<WatchPageOrder \/>/g) || []).length, 1)
+    assert.equal((settings.match(/setPage\('wear'\)|page === 'wear'/g) || []).length, 0, 'a second watch page was made')
+    const page = settings.slice(settings.indexOf("{page === 'watch' ? ("), settings.indexOf("{page === 'siri' && siriOpen ? ("))
+    for (const bit of ["head(onWear() ? WEAR_TITLE : 'Apple Watch', 'back')", 'WEAR_PAIRED', 'WEAR_NOT_PAIRED', '(onWear() ? WEAR_SETUP : WATCH_SETUP)', '(onWear() ? WEAR_KEEP : WATCH_KEEP)']) assert.ok(page.includes(bit), `the watch page does not have ${bit}`)
+  })
+
+  test('wear phone: Play’s one tip is a Wear OS watch’s on Android, by the same turn, and the Apple Watch’s sheet is as it was', () => {
+    const stage = read('mobile/src/screens/Stage.js')
+    assert.match(stage, /<Sheet open=\{watchTip && !coach && !notesUp\} onClose=\{\(\) => setWatchTip\(false\)\} title="Your Apple Watch" \{\.\.\.\(onWear\(\) \? \{ title: WEAR_TIP_TITLE \} : null\)\} note="Fractal Remote is on your watch">/)
+    assert.equal((stage.match(/title="Your Apple Watch"/g) || []).length, 1, 'a second watch tip was drawn')
+    assert.match(stage, /import \{ WEAR_TIP_TITLE, onWear \} from '\.\.\/lib\/wearHere'/)
+  })
+
+  test('wear phone: the bridge’s one guard comes before anything else on Play, and the Apple Watch’s order after it is as it was', () => {
+    const bridge = code(read('mobile/src/lib/watchBridge.js')).replace(/\s+/g, ' ')
+    assert.match(bridge, /useEffect\(\(\) => \{ if \(wearShut\(\)\) return undefined const watch = link\(\) if \(!watch\) return undefined if \(!awake\) return undefined/)
+    assert.equal((bridge.match(/wearShut\(\)/g) || []).length, 2, 'the Wear OS switch is asked somewhere besides the bridge’s guard and watchPaired')
+    assert.match(bridge, /export function watchPaired\(\) \{ if \(wearShut\(\)\) return false try/)
+    assert.match(bridge, /export const wearOpen = \(\) => wearAllowed\(\) && watchSupported\(\)/)
+  })
+
+  test('wear phone: the fingerprint’s wear line is a hash of wear/, "none" without it, and never moves the check', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wear-hash-'))
+    try {
+      const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' })
+      git('init', '-q')
+      writeFileSync(join(dir, 'README.md'), 'x')
+      assert.equal(wearHashIn(dir), 'none', 'a checkout with no wear/ is said to have a watch app')
+      mkdirSync(join(dir, 'wear/app'), { recursive: true })
+      writeFileSync(join(dir, 'wear/app/Model.kt'), 'class A')
+      const one = wearHashIn(dir)
+      assert.match(one, /^[0-9a-f]{40}$/)
+      assert.equal(wearHashIn(dir), one, 'the same wear/ hashed twice is not the same')
+      writeFileSync(join(dir, 'wear/app/Model.kt'), 'class B')
+      assert.notEqual(wearHashIn(dir), one, 'a change under wear/ does not move its line')
+      writeFileSync(join(dir, 'wear/app/Model.kt'), 'class A')
+      writeFileSync(join(dir, 'outside.kt'), 'class C')
+      assert.equal(wearHashIn(dir), one, 'a file outside wear/ moved its line')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    const script = code(read('scripts/fingerprint.mjs'))
+    assert.match(script, /const moved = \['android', 'ios', 'watch'\]\.filter/, 'the Wear OS app was counted as a phone build')
+    assert.ok(!/now = \{[^}]*wear/.test(script), 'the wear hash is written into mobile/fingerprint.json')
+    /* Said before anything can stop the run, and never itself a reason to stop. */
+    const said = script.indexOf("console.log(`${'wear'.padEnd(8)}")
+    assert.ok(said > 0 && said < script.indexOf('if (write)'), 'the wear line is not said on every run')
+    assert.ok(!/wear[^\n]*process\.exit\(1\)|process\.exit\(1\)[^\n]*wear/.test(script))
+  })
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Keeps the watch's capability list (res/values/wear.xml) through the
+  release build's resource shrinker: only Google's Data Layer reads it, by
+  name, so the shrinker would think it unused, and a watch whose list was
+  shrunk away is a watch the phone never finds.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities" />

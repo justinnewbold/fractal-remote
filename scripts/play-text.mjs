@@ -1,6 +1,7 @@
 /**
  * GOOGLE PLAY FROM GITHUB — the store listing's words, its pictures, and
- * Google's own crash reports, by a robot that cannot touch a release.
+ * Google's own crash reports, by a robot that cannot touch a release
+ * unless "Release to testing tracks" is ticked for it (below).
  *
  * Until 3 November 2026 every Play Console job was a prompt pasted into
  * somebody else's browser. Justin made a robot for it instead,
@@ -9,8 +10,20 @@
  * (read-only)" (and the two Google ties to the first: "View app quality
  * information (read-only)" and "Manage policy declarations"). Its key is the
  * GOOGLE_PLAY_KEY secret. Not the robot Expo sends the builds with: this one
- * cannot touch a release or another app, and the job refuses any other
- * robot's key, so it never will.
+ * cannot touch another app, nor a release unless "Release to testing tracks"
+ * is ticked for it, and the job refuses any other robot's key.
+ *
+ * Since 11 December 2026 the same key may send the Wear OS watch to Play's
+ * Wear OS internal testing track (scripts/wear-release.mjs), once Justin
+ * ticks "Release to testing tracks" for this robot in Play Console: the one
+ * tick that lets the watch go without a second robot. That tick is for the
+ * whole app, so from then on this key could put a release on ANY of Fractal
+ * Remote's testing tracks, the phone's internal, closed and open ones too
+ * (never production). A robot of the watch's own, WEAR_PLAY_KEY, given that
+ * tick and nothing else, is the narrower way, and wear.yml prefers it when it
+ * is set. This job still does
+ * nothing with a release; the watch's job is another script, started by
+ * hand from wear.yml, that names no track but wear:qa.
  *
  * The job does less than the key can. It reads and writes the listing's
  * three texts and reads the pictures and the vitals, and nothing else. But
@@ -41,11 +54,12 @@
  *
  * Node's own fetch and crypto, and nothing from npm: the job installs nothing.
  */
-import { createHash, createPrivateKey, sign } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { NOT_AFFILIATED, TRADEMARKS } from '../shared/affiliation.mjs'
+import * as auth from './play-auth.mjs'
 
 const app = JSON.parse(readFileSync(new URL('../mobile/app.json', import.meta.url), 'utf8')).expo
 
@@ -56,11 +70,9 @@ export const APP_NAME = app.name
 
 /** The one robot this job takes a key from. */
 export const LISTING_ROBOT = 'fractal-remote-listing@fractal-remote.iam.gserviceaccount.com'
-export const TOKEN_URL = 'https://oauth2.googleapis.com/token'
-export const SCOPES = {
-  publisher: 'https://www.googleapis.com/auth/androidpublisher',
-  reporting: 'https://www.googleapis.com/auth/playdeveloperreporting'
-}
+/** Google's token address and the two scopes, shared with the watch's release (play-auth.mjs). */
+export const TOKEN_URL = auth.TOKEN_URL
+export const SCOPES = auth.SCOPES
 export const PUBLISHER = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`
 export const REPORTING = `https://playdeveloperreporting.googleapis.com/v1beta1/apps/${PACKAGE}`
 export const MODES = ['listing', 'images', 'vitals', 'screenshots']
@@ -101,87 +113,18 @@ const count = (n) => n.toLocaleString('en-US')
 
 /*
  * THE KEY. A service-account file, JSON, read from the environment and
- * nowhere else. Every message about it is a fixed sentence: JSON.parse's own
- * error quotes the text it choked on, and the text is the key, in a log the
- * whole world can read (the repository is public).
- */
-const NOT_A_KEY = 'GOOGLE_PLAY_KEY is not a Google service-account key file'
-
-/*
- * GitHub masks the secret as it is stored: one line of JSON, the key's line
- * breaks written as \n. Parsed, the key has real line breaks, and no mask
- * matches a line of it, so each line is masked the moment it exists (its
- * BEGIN and END lines are the same in every key, and are not secret).
+ * nowhere else, each line of it masked the moment it is read, and every
+ * message about it a fixed sentence (scripts/play-auth.mjs, which the Wear
+ * OS watch's release shares, says why each). What is this job's own is the
+ * robot: the listing robot and no other.
  */
 export function serviceAccount(raw, mask = () => {}) {
-  let key
-  try {
-    key = JSON.parse(String(raw ?? ''))
-  } catch {
-    throw new Error(NOT_A_KEY)
-  }
-  if (typeof key?.private_key === 'string') {
-    for (const line of key.private_key.split(/\r?\n/)) {
-      if (line.trim() && !/^-----(BEGIN|END) [A-Z ]+-----$/.test(line.trim())) mask(line.trim())
-    }
-  }
-  if (!key || typeof key !== 'object' || key.type !== 'service_account') throw new Error(NOT_A_KEY)
-  for (const f of ['client_email', 'private_key', 'private_key_id']) {
-    if (typeof key[f] !== 'string' || !key[f]) throw new Error(`${NOT_A_KEY}: it has no ${f}`)
-  }
-  if (key.client_email !== LISTING_ROBOT) {
-    /* A robot's address is not secret; anything else in that box is not named. */
-    const who = /^[\w.-]+@[\w.-]+\.iam\.gserviceaccount\.com$/.test(key.client_email) ? key.client_email : 'another account'
-    throw new Error(`GOOGLE_PLAY_KEY belongs to ${who}, not the listing robot (${LISTING_ROBOT}); this job takes that robot's key and no other`)
-  }
-  let type
-  try {
-    type = createPrivateKey(key.private_key).asymmetricKeyType
-  } catch {
-    throw new Error(`${NOT_A_KEY}: its private_key is not a key`)
-  }
-  if (type !== 'rsa') throw new Error(`${NOT_A_KEY}: its private_key is not an RSA key, and Google signs these with RSA`)
-  return { email: key.client_email, privateKey: key.private_key, keyId: key.private_key_id }
+  return auth.serviceAccount(raw, { mask, secret: 'GOOGLE_PLAY_KEY', robot: LISTING_ROBOT, robotName: 'the listing robot' })
 }
 
-/**
- * The signed note Google trades for an hour's access: RS256 (RSA with
- * SHA-256, which is what Node's sign gives for an RSA key), the key's id in
- * the header, the robot in the body, and an hour at most (Google refuses a
- * longer one).
- */
-export function assertion({ email, privateKey, keyId, scope, now = Math.floor(Date.now() / 1000) }) {
-  const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
-  const head = part({ alg: 'RS256', typ: 'JWT', kid: keyId })
-  const body = part({ iss: email, scope, aud: TOKEN_URL, iat: now, exp: now + 3600 })
-  const signature = sign('sha256', Buffer.from(`${head}.${body}`), createPrivateKey(privateKey))
-  return `${head}.${body}.${signature.toString('base64url')}`
-}
-
-/** An access token for one scope. Neither the note nor the token is ever printed, and both are masked as soon as they exist. */
-export async function accessToken({ key, scope, fetch, now, mask = () => {} }) {
-  const note = assertion({ ...key, scope, now })
-  mask(note)
-  const form = new URLSearchParams({
-    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-    assertion: note
-  })
-  const res = await fetch(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: form.toString()
-  })
-  let answer = {}
-  try {
-    answer = JSON.parse(await res.text())
-  } catch {}
-  if (!res.ok || typeof answer?.access_token !== 'string' || !answer.access_token) {
-    const why = [answer?.error, answer?.error_description].filter((x) => typeof x === 'string').join(' ').slice(0, 300)
-    throw new Error(`Google refused the sign-in (${res.status}): ${why || 'no reason given'}`)
-  }
-  mask(answer.access_token)
-  return answer.access_token
-}
+/** The signed note and the hour's access token: play-auth.mjs's, word for word. */
+export const assertion = auth.assertion
+export const accessToken = auth.accessToken
 
 /** What Google answered, when it was not yes. Its words are kept, cut short; never a header. */
 export class PlayError extends Error {

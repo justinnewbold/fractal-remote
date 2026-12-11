@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  THE WATCH APP'S TWO THEMES.
+
+  Theme.Fractal.Starting is what the app opens in: the splash screen, black,
+  with the app's own icon (48 dp, splash_icon), as Wear OS asks of every app,
+  until the first page is drawn. Then Theme.Fractal: black behind everything
+  (a watch's black is off, and saves its battery), and nothing else; the pages
+  draw the rest themselves.
+-->
+<resources>
+    <style name="Theme.Fractal" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+    </style>
+
+    <style name="Theme.Fractal.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Fractal</item>
+    </style>
+</resources>

@@ -1,0 +1,258 @@
+# The Wear OS watch app: what it is, and what Justin does to get it out
+
+The Android watch's Fractal Remote. It does what the Apple Watch app does,
+on a Wear OS watch (a Pixel Watch, or a Samsung Galaxy Watch4 or newer)
+paired with an Android phone that has Fractal Remote 3.0 or later. It goes
+out with 3.0.
+
+The first half of this page says what it is and how it gets to Google Play.
+The second half, *What Justin does*, is every step that is his, in order,
+as clicks in Play Console and GitHub. Nothing in it asks for a key, a
+password, a file on his computer or a new Google robot.
+
+## What it is
+
+- **Its own app on Google Play, under the same listing.** Unlike the Apple
+  Watch's, it is not carried inside the phone app. It is a second bundle on
+  the same Fractal Remote listing, on a Wear OS track of its own. Play offers
+  it on a watch paired with a phone that has Fractal Remote.
+- **It works through the phone.** The watch talks to the Fractal Remote app
+  on the phone over Google's watch link, and the phone talks to the unit as
+  it always does (Bluetooth, a USB cable or a computer). The watch never
+  talks to the unit, and has no sign-in of its own.
+- **Keep the Play screen open on the phone.** The watch works while the
+  phone app is open on Play. Closed, or after the phone has been locked a
+  while, the watch says to open it. (An Android phone cannot be woken by
+  the watch the way an iPhone can. Keeping it reachable in the background
+  would be a later phone build, and a notification on the phone.)
+- **Android phones only.** A Wear OS watch paired with an iPhone cannot use
+  Google's watch link, and the watch says so.
+- **His account first.** On the phone the watch's rows, its tip on Play and
+  the link itself open only for his account (the sign-in kept on the
+  phone), until the switch `WEAR_WATCH_FOR_EVERYONE` in
+  mobile/src/lib/features.js goes to true. It is false. That switch going
+  back to false in an update is also the way to shut it again in a hurry.
+- **No Expo build is spent on the watch.** The watch is built and sent by
+  GitHub (.github/workflows/wear.yml), for free, from the wear/ folder. The
+  phone's half rides the 3.0 Android build pair, which happens anyway
+  (docs/pending/wear-link.patch: it moves the Android line only).
+
+## What it does, page by page
+
+Swipe up or down, or turn the crown or the bezel, to move between pages.
+Their order, and which are hidden, follow the phone's choice (Settings →
+Help → Wear OS watch → Watch pages), as on the Apple Watch. A swipe from the left
+edge closes a sheet, and on the pages goes back to the watch face.
+
+- **Scenes.** Four or fewer fill the screen; more scroll. The lit one is
+  green. A tap changes the scene.
+- **Pedals.** The preset's blocks, up to twelve, on or off at a tap.
+  Holding a pedal opens its channels, A to D. Where the phone offers quick
+  edit, holding opens quick edit instead: the channels in a row and the
+  block's knobs in a list under them. Tap a knob, then turn the crown or
+  the bezel to turn it. The line under the pedals says which a hold does.
+- **Presets.** The preset's number and name, the scene in green, and
+  Previous and Next.
+- **Tempo.** The tempo, Tap (where Play has Tap), and Wrist metronome: a
+  buzz on every beat and the edge of the screen lit, while the metronome is
+  on on the phone and the watch app is open.
+- **Tuner.** "Off" and Start tuning; then the note, a needle, how far off,
+  and Stop tuning. It never starts by being swiped to, and stops when its
+  page is left unless the phone says to keep it on.
+- **The waiting page**, when there is nothing to show: open Fractal Remote
+  on the phone, on the Play screen; the phone is not connected to the unit
+  yet; update the watch app; install or update Fractal Remote on the phone
+  (with Open on phone); or that it works with an Android phone.
+
+The screen stays on by itself only while the tuner is on or the wrist
+metronome runs. Everything else follows the watch's own screen timeout.
+
+On the phone (Android only, and only where the watch is open to the
+account): Settings → Help → Wear OS watch (what it does, how to get it on
+the watch, Watch pages), and Settings → Metronome → Tap on the watch.
+
+## How it is built and sent
+
+- **Every pull request** that touches the watch runs wear.yml: the watch's
+  own tests, a picture of every page on a small round, a large round and a
+  square watch (the `wear-screens` artifact), the release bundle checked
+  (a watch app, the phone's companion, 64-bit, signed), and the app run on
+  a Wear OS emulator, whose pictures are the ones for Google Play (the
+  `wear-play-screens` artifact). A pull request is signed with a throwaway
+  key and can send nothing.
+- **Sending a release** is Run workflow on wear.yml from main with **send**
+  ticked. The run takes the phone app's own Android signing key from Expo
+  with the EXPO_SECRET token the other workflows already use, signs the
+  watch with it, keeps the signed bundle in the run (the
+  `wear-release-bundle` artifact, for 30 days), and sends it to Google
+  Play's **Wear OS internal testing** track. It never sends to production:
+  that stays Justin's click in Play Console.
+- **Which Google robot.** The listing robot that play-text already uses
+  (the GOOGLE_PLAY_KEY secret), once it has one more tick in Play Console
+  (step 1 below). That tick is for the whole app: it lets the listing
+  robot release to the phone's testing tracks too (never production). If
+  Google says a tick is missing, the run says which, and where, and that
+  the bundle is in the run's artifacts to upload by hand.
+- **The same key as the phone matters.** The watch and the phone only talk
+  to each other when both come from Play with the listing's one signing
+  key. So a watch app put on by hand will not find a phone app from Play,
+  and the internal testing tracks are the way to try it.
+- **Its version** is wear/version.json, 3.0.0 to start, and it moves one
+  step in the last place for each watch release (Claude does that in the
+  pull request). Its version code is worked out from it so it never meets
+  a phone's: 3.0.0 is 350300000.
+
+## What Justin does
+
+### Once, before the first send
+
+1. **Give the listing robot one more tick.** Play Console → Users and
+   permissions → fractal-remote-listing@fractal-remote.iam.gserviceaccount.com
+   → App permissions → Fractal Remote → tick **Release to testing tracks**
+   → Apply. That lets GitHub put the watch on a test track. Know what the
+   tick covers: it is for the whole app, so the listing robot could then
+   also put a release on the PHONE's internal, closed and open testing
+   tracks, not only the watch's. It still cannot put anything into
+   production, and nothing GitHub runs sends it anywhere but the watch's
+   track. If you would rather it could not, say so and a robot of the
+   watch's own is set up instead (see *For whoever works on it*). (Skip this and
+   every send stops there, with the bundle in the run to upload by hand:
+   step 5.)
+2. **Add Wear OS to the app.** Play Console → Fractal Remote → Test and
+   release → Advanced settings → **Form factors** → Add form factor →
+   **Wear OS**. Then **Manage** beside Wear OS → tick **Use a dedicated
+   release track for Wear OS** → Save. Do not agree to the Wear OS review
+   yet if Play offers it (step 11 says when).
+3. **Put himself on the watch's testers.** Test and release → Testing →
+   Internal testing → choose **Wear OS** at the top → Testers → tick his
+   testers list (or make one with the Google account his watch uses) →
+   Save. Copy the **join link** on that page.
+
+### Each time the watch goes to testers
+
+4. **Send it.** GitHub → the fractal-remote repository → Actions → **wear**
+   → Run workflow → Branch: **main** → tick **send** → (What testers read,
+   optional) → Run workflow. It takes about a quarter of an hour. Green
+   means it is on Wear OS internal testing; testers get it once Google has
+   made it ready, which can take a few hours.
+5. **If the run goes red,** its summary says why in plain words. The ones
+   that need him:
+   - *A tick is missing*: do step 1, then step 4 again. Or upload it by
+     hand: open the run, scroll to **Artifacts**, download
+     **wear-release-bundle**, unzip it, then Play Console → Test and release
+     → Testing → Internal testing → choose **Wear OS** at the top → Create
+     new release → drop the .aab in → Next → Save → Start rollout.
+   - *Play has no Wear OS track*: step 2 is not done yet.
+   - *Waiting to be sent*: Play Console → Publishing overview → **Send
+     changes for review**.
+   - *Expo would not hand over the signing key*: tell Claude. It is fixed
+     on GitHub's side without him touching a key.
+
+### Trying it on the wrist
+
+6. **The phone needs 3.0 too**, from Play's internal testing (the 3.0
+   tester build), signed in with his own account. A phone app from an APK
+   file will not talk to a watch app from Play.
+7. **Join and install.** On the phone, open the join link from step 3
+   (signed in to Play with the same Google account as the watch) → Accept.
+   Then on the watch: Play Store → search Fractal Remote → Install. Or on
+   the phone: Google Play → Fractal Remote → the arrow beside Install →
+   choose the watch.
+8. **Use it.** Open Play on the phone and leave it open, then open Fractal
+   Remote on the watch.
+
+### The pictures for Google Play
+
+9. **Pick the watch screenshots.** From a green wear.yml run: Artifacts →
+   **wear-play-screens** (square pictures of the real app on a Wear OS
+   emulator: Scenes, Pedals, Presets, Tempo, Tuner and Quick edit). Say
+   which to use. They go in Play Console → Grow users → Store presence →
+   Main store listing → **Wear OS** screenshots → Add assets (or Claude
+   adds them from GitHub once that is built, on his word, never in place
+   of one already there). Play needs at least one before the watch can go
+   past testing. If the emulator run had no pictures, say so: they can be
+   taken from his own watch instead.
+10. **Say yes or no to the Description sentence and the review note**
+    (store/google-play/wear-drafts.md). The Description changes only when
+    he asks.
+
+### Release day (Android 3.0 live on Google Play)
+
+11. **Never before Android 3.0 is live.** Until then every customer's phone
+    lacks the watch's half, and the watch would only ever say "update your
+    phone". On the day, in this order:
+    1. Say the word, and Claude turns the switch on for every account
+       (`WEAR_WATCH_FOR_EVERYONE` to true, with its What's new line), and
+       merges it.
+    2. Then Play Console → Advanced settings → Form factors → Wear OS →
+       **opt in** and agree to the Wear OS review. Not before the switch is
+       on: Google's reviewer is not on his account, so before it the
+       reviewer's phone sends the watch nothing and the watch only waits.
+    3. Paste the review note (wear-drafts.md) into App content → App
+       access → Any other information.
+    4. Test and release → Testing → Internal testing → **Wear OS** → the
+       release → **Promote release** → Production → Start rollout. Google
+       reviews it; the result shows under the Wear OS form factor, with an
+       email if it is refused.
+12. **If Play insists on a closed test first** (one of Google's pages says
+    so, another does not), make a closed Wear OS track with just his
+    email, upload the same bundle there by hand (step 5's way), and promote
+    from it. Claude's send only ever writes internal testing.
+13. **If Google refuses the watch,** the phone can be held up by it: a
+    refused Wear OS bundle can block listing changes. Tell Claude; the cure
+    is a fixed watch release, or replacing the watch's release with an
+    empty one.
+
+## What only a real watch can show
+
+None of this has run on a watch. These are checked on his watch, paired
+with his Android phone, both from Play's internal testing:
+
+- The watch finds the phone, and "Install or update Fractal Remote on your
+  phone" with Open on phone, on a phone without 3.0.
+- How quickly the watch follows Play, and whether four pictures a second
+  keep up over Bluetooth.
+- A tap on the watch landing on the unit within about a second and a half;
+  a tap with the phone app in the background; a tap with it closed (it is
+  dropped, and the help says why).
+- The crown or the bezel turning a knob in quick edit: how far one full
+  turn of the knob takes (about three turns of the crown, a guess), the tick
+  felt each step, and a Samsung watch's turning bezel.
+- The buzz on every beat at 60, 120 and 240 BPM, and the edge light, on a
+  round and a square watch.
+- A swipe from the left edge closing every sheet, and leaving the app from
+  the pages.
+- The splash, the hold on a pedal (450 ms, as on the phone), the long names
+  on a small watch, TalkBack reading the knobs.
+- The battery over a set with the tuner or the metronome keeping the screen
+  on.
+- Google's Wear OS review itself, with the reviewer on the demo.
+
+## For whoever works on it
+
+- The design is the 11 December 2026 Wear OS work; the code says the rest:
+  wear/ (the watch, Kotlin and Compose for Wear OS), shared/wear-link.mjs
+  (the names both sides share), docs/pending/wear-link.patch (the phone's
+  native half), mobile/src/lib/wearHere.js (the phone's switch and words),
+  scripts/wear-keystore.mjs and scripts/wear-release.mjs (the key and the
+  send).
+- **The signing key's override**: if Expo's way to hand over the key ever
+  stops working, the four repository secrets WEAR_KEYSTORE_B64,
+  WEAR_KEYSTORE_PASSWORD, WEAR_KEY_ALIAS and WEAR_KEY_PASSWORD win when set.
+  Never ask Justin for them while Expo's way works.
+- **The robot's override, and the narrower way**: a WEAR_PLAY_KEY secret
+  wins over GOOGLE_PLAY_KEY when set. A robot of the watch's own, given
+  only "Release to testing tracks" on Fractal Remote, keeps the listing
+  robot from ever being able to release to the phone's testing tracks. It
+  is a robot to make and a key to put in a secret, so it is not in his
+  steps; set it up only if he asks for it.
+- **The crown scrolls the waiting page, and turns pages everywhere else.**
+  On the pages themselves the crown and the bezel move from page to page
+  (the pager's own snap), so the rows of a page that scrolls past one screen
+  (eight scenes, six pedals, a long Tempo page) are reached with a finger.
+  Quick edit's crown turns its knob. The waiting page, which is not in the
+  pager, scrolls with the crown.
+- **Known gaps when this page was written**: components WatchPageOrder
+  and WatchTunerStays still say "Apple Watch" and "iPhone" in a few lines a
+  Wear OS watch will draw; the Wear OS screenshots mode for play-text is
+  not built.

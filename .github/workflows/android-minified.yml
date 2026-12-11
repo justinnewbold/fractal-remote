@@ -344,6 +344,34 @@ jobs:
           PY
           echo "- every name in the keep files is in the APK (shrinking pictures and layouts: ${SHRINK:-no})" >> "$GITHUB_STEP_SUMMARY"
 
+      # The Wear OS watch's half on the phone (docs/pending/wear-link.patch).
+      # A watch finds the phone only by the list of capabilities Play
+      # services reads from the app's resources by its name, and the phone
+      # hears the watch only through the listener service the merged
+      # manifest names. Nothing in the app's code points at either, so the
+      # shrinkers could take both away and nothing would fail until a watch
+      # was paired. The keep check above does not see this one's keep file,
+      # which is in the module's own folder.
+      - name: A Wear OS watch can still find the phone and be heard
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          if [ ! -d ../modules/fractal-wear ]; then
+            echo "wear-link is not in: no Wear OS watch link to check"
+            exit 0
+          fi
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          apk=app/build/outputs/apk/release/app-release.apk
+          manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
+          for want in cloud.newbold.fractalremote.wearlink.WearListener com.google.android.gms.wearable.REQUEST_RECEIVED com.google.android.gms.wearable.MESSAGE_RECEIVED /fractal/; do
+            grep -qF "$want" <<< "$manifest" || { echo "::error::The built app's manifest has no $want, so the watch's commands are never heard."; exit 1; }
+          done
+          grep -q '^cloud\.newbold\.fractalremote\.wearlink\.WearListener -> cloud\.newbold\.fractalremote\.wearlink\.WearListener:' app/build/outputs/mapping/release/mapping.txt \
+            || { echo "::error::R8 renamed or removed WearListener, which the manifest names."; exit 1; }
+          "$aapt2" dump resources "$apk" | grep -A4 'array/android_wear_capabilities' | tee /dev/stderr | grep -q 'fractal_remote_phone' \
+            || { echo "::error::android_wear_capabilities, with fractal_remote_phone in it, is not in the APK: no watch would find the phone."; exit 1; }
+          echo "- the Wear OS watch's listener and capability are in the built app" >> "$GITHUB_STEP_SUMMARY"
+
       # Play's "uses deprecated APIs or parameters for edge-to-edge" reads the
       # whole DEX, code that never runs included. This lists what it will
       # find in this build, by each class's own name (through mapping.txt),

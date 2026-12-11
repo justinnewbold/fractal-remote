@@ -5098,7 +5098,9 @@ export function run(test) {
       /* "A newer version is on Google Play", the store's page and its button: each looked up by the platform passed in. */
       ['src/lib/store-rule.js', /Google Play|play\.google\.com/, 'storeNote: picked by the platform storeVersion.js passes, Platform.OS'],
       /* Settings → Siri's links page for Android, the os === 'android' page, which Settings asks for with Platform.OS. */
-      ['src/lib/siri-help.js', /^There are no voice commands on Android yet\.|Android cuts the connection while the app is in the background/, 'siriPage: the Android page alone, picked by the os Settings passes, Platform.OS']
+      ['src/lib/siri-help.js', /^There are no voice commands on Android yet\.|Android cuts the connection while the app is in the background/, 'siriPage: the Android page alone, picked by the os Settings passes, Platform.OS'],
+      /* A Wear OS watch's set-up lines (lib/wearHere WEAR_SETUP, 11 December 2026): drawn only where Settings' watch page asks onWear(), Platform.OS === 'android'. */
+      ['src/lib/wearHere.js', /from Google Play on your phone/, 'WEAR_SETUP: the watch page draws it only where onWear(), Platform.OS === android']
     ]
     /*
      * .mjs as well as .js: unit.mjs, fractal-sysex.mjs and decode.mjs go into
@@ -5138,6 +5140,9 @@ export function run(test) {
     /* `version` joined the page's arguments in the 2 November 2026 audit (iOS 27.2's Excluded Apps); the Android page is still picked by os alone. */
     assert.match(flat('mobile/src/lib/siri-help.js'), /export function siriPage\(\{ os = 'ios', kind = 'phone', native = false, noun = 'phone', version \} = \{\}\) \{ if \(os === 'android'\) \{ return \[ \{ title: 'Links for Tasker', note: 'There are no voice commands on Android yet\./)
     assert.match(flat('mobile/src/screens/Settings.js'), /<SiriHelp os=\{Platform\.OS\} /)
+    assert.match(flat('mobile/src/lib/wearHere.js'), /export const onWear = \(\) => Platform\.OS === 'android'/)
+    assert.match(flat('mobile/src/screens/Settings.js'), /\{\(onWear\(\) \? WEAR_SETUP : WATCH_SETUP\)\.map\(/)
+    assert.equal((flat('mobile/src/screens/Settings.js').match(/WEAR_SETUP/g) || []).length, 2, 'a Wear OS watch’s set-up lines, which name Google Play, are drawn somewhere besides behind onWear()')
     /* The Developer pages: only their own tools import admin.js and whats-live.js, and Settings draws each tool for Justin's account alone. */
     const settings = flat('mobile/src/screens/Settings.js')
     for (const file of files) {

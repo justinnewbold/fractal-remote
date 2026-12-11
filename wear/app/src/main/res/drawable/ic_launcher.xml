@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The watch app's icon: the Apple Watch's own (mobile/assets/watch-icon.svg),
+  drawn again here as lines rather than copied as a picture. A light ground,
+  because a dark one does not read as a circle on a watch's black (Apple
+  refused build 23 for exactly that), the amber line of a signal between two
+  teal jacks. The app's own drawing; nobody's logo.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#ECE8DF" android:pathData="M256,0a256,256 0,1 1,0 512a256,256 0,1 1,0 -512z" />
+    <path
+        android:pathData="M100,256h60M352,256h60M160,256l32,-72 40,144 40,-144 32,72"
+        android:strokeWidth="30"
+        android:strokeColor="#C77A12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:fillColor="#0E8FA0" android:pathData="M100,232a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
+    <path android:fillColor="#0E8FA0" android:pathData="M412,232a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
+</vector>
