@@ -51,13 +51,30 @@ export const chainTapHere = ({ opens = false, chain = null, vp4 = false, viaBle 
 /**
  * What Edit does with an ask it has just taken. 'leave': nothing, where the
  * editor is already open (a second tap never starts a read that was
- * waiting), or Rename is open with names typed in it that only its own
- * button writes. 'held': open the editor with its read waiting for a tap,
- * where that read is the slow one (lib/bleSwitch gridReadTakesLong). 'open':
- * open it, as More's row does.
+ * waiting), or Rename is open (whatever is typed there is written only by
+ * its own button, and Edit cannot see whether anything is). 'held': open the
+ * editor with its read waiting for a tap, where that read is the slow one
+ * (lib/bleSwitch gridReadTakesLong). 'open': open it, as More's row does.
  */
 export const chainAskDoes = ({ open = false, renaming = false, slow = false } = {}) =>
   open === true || renaming === true ? 'leave' : slow === true ? 'held' : 'open'
+
+/** What the log says Edit did with the tap, after the tap's own line: a tap that changed nothing is never a tap with no line after it. */
+export const CHAIN_ASK_SAID = Object.freeze({
+  open: 'Edit chain opened',
+  held: 'Edit chain opened, its read waiting for Read the chain',
+  leave: 'left as it is: Edit chain or Rename is open already'
+})
+
+/**
+ * Whether a held editor's read no longer has to wait: the unit is on its
+ * USB cable now, or the link is through a computer, where the read is a
+ * moment. By what IS so, never by the read not being known to be slow: with
+ * no capabilities for a moment (an adapter reconnecting) the hold stays, or
+ * the half-minute read would start by itself, which is what the hold is for.
+ */
+export const chainHoldOver = ({ onCable = false, caps = null } = {}) =>
+  onCable === true || (caps !== null && typeof caps === 'object' && caps.via !== 'bluetooth')
 
 /**
  * How far round the word a tap is taken. Hardly at all below it: the pedals

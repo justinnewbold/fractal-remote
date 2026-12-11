@@ -31,7 +31,7 @@ import { vp4Here } from '../lib/device'
 import { demoUnit, isDemo } from '../lib/demo'
 import { gridReadTakesLong, overBluetooth } from '../lib/bleSwitch'
 import { PLACED_FAILED, PLACED_HELD_GO, PLACED_HELD_SUB, chainEditorHere, placedHeldLine, placedReady } from '../lib/chainOnWire'
-import { chainAskDoes, chainAsks, onChainAsk, takeChainAsk } from '../lib/chainTap'
+import { CHAIN_ASK_SAID, chainAskDoes, chainAsks, chainHoldOver, onChainAsk, takeChainAsk } from '../lib/chainTap'
 import ChainReading from '../components/ChainReading'
 import { bluetoothAdmin, useCableNow, useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneFloor, sceneLevelToSend, sceneRowsFor } from '../lib/sceneLevel'
@@ -489,23 +489,29 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
    * here is left for the moment it is, and is too old after three seconds.
    *
    * WHAT IT DOES IS lib/chainTap `chainAskDoes`. Nothing where the editor
-   * is already open, or Rename is open with names typed in it. And where
+   * is already open, or Rename is open. And where
    * the editor's read is the slow one, it opens HELD (`chainHeld`): the
    * words and Read the chain in the editor's place, and not one byte asked
    * of the unit until that is tapped. A thumb that landed on Play's
    * heading in the middle of a song then costs one Done; it never starts
    * half a minute of reading that Play's own taps would wait behind. Any
    * opening from inside Edit (More, the + tile) reads at once, as ever.
+   * The log says which, after the tap's own line.
    */
   const chainAsked = useSyncExternalStore(onChainAsk, chainAsks, chainAsks)
   useEffect(() => {
     if (!chainTools || !takeChainAsk()) return
     const does = chainAskDoes({ open: toolShown && tool === 'chain', renaming: toolShown && tool === 'rename', slow: chainSlow })
+    logDebug('chain', 'Play’s Chain heading', CHAIN_ASK_SAID[does])
     if (does === 'leave') return
     openTool('chain')
     if (does === 'held') setChainHeld(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chainAsked, chainTools])
+  /* A held read stops waiting once it is no longer the slow one: the unit's USB cable plugged in, or the link through a computer (lib/chainTap `chainHoldOver`, by what is so, never by capabilities gone for a moment). The words would be untrue there, and the read is a moment. */
+  useEffect(() => {
+    if (chainHeld && chainHoldOver({ onCable, caps })) setChainHeld(false)
+  }, [chainHeld, onCable, caps])
   /*
    * QUICK BUILD (lib/quickBuild, components/QuickBuild): on a preset with
    * nothing but its Input and Output, the blocks tapped in order are laid in

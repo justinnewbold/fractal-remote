@@ -111,7 +111,7 @@ export async function run(test) {
     assert.equal(t.takeChainAsk(75000), true)
     assert.equal(t.takeChainAsk(75001), false)
     /* Nothing else in the file hands the ask out. */
-    assert.deepEqual(Object.keys(t).sort(), ['CHAIN_ASK_FOR_MS', 'CHAIN_TAP_SLOP', 'askChainEditor', 'chainAskDoes', 'chainAsks', 'chainTapHere', 'onChainAsk', 'takeChainAsk'])
+    assert.deepEqual(Object.keys(t).sort(), ['CHAIN_ASK_FOR_MS', 'CHAIN_ASK_SAID', 'CHAIN_TAP_SLOP', 'askChainEditor', 'chainAskDoes', 'chainAsks', 'chainHoldOver', 'chainTapHere', 'onChainAsk', 'takeChainAsk'])
   })
 
   test('chain tap: an Edit already open beside Play hears of each ask, and a listener that throws costs nobody the tap', () => {
@@ -156,9 +156,15 @@ export async function run(test) {
     /* Already open (reading, read, or its read waiting): a second tap on Play changes nothing, and never starts a read that was waiting. */
     assert.equal(t.chainAskDoes({ open: true }), 'leave')
     assert.equal(t.chainAskDoes({ open: true, slow: true }), 'leave')
-    /* Rename open, with names typed that only its own button writes: left as it is. */
+    /* Rename open (whatever is typed there is written only by its own button, and Edit cannot see whether anything is): left as it is. */
     assert.equal(t.chainAskDoes({ renaming: true }), 'leave')
     assert.equal(t.chainAskDoes({ renaming: true, slow: true }), 'leave')
+    /* And the log has a line for each, so a tap that changed nothing is never a tap with nothing after it. */
+    assert.deepEqual(Object.keys(t.CHAIN_ASK_SAID).sort(), ['held', 'leave', 'open'])
+    for (const does of ['open', 'held', 'leave']) assert.ok(typeof t.CHAIN_ASK_SAID[does] === 'string' && t.CHAIN_ASK_SAID[does].length > 10)
+    assert.match(t.CHAIN_ASK_SAID.held, /waiting for Read the chain/)
+    assert.match(t.CHAIN_ASK_SAID.leave, /left as it is/)
+    assert.ok(Object.isFrozen(t.CHAIN_ASK_SAID))
     /* Only a plain yes is a yes. */
     assert.equal(t.chainAskDoes({ slow: 1 }), 'open')
     assert.equal(t.chainAskDoes({ open: 'yes', renaming: 1 }), 'open')
@@ -170,6 +176,27 @@ export async function run(test) {
     assert.equal(w.PLACED_HELD_SUB, 'About half a minute to a minute')
   })
 
+  test('chain tap: a held read stops waiting once the cable or a computer is in, and never because the capabilities went missing for a moment', () => {
+    const adapter = { via: 'bluetooth', slotModel: 'grid', chainEditor: true }
+    /* Still down the adapter: it waits. */
+    assert.equal(t.chainHoldOver({ onCable: false, caps: adapter }), false)
+    /* The unit's USB cable plugged into the phone (the same wire, so the capabilities still say Bluetooth): the read is a moment, and "Over Bluetooth… half a minute" would be untrue. */
+    assert.equal(t.chainHoldOver({ onCable: true, caps: adapter }), true)
+    /* Through a computer now. */
+    assert.equal(t.chainHoldOver({ onCable: false, caps: { slotModel: 'grid' } }), true)
+    assert.equal(t.chainHoldOver({ onCable: false, caps: { via: 'computer' } }), true)
+    /* No capabilities for a moment (the adapter reconnecting): the hold STAYS, or the half-minute read would start by itself. */
+    assert.equal(t.chainHoldOver({ onCable: false, caps: null }), false)
+    assert.equal(t.chainHoldOver({ onCable: false }), false)
+    assert.equal(t.chainHoldOver(), false)
+    assert.equal(t.chainHoldOver({ onCable: null, caps: undefined }), false)
+    assert.equal(t.chainHoldOver({ onCable: 'yes', caps: adapter }), false, 'anything but a plain yes let the hold go')
+    /* Edit lets go by that rule, and by nothing looser (never "the read is not known to be slow"). */
+    const edit = flat(read('mobile/src/screens/Edit.js'))
+    assert.match(edit, /useEffect\(\(\) => \{ if \(chainHeld && chainHoldOver\(\{ onCable, caps \}\)\) setChainHeld\(false\) \}, \[chainHeld, onCable, caps\]\)/, 'a held read goes on waiting on a USB cable, or is let go some other way')
+    assert.doesNotMatch(edit, /!chainSlow\) setChainHeld\(false\)|chainHeld && !chainSlow/, 'the hold is let go whenever the read is not known to be slow: with no capabilities for a moment the read would start by itself')
+  })
+
   test('chain tap: Edit opens its chain editor from the ask on a phone, beside Play, and when the editor is offered a moment later; held on a slow wire; never twice, never late', () => {
     /* Edit's own effect, run as it is written (screens/Edit): its body, with every word it uses handed in. */
     const edit = flat(read('mobile/src/screens/Edit.js'))
@@ -177,16 +204,18 @@ export async function run(test) {
     assert.ok(body, 'Edit no longer takes Play’s ask in an effect of its own, on the ask and on the editor being offered')
     assert.equal(
       body[1],
-      "if (!chainTools || !takeChainAsk()) return const does = chainAskDoes({ open: toolShown && tool === 'chain', renaming: toolShown && tool === 'rename', slow: chainSlow }) if (does === 'leave') return openTool('chain') if (does === 'held') setChainHeld(true)"
+      "if (!chainTools || !takeChainAsk()) return const does = chainAskDoes({ open: toolShown && tool === 'chain', renaming: toolShown && tool === 'rename', slow: chainSlow }) logDebug('chain', 'Play’s Chain heading', CHAIN_ASK_SAID[does]) if (does === 'leave') return openTool('chain') if (does === 'held') setChainHeld(true)"
     )
     /* The flattened text has no line ends: the statements are put back on lines of their own to be run. */
     const lines = body[1]
       .replace(') return const does', ') return\nconst does')
-      .replace("}) if (does === 'leave') return openTool('chain') if", "})\nif (does === 'leave') return\nopenTool('chain')\nif")
+      .replace('}) logDebug(', '})\nlogDebug(')
+      .replace("[does]) if (does === 'leave') return openTool('chain') if", "[does])\nif (does === 'leave') return\nopenTool('chain')\nif")
     let now = 0
     let did = []
+    let logged = []
     // eslint-disable-next-line no-new-func
-    const effect = new Function('chainTools', 'takeChainAsk', 'chainAskDoes', 'toolShown', 'tool', 'chainSlow', 'openTool', 'setChainHeld', lines)
+    const effect = new Function('chainTools', 'takeChainAsk', 'chainAskDoes', 'toolShown', 'tool', 'chainSlow', 'logDebug', 'CHAIN_ASK_SAID', 'openTool', 'setChainHeld', lines)
     const runEffect = ({ chainTools = true, toolShown = false, tool = null, chainSlow = false } = {}) =>
       effect(
         chainTools,
@@ -195,12 +224,15 @@ export async function run(test) {
         toolShown,
         tool,
         chainSlow,
+        (tag, what, detail) => logged.push(`${tag}: ${what}: ${detail}`),
+        t.CHAIN_ASK_SAID,
         /* Edit's own openTool lets go of the hold before it opens anything (held below). */
         (which) => did.push(`held off`, `open ${which}`),
         (held) => did.push(held ? 'held on' : 'held off')
       )
     const fresh = () => {
       did = []
+      logged = []
       t.takeChainAsk(0)
     }
 
@@ -211,6 +243,7 @@ export async function run(test) {
     now = 1100
     runEffect()
     assert.deepEqual(did, ['held off', 'open chain'])
+    assert.deepEqual(logged, ['chain: Play’s Chain heading: Edit chain opened'])
     /* Drawn again (a redraw, Done and Edit once more): no second opening. */
     now = 1200
     runEffect()
@@ -222,6 +255,7 @@ export async function run(test) {
     t.askChainEditor(now)
     runEffect({ chainSlow: true })
     assert.deepEqual(did, ['held off', 'open chain', 'held on'], 'the slow read is not left waiting for a tap of its own')
+    assert.deepEqual(logged, ['chain: Play’s Chain heading: Edit chain opened, its read waiting for Read the chain'])
 
     /* Beside Play: Edit is open already and hears of the ask. */
     fresh()
@@ -242,9 +276,10 @@ export async function run(test) {
     t.askChainEditor(now)
     runEffect({ toolShown: true, tool: 'chain', chainSlow: true })
     assert.deepEqual(did, [], 'a second tap on Play started the read that was waiting')
+    assert.deepEqual(logged, ['chain: Play’s Chain heading: left as it is: Edit chain or Rename is open already'], 'a tap that changed nothing left no line in the log')
     assert.equal(t.takeChainAsk(now + 1), false, 'the ask was left for a later visit')
 
-    /* Rename open beside Play, names typed: left alone, and the ask gone. */
+    /* Rename open beside Play: left alone, and the ask gone. */
     fresh()
     now = 7000
     t.askChainEditor(now)
@@ -277,10 +312,11 @@ export async function run(test) {
     now = 33001
     runEffect()
     assert.deepEqual(did, [])
-    /* And Edit opened by its own button, with no tap on the heading, opens no editor. */
+    /* And Edit opened by its own button, with no tap on the heading, opens no editor, and writes nothing down. */
     now = 50000
     runEffect()
     assert.deepEqual(did, [])
+    assert.deepEqual(logged, [])
   })
 
   test('chain tap: the held editor asks the unit nothing until Read the chain is tapped, and any opening from inside Edit reads at once', () => {
@@ -302,7 +338,10 @@ export async function run(test) {
     )
     /* The hold is put on in one place (the ask, where the read is slow) and let go in two: its own button, and every opening from inside Edit. */
     assert.equal(edit.match(/setChainHeld\(true\)/g).length, 1)
-    assert.equal(edit.match(/setChainHeld\(false\)/g).length, 2)
+    assert.equal(edit.match(/setChainHeld\(false\)/g).length, 3, 'the hold is let go somewhere new: its own button, every opening from inside Edit, and the cable or a computer coming in are the three')
+    /* And nothing opens the chain editor round openTool, which is what lets go of a hold left on by a visit that was closed. */
+    assert.doesNotMatch(edit, /setTool\('chain'\)/, 'the chain editor is opened without openTool: a hold left on would keep its read waiting')
+    assert.equal(edit.match(/setTool\(which\)/g).length, 1)
     assert.match(edit, /const openTool = \(which, start = null\) => \{ setMoreOpen\(false\) setFinding\(false\) setModStart\(start\) setChainHeld\(false\) setTool\(which\) page\.current\?\.scrollTo\(\{ y: 0, animated: true \}\) \}/, 'More’s Edit chain and the + tile no longer read at once, or the hold outlives the visit it was for')
     /* Slow is the one word the rest of the app uses for it: a gen-3 unit's whole preset down a Bluetooth adapter, never a cable, an AM4 or a computer. */
     assert.match(edit, /const chainSlow = gridReadTakesLong\(caps, onCable\)/)
@@ -329,6 +368,8 @@ export async function run(test) {
     assert.match(stage, /function ChainHead\(\{ onPress, says, children \}\) \{ if \(!onPress\) return children return \( <Pressable /)
     const head = stage.slice(stage.indexOf('function ChainHead('), stage.indexOf('function Label('))
     assert.match(head, /hitSlop=\{CHAIN_TAP_SLOP\}/, 'the button takes taps by a slop of its own')
+    /* The word and its chevron side by side, centred: stacked, the heading would be taller as a button than as a word, and Play's pedals would jump each time it became one. */
+    assert.match(head, /style=\{\(\{ pressed \}\) => \(\{ flexDirection: 'row', alignItems: 'center', /, 'the chevron is not beside the word')
     /* Read out as the heading's own word, with what a tap opens as its hint: the word is not swapped for the button's name. */
     assert.match(head, /accessibilityRole="button" accessibilityLabel=\{says\} accessibilityHint=\{`Opens \$\{MORE_ROWS\.chain\.label\}`\}/, 'VoiceOver is not told the heading, or not told what it opens')
     assert.match(head, /onPress=\{\(\) => fire\(`press \$\{MORE_ROWS\.chain\.label\}, from Play’s Chain heading`, onPress\)\}/, 'the tap is not in the log')
@@ -351,7 +392,7 @@ export async function run(test) {
     assert.match(edit, /const viaBle = overBluetooth\(caps\)/, 'Edit knows its connection another way now: Play’s heading has to follow it')
     /* Edit opens the editor the way its own More row does. */
     assert.match(edit, /\{chainTools \? <Press label=\{MORE_ROWS\.chain\.label\} sub=\{MORE_ROWS\.chain\.sub\} onPress=\{\(\) => openTool\('chain'\)\} \/> : null\}/)
-    assert.match(edit, /import \{ chainAskDoes, chainAsks, onChainAsk, takeChainAsk \} from '\.\.\/lib\/chainTap'/)
+    assert.match(edit, /import \{ CHAIN_ASK_SAID, chainAskDoes, chainAsks, chainHoldOver, onChainAsk, takeChainAsk \} from '\.\.\/lib\/chainTap'/)
 
     /* The app: only where Edit opens (never the button that says why it is shut), the ask first, then Edit. */
     const app = flat(read('mobile/App.js'))
