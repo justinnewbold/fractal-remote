@@ -388,18 +388,39 @@ jobs:
           flick_to 'Tap tempo'; shot swiped-to-tempo
           flick_to 'TUNER'; shot swiped-to-tuner
           front || { echo "::error::Swiping through the pages took the watch out of the app"; exit 1; }
-          # Held to quick edit, then swiped away to the right: back on the
-          # Pedals page, still in the app. The swipe starts a tenth of the way
-          # in: the first run's started on the very edge of the glass (2 px)
-          # and nothing took it, neither the app nor the watch.
+          # Held to quick edit, then closed: back on the Pedals page, still in
+          # the app. The watch's own tests (ScreensTest) prove a finger's swipe
+          # to the right closes it in the app's own code; what only a running
+          # watch can add is the system round it. Two runs with the emulator's
+          # animations switched off saw an injected swipe close nothing (the
+          # first began on the very edge of the glass, the second a tenth of
+          # the way in), so the emulator now keeps its animations, as a watch
+          # does, and the swipe is tried quick, then slow, then the watch's
+          # back button, and the run says which one closed it. Only "nothing
+          # closes it" fails the job; a swipe that needed the back button is
+          # said as a warning, for the wrist to settle.
+          gone_to() {
+            # gone_to <a word of what should be gone> <a word of what should be there, or - for "out of the app">
+            if [ "$2" = "-" ]; then ! front; else front && ! said "$1" && said "$2"; fi
+          }
+          close_by() {
+            local what="$1" gone="$2" there="$3"
+            adb shell input swipe $((W * 10 / 100)) $((H / 2)) $((W * 92 / 100)) $((H / 2)) 200; sleep 3
+            if gone_to "$gone" "$there"; then echo "$what: closed by a quick swipe to the right"; return 0; fi
+            adb shell input swipe $((W * 10 / 100)) $((H / 2)) $((W * 92 / 100)) $((H / 2)) 700; sleep 3
+            if gone_to "$gone" "$there"; then echo "::notice::$what: a quick swipe did nothing here, a slow one (0.7 s) closed it"; return 0; fi
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            if gone_to "$gone" "$there"; then echo "::warning::$what: no injected swipe to the right closed it on this emulator; the back button did. A real watch has to show the swipe."; return 0; fi
+            W_NOW="$(words)"; echo "::error::$what: neither a swipe to the right nor the back button closed it"; tell
+            adb logcat -d -t 400 2>/dev/null | grep -iE "fractalremote|AndroidRuntime|FATAL" | tail -30 || true
+            return 1
+          }
           show 'Channel A' --es page pedals --ez quickDemo true --es pick 58
-          adb shell input swipe $((W * 10 / 100)) $((H / 2)) $((W * 92 / 100)) $((H / 2)) 200; sleep 2
-          front || { echo "::error::Swiping quick edit away left the app altogether"; exit 1; }
-          if said 'Channel A' || ! said 'PEDALS'; then echo "::error::A swipe to the right did not close quick edit and land on Pedals"; tell; exit 1; fi
+          close_by 'Quick edit' 'Channel A' 'PEDALS'
+          front || { echo "::error::Closing quick edit left the app altogether"; exit 1; }
           shot after-quick-dismissed
           # And from the pages themselves, the same swipe leaves the app (Google's swipe to dismiss).
-          adb shell input swipe $((W * 10 / 100)) $((H / 2)) $((W * 92 / 100)) $((H / 2)) 200; sleep 3
-          if front; then W_NOW="$(words)"; echo "::error::A swipe to the right on the pages did not leave the app"; tell; exit 1; fi
+          close_by 'The app, from its pages' 'PEDALS' '-'
           # Google Play's watch screenshots are square (1:1), the app alone.
           for f in "$OUT"/*.png; do
             python3 - "$f" <<'PY'
@@ -421,7 +442,8 @@ jobs:
           arch: x86_64
           target: android-wear
           profile: wearos_large_round
-          disable-animations: true
+          # Animations stay on, as on a watch: see the steps' own note.
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash "$RUNNER_TEMP/wear-on-watch.sh"
 

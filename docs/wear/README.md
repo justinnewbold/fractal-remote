@@ -227,8 +227,12 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
 None of this has run on a watch. On GitHub the app itself has run on a
 Wear OS emulator (wear.yml's emulator job: every page opened and seen to be
 on the screen, flicked through by a finger's swipe, quick edit opened and
-swiped shut), and the watch's own tests swipe through every page and swipe
-each sheet shut on three watch shapes. An emulator has no phone beside it
+closed again), and the watch's own tests swipe through every page and swipe
+each sheet shut on three watch shapes. One thing the emulator left open: in
+its first two runs a swipe to the right, sent by the test machine, closed
+nothing. The job now says which of a quick swipe, a slow one or the back
+button closed quick edit and left the app; the swipe itself is on the list
+below for a real wrist. An emulator has no phone beside it
 and no wrist, so these are still checked on his watch, paired with his
 Android phone, both from Play's internal testing:
 
