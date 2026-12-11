@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Alert, Image, Keyboard, PanResponder, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { at as tint } from '../lib/vivid'
 
@@ -31,6 +31,7 @@ import { vp4Here } from '../lib/device'
 import { demoUnit, isDemo } from '../lib/demo'
 import { gridReadTakesLong, overBluetooth } from '../lib/bleSwitch'
 import { PLACED_FAILED, chainEditorHere, placedReady } from '../lib/chainOnWire'
+import { chainAsks, onChainAsk, takeChainAsk } from '../lib/chainTap'
 import ChainReading from '../components/ChainReading'
 import { bluetoothAdmin, useCableNow, useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneFloor, sceneLevelToSend, sceneRowsFor } from '../lib/sceneLevel'
@@ -471,6 +472,20 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
     setTool(which)
     page.current?.scrollTo({ y: 0, animated: true })
   }
+  /*
+   * PLAY'S TAP ON "CHAIN" (lib/chainTap): Edit chain opens by itself, once,
+   * where it is offered. Taken in an effect, never as the ask is heard: on a
+   * window showing two sides this Edit is already open beside Play and
+   * hears of the ask (`chainAsked` moves); on a phone it is drawn afresh
+   * and finds the ask waiting. An ask made while the editor is not offered
+   * here (the chain still another preset's) is left for the moment it is,
+   * and is too old after ten seconds.
+   */
+  const chainAsked = useSyncExternalStore(onChainAsk, chainAsks, chainAsks)
+  useEffect(() => {
+    if (chainTools && takeChainAsk()) openTool('chain')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainAsked, chainTools])
   /*
    * QUICK BUILD (lib/quickBuild, components/QuickBuild): on a preset with
    * nothing but its Input and Output, the blocks tapped in order are laid in

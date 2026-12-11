@@ -101,6 +101,7 @@ import { usePlayHead } from './src/lib/playHead'
 /* Whose sign-in is kept on this device, for the two sides: the same answer Bluetooth's gate reads. */
 import { useBluetoothAdmin } from './src/lib/bluetooth'
 import { BLOCK, backUnwinds, blockGivesBack, holdGoes, leadReach, panelKeeps, phoneSidewaysOn, sideTools, sideUnder, splitSides, tunerGivesBack, tunerGoes, tunerStops, twoSidesOn, whenNarrow } from './src/lib/twoSides'
+import { askChainEditor } from './src/lib/chainTap'
 import BlockSide, { KnobsFollow } from './src/components/BlockSide'
 /* The hold pop-up's knobs, over its channels: the rule, and the switch that opens it past his account. */
 import { popKnobsOn } from './src/lib/holdPop'
@@ -2474,6 +2475,15 @@ export default function App() {
                 onOpenSetlists={() => setScreen('setlists')}
                 /* The bench where it opens; where it is built and not open over Bluetooth or a cable, the same button saying why (editOpens, editExplained, above). */
                 onOpenEdit={editOpens ? () => setScreen('edit') : editExplained ? () => setEditWhyAt(Date.now()) : null}
+                /* A tap on Play's CHAIN heading (lib/chainTap): the ask for Edit chain, then Edit, which takes it. Only where Edit opens; where it is shut the heading is the plain word. */
+                onEditChain={
+                  editOpens
+                    ? () => {
+                        askChainEditor()
+                        setScreen('edit')
+                      }
+                    : null
+                }
                 onUnlock={() => setBuying(true)}
                 onAccount={toMakeAccount}
                 /* The colours' one-time line, pressed: Settings, open on Colors. */
