@@ -123,6 +123,13 @@ export async function keepNow(req, api) {
  * KEEP_FIRST_MS is given up on and the save goes on. The answer says whether
  * one was kept, and nothing else changes. A save that does not ask is
  * exactly the save it always was.
+ *
+ * GIVEN UP ON IS NOT STOPPED: the snapshot is still being taken when the
+ * store goes, and on a unit whose dump needs a second try it would read the
+ * slot with the NEW preset in it. The device server throws such a copy away
+ * (ForgeFX services/slotWrites: a one-slot snapshot whose slot was written
+ * since it began is never filed), so what Restore preset offers is always a
+ * version from before a save, never the save itself.
  */
 export const KEEP_FIRST_MS = 8000
 
