@@ -60,6 +60,19 @@ export const placedSlowLine = (unit) =>
 export const PLACED_FAILED = 'The chain couldn’t be read from the unit.'
 
 /**
+ * THE EDITOR OPENED FROM PLAY'S CHAIN HEADING, WHERE ITS READ IS THE SLOW
+ * ONE (lib/chainTap `chainAskDoes` 'held'): said in the editor's place, over
+ * the button that starts the read. One tap on Play must never start half a
+ * minute of reading by itself: while the preset comes down the adapter,
+ * Play's own taps wait for the line and are dropped when they would land
+ * late. `unit` is the unit's own name.
+ */
+export const placedHeldLine = (unit) =>
+  `Over Bluetooth the ${unit || 'unit'}’s chain is read first, which takes about half a minute to a minute. Scene and pedal taps may not get through while it reads.`
+export const PLACED_HELD_GO = 'Read the chain'
+export const PLACED_HELD_SUB = 'About half a minute to a minute'
+
+/**
  * The blocks whose own controls can be sent from here: every one but a
  * looper the chain editor's read over Bluetooth handed on (`noControls`,
  * bleWire gen3PlacedBlocks), whose buttons are the computer's. Play looks

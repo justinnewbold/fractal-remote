@@ -9,39 +9,67 @@
  * + tile at the end of Edit's strip).
  *
  * WHERE: exactly where Edit itself offers Edit chain (lib/chainOnWire
- * `chainEditorHere`, asked with what Edit asks it with), and only where Play
- * has an Edit to open. Never a VP4, never over another preset's chain, and
- * over Bluetooth or a USB cable only where the wire answers the editor.
- * Everywhere else the heading is the plain word it always was.
+ * `chainEditorHere`, asked with what Edit asks it with), only where Play
+ * has an Edit to open, and only while the heading is the plain word (the
+ * chain read and this preset's: while it says it is reading, or out of
+ * date, it is a line of news and no button). Never a VP4, never over
+ * another preset's chain, and over Bluetooth or a USB cable only where the
+ * wire answers the editor. Everywhere else the heading is the plain word it
+ * always was.
  *
  * THE HAND-OFF is Quick build's (lib/quickBuild `askQuickBuild`): Play's tap
  * leaves an ask and opens Edit, and Edit takes it once, where its chain
  * editor is offered. It also says so to whoever is listening, because on a
  * window showing two sides Edit is already open beside Play and is never
- * mounted again. Ten seconds at most, so a tap long ago never opens an
- * editor by itself.
+ * mounted again. Three seconds at most: long enough for Edit to be drawn,
+ * and short enough that an ask Edit never took cannot open an editor on a
+ * later, unrelated visit.
  *
- * It opens a screen and sends nothing: what the editor reads when it opens
- * (over Bluetooth, the preset whole) is the editor's own, as from More.
+ * PLAY IS A STAGE SCREEN, AND THE TAP SENDS NOTHING BY ITSELF. Through a
+ * computer, on a USB cable and on an AM4 the editor opens at once, as from
+ * More. Where opening it means reading the whole preset down a Bluetooth
+ * adapter (half a minute and more, during which Play's own taps can be
+ * late and dropped), the editor opens with that read WAITING for a tap of
+ * its own (`chainAskDoes` 'held'): a thumb that landed on the heading in
+ * the middle of a song costs one Done, never half a minute of the line.
  *
  * Pure but for lib/chainOnWire, which imports nothing: a test reads it as it
  * is. Phone-only.
  */
 import { chainEditorHere } from './chainOnWire.js'
 
-/** Whether Play's CHAIN heading is a button: Play has an Edit to open (`opens`), and Edit offers its chain editor here. */
-export const chainTapHere = ({ opens = false, vp4 = false, viaBle = false, caps = null, elsewhere = false } = {}) =>
-  opens === true && chainEditorHere({ vp4, viaBle, caps, elsewhere })
+/**
+ * Whether Play's CHAIN heading is a button: Play has an Edit to open
+ * (`opens`), the heading is the plain word (`chain` is the rig's own word
+ * for the read: 'ok'), and Edit offers its chain editor here. `elsewhere`
+ * is Edit's own notion of it, which also counts a chain drawn from memory
+ * before its read has landed (components/ChainWait, `editing`).
+ */
+export const chainTapHere = ({ opens = false, chain = null, vp4 = false, viaBle = false, caps = null, elsewhere = false } = {}) =>
+  opens === true && chain === 'ok' && chainEditorHere({ vp4, viaBle, caps, elsewhere })
+
+/**
+ * What Edit does with an ask it has just taken. 'leave': nothing, where the
+ * editor is already open (a second tap never starts a read that was
+ * waiting), or Rename is open with names typed in it that only its own
+ * button writes. 'held': open the editor with its read waiting for a tap,
+ * where that read is the slow one (lib/bleSwitch gridReadTakesLong). 'open':
+ * open it, as More's row does.
+ */
+export const chainAskDoes = ({ open = false, renaming = false, slow = false } = {}) =>
+  open === true || renaming === true ? 'leave' : slow === true ? 'held' : 'open'
 
 /**
  * How far round the word a tap is taken. Hardly at all below it: the pedals
  * start eight points under the heading, and a thumb that lands just over a
- * pedal must never be a trip to Edit in the middle of a song.
+ * pedal must never be a trip to Edit in the middle of a song. And less above
+ * it than the least gap under the scenes (twelve points), so there is always
+ * clear air between a scene and this.
  */
-export const CHAIN_TAP_SLOP = { top: 12, bottom: 2, left: 12, right: 16 }
+export const CHAIN_TAP_SLOP = { top: 8, bottom: 2, left: 12, right: 16 }
 
 /** How long an ask waits for Edit. */
-export const CHAIN_ASK_FOR_MS = 10000
+export const CHAIN_ASK_FOR_MS = 3000
 
 let askedAt = 0
 let asks = 0
@@ -77,6 +105,3 @@ export const takeChainAsk = (now = Date.now()) => {
   askedAt = 0
   return fresh
 }
-
-/** Whether an ask is waiting, without taking it. */
-export const chainAskWaiting = (now = Date.now()) => askedAt > 0 && now - askedAt >= 0 && now - askedAt <= CHAIN_ASK_FOR_MS

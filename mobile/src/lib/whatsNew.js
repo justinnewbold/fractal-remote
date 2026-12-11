@@ -15,7 +15,7 @@ export const WHATS_NEW = [
     "version": "2.7.21",
     "lines": [
       {
-        "text": "On Play, tap the word Chain over your pedals to open the chain editor: add, move or remove blocks without going through Edit’s menu.",
+        "text": "On Play, tap the word Chain over your pedals to open the chain editor, wherever Edit has one: add, move or remove blocks without going through Edit’s menu. Over a Bluetooth adapter on an FM3, FM9 or Axe-Fx III it opens with a Read the chain button, since that read takes about half a minute.",
         "only": null
       },
       {

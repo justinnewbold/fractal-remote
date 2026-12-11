@@ -12,5 +12,5 @@ import { chainTapHere } from './chainTap'
 import { demoUnit, isDemo } from './demo'
 import { vp4Here } from './device'
 
-export const chainTapOnPlay = ({ opens = false, caps = null, elsewhere = false } = {}) =>
-  chainTapHere({ opens, vp4: vp4Here() || (isDemo() && demoUnit() === 'vp4'), viaBle: overBluetooth(caps), caps, elsewhere })
+export const chainTapOnPlay = ({ opens = false, chain = null, caps = null, elsewhere = false } = {}) =>
+  chainTapHere({ opens, chain, vp4: vp4Here() || (isDemo() && demoUnit() === 'vp4'), viaBle: overBluetooth(caps), caps, elsewhere })
