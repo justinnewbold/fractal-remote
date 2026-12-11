@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import { color, font, space } from '../lib/theme'
 import { TUNER_MUTES } from '../lib/twoSides'
 import { setTunerStays, useWatchPages } from '../lib/watchPages'
+import { wearWords } from '../lib/wearHere'
 import Press from './Press'
 
 /*
@@ -48,7 +49,7 @@ export default function WatchTunerStays() {
         {WATCH_TUNER_HEAD}
       </Text>
       <Press label={stays ? WATCH_TUNER_STAYS_ON : WATCH_TUNER_STAYS_OFF} tone="live" on={stays} onPress={() => setTunerStays(!stays)} />
-      <Text style={{ color: color.silkDim, fontSize: font.small, lineHeight: 20, paddingHorizontal: space.sm }}>{stays ? WATCH_TUNER_NOTE_ON : WATCH_TUNER_NOTE_OFF}</Text>
+      <Text style={{ color: color.silkDim, fontSize: font.small, lineHeight: 20, paddingHorizontal: space.sm }}>{wearWords(stays ? WATCH_TUNER_NOTE_ON : WATCH_TUNER_NOTE_OFF)}</Text>
     </View>
   )
 }

@@ -252,7 +252,7 @@ with his Android phone, both from Play's internal testing:
   (eight scenes, six pedals, a long Tempo page) are reached with a finger.
   Quick edit's crown turns its knob. The waiting page, which is not in the
   pager, scrolls with the crown.
-- **Known gaps when this page was written**: components WatchPageOrder
-  and WatchTunerStays still say "Apple Watch" and "iPhone" in a few lines a
-  Wear OS watch will draw; the Wear OS screenshots mode for play-text is
-  not built.
+- **Known gap when this page was written**: the Wear OS screenshots mode
+  for play-text is not built. (The watch's two Settings rows, Watch pages
+  and Tuner on your watch, say "your watch" and "your phone" on Android:
+  lib/wearHere `wearWords`.)

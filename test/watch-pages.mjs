@@ -727,7 +727,7 @@ export function run(test) {
     const rows = read('mobile/src/components/WatchTunerStays.js')
     assert.match(code(rows), /const \{ stays, canStay \} = useWatchPages\(\)\s+if \(!canStay\) return null/, 'the tuner’s switch is drawn for a watch that cannot do it')
     assert.match(code(rows), /<Press label=\{stays \? WATCH_TUNER_STAYS_ON : WATCH_TUNER_STAYS_OFF\} tone="live" on=\{stays\} onPress=\{\(\) => setTunerStays\(!stays\)\} \/>/)
-    assert.match(code(rows), /\{stays \? WATCH_TUNER_NOTE_ON : WATCH_TUNER_NOTE_OFF\}/)
+    assert.match(code(rows), /\{wearWords\(stays \? WATCH_TUNER_NOTE_ON : WATCH_TUNER_NOTE_OFF\)\}/)
     /* The phone's own sentence for it: the line under Stop tuner beside Play. */
     const mutes = /^export const TUNER_MUTES = '([^']+)'$/m.exec(read('mobile/src/lib/twoSides.js'))[1]
     assert.equal(mutes, 'Your unit’s own Tuner setting decides if the sound mutes.')

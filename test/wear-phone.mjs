@@ -185,6 +185,41 @@ export function run(test) {
     assert.ok(src.indexOf('export const WEAR_HOW_OPEN') > src.indexOf('export function watchWakes'))
   })
 
+  test('wear phone: the watch’s own Settings rows say "your watch" and "your phone" on Android, and an iPhone’s are word for word as they were', async () => {
+    const order = read('mobile/src/components/WatchPageOrder.js')
+    const stays = read('mobile/src/components/WatchTunerStays.js')
+    const lead = /^export const WATCH_ORDER_LEAD = '([^']+)'$/m.exec(order)?.[1]
+    const when = /^export const WATCH_ORDER_WHEN = '([^']+)'$/m.exec(order)?.[1]
+    const noteOn = /^export const WATCH_TUNER_NOTE_ON = `([^`]+)`$/m.exec(stays)?.[1]
+    assert.ok(lead && when && noteOn, 'the three sentences this test reads have moved')
+    assert.match(lead, /your Apple Watch/, 'the Apple Watch’s own sentence no longer names it')
+    assert.match(when, /your iPhone/)
+    assert.match(noteOn, /your iPhone/)
+    for (const os of ['android', 'ios']) {
+      const b = await bridgeOn({ os, module: { paired: true }, his: true })
+      for (const said of [lead, when, noteOn]) {
+        const out = b.here.wearWords(said)
+        if (os === 'ios') {
+          assert.equal(out, said, 'an iPhone’s sentence about its Apple Watch changed')
+        } else {
+          assert.ok(!/Apple Watch|iPhone/.test(out), `“${out}” names an Apple Watch or an iPhone on an Android phone`)
+          assert.match(out, /your (watch|phone)/)
+          assert.equal(out.length < said.length, true, 'nothing was said plainer')
+        }
+      }
+    }
+    /* Drawn through it, and nowhere drawn without it. */
+    assert.match(code(order), />\{wearWords\(WATCH_ORDER_LEAD\)\}<\/Text>/)
+    assert.match(code(order), />\{wearWords\(WATCH_ORDER_WHEN\)\}<\/Text>/)
+    assert.match(code(stays), />\{wearWords\(stays \? WATCH_TUNER_NOTE_ON : WATCH_TUNER_NOTE_OFF\)\}<\/Text>/)
+    assert.doesNotMatch(code(order), />\{WATCH_ORDER_(LEAD|WHEN)\}</)
+    /* No other sentence these two rows draw names an Apple Watch or an iPhone. */
+    for (const [file, text] of [['WatchPageOrder', order], ['WatchTunerStays', stays]]) {
+      const named = [...code(text).matchAll(/^export const (\w+) = [`'](.*)[`']$/gm)].filter((m) => /Apple Watch|iPhone/.test(m[2])).map((m) => m[1])
+      assert.deepEqual(named.sort(), file === 'WatchPageOrder' ? ['WATCH_ORDER_LEAD', 'WATCH_ORDER_WHEN'] : ['WATCH_TUNER_NOTE_ON'], `${file} has another sentence that names an Apple Watch or an iPhone, drawn on Android as it is`)
+    }
+  })
+
   test('wear phone: Settings has two Android gates beside the Apple Watch’s two, and one page for both watches', () => {
     const settings = read('mobile/src/screens/Settings.js')
     const flat = code(settings).replace(/\s+/g, ' ')

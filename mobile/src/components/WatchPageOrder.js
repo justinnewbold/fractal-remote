@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import { color, font, space } from '../lib/theme'
 import { WATCH_PAGE_NAMES, watchPagesUsual } from '../lib/watch-link'
 import { hideWatchPage, moveWatchPage, useWatchPages, usualWatchPages } from '../lib/watchPages'
+import { wearWords } from '../lib/wearHere'
 import Press from './Press'
 
 /*
@@ -61,7 +62,7 @@ export default function WatchPageOrder() {
       <Text accessibilityRole="header" style={{ color: color.silkFaint, fontSize: font.micro, letterSpacing: 1.5, textTransform: 'uppercase' }}>
         {WATCH_ORDER_HEAD}
       </Text>
-      <Text style={{ color: color.silk, fontSize: font.body, lineHeight: 24 }}>{WATCH_ORDER_LEAD}</Text>
+      <Text style={{ color: color.silk, fontSize: font.body, lineHeight: 24 }}>{wearWords(WATCH_ORDER_LEAD)}</Text>
       {shown.map((page, i) => {
         const name = WATCH_PAGE_NAMES[page]
         return (
@@ -124,7 +125,7 @@ export default function WatchPageOrder() {
             })
         : null}
       {watchPagesUsual(order, hidden) ? null : <Press label={WATCH_ORDER_USUAL} height={44} onPress={usualWatchPages} />}
-      <Text style={{ color: color.silkFaint, fontSize: font.micro, lineHeight: 18 }}>{WATCH_ORDER_WHEN}</Text>
+      <Text style={{ color: color.silkFaint, fontSize: font.micro, lineHeight: 18 }}>{wearWords(WATCH_ORDER_WHEN)}</Text>
     </View>
   )
 }

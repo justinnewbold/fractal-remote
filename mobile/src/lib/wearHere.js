@@ -82,3 +82,14 @@ export const WEAR_TAP_LINE = 'A buzz on every beat, and the edge of the screen l
 
 /** The one-time tip on Play: its title over the same how-to lines Settings shows. */
 export const WEAR_TIP_TITLE = 'Your Wear OS watch'
+
+/**
+ * The watch's own Settings rows (Watch pages, and Tuner on your watch) were
+ * written for the Apple Watch, and their sentences are pinned word for word
+ * (components/WatchPageOrder, WatchTunerStays). A Wear OS watch draws the same
+ * rows once its hello says it knows pages and stay, so on Android the two
+ * names in them are said plainly: "your watch" and "your phone". On an iPhone
+ * a sentence comes back exactly as it went in.
+ */
+export const wearWords = (text) =>
+  onWear() ? String(text).split('your Apple Watch').join('your watch').split('your iPhone').join('your phone') : text
