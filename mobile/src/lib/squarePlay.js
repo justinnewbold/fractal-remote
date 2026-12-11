@@ -131,7 +131,7 @@ function tile(wide, high) {
  * column of eight scenes over twelve pedals fits at a little under it, and
  * small tiles beat no scenes at all.
  */
-export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0, seam = false, stacked = false, least: floor = SQUARE_LEAST } = {}) {
+export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0, seam = false, stacked = false, besideOnly = false, least: floor = SQUARE_LEAST } = {}) {
   const s = whole(scenes)
   const p = whole(pedals)
   const w = pts(width)
@@ -179,9 +179,9 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
       }
     }
   }
-  /* One over the other. Every row one height; each grid as wide as the row for its own number across. */
+  /* One over the other. Every row one height; each grid as wide as the row for its own number across. Not where the two must be side by side (`besideOnly`: Play's view of all three, lib/playView, where they are two of three equal columns); with too many to fit, the end below still answers. */
   const heads = (s ? head : 0) + (p ? round : 0) + (s && p ? between : 0)
-  for (let sc = s ? 1 : 0; sc <= s; sc++) {
+  for (let sc = s ? 1 : 0; sc <= s && !(besideOnly === true && s && p && stacked !== true); sc++) {
     for (let cc = p ? 1 : 0; cc <= p; cc++) {
       /* On a screen with a fold, a row is an even count, so the fold runs down a gap and never down a tile (a kind with one tile has no choice). */
       if (seam === true && ((s > 1 && sc % 2) || (p > 1 && cc % 2))) continue

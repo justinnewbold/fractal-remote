@@ -7,9 +7,11 @@ import { color, font, radius, space, TAP } from '../lib/theme'
 import { bandTop, pedalName, tileWidth as tileWidthIn } from '../lib/tileGrid'
 import { BIG_FOUR_ACROSS, bigFourOn, bigFourTile, loadBigFour } from '../lib/bigFour'
 import { squeezeKey, squeezeNow } from '../lib/fitSqueeze'
-import { SOURCE_SAID, loadCount, loadPlace, loadSource, loadView, postureOf, presetCols, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
+import { SOURCE_SAID, bigDrawn, columnEven, crampKey, listCramps, columnTiles, columnWidth, listFor, listResizes, loadCount, loadListWidth, loadPlace, loadSource, loadView, postureOf, presetCols, presetColumn, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
 import { notePlayPosture, usePlayViews } from '../lib/usePlayViews'
 import PresetTiles from '../components/PresetTiles'
+import PresetList from '../components/PresetList'
+import ListLine from '../components/ListLine'
 import { together } from '../lib/name-fit'
 import { firstFrame } from '../lib/screenShape'
 import { hostConflict, remoteChosenHost, remoteHosts } from '../lib/relay'
@@ -217,7 +219,9 @@ const CENTRED = { alignSelf: 'center' }
 /* The least a scene's or a pedal's side may be in the column beside a block's knobs, where the scenes sit over the pedals (`laneStack`). */
 const LANE_LEAST = 56
 /** That column: the scenes over the pedals, `wide` across. Off, its children as they are, side by side in the lanes' own row. */
-function LaneStack({ on, wide, gap, children }) {
+function LaneStack({ on, wide, gap, keep = false, children }) {
+  /* `keep`: always one View, its style the only thing that moves, so a plan that flips between side by side and one over the other never throws the lanes and their tiles away (a press held through it would be lost). Off, it is a row as the lanes' own row is (LANES). */
+  if (keep) return <View style={on ? { width: wide, gap } : LANES}>{children}</View>
   return on ? <View style={{ width: wide, gap }}>{children}</View> : children
 }
 /* The least width of a grid of tiles with the chain's hold line beside its heading. */
@@ -649,7 +653,23 @@ export default function Stage({
   /* Wider than tall or not, from Play's own width and height, as every shape of Play is (never the window, never the kind of device). Its height is measured further down, so it is kept here from the draw before and set again there when it moves. */
   const [playTall, setPlayTall] = useState(0)
   const posture = postureOf({ wide: shape.wide, across: playWidth, tall: playTall })
-  const view = playViews ? viewDrawn(loadView(sync, posture), { plain: posture === 'phone' && !inSide && !low, short: low }) : 'rig'
+  /*
+   * PLAY'S VIEWS ON A BIG SCREEN (lib/playView bigDrawn): offered by the room
+   * Play has across, its page less a fold's padding (`viewRoom`), and
+   * whether a fold runs down its middle (`viewFold`, asked as `seam` asks it
+   * below). On a phone, and for every account the views are not open to,
+   * `bigView` is null and the view is what it always was.
+   */
+  const viewFold = foldSeam({ os: Platform.OS, wide: shape.wide, inSide, across: playWidth, tall: playTall, left: insets.left, right: insets.right })
+  const viewEdge = viewFold ? foldInset(insets.left, insets.right) : NO_FOLD
+  const viewRoom = { row: Math.max(0, pageRow(playWidth, space.lg) - viewEdge.left - viewEdge.right), fold: viewFold, low }
+  /* The list on a fold, seen not to fit its scenes and pedals in the other half on these counts and this row (lib/playView listCramps, set below once the tiles are planned). */
+  const [crampedAt, setCrampedAt] = useState(null)
+  const crampAt = crampKey({ posture, row: viewRoom.row, scenes: sceneShape(caps).count, pedals: blocks.length })
+  const bigView = playViews && posture !== 'phone' ? bigDrawn(loadView(sync, posture, viewRoom), { posture, room: viewRoom, inSide, low, knobs: knobsAt !== null, cramped: crampedAt === crampAt }) : null
+  const view = playViews ? (bigView ? bigView.view : viewDrawn(loadView(sync, posture), { plain: posture === 'phone' && !inSide && !low, short: low })) : 'rig'
+  /* A preset list, or a column of preset tiles, down the side of the scenes and pedals: null in every view but the big screen's three. */
+  const column = presetColumn(view)
   const scenesAll = sceneShape(caps)
   const scenes = showsScenes(view) ? scenesAll : { ...scenesAll, hasScenes: false }
   const hideChain = !showsPedals(view)
@@ -849,17 +869,19 @@ export default function Stage({
    * less the same trim the fit takes.
    */
   const presetSource = loadSource(sync)
-  const presetTiles = showsPresets(view)
-    ? tilesFor({
-        source: presetSource,
-        count: loadCount(sync),
-        current: preset?.number ?? null,
-        slots: slotCount(caps),
-        order,
-        starred: favourites,
-        sameColour: presetSource === 'colour' ? sameColourAs(preset?.number ?? null, slotCount(caps)) : null
-      })
-    : NO_TILES
+  const tileAsk = {
+    source: presetSource,
+    count: loadCount(sync),
+    current: preset?.number ?? null,
+    slots: slotCount(caps),
+    order,
+    starred: favourites,
+    sameColour: presetSource === 'colour' ? sameColourAs(preset?.number ?? null, slotCount(caps)) : null
+  }
+  /* The block over or under the lanes; or, in a view with a column (`column`), the column's tiles or the list's presets, and no block. */
+  const presetTiles = showsPresets(view) && !column ? tilesFor(tileAsk) : NO_TILES
+  const columnTiled = column === 'tiles' ? tilesFor(tileAsk) : NO_TILES
+  const listed = column === 'list' ? listFor(tileAsk) : NO_TILES
   const presetAcross = presetCols(view, { posture, count: presetTiles.numbers.length })
   const presetRows = Math.ceil(presetTiles.numbers.length / presetAcross)
   const presetHigh = presetTall({
@@ -873,7 +895,13 @@ export default function Stage({
     fit: fitOn
   })
   /* The View sheet on the top bar chooses for the posture Play says it is in, and says when the tiles fell back to the presets around this one. */
-  useEffect(() => notePlayPosture(posture, presetTiles.fell ? presetSource : null), [posture, presetTiles.fell, presetSource])
+  const shownFell = (column === 'list' ? listed : column ? columnTiled : presetTiles).fell
+  const viewKept = playViews && posture !== 'phone' ? loadView(sync, posture, viewRoom) : null
+  const viewRow = Math.round(viewRoom.row)
+  useEffect(
+    () => notePlayPosture(posture, shownFell ? presetSource : null, viewKept !== null ? { row: viewRow, fold: viewFold, low, kept: viewKept, drawn: view, why: bigView?.why ?? null } : null),
+    [posture, shownFell, presetSource, viewKept, viewRow, viewFold, low, view, bigView?.why]
+  )
   /*
    * PLAY LINED UP (lib/linedPlay), Justin's "A1": on a screen big both ways
    * (Play opened up, and at least LINED_TALL of its own height), the scenes
@@ -935,11 +963,16 @@ export default function Stage({
   /* A SCREEN WITH A FOLD DOWN ITS MIDDLE (lib/foldSeam: the Duo opened and held sideways, an Android fold opened): Play is centred on the screen whatever the size step, and its two halves are equal, so the gap between the scenes and the chain is the fold. */
   const seam = bigTiles && !lined && foldSeam({ os: Platform.OS, wide: shape.wide, inSide, across: playWidth, tall: playTall, left: insets.left, right: insets.right })
   const fillEdge = lined || seam ? foldInset(insets.left, insets.right) : fold
-  const fillRow = Math.max(0, pageRow(playWidth, space.lg) - fillEdge.left - fillEdge.right)
+  /* The page's row; and with a column of presets beside the scenes and pedals (lib/playView presetColumn), the room left for them. */
+  const fullRow = Math.max(0, pageRow(playWidth, space.lg) - fillEdge.left - fillEdge.right)
+  const sideWide = column && bigTiles && !inSide && viewport > 0 && lanesAt > 0 ? columnWidth({ view, row: fullRow, fold: viewRoom.fold, kept: loadListWidth(sync, posture) }) : 0
+  const fillRow = sideWide > 0 ? Math.max(0, fullRow - sideWide - space.xl) : fullRow
   /* The page's own padding under the tiles: the ScrollView's paddingBottom, below, by the same two questions. */
   const pageFoot = shape.wide ? (tight ? space.md : space.lg) : tight ? space.lg : space.xxl
   /* The height from the top of the scenes' heading to the bottom of Play's page. */
   const fillRoom = viewport - lanesAt - pageFoot - underLanes
+  /* The column's tiles: how many across, how tall, and whether they scroll in the column (lib/playView columnTiles). */
+  const sideTiles = sideWide > 0 && column === 'tiles' ? columnTiles({ width: sideWide, count: columnTiled.numbers.length, room: fillRoom - LANE_HEAD - space.sm, gap: space.sm }) : null
   /*
    * WHAT SITS ROUND THE PEDALS THAT A PLAN CANNOT KNOW, MEASURED. Tiles that
    * end at the bottom of the page leave no room for anything else in the
@@ -985,10 +1018,16 @@ export default function Stage({
           room: fillRoom - chainAlone,
           scenes: scenes.hasScenes ? scenes.count : 0,
           pedals: fitBlocks,
-          seam,
+          seam: sideWide > 0 ? columnEven(view) : seam,
+          besideOnly: sideWide > 0 && columnEven(view),
           ...fillAsk
         })
       : null
+  /* The list on a fold whose scenes and pedals scroll in the half left to them: kept for these counts and this row, and Play draws presets on top (bigDrawn `cramped`). */
+  const listCramped = listCramps({ view, fold: viewRoom.fold, sideWide, plan: fillOwn })
+  useEffect(() => {
+    if (listCramped && crampedAt !== crampAt) setCrampedAt(crampAt)
+  }, [listCramped, crampedAt, crampAt])
   /*
    * ON A PHONE HELD ON ITS SIDE (`low`), SQUARES IN PLACE OF THAT PLAN
    * (lib/sidewaysPlay): square wins over filling there. With Play alone the
@@ -1705,6 +1744,44 @@ export default function Stage({
       </View>
     ) : null
 
+  /* A preset list or a column of preset tiles down the side of the scenes and pedals (lib/playView presetColumn), as tall as the room under the preset: a tap loads, as a preset tile does. */
+  const presetColumnDrawn =
+    sideWide > 0 ? (
+      <View key="preset-column" style={{ width: sideWide, height: Math.max(0, fillRoom) }}>
+        {column === 'list' ? (
+          <PresetList
+            key={listed.source}
+            numbers={listed.numbers}
+            current={preset?.number ?? null}
+            said={SOURCE_SAID[listed.source]}
+            labelOf={(n) => slotLabel(n, caps?.presets?.addressing)}
+            nameOf={nameOf}
+            tagOf={presetTag}
+            onPick={(n) => goTo(n)}
+            dimmed={Boolean(dim)}
+            height={Math.max(0, fillRoom)}
+          />
+        ) : (
+          <ScrollView nestedScrollEnabled scrollEnabled={Boolean(sideTiles?.scrolls)}>
+            <PresetTiles
+              numbers={columnTiled.numbers}
+              current={preset?.number ?? null}
+              cols={sideTiles?.cols ?? 2}
+              tall={sideTiles?.tall ?? 44}
+              row={sideWide}
+              head={LANE_HEAD}
+              said={SOURCE_SAID[columnTiled.source]}
+              labelOf={(n) => slotLabel(n, caps?.presets?.addressing)}
+              nameOf={nameOf}
+              tagOf={presetTag}
+              onPick={(n) => goTo(n)}
+              dimmed={Boolean(dim)}
+            />
+          </ScrollView>
+        )}
+      </View>
+    ) : null
+
   return (
     <View style={{ flex: 1 }}>
       {fitted ? (
@@ -1902,7 +1979,12 @@ export default function Stage({
           style={knobsLane ? LANES_KNOBS : halves ? (fill ? LANES_FILL : LANES) : { gap: tight ? space.md : space.lg }}
           /* On a phone held on its side with Play alone, each grid in the middle of its own half, whatever room its squares leave. */
           {...(low && !inSide && halves && fill ? { style: LANES_LOW } : null)}
+          /* With a column of presets down its side (lib/playView presetColumn): a row from the page's left edge, the column first. */
+          {...(sideWide > 0 ? { style: LANES_KNOBS } : null)}
         >
+
+        {/* ------------------------------------------------- a column of presets */}
+        {presetColumnDrawn}
 
         {/* ----------------------------------------------------- a block's knobs */}
         {/* Derek's panel, where the scenes were (`knobsLane`): as tall as the room under the preset, with its own scroll, so the blocks beside it never move for it. */}
@@ -1926,6 +2008,7 @@ export default function Stage({
           The number stays, small, above the name. It is what the unit calls the
           scene and what a setlist written on paper says.
         */}
+        <LaneStack keep={sideWide > 0} on={sideWide > 0 && !knobsLane && Boolean(fill) && !fill.beside} wide={fillRow} gap={fillAsk.between}>
         <LaneStack on={Boolean(knobsLane && laneStack)} wide={laneWide} gap={fillAsk.between}>
         {scenes.hasScenes && (!knobsLane || laneStack) ? (
           <View style={sceneLane}>
@@ -2200,6 +2283,8 @@ export default function Stage({
 
         </View>
         </LaneStack>
+        </LaneStack>
+        {sideWide > 0 && listResizes({ view, fold: viewRoom.fold }) ? <ListLine line={sideWide} row={fullRow} fold={viewRoom.fold} posture={posture} height={Math.max(0, fillRoom)} /> : null}
         </View>
 
         {presetsUnder ? presetBlockDrawn : null}
