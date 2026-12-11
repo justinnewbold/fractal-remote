@@ -224,8 +224,13 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
 
 ## What only a real watch can show
 
-None of this has run on a watch. These are checked on his watch, paired
-with his Android phone, both from Play's internal testing:
+None of this has run on a watch. On GitHub the app itself has run on a
+Wear OS emulator (wear.yml's emulator job: every page opened and seen to be
+on the screen, flicked through by a finger's swipe, quick edit opened and
+swiped shut), and the watch's own tests swipe through every page and swipe
+each sheet shut on three watch shapes. An emulator has no phone beside it
+and no wrist, so these are still checked on his watch, paired with his
+Android phone, both from Play's internal testing:
 
 - The watch finds the phone, and "Install or update Fractal Remote on your
   phone" with Open on phone, on a phone without 3.0.
@@ -245,6 +250,10 @@ with his Android phone, both from Play's internal testing:
   on a small watch, TalkBack reading the knobs.
 - The battery over a set with the tuner or the metronome keeping the screen
   on.
+- Out of the phone's reach, and on an account the watch is shut for, the
+  watch says "Open Fractal Remote on your phone, on the Play screen": the
+  same sentence as for a phone app that is closed. It has no sentence of
+  its own for either yet.
 - Google's Wear OS review itself, with the reviewer on the demo.
 
 ## For whoever works on it
