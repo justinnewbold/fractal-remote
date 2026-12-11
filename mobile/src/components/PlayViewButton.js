@@ -7,6 +7,7 @@ import { deviceNoun } from '../lib/device-word'
 import { sync, useStored } from '../lib/store'
 import {
   COUNTS,
+  HELD_WORDS,
   HOW_MANY,
   SOURCES,
   SOURCE_EMPTY,
@@ -14,7 +15,6 @@ import {
   PLACES,
   PLACE_WORDS,
   PRESETS_GO,
-  TILES_SHOW,
   VIEW_BUTTON,
   VIEW_HINT,
   VIEW_NOTE,
@@ -22,16 +22,16 @@ import {
   loadCount,
   loadPlace,
   placeMatters,
-  presetsLow,
   loadSource,
   loadView,
   saveCount,
   savePlace,
   saveSource,
   saveView,
-  showsPedals,
+  countMatters,
+  pictureOf,
   showsPresets,
-  showsScenes,
+  showsWord,
   viewWord,
   viewsFor
 } from '../lib/playView'
@@ -72,20 +72,28 @@ function Glyph({ ink }) {
 
 /* The parts of Play in each view's picture: presets amber, scenes the live blue, pedals the Bluetooth blue. */
 const PART = { presets: () => color.signal, scenes: () => color.live, pedals: () => color.ble }
+/* The parts as lib/playView pictureOf says: one over the other, or side by side (a big screen's three), where a part that is a list of parts is a column of them. The tiles' place (under the scenes and pedals) is in pictureOf too. */
+function Parts({ parts, across }) {
+  return parts.map(([part, flex], i) =>
+    Array.isArray(part) ? (
+      <View key={i} style={{ flex, gap: 3 }}>
+        <Parts parts={part} across={false} />
+      </View>
+    ) : (
+      <View key={part} style={{ flex, borderRadius: 3, backgroundColor: PART[part]() }} />
+    )
+  )
+}
 function Picture({ view, place }) {
-  const parts = [showsPresets(view) ? ['presets', view === 'top' ? 1 : view === 'both' ? 2 : 3] : null, showsScenes(view) ? ['scenes', view === 'both' ? 2 : 3] : null, showsPedals(view) ? ['pedals', 2] : null].filter(Boolean)
-  /* Under the scenes and pedals where the tiles go above the buttons. */
-  if (presetsLow(view, place)) parts.push(parts.shift())
+  const { across, parts } = pictureOf(view, place)
   return (
-    <View accessible={false} style={{ height: 56, alignSelf: 'stretch', gap: 3 }}>
-      {parts.map(([part, flex]) => (
-        <View key={part} style={{ flex, borderRadius: 3, backgroundColor: PART[part]() }} />
-      ))}
+    <View accessible={false} style={{ height: 56, alignSelf: 'stretch', gap: 3, flexDirection: across ? 'row' : 'column' }}>
+      <Parts parts={parts} across={across} />
     </View>
   )
 }
 
-function Pick({ on, label, onPress, children, grow = true }) {
+function Pick({ on, label, onPress, children, grow = true, least = 0 }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -97,6 +105,7 @@ function Pick({ on, label, onPress, children, grow = true }) {
       }}
       style={({ pressed }) => ({
         flex: grow ? 1 : undefined,
+        minWidth: least || undefined,
         minHeight: TAP,
         alignItems: 'center',
         justifyContent: 'center',
@@ -121,8 +130,13 @@ const ROW = { flexDirection: 'row', gap: space.sm }
 export default function PlayViewButton() {
   const [open, setOpen] = useState(false)
   useStored()
-  const { posture, fell } = usePlayPosture()
-  const view = loadView(sync, posture)
+  const { posture, fell, row, fold, low, why, drawn } = usePlayPosture()
+  /* On a big screen the views it is offered go by the room Play said it has (lib/playView viewsFor); a phone's are as they always were. */
+  const room = posture === 'phone' ? undefined : { row, fold, low }
+  const view = loadView(sync, posture, room)
+  const views = viewsFor(posture, room)
+  /* Six pictures do not fit one row of a sheet, so the row wraps on a big screen; a phone's four stay in one row. */
+  const wraps = views.length > 4
   const source = loadSource(sync)
   const count = loadCount(sync)
   const place = loadPlace(sync)
@@ -135,13 +149,17 @@ export default function PlayViewButton() {
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)} title={VIEW_TITLE} note={VIEW_NOTE(deviceNoun())}>
         <View style={{ gap: space.md }}>
-          <View style={ROW}>
-            {viewsFor(posture).map((v) => (
-              <Pick key={v} on={v === view} label={viewWord(v, place)} onPress={() => saveView(v, posture, sync)}>
+          <View style={wraps ? [ROW, { flexWrap: 'wrap' }] : ROW}>
+            {views.map((v) => (
+              <Pick key={v} on={v === view} label={viewWord(v, place)} least={wraps ? 140 : 0} onPress={() => saveView(v, posture, sync, room)}>
                 <Picture view={v} place={place} />
               </Pick>
             ))}
           </View>
+          {/* Where Play draws another view than the one picked (lib/playView bigDrawn): why, and that the pick comes back. */}
+          {why && HELD_WORDS[why] ? (
+            <Text style={{ color: color.silkDim, fontSize: font.small }}>{why === 'room' ? HELD_WORDS.room(viewWord(drawn, place)) : HELD_WORDS[why]}</Text>
+          ) : null}
           {showsPresets(view) ? (
             <>
               {placeMatters(view) ? (
@@ -154,19 +172,24 @@ export default function PlayViewButton() {
                   </View>
                 </>
               ) : null}
-              <Text style={[HEADING, { color: color.silkFaint }]}>{TILES_SHOW}</Text>
+              <Text style={[HEADING, { color: color.silkFaint }]}>{showsWord(view)}</Text>
               <View style={ROW}>
                 {SOURCES.map((s) => (
                   <Pick key={s} on={s === source} label={SOURCE_WORDS[s]} onPress={() => saveSource(s, sync)} />
                 ))}
               </View>
               {fell && SOURCE_EMPTY[source] ? <Text style={{ color: color.silkDim, fontSize: font.small }}>{SOURCE_EMPTY[source]}</Text> : null}
-              <Text style={[HEADING, { color: color.silkFaint }]}>{HOW_MANY}</Text>
-              <View style={ROW}>
-                {COUNTS.map((c) => (
-                  <Pick key={c} on={c === count} label={String(c)} onPress={() => saveCount(c, sync)} />
-                ))}
-              </View>
+              {/* The list shows the whole of its source, so How many is for the tiles alone (lib/playView countMatters). */}
+              {countMatters(view) ? (
+                <>
+                  <Text style={[HEADING, { color: color.silkFaint }]}>{HOW_MANY}</Text>
+                  <View style={ROW}>
+                    {COUNTS.map((c) => (
+                      <Pick key={c} on={c === count} label={String(c)} onPress={() => saveCount(c, sync)} />
+                    ))}
+                  </View>
+                </>
+              ) : null}
             </>
           ) : null}
         </View>
