@@ -448,6 +448,17 @@ export const WAITS_LOG_MS = 10 * 60 * 1000
  * the log is 400 lines for everything. So a change in the reason alone is a
  * line only once WAITS_LOG_MS has gone by since the last line.
  */
+/**
+ * Which computer's update note the log may speak of now, or null: only a
+ * link through a computer (never Bluetooth or a USB cable, where the link's
+ * name is the adapter's, and never the demo), and only once that computer's
+ * version has been read, since a computer just picked has its note cleared
+ * until its own document is read (lib/link). "WIDI Jack Bluetooth says
+ * nothing about its update" was written on every Bluetooth connection (his
+ * log, 9 December 2026).
+ */
+export const noteNameToLog = ({ link = null, via = null, name = null, version = null } = {}) => (link === 'connected' && via === 'computer' && version != null && name ? name : null)
+
 export function logNote(last, { name = null, update = null, now = 0 } = {}) {
   if (!name) return null
   const key = `${name}|${noteKey(update)}`

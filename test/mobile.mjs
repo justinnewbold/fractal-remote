@@ -4121,7 +4121,7 @@ export function run(test) {
      */
     const bar = read('mobile/src/components/TopBar.js')
     assert.match(bar, /accessibilityLabel="Volume"/, 'the volume is not behind a speaker button')
-    assert.match(bar, /onPress=\{\(\) => setVolume\(true\)\}/, 'the speaker opens nothing')
+    assert.match(bar, /onPress=\{\(\) => fire\('press Volume', \(\) => setVolume\(true\)\)\}/, 'the speaker opens nothing')
     assert.match(bar, /<Volume blocks=\{blocks\} open=\{volume\}/, 'the bar does not carry the volume it opens')
     /* And the stage screen no longer has a second one. Two speakers on one
        screen is the clutter moving it up was meant to end. */
@@ -6754,7 +6754,7 @@ export function run(test) {
     }
     /* Picking a unit on the phone reads it again, start to finish. */
     const link = read('mobile/src/lib/link.js')
-    assert.match(link, /export async function chooseHost\(name\) \{\s*const ok = await pickHost\(name\)[\s\S]{0,900}await refreshAll\(\)/, 'the phone switches unit but keeps the old one on screen')
+    assert.match(link, /export async function chooseHost\(name\) \{\s*const ok = await pickHost\(name\)[\s\S]{0,1300}await refreshAll\(\)/, 'the phone switches unit but keeps the old one on screen')
     const settings = read('mobile/src/screens/Settings.js')
     assert.match(settings, /<Section>Which unit<\/Section>[\s\S]{0,300}unitCards\(hosts, units, chosen, unitsAsking, \{/)
     assert.ok(!settings.includes('<Section>Which computer</Section>'), 'the phone still says Which computer')
@@ -24253,7 +24253,7 @@ export function run(test) {
     assert.match(stage, /const reload = useCallback\(async \(\{ arriving = false \} = \{\}\) => \{ if \(arriving && \(await arrivedCurrent\(\)\)\) return/, 'the stage screen reads the whole rig every time it is shown')
     assert.match(stage, /if \(!arriving\) await rereadSceneNames\(\)/, 'coming back to the stage screen dumps the slot for its scene names')
     assert.match(stage, /useEffect\(\(\) => \{ reload\(\{ arriving: true \}\) \}, \[reload, demoIs\]\)/)
-    assert.match(stage, /onRefresh=\{\(\) => reload\(\)\}/, 'pulling down no longer reads everything')
+    assert.match(stage, /onRefresh=\{\(\) => fire\('pull down on Play', \(\) => reload\(\)\)\}/, 'pulling down no longer reads everything')
   })
 
   test('the volume reads the Output block when its sheet opens, not when the screen is drawn', () => {

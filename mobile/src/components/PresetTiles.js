@@ -28,7 +28,7 @@ const HEAD = { flexDirection: 'row', alignItems: 'center', justifyContent: 'spac
 const FACE = Platform.select(mono)
 const WORD = { fontSize: font.micro, letterSpacing: 1.5, textTransform: 'uppercase' }
 
-export default function PresetTiles({ numbers, current, cols, tall, row, said, labelOf, nameOf, tagOf, onPick, onGrid, dimmed = false }) {
+export default function PresetTiles({ numbers, current, cols, tall, row, said, labelOf, nameOf, tagOf, onPick, onGrid, dimmed = false, head = null }) {
   const [own, setOwn] = useState(0)
   const wide = tileWidth(own || row, cols, space.sm)
   /* Two lines of name where the tile has the height for them under its slot. */
@@ -41,7 +41,8 @@ export default function PresetTiles({ numbers, current, cols, tall, row, said, l
       }}
       style={{ gap: space.sm, alignSelf: 'stretch' }}
     >
-      <View style={HEAD}>
+      {/* In a column beside the scenes (`head`), the heading is the scenes' own height, so PRESETS is level with SCENES. */}
+      <View style={head ? [HEAD, { height: head }] : HEAD}>
         <Text accessibilityRole="header" style={[WORD, { color: color.silkFaint }]}>
           Presets
         </Text>

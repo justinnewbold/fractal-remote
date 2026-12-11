@@ -18,11 +18,27 @@ export const usePlayViews = () => {
  * and read by the View sheet on the top bar, so the two never disagree about
  * which posture's view is being chosen. And what the tiles fell back to.
  */
-let now = { posture: 'phone', fell: null }
 const heard = new Set()
-export function notePlayPosture(posture, fell = null) {
-  if (now.posture === posture && now.fell === fell) return
-  now = { posture, fell }
+let now = { posture: 'phone', fell: null, row: 0, fold: false, low: false, kept: null, drawn: null, why: null }
+/**
+ * Said by Play: its posture, what the tiles fell back to, and on a big
+ * screen (`more`) the room its views are offered by (`row`, `fold`, `low`),
+ * the view kept, the one drawn and why they differ (lib/playView bigDrawn).
+ */
+export function notePlayPosture(posture, fell = null, more = null) {
+  const m = more ?? {}
+  const next = {
+    posture,
+    fell,
+    row: Math.round(Number(m.row) || 0),
+    fold: m.fold === true,
+    low: m.low === true,
+    kept: m.kept ?? null,
+    drawn: m.drawn ?? null,
+    why: m.why ?? null
+  }
+  if (Object.keys(next).every((k) => now[k] === next[k])) return
+  now = next
   for (const fn of heard) fn()
 }
 const subscribe = (fn) => {

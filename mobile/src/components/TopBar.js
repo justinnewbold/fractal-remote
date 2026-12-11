@@ -526,18 +526,20 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         a line at a time, after the version has.
       */}
       <Pressable
-        onPress={() => {
-          tick()
-          if (bluetooth) {
-            setSaying((open) => !open)
-            return
-          }
-          if (toBluetooth) {
-            onBluetoothPage()
-            return
-          }
-          ;(onOpenUnit || onOpenSettings)?.()
-        }}
+        onPress={() =>
+          fire(`press the unit (${[pill.status, pill.unit, pill.where].filter(Boolean).join(', ')})`, () => {
+            tick()
+            if (bluetooth) {
+              setSaying((open) => !open)
+              return
+            }
+            if (toBluetooth) {
+              onBluetoothPage()
+              return
+            }
+            ;(onOpenUnit || onOpenSettings)?.()
+          })
+        }
         accessibilityRole="button"
         accessibilityLabel={`${[pill.status, pill.unit, pill.where].filter(Boolean).join(', ')}. ${pillGoes}`}
         hitSlop={6}
@@ -731,7 +733,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           accessibilityRole="button"
           accessibilityLabel="Volume"
           hitSlop={10}
-          onPress={() => setVolume(true)}
+          onPress={() => fire('press Volume', () => setVolume(true))}
         >
           {/* A round of glass behind the speaker, drawn first so the speaker sits on it: it takes no room and no touch (components/Glass). 24 and 10 each side is a thumb's 44. */}
           <GlassDisc size={30} box={24} />
