@@ -788,9 +788,9 @@ export function runWire(test) {
     }
   })
 
-  test('an AM4’s levels on the wire: the switch is false, lib/bluetooth alone reads it and hands the wire one answer, and a preset change lets go of what was read', () => {
+  test('an AM4’s levels on the wire: the switch is open to every account, lib/bluetooth alone reads it and hands the wire one answer, and a preset change lets go of what was read', () => {
     const features = readFileSync('mobile/src/lib/features.js', 'utf8')
-    assert.match(features, /export const AM4_VOLUME_FOR_EVERYONE = false\b/)
+    assert.match(features, /export const AM4_VOLUME_FOR_EVERYONE = true\n/, 'the AM4’s volume is his account’s alone again: it opened to everyone on his word (“Yes, let’s open up the AM4 volume to everybody”, 11 December 2026)')
     const bluetooth = readFileSync('mobile/src/lib/bluetooth.js', 'utf8')
     assert.match(bluetooth, /export const am4VolumeHere = \(\) => allUnits === true \|\| AM4_VOLUME_FOR_EVERYONE\n/)
     assert.match(bluetooth, /export const useAm4VolumeHere = \(\) => useBluetoothAdmin\(\) \|\| AM4_VOLUME_FOR_EVERYONE\n/)
