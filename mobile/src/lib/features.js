@@ -580,16 +580,16 @@ export const OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE = true
  * write), and a scene's only for the scene the AM4 says it is on. Nothing
  * is saved by it.
  *
- * NOTHING AT THAT REGISTER HAS EVER BEEN SENT TO AN AM4 FROM THE APP. Off,
- * it is his account only (lib/bluetooth am4VolumeHere): every other
- * account sees no speaker on an AM4 and sends exactly what it did, and a
- * frame at that register is refused at the way out. Never through a
- * computer yet: that is a computer release of its own.
- *
- * To open it: his word, a What's new line, and Bluetooth → What Bluetooth
- * can't do read again.
+ * OPEN TO EVERY ACCOUNT SINCE 2.7.14 (11 December 2026; his account only
+ * from 2.7.1): "Yes, let's open up the AM4 volume to everybody." (Justin,
+ * after his AM4 answered every read, press and drag over Bluetooth on 9
+ * December.) Through a computer or a Raspberry Pi it needs computer app
+ * 2.7.2 or later, and the pop-up says so on an older one. Off again, it is
+ * his account only (lib/bluetooth am4VolumeHere): every other account sees
+ * no speaker on an AM4 and sends exactly what it did, and a frame at that
+ * register is refused at the way out.
  */
-export const AM4_VOLUME_FOR_EVERYONE = false
+export const AM4_VOLUME_FOR_EVERYONE = true
 
 /**
  * QUICK BUILD AND STARTER CHAINS (shared/starter-chains.mjs,

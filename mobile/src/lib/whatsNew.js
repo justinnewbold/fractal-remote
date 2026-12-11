@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-11",
     "day": "11 December 2026",
-    "version": "2.7.13",
+    "version": "2.7.14",
     "lines": [
+      {
+        "text": "The AM4 has a volume button now: the speaker on the top bar moves the preset’s level, and This scene moves the level of the scene you’re on. Through a computer it needs computer app 2.7.2 or later.",
+        "only": null
+      },
       {
         "text": "On an AM4 the app now lets you add a second NAM block to a preset: in Edit chain, Quick build, and the swap lists on a held pedal.",
         "only": null
