@@ -25186,7 +25186,13 @@ export function run(test) {
     const chain = await import(AM4_CHAIN)
     assert.deepEqual({ ...chain.AM4_NAM_PLACE }, { slug: 'nam', family: 'NAM', instance: 1, name: 'NAM', page: 0xd1 })
     assert.equal(chain.buildAm4Slot(4, 0xd1), null, 'the NAM block’s code can be built with nothing said')
-    assert.equal(chain.buildAm4Slot(4, 0xd2, true), null, 'a second NAM block is offered')
+    /* An AM4 takes two NAM blocks a preset (11 December 2026): the second is the code after the first, never a third, and never with nothing said. */
+    assert.deepEqual({ ...chain.AM4_NAM2_PLACE }, { slug: 'nam', family: 'NAM', instance: 2, name: 'NAM 2', page: 0xd2 })
+    assert.deepEqual(chain.readAm4Slot(chain.buildAm4Slot(4, 0xd2, true)), { slot: 4, code: 0xd2 }, 'the second NAM block is not offered')
+    assert.equal(chain.buildAm4Slot(4, 0xd2), null, 'the second NAM block’s code can be built with nothing said')
+    assert.equal(chain.buildAm4Slot(4, 0xd3, true), null, 'a third NAM block is offered')
+    assert.deepEqual(chain.am4Palette(true).filter((b) => b.slug === 'nam').map((b) => b.page), [0xd1, 0xd2])
+    assert.equal(chain.am4Palette(false).some((b) => b.slug === 'nam'), false)
     assert.equal(chain.buildAm4Slot(5, 0xd1, true), null)
     const made = chain.buildAm4Slot(4, 0xd1, true)
     assert.deepEqual(chain.readAm4Slot(made), { slot: 4, code: 0xd1 })
@@ -25197,8 +25203,8 @@ export function run(test) {
     /* Open: named, and this account may add it. */
     const t = await onTheLine('am4', { ...CHAIN_OPEN, nam: true, am4Nam: () => true, am4NamAdd: () => true })
     const list = await t.get('/blocks')
-    assert.deepEqual(list.slice(0, -2), chain.AM4_PALETTE.map((b) => ({ ...b })))
-    assert.deepEqual(list.slice(-2), [{ ...chain.AM4_NAM_PLACE }, { ...chain.AM4_PITCH_PLACE }])
+    assert.deepEqual(list.slice(0, -3), chain.AM4_PALETTE.map((b) => ({ ...b })))
+    assert.deepEqual(list.slice(-3), [{ ...chain.AM4_NAM_PLACE }, { ...chain.AM4_NAM2_PLACE }, { ...chain.AM4_PITCH_PLACE }])
     assert.deepEqual({ ...chain.AM4_PITCH_PLACE }, { slug: 'pitch', family: 'pitch', instance: 1, name: 'Pitch', page: 0x6e })
     assert.equal(chain.buildAm4Slot(3, 0x6e), null, 'the Pitch block’s code can be built with nothing said')
     assert.deepEqual(chain.readAm4Slot(chain.buildAm4Slot(3, 0x6e, true)), { slot: 3, code: 0x6e })
@@ -25209,6 +25215,12 @@ export function run(test) {
     assert.deepEqual(t.unit.state.slots, [0x3a, 0x76, 0x77, 0xd1])
     assert.ok(t.logs.some((l) => l === 'nam into slot 4: the AM4 says so'), t.logs.join(' | '))
     assert.ok(!t.logs.some((l) => /refused to send/.test(l)))
+    /* The second NAM block, beside the first: its own code into another slot, and the unit holds both. */
+    t.sent.length = 0
+    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 3, blockId: 0xd2 }), { ok: true })
+    assert.equal(hex(t.frames()[0]), hex(chain.buildAm4Slot(3, 0xd2, true)))
+    assert.deepEqual(t.unit.state.slots, [0x3a, 0x76, 0xd2, 0xd1])
+    assert.ok(!t.unit.state.frozen)
     /* The Pitch block the same way, by its likely code; then Play names it, with its on and off and no knobs. */
     {
       const p = await onTheLine('am4', { ...CHAIN_OPEN, nam: true, am4Nam: () => true, am4NamAdd: () => true, am4NamKnobs: () => true })

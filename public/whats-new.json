@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-11",
+      "day": "11 December 2026",
+      "version": "2.7.13",
+      "lines": [
+        {
+          "text": "On an AM4 the app now lets you add a second NAM block to a preset: in Edit chain, Quick build, and the swap lists on a held pedal.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-10",
       "day": "10 December 2026",
       "version": "2.7.11",
@@ -155,17 +166,6 @@
         },
         {
           "text": "On a folding phone opened up and held sideways, Play now puts the scenes on one screen and the pedals on the other, with the fold in the gap between them. Before, the fold could run down a column of pedals.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-11-26",
-      "day": "26 November 2026",
-      "version": "2.5.3",
-      "lines": [
-        {
-          "text": "On a tablet, a fold opened up or any wide screen, where holding a pedal opens its knobs beside Play: that panel now has the same buttons as the pop-up on a phone. Swap for a NAM block on an amp, and TONE3000 on a NAM block.",
           "only": null
         }
       ]
