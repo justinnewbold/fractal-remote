@@ -767,8 +767,36 @@ export function watchUnits() {
  * Which unit says it is asking (`unitsAsking`).
  */
 let askingUnits = null
+/*
+ * WHILE THE COUNT IS STILL GOING, NOTHING IS ASKED AND NOTHING IS LOGGED
+ * (9 December 2026: three "did not say its unit, asked again for 4 s" lines
+ * 1.76 s after "connected", with nothing asked: Which unit opened with the
+ * names in and the units not read yet, and refreshUnits answers at once
+ * while a count runs). Which unit says it is asking meanwhile, and the ask
+ * is made once the count has finished, as afterCount makes it; a count that
+ * has not ended in COUNT_WAIT_UNITS_MS is left, unasked. Once the count is
+ * done this is exactly what it was.
+ */
+const COUNT_WAIT_UNITS_MS = 15000
+const COUNT_LOOK_MS = 250
 export function askUnknownUnits() {
   if (askingUnits) return askingUnits
+  if (remoteCountPending()) {
+    const until = Date.now() + COUNT_WAIT_UNITS_MS
+    set({ unitsAsking: true })
+    askingUnits = (async () => {
+      while (remoteCountPending() && Date.now() < until) await new Promise((go) => setTimeout(go, COUNT_LOOK_MS))
+      askingUnits = null
+      if (remoteCountPending()) {
+        set({ unitsAsking: false })
+        return remoteUnits()
+      }
+      const next = askUnknownUnits()
+      if (!askingUnits) set({ unitsAsking: false })
+      return next
+    })()
+    return askingUnits
+  }
   const hosts = remoteHosts()
   const known = remoteUnits()
   /* Only a name one computer answers to: a shared one is never asked (readUnits), so it is never said to be asked again either. */
@@ -833,8 +861,15 @@ export function forgetMissing() {
  * computers are counted again (relay.js provePick), now if the computer is
  * answering and as soon as it does if not (countIfDue).
  */
+/* relay.js PICK_ALREADY: the computer already driven, proved on this connection with the same unit, tapped again. Written out, not imported, as the link's bench stands in for the relay. */
+const PICK_ALREADY = 'already'
 export async function chooseHost(name) {
   const ok = await pickHost(name)
+  /* Nothing changed, so nothing is proved, switched or read again: the sheet closes as after any pick. */
+  if (ok === PICK_ALREADY) {
+    logDebug('link', `${name} is the computer driven already, proved on this connection: not asked again`)
+    return true
+  }
   const moved = switchOwed
   switchOwed = false
   heardHosts()

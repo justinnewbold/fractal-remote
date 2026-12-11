@@ -46,6 +46,7 @@ import { titled } from '../lib/blockTitle'
 import HeldCapture from '../components/HeldCapture'
 import { AmpSwapDoor, useAmpSwap } from '../components/AmpToNam'
 import { logDebug } from '../lib/debugLog'
+import { fire } from '../lib/tapped'
 import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
 import AmpOnOff, { useAmpOnOff } from '../components/AmpOnOff'
 import PopKnobs from '../components/PopKnobs'
@@ -1753,7 +1754,7 @@ export default function Stage({
         /* On a phone held on its side, the same page with less over, under and between (LOW_GAP): said after the page's own, so it takes its place there and nowhere else. */
         {...(low ? { contentContainerStyle: shape.wide ? [LOW_PAGE_WIDE, { paddingLeft: space.lg + centre.left, paddingRight: space.lg + centre.right }] : LOW_PAGE } : null)}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => reload()} tintColor={color.silkDim} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => fire('pull down on Play', () => reload())} tintColor={color.silkDim} />
         }
         /* Only ever off while a knob in the panel where the scenes were is held (`knobsLane`); everywhere else it is on, as always. */
         scrollEnabled={!(knobHeld && knobsLane)}
@@ -3128,7 +3129,8 @@ function RefreshNames() {
   }
   return (
     <Pressable
-      onPress={press}
+      /* In the log as every button is ("press …"): it wrote nothing, so a log could not show the names read again. */
+      onPress={() => fire(`press ${REFRESH_NAMES.idle}`, press)}
       hitSlop={{ top: 14, bottom: 14, left: 14, right: 8 }}
       accessibilityRole="button"
       accessibilityLabel="Refresh scene names"
