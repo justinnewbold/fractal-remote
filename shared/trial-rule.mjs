@@ -192,15 +192,20 @@ export function trialStart({ bought = false, had = false, deviceTaken = false, s
 }
 
 /*
- * MORE TIME, AND THE ONE EMAIL NEAR THE END (25 November 2026).
+ * MORE TIME, AND THE TWO TRIAL EMAILS (25 November and 11 December 2026).
  *
  * A trial started and maybe never used again: one friendly email from Justin
  * on its last day asking how it is going, and, for somebody who never got a
- * unit connected, a week more by itself. Justin can also give any trial more
- * days from his Developer page. The database holds the limits
- * (20261125_trial_extensions.sql); which email goes is decided here, so a
- * test runs every case and supabase/functions/trial-nudge only does what
- * this says.
+ * unit connected, a week more by itself (nudgePlan). Then the follow-up
+ * (followPlan): somebody who DID connect a unit and has not bought a week
+ * after the trial ended gets a week more by itself, and one email saying so.
+ * "I don't wanna have to manually approve people" (Justin, 11 December
+ * 2026): no email asks for a reply to get more time any more. One automatic
+ * week an account, ever, whichever email gave it. Justin can also give any
+ * trial more days from his Developer page. The database holds the limits
+ * (20261125_trial_extensions.sql, 20261211_trial_follow.sql); which email
+ * goes is decided here, so a test runs every case and
+ * supabase/functions/trial-nudge only does what this says.
  */
 
 /** How many days an extension adds: the week the email gives by itself, and the button on Justin's page. */
@@ -219,26 +224,28 @@ export const NUDGE_TELL_MS = 2 * DAY_MS
 export const extraDaysOk = (days) => Number.isInteger(days) && days >= 1 && days <= TRIAL_EXTRA_MOST
 
 /**
- * WHICH TRIAL EMAIL, IF ANY, for one trial at `now`:
+ * WHICH LAST-DAY EMAIL, IF ANY, for one trial at `now`:
  *
- *   'none'      no email: bought, emailed already, over, or not on its last
- *               day yet
+ *   'none'      no email: bought, emailed already, had the follow-up, over,
+ *               or not on its last day yet
  *   'extend'    never connected a unit, and not an iPhone or iPad's trial:
  *               add TRIAL_EXTRA_DAYS and say so
  *   'extended'  that week was added a moment ago by a run whose email did
  *               not go (`autoExtendedAt`): say so, and add nothing more
- *   'ask'       ask how it is going, and offer more time for a reply
+ *   'ask'       ask how it is going
  *
- * AN iPHONE OR iPAD'S TRIAL IS NEVER EXTENDED BY ITSELF. Apple's guideline
- * 3.1.1 lets an app that is not a subscription offer a free trial only as an
- * item named for its length, and that item is "7-Day Trial": a trial that
- * grew by itself would not be the item Apple approved. So there the email
- * asks, and more time is Justin's to give by hand when somebody replies.
+ * AN iPHONE OR iPAD'S TRIAL IS NEVER EXTENDED BY ITSELF HERE. Apple's
+ * guideline 3.1.1 lets an app that is not a subscription offer a free trial
+ * only as an item named for its length, and that item is "7-Day Trial": a
+ * trial that grew by itself would not be the item Apple approved. So there
+ * the email asks.
  *
- * And never a second week by itself: somebody who has had it is asked.
+ * And never a second week by itself: somebody who has had it is asked. A
+ * trial that has had the follow-up (`followed`) never gets this email after
+ * it.
  */
-export function nudgePlan({ platform, connected = false, bought = false, nudged = false, endsAt, autoExtendedAt = null, now = Date.now() } = {}) {
-  if (bought || nudged) return 'none'
+export function nudgePlan({ platform, connected = false, bought = false, nudged = false, followed = false, endsAt, autoExtendedAt = null, now = Date.now() } = {}) {
+  if (bought || nudged || followed) return 'none'
   const end = timeOf(endsAt)
   if (end === null || !Number.isFinite(now)) return 'none'
   const added = timeOf(autoExtendedAt)
@@ -246,6 +253,57 @@ export function nudgePlan({ platform, connected = false, bought = false, nudged 
   if (end <= now || end - now > NUDGE_WITHIN_MS) return 'none'
   if (connected === true || platform === 'ios' || added !== null) return 'ask'
   return TRIAL_PLATFORMS.includes(platform) ? 'extend' : 'ask'
+}
+
+/** How long after a trial's end the follow-up waits to see whether they buy. */
+export const FOLLOW_AFTER_MS = 7 * DAY_MS
+
+/**
+ * Past this long after a trial's end it is too late to be a follow-up. It is
+ * also what lets the switch, when first turned on, catch the trials that
+ * ended in the month before.
+ */
+export const FOLLOW_UNTIL_MS = 30 * DAY_MS
+
+/**
+ * WHETHER AN iPHONE OR iPAD'S TRIAL GETS THE FOLLOW-UP WEEK BY ITSELF. False,
+ * for the reason nudgePlan gives (Apple's guideline 3.1.1: the trial is the
+ * "7-Day Trial" item). JUSTIN'S CALL, AND THIS ONE CONSTANT: he is being
+ * asked (11 December 2026), and true opens it, nothing else.
+ */
+export const FOLLOW_ON_IOS = false
+
+/**
+ * THE FOLLOW-UP, for one trial at `now` (11 December 2026):
+ *
+ *   'none'      no email: bought; had the follow-up (and nothing is owed);
+ *               never connected a unit; a platform nobody knows; an iPhone or
+ *               iPad's trial while FOLLOW_ON_IOS is false; had an automatic
+ *               week already; ended less than FOLLOW_AFTER_MS ago, or
+ *               FOLLOW_UNTIL_MS ago or more (the database's own line,
+ *               `ends_at > now() - interval '30 days'`); or still running
+ *   'extend'    add TRIAL_EXTRA_DAYS and say so
+ *   'extended'  the week WAS added by an earlier run whose email the mail
+ *               service turned away (`owed`): say so, and add nothing. Only
+ *               while that week is under NUDGE_TELL_MS old and the trial is
+ *               running; after that, nothing.
+ */
+export function followPlan({ platform, connected = false, bought = false, followed = false, owed = false, endsAt, autoExtendedAt = null, now = Date.now() } = {}) {
+  if (bought) return 'none'
+  const end = timeOf(endsAt)
+  if (end === null || !Number.isFinite(now)) return 'none'
+  const added = timeOf(autoExtendedAt)
+  if (owed === true) {
+    return added !== null && now >= added && now - added < NUDGE_TELL_MS && end > now ? 'extended' : 'none'
+  }
+  if (followed) return 'none'
+  if (connected !== true) return 'none'
+  if (!TRIAL_PLATFORMS.includes(platform)) return 'none'
+  if (platform === 'ios' && !FOLLOW_ON_IOS) return 'none'
+  if (added !== null) return 'none'
+  const over = now - end
+  if (over < FOLLOW_AFTER_MS || over >= FOLLOW_UNTIL_MS) return 'none'
+  return 'extend'
 }
 
 /** A device id as a copy sends it: letters, digits and a few marks, 8 to 200 long. Anything else is refused. */

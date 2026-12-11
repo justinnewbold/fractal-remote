@@ -531,12 +531,12 @@ export function trialNudgeCard(answer) {
   return {
     on,
     title: `Trial email: ${on ? 'on' : 'off'}`,
-    line: `One email on a trial’s last day, asking how it’s going. Somebody who never connected a unit gets ${TRIAL_EXTEND_DAYS} more days with it, by itself, except on an iPhone or iPad, where the email offers more time for a reply.`
+    line: `One email on a trial’s last day, asking how it’s going; somebody who never connected a unit gets ${TRIAL_EXTEND_DAYS} more days with it. And one a week after a trial ends, to somebody who connected a unit and hasn’t bought: ${TRIAL_EXTEND_DAYS} more days, by itself. Never by itself on an iPhone or iPad.`
   }
 }
 
 /** The check before the trial email goes on: it emails real people within the hour. */
-export const TRIAL_NUDGE_TURN_ON = `Anybody on their trial’s last day gets the email within the hour, and each one who never connected a unit gets ${TRIAL_EXTEND_DAYS} more days with it. Have you read the sample?`
+export const TRIAL_NUDGE_TURN_ON = `Anybody on their trial’s last day gets an email within the hour, and so does anybody whose trial ended a week to a month ago, who connected a unit and hasn’t bought: ${TRIAL_EXTEND_DAYS} more days, by itself. Have you read the sample?`
 
 /** On Sales: the counts only. The people are on the Trials page. */
 export function trialSections(answer, now = Date.now()) {
