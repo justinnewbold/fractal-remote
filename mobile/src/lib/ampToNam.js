@@ -34,12 +34,12 @@ export const ampToNamFor = (allowed, block, deviceSlug, fm9Nam = false) => allow
 
 /**
  * The NAM block to put in: the unit's first that the preset does not hold
- * already (a unit has one of each). An AM4 is given its first only: nobody
- * places its second. Null where there is none to give.
+ * already (a unit has one of each, and two NAM blocks). Null where both are
+ * in the preset.
  */
 export function namToPlace(unit, cells) {
   const held = new Set((cells || []).map((c) => c?.effectId))
-  if (unit === 'am4') return AM4_NAM_BLOCKS.some((id) => held.has(id)) ? null : AM4_NAM_BLOCKS[0]
+  if (unit === 'am4') return AM4_NAM_BLOCKS.find((id) => !held.has(id)) ?? null
   if (unit === 'axefx3' || unit === 'fm9') return NAM_BLOCKS.find((id) => !held.has(id)) ?? null
   return null
 }

@@ -55,8 +55,11 @@ export const AM4_PALETTE = Object.freeze(Object.entries(AM4_BLOCKS).map(([slug, 
  * placed by, with that code as its value. NOBODY HAS SEEN A SLOT GIVEN THIS
  * BLOCK FROM HERE: it is offered and sent only where `more` is true, which
  * the wire answers per account (lib/features AM4_NAM_ADD_FOR_EVERYONE), and
- * the slot is read back like any other. One of it, as of every block: a
- * second (0xD2) is not offered. An AM4 on older firmware has no such block;
+ * the slot is read back like any other. TWO OF IT, since 2.7.13: "The AM4
+ * allows 2 NAM blocks per preset, but the app right now is only allowing me
+ * to add one" (Justin, 11 December 2026). The second is 0xD2, the code
+ * AM4-Edit's recording reads a second NAM block at (AM4_NAM2_PLACE); nobody
+ * has seen a slot GIVEN it from here. An AM4 on older firmware has no such block;
  * what it does with the code is not known, and the read back says whether
  * the slot took it.
  *
@@ -66,7 +69,9 @@ export const AM4_PALETTE = Object.freeze(Object.entries(AM4_BLOCKS).map(([slug, 
 export const AM4_NAM_PLACE = Object.freeze({ slug: 'nam', family: 'NAM', instance: 1, name: 'NAM', page: AM4_NEW_BLOCKS.nam })
 /** And the Pitch block, by its likely code (fractal-sysex AM4_NEW_BLOCKS says what that rests on). */
 export const AM4_PITCH_PLACE = Object.freeze({ slug: 'pitch', family: 'pitch', instance: 1, name: 'Pitch', page: AM4_NEW_BLOCKS.pitch })
-const MORE = Object.freeze([AM4_NAM_PLACE, AM4_PITCH_PLACE])
+/** The AM4's second NAM Player, the code after the first. */
+export const AM4_NAM2_PLACE = Object.freeze({ slug: 'nam', family: 'NAM', instance: 2, name: 'NAM 2', page: AM4_NEW_BLOCKS.nam + 1 })
+const MORE = Object.freeze([AM4_NAM_PLACE, AM4_NAM2_PLACE, AM4_PITCH_PLACE])
 
 /** The blocks offered: the palette, with the NAM Player after it where `more` is true. */
 export const am4Palette = (more = false) => (more === true ? [...AM4_PALETTE, ...MORE] : AM4_PALETTE)

@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-11",
+    "day": "11 December 2026",
+    "version": "2.7.13",
+    "lines": [
+      {
+        "text": "On an AM4 the app now lets you add a second NAM block to a preset: in Edit chain, Quick build, and the swap lists on a held pedal.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-10",
     "day": "10 December 2026",
     "version": "2.7.11",

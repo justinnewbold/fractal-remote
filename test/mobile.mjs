@@ -3413,7 +3413,7 @@ export function run(test) {
     {
       const { am4NamInPalette } = await import('../mobile/src/lib/ownBlocks.js')
       const computers = [{ page: 0x3a, name: 'Amp', slug: 'amp' }]
-      assert.deepEqual(am4NamInPalette(computers, 'am4', true), [...computers, { page: 0xd1, name: 'NAM', slug: 'nam', family: 'NAM' }, { page: 0x6e, name: 'Pitch', slug: 'pitch', family: 'pitch' }])
+      assert.deepEqual(am4NamInPalette(computers, 'am4', true), [...computers, { page: 0xd1, name: 'NAM', slug: 'nam', family: 'NAM', instance: 1 }, { page: 0xd2, name: 'NAM 2', slug: 'nam', family: 'NAM', instance: 2 }, { page: 0x6e, name: 'Pitch', slug: 'pitch', family: 'pitch' }])
       /* The Pitch block the computer sends with no name: named, on Play with no knobs, and the editor's to move and remove; only where this account may add it. */
       const pitch = [{ effectId: 0x6e, unknown: true, row: 0, col: 2 }]
       assert.deepEqual(nameAm4Nam(pitch, 'am4', true, false, true)[0], { effectId: 0x6e, row: 0, col: 2, slug: 'pitch', family: 'pitch', name: 'Pitch', onPlay: true, turns: true, movable: true })
@@ -3435,8 +3435,11 @@ export function run(test) {
       assert.equal(am4NamInPalette(computers, 'am4', false), computers)
       assert.equal(am4NamInPalette(computers, 'fm3', true), computers)
       assert.equal(am4NamInPalette([], 'am4', true).length, 0, 'a list that could not be read is given a block')
-      const had = [...computers, { page: 0xd1, name: 'NAM' }, { page: 0x6e, name: 'Pitch' }]
+      const had = [...computers, { page: 0xd1, name: 'NAM' }, { page: 0xd2, name: 'NAM 2' }, { page: 0x6e, name: 'Pitch' }]
       assert.equal(am4NamInPalette(had, 'am4', true), had, 'listed twice')
+      /* A computer's list with the first and not the second gets the second only, once. */
+      const one = [...computers, { page: 0xd1, name: 'NAM' }, { page: 0x6e, name: 'Pitch' }]
+      assert.deepEqual(am4NamInPalette(one, 'am4', true).filter((b) => b.page === 0xd1 || b.page === 0xd2).map((b) => b.page), [0xd1, 0xd2])
       const sent = [{ effectId: 0xd1, unknown: true, row: 0, col: 1 }]
       assert.equal(nameAm4Nam(sent, 'am4', true, false)[0].fixed, true)
       assert.equal('fixed' in nameAm4Nam(sent, 'am4', true, false, true)[0], false)

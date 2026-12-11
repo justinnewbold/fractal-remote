@@ -179,8 +179,13 @@ export function nameAm4Nam(blocks, deviceSlug, open, knobs = false, add = false)
 export function am4NamInPalette(list, deviceSlug, open) {
   if (open !== true || !Array.isArray(list) || !list.length || !isAm4(deviceSlug)) return list
   const more = am4PitchInPalette(list, deviceSlug, open)
-  if (more.some((b) => b?.page === AM4_NAM_CODES[0])) return more
-  return [...more.filter((b) => b?.page !== AM4_PITCH_CODE), { page: AM4_NAM_CODES[0], name: 'NAM', slug: 'nam', family: 'NAM' }, ...more.filter((b) => b?.page === AM4_PITCH_CODE)]
+  /* Both NAM Players (an AM4 takes two a preset: 11 December 2026), each only where the computer's own list does not have it already. */
+  const nams = [
+    { page: AM4_NAM_CODES[0], name: 'NAM', slug: 'nam', family: 'NAM', instance: 1 },
+    { page: AM4_NAM_CODES[1], name: 'NAM 2', slug: 'nam', family: 'NAM', instance: 2 }
+  ].filter((n) => !more.some((b) => b?.page === n.page))
+  if (!nams.length) return more
+  return [...more.filter((b) => b?.page !== AM4_PITCH_CODE), ...nams, ...more.filter((b) => b?.page === AM4_PITCH_CODE)]
 }
 
 /**

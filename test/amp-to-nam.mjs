@@ -78,8 +78,9 @@ export function run(test) {
     assert.equal(m.namToPlace('axefx3', [{ effectId: 58 }, { effectId: 206 }]), 207)
     assert.equal(m.namToPlace('axefx3', [{ effectId: 206 }, { effectId: 207 }]), null)
     assert.equal(m.namToPlace('am4', [{ effectId: 0x3a }]), 0xd1)
-    assert.equal(m.namToPlace('am4', [{ effectId: 0xd1 }]), null, 'an AM4 is given a second NAM block')
-    assert.equal(m.namToPlace('am4', [{ effectId: 0xd2 }]), null)
+    assert.equal(m.namToPlace('am4', [{ effectId: 0xd1 }]), 0xd2, 'an AM4 with one NAM block is not given its second')
+    assert.equal(m.namToPlace('am4', [{ effectId: 0xd2 }]), 0xd1)
+    assert.equal(m.namToPlace('am4', [{ effectId: 0xd1 }, { effectId: 0xd2 }]), null, 'an AM4 is given a third NAM block')
     assert.equal(m.namToPlace('fm3', []), null)
     /* A row of an Axe-Fx III: Input, Drive, Amp, Cab, Output on row 3 (index 2), and a branch out of the amp into row 4. */
     const cells = [
