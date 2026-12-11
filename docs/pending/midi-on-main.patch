@@ -1,0 +1,149 @@
+diff --git a/mobile/modules/fractal-ble-midi/ios/FractalBleMidiModule.swift b/mobile/modules/fractal-ble-midi/ios/FractalBleMidiModule.swift
+index 14c06de..0d1cbdf 100644
+--- a/mobile/modules/fractal-ble-midi/ios/FractalBleMidiModule.swift
++++ b/mobile/modules/fractal-ble-midi/ios/FractalBleMidiModule.swift
+@@ -149,7 +149,7 @@ public class FractalBleMidiModule: Module {
+        anything is listed, so the page reads the same on both phones. */
+     AsyncFunction("scan") { (seconds: Int) -> Bool in
+       !self.listDevices().isEmpty
+-    }
++    }.runOnQueue(.main)
+ 
+     /* Nothing to stop: nothing here ever scans. */
+     Function("stopScan") {}
+@@ -160,7 +160,7 @@ public class FractalBleMidiModule: Module {
+ 
+     AsyncFunction("connect") { (id: String) -> Bool in
+       self.connect(id)
+-    }
++    }.runOnQueue(.main)
+ 
+     Function("disconnect") {
+       self.disconnect()
+@@ -214,18 +214,46 @@ public class FractalBleMidiModule: Module {
+     AsyncFunction("renew") { (hard: Bool) -> String in
+       self.renew(hard)
+     }.runOnQueue(.main)
++
++    /* Whether this build makes its MIDI client on the main thread itself,
++       whoever asks first (ensure, below). Builds before it have no such
++       function, and made it on whichever thread asked. */
++    Function("mainFirst") { () -> Bool in
++      true
++    }
+   }
+ 
+   // MARK: - The client, made on first use
+ 
+   /* The MIDI client and its two ports, made the first time something needs
+      them and kept from then on. Apple advises against ever disposing of an
+-     app's last client (MIDIServices.h, MIDIClientDispose), so it is not. */
++     app's last client (MIDIServices.h, MIDIClientDispose), so it is not.
++
++     THE CLIENT IS ONLY EVER MADE ON THE MAIN THREAD. CoreMIDI keeps a
++     process's list of devices up to date through the run loop of the thread
++     that FIRST made a client in that process (MIDIServices.h, of the call
++     that makes one: notifications come on the run loop which was current
++     when it was first called). `devices` is a synchronous
++     function, so it runs on React Native's JavaScript thread, and a restart
++     from inside the app (an update going in) ends that thread: from then on
++     the process never saw an adapter connect, a new client changed nothing,
++     and only closing the app mended it (Justin's iPhone, 19 and 22 November
++     and 9 December 2026; proven off the phone by mobile/midi-thread-check).
++     The main thread lives as long as the process. So asked off it with no
++     client yet, this makes none: it answers "not yet", has the main thread
++     make it, and the list is sent round when it has (onDevices). */
+   @discardableResult
+   private func ensure() -> Bool {
+     lock.lock()
+     defer { lock.unlock() }
+     if client == 0 {
++      guard Thread.isMainThread else {
++        DispatchQueue.main.async { [weak self] in
++          guard let self = self else { return }
++          if self.ensure() { self.refreshSoon() }
++        }
++        return false
++      }
+       var made = MIDIClientRef()
+       let status = MIDIClientCreateWithBlock("Fractal Remote" as CFString, &made) { [weak self] _ in
+         self?.setupChanged()
+@@ -1003,7 +1031,7 @@ final class Rejoiner: NSObject, CBCentralManagerDelegate {
+     kept[wanted] = p.identifier.uuidString
+     UserDefaults.standard.set(kept, forKey: Self.KEPT)
+     if p.state == .connected {
+-      said("\(wanted) is connected (\(why))")
++      said("\(wanted) is connected (\(why))\(Self.activate())")
+       changed()
+       return
+     }
+@@ -1036,10 +1064,22 @@ final class Rejoiner: NSObject, CBCentralManagerDelegate {
+   func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+     guard peripheral.identifier == held?.identifier else { return }
+     central.stopScan()
+-    said("\(wanted) connected with no screen")
++    said("\(wanted) connected with no screen\(Self.activate())")
+     changed()
+   }
+ 
++  /* A CONNECTION MADE HERE IS BLUETOOTH'S, NOT YET MIDI'S. Apple's own
++     screen connects an adapter and has the Bluetooth MIDI driver make its
++     port; a connection made with CoreBluetooth alone is handed to that
++     driver by this call (MIDIBluetoothConnection.h, iOS 16). Without it the
++     port may never be listed. Its answer goes in the log. */
++  private static func activate() -> String {
++    if #available(iOS 16.0, *) {
++      return ", MIDI asked to take it (\(MIDIBluetoothDriverActivateAllConnections()))"
++    }
++    return ""
++  }
++
+   func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+     guard !stopped, peripheral.identifier == held?.identifier else { return }
+     said("\(wanted) would not connect: \(error?.localizedDescription ?? "no reason given"); trying again")
+diff --git a/mobile/src/lib/bluetooth.js b/mobile/src/lib/bluetooth.js
+index ed1b519..66fc36b 100644
+--- a/mobile/src/lib/bluetooth.js
++++ b/mobile/src/lib/bluetooth.js
+@@ -726,7 +726,14 @@ export function midiReady() {
+     if (!midiMade) {
+       midiMade = true
+       midiOnMain = ok === true
+-      logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
++      /* A build whose module makes its client on the main thread whoever asks (`mainFirst`, the 3.0 builds on): a first asking that failed here is no first touch off it. */
++      let itself = false
++      try {
++        itself = mod?.mainFirst?.() === true
++      } catch {
++        itself = false
++      }
++      logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : itself ? 'MIDI was not made by the app’s first asking; this build makes it on the main thread itself' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
+       listNow()
+     } else if (ran && gaveUp) {
+       ranLate(what, Date.now() - asked)
+diff --git a/test/bluetooth.mjs b/test/bluetooth.mjs
+index 0745217..6efda3c 100644
+--- a/test/bluetooth.mjs
++++ b/test/bluetooth.mjs
+@@ -21443,9 +21443,18 @@ export function run(test) {
+       main: /\}\.runOnQueue\(\.main\)/.test(text),
+       reaches: /self\.(listDevices|connect|ensure|renew|pair|rejoin)\(/.test(text)
+     }))
+-    assert.deepEqual(fns.map((f) => f.name), ['supported', 'requestPermissions', 'authorization', 'pairsOnIOS27', 'pairHasDone', 'pair', 'scan', 'stopScan', 'devices', 'connect', 'disconnect', 'send', 'rejoins', 'rejoin', 'stopRejoin', 'renews', 'renew'], 'the module has a function this test has not weighed: say whether it reaches CoreMIDI off the main queue')
+-    assert.deepEqual(fns.filter((f) => f.reaches && !f.main).map((f) => f.name), ['scan', 'devices', 'connect'], 'another function reaches CoreMIDI off the main queue: it has to wait for midiReady in lib/bluetooth too')
+-    assert.deepEqual(fns.filter((f) => f.reaches && f.main).map((f) => f.name), ['pair', 'rejoin', 'renew'])
++    assert.deepEqual(fns.map((f) => f.name), ['supported', 'requestPermissions', 'authorization', 'pairsOnIOS27', 'pairHasDone', 'pair', 'scan', 'stopScan', 'devices', 'connect', 'disconnect', 'send', 'rejoins', 'rejoin', 'stopRejoin', 'renews', 'renew', 'mainFirst'], 'the module has a function this test has not weighed: say whether it reaches CoreMIDI off the main queue')
++    /* Since the 3.0 builds only `devices` is left off the main queue (a synchronous function runs on the JavaScript thread), and ensure() makes no client there. */
++    assert.deepEqual(fns.filter((f) => f.reaches && !f.main).map((f) => f.name), ['devices'], 'another function reaches CoreMIDI off the main queue: it has to wait for midiReady in lib/bluetooth too')
++    assert.deepEqual(fns.filter((f) => f.reaches && f.main).map((f) => f.name), ['pair', 'scan', 'connect', 'rejoin', 'renew'])
++    /* THE MODULE ITSELF NEVER MAKES THE CLIENT OFF THE MAIN THREAD: asked there with none yet, it answers no, has the main thread make it, and sends the list round. The guard is inside the lock, straight before the one place a client is made. */
++    const ensure = swift.slice(swift.indexOf('private func ensure() -> Bool {'), swift.indexOf('/* Main queue. One adapter at a time'))
++    assert.match(ensure, /lock\.lock\(\)\s+defer \{ lock\.unlock\(\) \}\s+if client == 0 \{\s+guard Thread\.isMainThread else \{\s+DispatchQueue\.main\.async \{ \[weak self\] in\s+guard let self = self else \{ return \}\s+if self\.ensure\(\) \{ self\.refreshSoon\(\) \}\s+\}\s+return false\s+\}\s+var made = MIDIClientRef\(\)\s+let status = MIDIClientCreateWithBlock\(/, 'the module makes its MIDI client off the main thread again')
++    assert.match(swift, /Function\("mainFirst"\) \{ \(\) -> Bool in\s+true\s+\}/)
++    /* And a connection the module makes itself (Rejoiner) is handed to the Bluetooth MIDI driver, which is what lists its port. */
++    const rejoiner = swift.slice(swift.indexOf('final class Rejoiner'))
++    assert.equal(rejoiner.split('Self.activate()').length, 3, 'the Rejoiner hands its connection to MIDI at both places it finds the adapter connected')
++    assert.match(rejoiner, /if #available\(iOS 16\.0, \*\) \{\s+return ", MIDI asked to take it \(\\\(MIDIBluetoothDriverActivateAllConnections\(\)\)\)"/)
+     /* renew ends by making the client, on the queue it was run on; and ensure is where the client is made, nowhere else. */
+     const renew = swift.slice(swift.indexOf('private func renew(_ hard: Bool) -> String {'), swift.indexOf('// MARK: - Pairing'))
+     assert.match(renew, /let made = ensure\(\)/)
