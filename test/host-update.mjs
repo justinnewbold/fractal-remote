@@ -768,7 +768,7 @@ export function run(test) {
     }
     assert.ok(lines >= 3 && lines <= 7, `an hour of two signs taking turns wrote ${lines} lines`)
     const here = flat(code(read('mobile/src/lib/hostUpdateHere.js')))
-    assert.match(here, /const next = logNote\(logged, \{ name: s\.link === 'connected' \? s\.macName : null, update: s\.hostUpdate, now: Date\.now\(\) \}\)/)
+    assert.match(here, /const next = logNote\(logged, \{ name: noteNameToLog\(\{ link: s\.link, via: linkVia\(\), name: s\.macName, version: s\.hostVersion \}\), update: s\.hostUpdate, now: Date\.now\(\) \}\)/)
     /* The card draws it as its own line, under the ready line. */
     const comp = flat(code(read('mobile/src/components/HostUpdate.js')))
     assert.match(comp, /\{words\.line \? <Note tone=\{words\.tone\}>\{words\.line\}<\/Note> : null\} \{words\.waits \? <Note>\{words\.waits\}<\/Note> : null\}/)
@@ -1075,7 +1075,7 @@ export function run(test) {
     assert.equal(h.noteKey(null), null)
     // Each kept in the app's own log, under its own name.
     const here = flat(code(read('mobile/src/lib/hostUpdateHere.js')))
-    assert.match(here, /const next = logNote\(logged, \{ name: s\.link === 'connected' \? s\.macName : null, update: s\.hostUpdate, now: Date\.now\(\) \}\) if \(!next\) return logged = next logDebug\('update', noteSaid\(s\.macName, s\.hostUpdate\)\)/)
+    assert.match(here, /const next = logNote\(logged, \{ name: noteNameToLog\(\{ link: s\.link, via: linkVia\(\), name: s\.macName, version: s\.hostVersion \}\), update: s\.hostUpdate, now: Date\.now\(\) \}\) if \(!next\) return logged = next logDebug\('update', noteSaid\(s\.macName, s\.hostUpdate\)\)/)
     assert.match(here, /log: \(line\) => logDebug\('update', line\)/)
   })
 

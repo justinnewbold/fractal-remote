@@ -918,9 +918,40 @@ export async function remoteConnect() {
   return joining
 }
 
+/*
+ * A JOIN CARRIES A TOKEN THAT IS STILL GOOD (9 December 2026: "InvalidJWTToken:
+ * Token has expired 18736 seconds ago", then the join after it, 3 s on, went
+ * through). realtime-js puts the token it last held into the join, and only
+ * starts asking for a new one as its socket connects, so a join made after the
+ * app has slept past the token's life went with the old one. So the sign-in is
+ * asked first (getSession renews a token that has run out or is about to) and
+ * the token handed to the socket before the join. A good token is the one it
+ * already holds, and nothing changes. A renewal that cannot be made (no
+ * signal) is not waited for past JOIN_TOKEN_WAIT_MS, and nothing is cleared:
+ * the join goes with what there is, as before, and the usual retry follows.
+ */
+const JOIN_TOKEN_WAIT_MS = 4000
+async function freshTokenForJoin(c) {
+  let late = null
+  try {
+    const asked = (async () => {
+      const { data } = await c.auth.getSession()
+      const token = data?.session?.access_token
+      if (token && c.realtime?.setAuth) await c.realtime.setAuth(token)
+    })()
+    asked.catch(() => {})
+    await Promise.race([asked, new Promise((go) => (late = setTimeout(go, JOIN_TOKEN_WAIT_MS)))])
+  } catch {
+    // Joined with what there is: the retry after a refused join is as it was.
+  } finally {
+    clearTimeout(late)
+  }
+}
+
 async function joinChannel() {
   await remoteDisconnect()
   const c = supabase()
+  await freshTokenForJoin(c)
 
   /*
    * Clear out anything left from a previous attempt first.
@@ -1872,8 +1903,46 @@ async function confirmTargeting({ windowMs, sleep }) {
   })
   proofAnswers = answers.length
   targeted = answers.length === 1
+  /* What this proof proved, and on what: see stillProved. */
+  provedOn = targeted ? { name: chosen, session, drops: proofFrom, unit: JSON.stringify(units[chosen] ?? null) } : null
   return targeted
 }
+
+/*
+ * A TAP ON THE COMPUTER ALREADY DRIVEN, PROVED ON THIS VERY CONNECTION, WITH
+ * THE SAME UNIT, IS NOT PROVED AGAIN (9 December 2026: "press AM4 on raspberry
+ * pi 3 — 2775ms" on the one already driven, a 1.5 s proof and a fresh read of
+ * the unit for no change). Only that: the same name, driven and proved
+ * (targeted), on the same channel with no drop since the proof was asked, no
+ * count or proof running or owed, and the unit it said then the one it says
+ * now. Anything else is proved as it always was, so two computers answering
+ * to one name are never both driven.
+ */
+let provedOn = null
+function stillProved(name) {
+  return Boolean(
+    provedOn &&
+      name === chosen &&
+      /* Already the remembered pick: a tap on one driven 'first', or in a missing pick's place, makes it the pick (provePick). */
+      chosenWhy === 'pick' &&
+      !missingPick &&
+      provedOn.name === name &&
+      targeted &&
+      hosts.length > 1 &&
+      hosts.includes(name) &&
+      onceNames(hosts).includes(name) &&
+      !counting &&
+      !recountOwed &&
+      session &&
+      provedOn.session === session &&
+      provedOn.drops === drops &&
+      channel &&
+      isJoined(channel) &&
+      provedOn.unit === JSON.stringify(units[name] ?? null)
+  )
+}
+/** pickHost's answer for that tap: truthy, as a proof that held is, and told apart by link.js chooseHost. */
+export const PICK_ALREADY = 'already'
 
 /**
  * Drive this Mac and no other.
@@ -1901,6 +1970,7 @@ export async function pickHost(
 ) {
   const before = countingLink === session ? counting : null
   if (!before && !hosts.includes(name)) return false
+  if (!before && stillProved(name)) return PICK_ALREADY
   return whileProving(provePick(name, before, { windowMs, sleep }))
 }
 

@@ -30,8 +30,44 @@ those must still pass the other.
 
 | Patch | What it does | Moves |
 |---|---|---|
+| `midi-on-main.patch` | On an iPhone or iPad the app's own code makes its MIDI connection on the main thread whoever asks first, so a refresh of the app can no longer leave Bluetooth unable to see an adapter; and the adapter it connects by itself is handed to iOS's Bluetooth MIDI driver | ios |
 
-Nothing is waiting now. rejoin-adapter (22 November 2026: on an iPhone or
+**midi-on-main.patch, and why it waits** (11 December 2026, for the 3.0
+build pair). "Yes, I want to do a new build" (Justin, told that every new
+App Store customer could meet the Bluetooth-stuck-after-a-refresh problem
+in their first session). The cause and the fix by update are in CLAUDE.md
+("Why an iPhone could not find its adapter after the app restarted
+itself", 2.7.9): CoreMIDI keeps a process's list of devices up to date
+through the run loop of the thread that first made a MIDI client, the
+module's `devices()` ran on React Native's JavaScript thread, and a restart
+from inside the app ends that thread. The update makes the JavaScript ask
+the main thread first; it cannot mend the copy built into a store build
+made before it, and it leans on an order of calls and a four-second
+give-up. This is the lasting cure, in the module itself:
+
+- `ensure()` makes the MIDI client ONLY on the main thread. Asked off it
+  with no client yet (the JavaScript thread's `devices()`), it answers "not
+  yet", has the main thread make it, and the list is sent round when it has
+  (`onDevices`). The guard is inside the lock, straight before the one
+  place a client is made.
+- `scan` and `connect` run on the main queue (they were on the module's
+  own). Only `devices` is left off it.
+- `mainFirst()` says the build has this; the log's "MIDI was not made…"
+  line says so where the JavaScript's own first asking failed.
+- The module's own connector (`Rejoiner`) calls
+  `MIDIBluetoothDriverActivateAllConnections()` (iOS 16) when its
+  CoreBluetooth connection is up, which Apple's header gives as the step
+  that turns such a connection into a MIDI port; its answer is in the log
+  ("connected with no screen, MIDI asked to take it (0)").
+
+It carries its own test changes (test/bluetooth.mjs, the test that reads
+the Swift). It moves the ios line only. NOT COMPILED until duo.yml is run
+on it, NOT SEEN ON A PHONE. What only a phone can show: that a copy which
+"began with a restart from inside the app" lists an adapter that was not
+connected at the restart; that the port is listed after the Rejoiner's
+connect; and how long the first client takes on the main thread.
+
+Before it, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
 iPad the app connects the Bluetooth adapter itself, and makes its view of
 MIDI afresh when Apple's screen closes with nothing it can see) was applied
 on 25 November 2026, in the release-day pull request for the iPhone's store
