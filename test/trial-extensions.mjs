@@ -24,12 +24,17 @@ import { readFileSync } from 'node:fs'
 
 import {
   DAY_MS,
+  FOLLOW_AFTER_MS,
+  FOLLOW_ON_IOS,
+  FOLLOW_UNTIL_MS,
   NUDGE_TELL_MS,
   NUDGE_WITHIN_MS,
   TRIAL_DAYS,
   TRIAL_EXTRA_DAYS,
   TRIAL_EXTRA_MOST,
+  TRIAL_PLATFORMS,
   extraDaysOk,
+  followPlan,
   keptTrial,
   nudgePlan,
   trialLive
@@ -39,6 +44,8 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
 const flat = (p) => code(read(p)).replace(/\s+/g, ' ')
 const SQL = 'supabase/migrations/20261125_trial_extensions.sql'
+/* The function's pause between any two emails of a run (trial-nudge GAP_MS), read from its source. */
+const GAP = Number(read('supabase/functions/trial-nudge/index.ts').match(/const GAP_MS = (\d+)/)?.[1])
 const sqlOf = (p) => read(p).replace(/--[^\n]*/g, ' ').replace(/\s+/g, ' ').trim()
 /* One function's body, between its `as $$` and the `$$;` that closes it. */
 const fnBody = (sql, name) => {
@@ -65,6 +72,12 @@ const iso = (ms) => new Date(ms).toISOString()
  *   claim     (body) => what claim_trial_nudge() answers
  *   extend    (body) => what extend_trial() answers, or 'fail' for a 500
  *   resend    (payload) => the status Resend answers, or { status, name, message }
+ *   follows   what trial_follows_due() answers
+ *   claimFollow (body) => what claim_trial_follow() answers
+ *   noteFollow (body) => the status note_trial_follow_kind() answers (204 by default)
+ *
+ * The pauses the function asked for between emails are kept too (`pauses`),
+ * though none is waited out.
  *
  * Every call is kept, in order, and every line logged.
  */
@@ -77,8 +90,9 @@ const BOB = '22222222-2222-4333-8444-555555555555'
 const CAT = '33333333-2222-4333-8444-555555555555'
 let runs = 0
 
-async function nudge({ secret = HOOK, given = HOOK, token = null, sending = true, resendKey = 're_key', due = [], claim = () => true, extend = () => ({ ok: true, ends_at: '2026-12-03T00:00:00Z' }), resend = () => 200, body = {} } = {}) {
+async function nudge({ secret = HOOK, given = HOOK, token = null, sending = true, resendKey = 're_key', due = [], claim = () => true, extend = () => ({ ok: true, ends_at: '2026-12-03T00:00:00Z' }), resend = () => 200, follows = [], claimFollow = () => true, noteFollow = () => 204, body = {} } = {}) {
   const calls = []
+  const pauses = []
   const logged = []
   const was = { fetch: globalThis.fetch, Deno: globalThis.Deno, log: console.log, error: console.error, setTimeout: globalThis.setTimeout }
   const env = { SUPABASE_URL: PROJECT, SUPABASE_SERVICE_ROLE_KEY: SERVICE, RESEND_API_KEY: resendKey }
@@ -94,12 +108,18 @@ async function nudge({ secret = HOOK, given = HOOK, token = null, sending = true
     if (rpc === 'trial_nudge_sending') return answer(200, sending)
     if (rpc === 'trial_nudges_due') return answer(200, due)
     if (rpc === 'claim_trial_nudge') return answer(200, claim(call.body))
+    if (rpc === 'trial_follows_due') return answer(200, follows)
+    if (rpc === 'claim_trial_follow') return answer(200, claimFollow(call.body))
     if (rpc === 'extend_trial') {
       const said = extend(call.body)
       return said === 'fail' ? answer(500, { message: 'no' }) : answer(200, said)
     }
     /* A function that returns nothing answers 204 with no body at all. */
-    if (rpc === 'note_trial_nudge_kind' || rpc === 'release_trial_nudge') return new Response(null, { status: 204 })
+    if (rpc === 'note_trial_follow_kind') {
+      const status = noteFollow(call.body)
+      return status < 300 ? new Response(null, { status }) : answer(status, { message: 'no' })
+    }
+    if (rpc === 'note_trial_nudge_kind' || rpc === 'release_trial_nudge' || rpc === 'release_trial_follow') return new Response(null, { status: 204 })
     if (call.url === 'https://api.resend.com/emails') {
       const said = resend(call.body)
       const { status, ...refusal } = said && typeof said === 'object' ? said : { status: said }
@@ -109,7 +129,7 @@ async function nudge({ secret = HOOK, given = HOOK, token = null, sending = true
     return answer(500, { msg: `nothing answers ${call.url} here` })
   }
   /* No real waiting between emails. */
-  globalThis.setTimeout = (fn) => (fn(), 0)
+  globalThis.setTimeout = (fn, ms) => (pauses.push(ms), fn(), 0)
   console.log = (...a) => logged.push(a.join(' '))
   console.error = (...a) => logged.push(a.join(' '))
   try {
@@ -124,7 +144,7 @@ async function nudge({ secret = HOOK, given = HOOK, token = null, sending = true
       /* "No", the refusal, is not JSON */
     }
     const of = (name) => calls.filter((c) => c.rpc === name).map((c) => c.body)
-    return { status: res.status, said, calls, logged, mod, of, sent: calls.filter((c) => c.url === 'https://api.resend.com/emails'), order: calls.map((c) => c.rpc || (c.url === 'https://api.resend.com/emails' ? 'email' : c.url)) }
+    return { status: res.status, said, calls, logged, mod, of, pauses, sent: calls.filter((c) => c.url === 'https://api.resend.com/emails'), order: calls.map((c) => c.rpc || (c.url === 'https://api.resend.com/emails' ? 'email' : c.url)) }
   } finally {
     globalThis.fetch = was.fetch
     globalThis.Deno = was.Deno
@@ -185,7 +205,7 @@ export function run(test) {
     for (const ok of [1, 7, TRIAL_EXTRA_MOST]) assert.equal(extraDaysOk(ok), true)
     for (const bad of [0, -1, TRIAL_EXTRA_MOST + 1, 1.5, '7', null, undefined, NaN]) assert.equal(extraDaysOk(bad), false, `${bad} days`)
     /* The server's functions import the same rule (the copies are made by sync:rules, and a test holds them to the source). */
-    assert.match(read('supabase/functions/trial-nudge/index.ts'), /import \{ TRIAL_EXTRA_DAYS, nudgePlan \} from '\.\.\/_shared\/trial-rule\.mjs'/)
+    assert.match(read('supabase/functions/trial-nudge/index.ts'), /import \{ TRIAL_EXTRA_DAYS, followPlan, nudgePlan \} from '\.\.\/_shared\/trial-rule\.mjs'/)
   })
 
   test('trial email: an extension reaches the device, and nothing but the server’s answer makes a trial longer', () => {
@@ -210,7 +230,7 @@ export function run(test) {
     for (const [why, over] of [['the switch off', { sending: false }], ['no mail key', { resendKey: '' }]]) {
       const run = await nudge({ due: lastDay(), ...over })
       assert.equal(run.status, 200)
-      assert.deepEqual(run.said, { sending: false, extend: 1, ask: 2 }, why)
+      assert.deepEqual(run.said, { sending: false, extend: 1, ask: 2, follow: 0 }, why)
       assert.equal(run.sent.length, 0, `${why}: an email went`)
       assert.deepEqual(run.of('claim_trial_nudge'), [], `${why}: a trial was claimed`)
       assert.deepEqual(run.of('extend_trial'), [], `${why}: somebody was given a week`)
@@ -228,7 +248,7 @@ export function run(test) {
 
   test('trial email: on, each trial is claimed, then given its week if it is owed one, then emailed, once', async () => {
     const run = await nudge({ due: lastDay() })
-    assert.deepEqual(run.said, { sending: true, extend: 1, ask: 2, refused: 0, skipped: 0, stopped: null })
+    assert.deepEqual(run.said, { sending: true, extend: 1, ask: 2, follow: 0, refused: 0, skipped: 0, stopped: null })
     /* Claimed with the email it is: a week for the one who never connected off an iPhone, asking for the other two. */
     assert.deepEqual(run.of('claim_trial_nudge'), [{ uid: ANN, which: 'extend' }, { uid: BOB, which: 'ask' }, { uid: CAT, which: 'ask' }])
     /* One week, automatic, and only for her: never the iPhone's trial, never somebody who connected. */
@@ -242,7 +262,8 @@ export function run(test) {
     assert.match(ann.text, /no card needed/)
     assert.doesNotMatch(ann.text, /like more time/, 'the email that gave a week offers more')
     for (const asked of [bob, cat]) {
-      assert.match(asked.text, /if you’d like more time to try it, reply to this email/)
+      /* Nobody is approved by hand any more (11 December 2026): no email offers more time for a reply. */
+      assert.doesNotMatch(asked.text, /more time/, 'the asking email still offers more time for a reply')
       assert.doesNotMatch(asked.text, /added|more days/, 'an email says days were added that were not')
     }
     /* Replies come to Justin; each real send says which email and whose account, so asked twice it is still one. */
@@ -252,7 +273,7 @@ export function run(test) {
 
     /* Not claimed (the switch turned off mid-run, another run got there, they bought): no week, no email. */
     const lost = await nudge({ due: lastDay(), claim: () => false })
-    assert.deepEqual(lost.said, { sending: true, extend: 0, ask: 0, refused: 0, skipped: 3, stopped: null })
+    assert.deepEqual(lost.said, { sending: true, extend: 0, ask: 0, follow: 0, refused: 0, skipped: 3, stopped: null })
     assert.deepEqual(lost.of('extend_trial'), [], 'somebody unclaimed was given a week')
     assert.equal(lost.sent.length, 0)
 
@@ -271,9 +292,9 @@ export function run(test) {
     const had = await nudge({ due: [lastDay()[0]], extend: () => ({ ok: false, why: 'had' }) })
     assert.equal(had.sent.length, 1)
     assert.doesNotMatch(had.sent[0].body.text, /added|more days/, 'the email says a week was added that was not')
-    assert.match(had.sent[0].body.text, /like more time/)
+    assert.match(had.sent[0].body.text, /how it’s going/)
     assert.deepEqual(had.of('note_trial_nudge_kind'), [{ uid: ANN, which: 'ask' }])
-    assert.deepEqual(had.said, { sending: true, extend: 0, ask: 1, refused: 0, skipped: 0, stopped: null })
+    assert.deepEqual(had.said, { sending: true, extend: 0, ask: 1, follow: 0, refused: 0, skipped: 0, stopped: null })
     /* Bought a moment ago: nothing goes, and the claim is taken back. */
     const bought = await nudge({ due: [lastDay()[0]], extend: () => ({ ok: false, why: 'bought' }) })
     assert.equal(bought.sent.length, 0, 'somebody who has just bought was emailed about their trial')
@@ -312,12 +333,13 @@ export function run(test) {
     for (const run of [key, address, fault]) assert.ok(!run.logged.some((l) => l.includes('@')), 'an address in the log')
   })
 
-  test('trial email: the sample is both emails to Justin’s own inbox, with the switch on or off, and touches nothing', async () => {
+  test('trial email: the sample is all three emails to Justin’s own inbox, with the switch on or off, and touches nothing', async () => {
     for (const sending of [false, true]) {
       const run = await nudge({ given: null, token: SERVICE, sending, body: { action: 'sample', email: 'attacker@example.com' } })
-      assert.deepEqual(run.said, { ok: true, sent: 2 })
-      assert.deepEqual(run.sent.map((s) => s.body.to), [['justinnewbold@gmail.com'], ['justinnewbold@gmail.com']], 'a sample went somewhere else')
-      assert.deepEqual(run.sent.map((s) => s.body.subject), ['[Sample] 7 more days of Fractal Remote, on me', '[Sample] How is Fractal Remote going?'])
+      assert.deepEqual(run.said, { ok: true, sent: 3 })
+      assert.deepEqual(run.sent.map((s) => s.body.to), [['justinnewbold@gmail.com'], ['justinnewbold@gmail.com'], ['justinnewbold@gmail.com']], 'a sample went somewhere else')
+      assert.deepEqual(run.sent.map((s) => s.body.subject), ['[Sample] 7 more days of Fractal Remote, on me', '[Sample] How is Fractal Remote going?', '[Sample] 7 more days of Fractal Remote, on me'])
+      assert.match(run.sent[2].body.text, /Your free trial of Fractal Remote ended a little while ago/, 'the third sample is not the follow-up')
       assert.ok(run.sent.every((s) => !('Idempotency-Key' in s.headers)), 'a second sample in a day would be swallowed')
       assert.ok(!run.calls.some((c) => c.rpc), 'a sample read or wrote the database')
     }
@@ -365,16 +387,38 @@ export function run(test) {
         '',
         'Reply to this email and tell me. It comes straight to me.',
         '',
-        'And if you’d like more time to try it, reply to this email and I’ll add some.',
+        'Justin',
+        'Fractal Remote',
+        '',
+        '--',
+        'You’re getting this because ann@example.com started a free trial of Fractal Remote. I’ll send one more at most.'
+      ].join('\n')
+    )
+    const follow = mod.nudgeEmail('follow', 'ann@example.com')
+    assert.equal(follow.subject, '7 more days of Fractal Remote, on me')
+    assert.equal(
+      follow.text,
+      [
+        'Hi,',
+        '',
+        'Your free trial of Fractal Remote ended a little while ago, and I didn’t want that to be the end of it.',
+        '',
+        'So I’ve added 7 more days. There’s nothing to do and no card needed: open the app and it carries on.',
+        '',
+        'If something got in the way last time, or anything was confusing, reply to this email and tell me. It comes straight to me.',
         '',
         'Justin',
         'Fractal Remote',
         '',
         '--',
-        'You’re getting this because ann@example.com started a free trial of Fractal Remote. It’s the only email I’ll send about your trial.'
+        'You’re getting this because ann@example.com started a free trial of Fractal Remote. It’s the last email I’ll send about your trial.'
       ].join('\n')
     )
-    for (const e of [extend, ask]) {
+    /* The days are said as given. The asking email no longer promises it is the only one: the follow-up may come after it. */
+    assert.match(mod.nudgeEmail('follow', 'a@b.cd', 5).text, /I’ve added 5 more days\./)
+    assert.doesNotMatch(ask.text, /only email|more time/)
+    assert.doesNotMatch(follow.text, /only email|more time|beta|Beta/)
+    for (const e of [extend, ask, follow]) {
       /* No VP4, no unit named, no price, no day or date (a last day is "nearly over" in every time zone), no dashes for commas. */
       assert.doesNotMatch(`${e.subject} ${e.text}`, /VP4|AM4|FM3|FM9|Axe-Fx|\$|tomorrow|today|Monday|—| - /)
       assert.ok(e.text.split(/\s+/).length < 130, 'the trial email has grown long')
@@ -386,7 +430,8 @@ export function run(test) {
     const { REVIEW_LOGINS } = await import('../shared/admin.mjs')
     const copied = JSON.parse(read('supabase/functions/trial-nudge/index.ts').match(/const REVIEW_LOGINS = (\[[^\]]*\])/)?.[1]?.replace(/'/g, '"') || 'null')
     assert.deepEqual(copied, REVIEW_LOGINS)
-    assert.match(flat('supabase/functions/trial-nudge/index.ts'), /!LOOKS_LIKE_EMAIL\.test\(to\) \|\| \(await isReviewLogin\(to\)\)\) \{ done\.skipped \+= 1 continue \}/)
+    /* In BOTH loops, the last-day email's and the follow-up's: one match would pass with either taken out. */
+    assert.equal(flat('supabase/functions/trial-nudge/index.ts').match(/to\.length > 254 \|\| !LOOKS_LIKE_EMAIL\.test\(to\) \|\| \(await isReviewLogin\(to\)\)\) \{ done\.skipped \+= 1 continue \}/g)?.length, 2, 'a loop sends to the review login, or to an address too long')
   })
 
   test('trial email: the database keeps it all from clients, starts switched off, and only extend_trial moves an end', () => {
@@ -553,5 +598,217 @@ export function run(test) {
     assert.deepEqual(steps, [...steps].sort((a, b) => a - b), 'the steps are out of order')
     assert.match(section, /trial_nudge_hook_secret/)
     assert.match(section, /off until/i)
+  })
+
+  /*
+   * THE FOLLOW-UP (11 December 2026). "I don't wanna have to manually
+   * approve people. So maybe on the second email for people that have
+   * connected a unit, wait one week to see if they purchase, and then if not
+   * send an email automatically, giving them the trial extended?"
+   */
+  test('trial follow-up: which trials, and when, by the rule', () => {
+    /* A trial that ended eight days ago, on Android, on an account that connected a unit. */
+    const of = (over = {}) => followPlan({ platform: 'android', connected: true, endsAt: NOW - 8 * DAY_MS, now: NOW, ...over })
+    assert.equal(of(), 'extend')
+    for (const platform of ['android', 'web', 'computer']) assert.equal(of({ platform }), 'extend', platform)
+    /* Each 'none', one at a time. */
+    assert.equal(of({ bought: true }), 'none', 'somebody who bought was given a week')
+    assert.equal(of({ followed: true }), 'none', 'a second follow-up')
+    assert.equal(of({ connected: false }), 'none', 'somebody who never connected (the last-day email’s week) got the follow-up')
+    assert.equal(of({ connected: 'yes' }), 'none')
+    assert.equal(FOLLOW_ON_IOS, false, 'an iPhone or iPad’s trial is extended by itself without Justin’s word')
+    assert.equal(of({ platform: 'ios' }), 'none', 'an iPhone or iPad’s trial was extended by itself')
+    for (const platform of ['tv', '', undefined]) assert.equal(of({ platform }), 'none', `a platform nobody knows (${platform}) was given a week`)
+    assert.equal(of({ autoExtendedAt: NOW - 20 * DAY_MS }), 'none', 'a second automatic week')
+    assert.equal(of({ endsAt: NOW - (7 * DAY_MS - 3600000) }), 'none', 'six days and 23 hours after the end is a week')
+    assert.equal(of({ endsAt: NOW - FOLLOW_AFTER_MS }), 'extend', 'exactly a week after the end is not a week')
+    assert.equal(of({ endsAt: NOW - FOLLOW_UNTIL_MS }), 'none', 'exactly a month, which the database leaves out, was followed up')
+    assert.equal(of({ endsAt: NOW - FOLLOW_UNTIL_MS + 60000 }), 'extend')
+    assert.equal(of({ endsAt: NOW - FOLLOW_UNTIL_MS - 60000 }), 'none', 'a trial over for more than a month was followed up')
+    assert.equal(of({ endsAt: NOW + DAY_MS }), 'none', 'a trial still running was followed up')
+    assert.equal(of({ endsAt: NOW }), 'none')
+    for (const endsAt of [null, 'soon', undefined]) assert.equal(of({ endsAt }), 'none')
+    assert.equal(of({ now: NaN }), 'none')
+    assert.equal(followPlan(), 'none')
+    assert.equal(of({ endsAt: iso(NOW - 10 * DAY_MS) }), 'extend', 'the server’s dates come as text')
+    assert.equal(FOLLOW_AFTER_MS, 7 * DAY_MS)
+    assert.equal(FOLLOW_UNTIL_MS, 30 * DAY_MS)
+    /* OWED: its week was added by a run whose email the mail service turned away. Said, never added again, only while it is fresh and the trial running. */
+    const owed = { owed: true, followed: true, autoExtendedAt: NOW - 3600000, endsAt: NOW + 7 * DAY_MS - 3600000 }
+    assert.equal(of(owed), 'extended')
+    assert.equal(of({ ...owed, platform: 'ios' }), 'extended', 'a week added must be said, whatever else')
+    assert.equal(of({ ...owed, autoExtendedAt: NOW - NUDGE_TELL_MS }), 'none', 'a week owed for more than two days was said')
+    assert.equal(of({ ...owed, autoExtendedAt: null }), 'none', 'a week said that the record does not have')
+    assert.equal(of({ ...owed, autoExtendedAt: NOW + 3600000 }), 'none', 'a week dated in the future was said')
+    assert.equal(of({ ...owed, endsAt: NOW - 1 }), 'none', 'a week said on a trial that has ended again')
+    assert.equal(of({ ...owed, bought: true }), 'none')
+    assert.equal(of({ ...owed, owed: false }), 'none', 'a follow-up that went was followed up again')
+    /* The last-day email never comes after the follow-up, and is otherwise as it was. */
+    const lastDay = { platform: 'android', endsAt: NOW + 3600000, now: NOW }
+    assert.equal(nudgePlan(lastDay), 'extend')
+    assert.equal(nudgePlan({ ...lastDay, followed: true }), 'none', 'the last-day email went after the follow-up')
+    assert.equal(nudgePlan({ ...lastDay, connected: true }), 'ask')
+    assert.equal(nudgePlan({ ...lastDay, connected: true, followed: true }), 'none')
+  })
+
+  /* A connected Android trial that ended eight days ago (from the real clock: the function reads it). */
+  const followRow = (over = {}) => ({ account_id: CAT, email: 'cat@example.com', platform: 'android', connected: true, ends_at: iso(Date.now() - 8 * DAY_MS), auto_extended_at: null, owed: false, ...over })
+
+  test('trial follow-up: on, claimed, given its week, then emailed once, after the last-day emails', async () => {
+    const run = await nudge({ due: [lastDay()[1]], follows: [followRow()] })
+    assert.deepEqual(run.said, { sending: true, extend: 0, ask: 1, follow: 1, refused: 0, skipped: 0, stopped: null })
+    assert.deepEqual(run.of('claim_trial_follow'), [{ uid: CAT }])
+    assert.deepEqual(run.of('trial_follows_due'), [{ at_most: 25 }])
+    assert.deepEqual(run.of('extend_trial'), [{ uid: CAT, days: 7, who: 'auto' }])
+    assert.deepEqual(run.of('release_trial_follow'), [])
+    /* One last-day email and one follow-up: one pause between them, the run's own gap. */
+    assert.ok(GAP > 0)
+    assert.deepEqual(run.pauses, [GAP])
+    assert.deepEqual(run.of('note_trial_follow_kind'), [])
+    /* The order: the last-day list and its email first, then the follow-up's list, claim, week, and only then the email that says it. */
+    const from = run.order.indexOf('trial_follows_due')
+    assert.ok(from > run.order.indexOf('claim_trial_nudge'), 'the follow-ups were read before the last-day emails')
+    assert.deepEqual(run.order.slice(from), ['trial_follows_due', 'claim_trial_follow', 'extend_trial', 'email'])
+    const mail = run.sent[1]
+    assert.deepEqual(mail.body.to, ['cat@example.com'])
+    assert.equal(mail.body.subject, '7 more days of Fractal Remote, on me')
+    assert.match(mail.body.text, /ended a little while ago/)
+    assert.equal(mail.headers['Idempotency-Key'], `trial-nudge/follow/${CAT}`)
+    assert.equal(mail.body.reply_to, 'justinnewbold@gmail.com')
+    assert.ok(!run.logged.some((l) => l.includes('@')), 'an address in the log')
+    assert.ok(run.logged.some((l) => /0 with a week added, 1 asking and 1 follow-ups sent/.test(l)))
+    /* Not claimed, a row the rule gives nothing (an iPhone), or not an address: no week, no email. */
+    const lost = await nudge({ follows: [followRow()], claimFollow: () => false })
+    assert.deepEqual([lost.of('extend_trial'), lost.sent.length, lost.said.skipped], [[], 0, 1])
+    const phone = await nudge({ follows: [followRow({ platform: 'ios' }), followRow({ email: 'x@y' }), followRow({ connected: false }), followRow({ email: 'a'.repeat(250) + '@example.com' })] })
+    assert.deepEqual([phone.of('claim_trial_follow'), phone.of('extend_trial'), phone.sent.length, phone.said.skipped], [[], [], 0, 4])
+    /* Two follow-ups: one pause between them. One email alone: none. */
+    const two = await nudge({ follows: [followRow(), followRow({ account_id: ANN, email: 'ann@example.com' })] })
+    assert.deepEqual([two.said.follow, two.pauses], [2, [GAP]])
+    const one = await nudge({ follows: [followRow()] })
+    assert.deepEqual([one.said.follow, one.pauses], [1, []])
+  })
+
+  test('trial follow-up: a week is never said unless it was added, and a turned-away email is owed, never released', async () => {
+    /* The database will not add it: no email, the claim taken back, nothing written. */
+    for (const why of ['bought', 'had', 'none']) {
+      const no = await nudge({ follows: [followRow()], extend: () => ({ ok: false, why }) })
+      assert.equal(no.sent.length, 0, `${why}: an email said a week that was not added`)
+      assert.deepEqual(no.of('release_trial_follow'), [{ uid: CAT }], `${why}: the claim was kept`)
+      assert.deepEqual(no.of('note_trial_follow_kind'), [], `${why}: the follow-up was marked`)
+      assert.equal(no.said.skipped, 1)
+      assert.ok(!no.logged.some((l) => l.includes('@')))
+    }
+    /*
+     * The database did not answer (or answered with what is not JSON): the
+     * week MAY have landed, so the claim is never taken back. It is marked
+     * owed: said next hour if the week landed, never due again if it did not.
+     */
+    const down = await nudge({ follows: [followRow(), followRow({ account_id: ANN, email: 'ann@example.com' })], extend: () => 'fail' })
+    assert.equal(down.status, 500)
+    assert.equal(down.sent.length, 0)
+    assert.deepEqual(down.of('release_trial_follow'), [], 'a claim whose week may have landed was taken back')
+    assert.deepEqual(down.of('note_trial_follow_kind'), [{ uid: CAT, which: 'owed' }])
+    assert.equal(down.of('claim_trial_follow').length, 1)
+    /* The mail service turned it away after the week was added: owed, not released, and the run stops. */
+    for (const status of [401, 429]) {
+      const turned = await nudge({ follows: [followRow(), followRow({ account_id: ANN, email: 'ann@example.com' })], resend: () => status })
+      assert.deepEqual(turned.of('extend_trial'), [{ uid: CAT, days: 7, who: 'auto' }])
+      assert.deepEqual(turned.of('note_trial_follow_kind'), [{ uid: CAT, which: 'owed' }], `${status}: the added week is not marked owed`)
+      assert.deepEqual(turned.of('release_trial_follow'), [], `${status}: a claim with its week added was taken back`)
+      assert.deepEqual(turned.said.stopped, { status, why: 'mail service' })
+      assert.equal(turned.of('claim_trial_follow').length, 1, 'the run went on after the mail service turned it away')
+    }
+    /* Turned away, and the owed mark will not write: never released, the run still stops, and the log says it reads as sent. */
+    const unmarked = await nudge({ follows: [followRow(), followRow({ account_id: ANN, email: 'ann@example.com' })], resend: () => 401, noteFollow: () => 500 })
+    assert.deepEqual(unmarked.of('note_trial_follow_kind'), [{ uid: CAT, which: 'owed' }])
+    assert.deepEqual(unmarked.of('release_trial_follow'), [], 'a claim with its week added was taken back when the owed mark failed')
+    assert.deepEqual(unmarked.said.stopped, { status: 401, why: 'mail service' })
+    assert.equal(unmarked.of('claim_trial_follow').length, 1)
+    assert.ok(unmarked.logged.some((l) => /could not mark the follow-up owed for account .*, so it reads as sent/.test(l)))
+    /* The next hour: the row comes back owed, said as added, and no second week. */
+    const next = await nudge({ follows: [followRow({ owed: true, ends_at: iso(Date.now() + 7 * DAY_MS - 3600000), auto_extended_at: iso(Date.now() - 3600000) })] })
+    assert.deepEqual(next.of('claim_trial_follow'), [{ uid: CAT }])
+    assert.deepEqual(next.of('extend_trial'), [], 'a second week was added')
+    assert.equal(next.sent.length, 1)
+    assert.match(next.sent[0].body.text, /I’ve added 7 more days/)
+    assert.equal(next.said.follow, 1)
+    /* The address refused: written down, never tried again, never released. */
+    const address = await nudge({ follows: [followRow()], resend: () => ({ status: 422, name: 'validation_error', message: 'Invalid `to` field.' }) })
+    assert.deepEqual(address.of('note_trial_follow_kind'), [{ uid: CAT, which: 'refused' }])
+    assert.deepEqual(address.of('release_trial_follow'), [])
+    assert.deepEqual(address.said.stopped, { status: 422, why: 'this email' })
+    /* A fault that may have gone: the claim stays, untouched. */
+    const fault = await nudge({ follows: [followRow()], resend: () => 502 })
+    assert.deepEqual([fault.of('note_trial_follow_kind'), fault.of('release_trial_follow')], [[], []])
+    for (const run of [address, fault]) assert.ok(!run.logged.some((l) => l.includes('@')), 'an address in the log')
+  })
+
+  test('trial follow-up: off, it only counts; and a stopped last-day run never reaches it', async () => {
+    for (const over of [{ sending: false }, { resendKey: '' }]) {
+      const run = await nudge({ due: lastDay(), follows: [followRow(), followRow({ platform: 'ios' }), followRow({ owed: true, ends_at: iso(Date.now() + DAY_MS), auto_extended_at: iso(Date.now() - 3600000) })], ...over })
+      assert.deepEqual(run.said, { sending: false, extend: 1, ask: 2, follow: 2 })
+      assert.deepEqual([run.of('claim_trial_follow'), run.of('extend_trial'), run.sent.length], [[], [], 0], 'switched off, a follow-up was claimed, extended or sent')
+      assert.deepEqual(run.of('trial_follows_due'), [{ at_most: 50 }])
+      assert.ok(run.logged.some((l) => /and 2 follow-ups with a week added would go/.test(l)))
+    }
+    /* The last-day email turned away: the follow-ups wait for the next hour, unread. */
+    const stopped = await nudge({ due: lastDay(), follows: [followRow()], resend: () => 401 })
+    assert.deepEqual(stopped.of('trial_follows_due'), [], 'the follow-ups were read after the run was stopped')
+    assert.deepEqual(stopped.of('claim_trial_follow'), [])
+    assert.equal(stopped.sent.length, 1)
+  })
+
+  test('trial follow-up: the database says who is due, claims once, reads the switch, and keeps it all from clients', () => {
+    const FOLLOW_SQL = 'supabase/migrations/20261211_trial_follow.sql'
+    const raw = read(FOLLOW_SQL)
+    assert.match(raw, /APPLY THIS BEFORE DEPLOYING/)
+    const sql = sqlOf(FOLLOW_SQL)
+    assert.match(sql, /alter table public\.trials add column if not exists followed_at timestamptz;/)
+    assert.match(sql, /alter table public\.trials add column if not exists follow_kind text;/)
+    assert.match(sql, /if not exists \(select 1 from pg_constraint where conname = 'trials_follow_kind_check'\) then alter table public\.trials add constraint trials_follow_kind_check check \(follow_kind is null or follow_kind in \('extend', 'owed', 'refused'\)\);/)
+    const made = [...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)].map((m) => m[1])
+    assert.deepEqual(made.sort(), ['claim_trial_follow', 'note_trial_follow_kind', 'owner_trials', 'release_trial_follow', 'trial_follow_due', 'trial_follows_due', 'trial_nudge_due'])
+    assert.ok(!made.includes('extend_trial'), 'the follow-up redefines extend_trial')
+    assert.doesNotMatch(sql, /drop function|cron\.schedule|create policy/)
+    for (const name of made) {
+      assert.ok(new RegExp(`revoke all on function public\\.${name}\\([^)]*\\) from public, anon, authenticated;`).test(sql), `a client can call ${name}`)
+      assert.ok(new RegExp(`grant execute on function public\\.${name}\\([^)]*\\) to service_role;`).test(sql), `the server cannot call ${name}`)
+      assert.match(fnBody(sql, name).head, /security definer set search_path = ''/, `${name} runs with a path a caller can bend`)
+    }
+    for (const g of sql.matchAll(/grant [^;]* to ([^;]*);/g)) assert.equal(g[1].trim(), 'service_role', `granted to a client: ${g[0]}`)
+    /* The last-day email is never sent after the follow-up, and is otherwise as it was. */
+    const nudgeDue = fnBody(sql, 'trial_nudge_due').body
+    assert.ok(nudgeDue.includes('t.followed_at is null'), 'the last-day email can go after the follow-up')
+    assert.equal(nudgeDue.replace(' and t.followed_at is null', ''), fnBody(sqlOf(SQL), 'trial_nudge_due').body, 'the last-day list changed beyond the follow-up rule')
+    /* WHO IS DUE: a person, not bought, ended a week to a month ago, connected, no automatic week; or owed, fresh, running again. The days are the rule's. */
+    const due = fnBody(sql, 'trial_follow_due').body
+    /* The platforms the rule gives the week to, by the rule's own list: a row it answers 'none' is never claimed, and would hold the front of the queue. */
+    const FOLLOW_PLATFORMS = TRIAL_PLATFORMS.filter((p) => p !== 'ios' || FOLLOW_ON_IOS).map((p) => `'${p}'`).join(', ')
+    assert.equal(FOLLOW_PLATFORMS, "'android', 'web', 'computer'")
+    for (const rule of [
+      'u.deleted_at is null',
+      'u.email_confirmed_at is not null',
+      "coalesce(u.email, '') <> ''",
+      "lower(u.email) not like '%@pair.fractal.newbold.cloud'",
+      'not exists (select 1 from public.entitlements p where p.account_id = t.account_id and p.active)',
+      `t.followed_at is null and t.platform in (${FOLLOW_PLATFORMS}) and t.ends_at <= now() - interval '${FOLLOW_AFTER_MS / DAY_MS} days' and t.ends_at > now() - interval '${FOLLOW_UNTIL_MS / DAY_MS} days' and public.trial_connected(t.account_id) and x.at is null`,
+      `t.follow_kind = 'owed' and x.at > now() - interval '${NUDGE_TELL_MS / DAY_MS} days' and t.ends_at > now()`,
+      "coalesce(t.follow_kind = 'owed', false)"
+    ]) assert.ok(due.includes(rule), `who is due the follow-up is missing: ${rule}`)
+    assert.match(fnBody(sql, 'trial_follows_due').body, /^begin perform public\.note_setup_facts\(\); return query select .* from public\.trial_follow_due\(\) d order by d\.owed desc, d\.ends_at limit least\(greatest\(coalesce\(at_most, 25\), 0\), 50\);/)
+    /* ASKING IS CLAIMING: the switch, the rule again, and one update that only one of two runs can win. */
+    assert.match(fnBody(sql, 'claim_trial_follow').body, /^declare claimed boolean; begin if uid is null then return false; end if; if not public\.trial_nudge_sending\(\) then return false; end if; if not exists \(select 1 from public\.trial_follow_due\(\) d where d\.account_id = uid\) then return false; end if; update public\.trials t set followed_at = now\(\), follow_kind = 'extend' where t\.account_id = uid and \(t\.followed_at is null or t\.follow_kind = 'owed'\) returning true into claimed/)
+    assert.match(fnBody(sql, 'note_trial_follow_kind').body, /where t\.account_id = uid and t\.followed_at is not null and which in \('extend', 'owed', 'refused'\)/)
+    assert.match(fnBody(sql, 'release_trial_follow').body, /set followed_at = null, follow_kind = null where t\.account_id = uid and t\.followed_at > now\(\) - interval '15 minutes' and t\.follow_kind is distinct from 'refused' and t\.follow_kind is distinct from 'owed' and not exists \( select 1 from public\.trial_extensions e where e\.account_id = uid and e\."by" = 'auto' and e\.created_at >= t\.followed_at \)$/)
+    const list = fnBody(sql, 'owner_trials').body
+    assert.ok(!/'account_id'|'id'|device_key/.test(list))
+    for (const field of ['email', 'nudged_at', 'nudge_kind', 'followed_at', 'follow_kind', 'extended_days', 'extended_by', 'extended_at']) assert.ok(list.includes(`'${field}',`), `owner_trials has no ${field}`)
+    assert.equal((sql.match(/set ends_at =/g) || []).length, 0, 'the follow-up moves a trial’s end itself')
+    /* And the README applies it before the function. */
+    const readme = read('supabase/README.md')
+    const live = readme.slice(readme.indexOf('### Putting it live, in this order'))
+    const applied = live.indexOf('migrations/20261211_trial_follow.sql')
+    assert.ok(applied > 0 && applied < live.indexOf('`supabase functions deploy trial-nudge --no-verify-jwt`'), 'the README deploys the function before the follow-up’s database half')
   })
 }
