@@ -32,7 +32,7 @@
  * @param {boolean} s.working   this capture is being fetched or sent
  * @param {boolean} s.fetching  ...and it is the fetch
  * @param {boolean} s.mine      the send in hand is this capture's
- * @param {object|null} s.send  the send in hand: { line, done, played, playing, wait }
+ * @param {object|null} s.send  the send in hand: { line, done, played, playing, wait, none }
  * @param {{slot:number, sure:boolean}|null} s.at  where it is on the unit, if it is
  * @param {string} s.slotSaid   that slot as a player reads it ("035")
  * @param {string} s.name       the capture's name
@@ -61,6 +61,15 @@ export function captureLine({ working = false, fetching = false, mine = false, s
   if (halted?.line && (!mine || !line)) out.push({ note: halted.line })
   /* A tap taken while another send was going: said last, plainly. */
   if (own?.wait && !working) out.push({ note: own.wait })
+  /*
+   * A tap with no unit here that can take a capture (the demo, no unit, a
+   * unit with no NAM block: lib/tone3000Words noUnitForCaptures). Nothing
+   * was fetched or sent, so it is a plain note, never the "Not on your
+   * Axe-Fx III" card. `raw`: its words name the units that can, and are
+   * never put through the page's unit-name swap (forUnit), which would turn
+   * "an Axe-Fx III, FM9 or AM4" into "an AM4, FM9 or AM4" in an AM4 demo.
+   */
+  if (own?.none && !working) out.push({ note: own.none, raw: true })
   return out
 }
 

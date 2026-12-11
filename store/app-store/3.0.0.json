@@ -1,0 +1,22 @@
+{
+  "version": "3.0.0",
+  "build": "[build number]",
+  "whatsNew": "• Over Bluetooth or USB: Edit chain moves, adds and removes blocks; rename presets and scenes; the looper, modifiers, cab picker and the unit’s own metronome click.\n• Your Bluetooth adapter connects by itself after you choose it once, and again when it drops.\n• NAM and TONE3000 on more units: the AM4 (firmware 3.00) and the FM9 (firmware 13.00), as well as the Axe-Fx III. TONE3000 has its own button in Settings.\n• Hold a pedal on Play to swap it for another block, or swap the Amp for a NAM block. Its quick edit now says what the channel it’s on is playing.\n• Backups: keep copies of your presets on your computer, or on your device over Bluetooth, and put one back. A save through a computer keeps the version it replaces, under Restore preset at the bottom of Edit.\n• The AM4 has a volume button, for the preset and for the scene you’re on.\n• Clear this preset, in Edit chain, to start fresh with Quick build.\n• Tapping a song in a setlist sets its scene and tempo too.\n• Many Bluetooth fixes.",
+  "description": [],
+  "notes": [
+    [
+      "Use the demo, no account needed: tap OK on the independent-app card, Get started",
+      "Use the demo, no account needed: Get started"
+    ],
+    [
+      "Every screen but Bluetooth and TONE3000 works in the demo, Edit included. If something below is missing, close the app fully and open it again: it finishes updating on first launch.",
+      "Every screen but Bluetooth works in the demo, Edit included."
+    ],
+    [
+      "Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. So do two screen layouts still being finished: preset tiles on Play, and extras for an opened iPhone Duo.",
+      "Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Layouts still being finished show only there too: Play's views (preset tiles, iPad and iPhone Duo layouts) and the iPhone Duo's extras."
+    ]
+  ],
+  "notesNew": "New since 2.0.0:\n• Bluetooth: the app reconnects an adapter picked once in Apple's Bluetooth MIDI screen (CoreBluetooth, foreground only).\n• With a unit over Bluetooth or USB: Edit chain, Rename, Copy channel, looper, modifiers, cab picker, the unit's click.\n• NAM on the AM4 and FM9 too. Settings, TONE3000: in the demo it signs in and searches (a free TONE3000 account); Preview and Get need a unit with a NAM block.\n• Hold a pedal on Play: Swap for another pedal or a NAM block; on an AM4's amp, Amp on / Amp off.\n• Edit chain: Clear this preset (asks first, saves nothing).\n• Settings, My rig, Backups, Restore preset in Edit and the AM4's volume button need a unit.",
+  "testedOn": "Tested on: [iPhone model], iOS [version]; Apple Watch [model], watchOS [version]."
+}

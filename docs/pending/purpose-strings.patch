@@ -1,0 +1,22 @@
+diff --git a/mobile/app.json b/mobile/app.json
+index 84f0cec..46c792c 100644
+--- a/mobile/app.json
++++ b/mobile/app.json
+@@ -33,7 +33,7 @@
+         ],
+         "EXDefaultScreenOrientationMask~ipad": "UIInterfaceOrientationMaskAll",
+         "ITSAppUsesNonExemptEncryption": false,
+-        "NSBluetoothAlwaysUsageDescription": "Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can change presets and scenes from your phone without a computer."
++        "NSBluetoothAlwaysUsageDescription": "Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can control and edit it from this device without a computer."
+       },
+       "appleTeamId": "3KA9RC7YE6",
+       "privacyManifests": {
+@@ -88,7 +88,7 @@
+       [
+         "expo-image-picker",
+         {
+-          "photosPermission": "Fractal Remote opens your photos only when you choose a screenshot to add to a bug report, and sends only the ones you pick.",
++          "photosPermission": "Fractal Remote opens your photos only when you choose a screenshot for a bug report or a profile photo, and sends only the ones you pick.",
+           "cameraPermission": "Fractal Remote never uses the camera. Screenshots for a bug report come only from photos you choose.",
+           "microphonePermission": false
+         }
