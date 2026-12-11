@@ -1043,7 +1043,12 @@ export const AMP_ON_OFF_FOR_EVERYONE = true
  * HIS ACCOUNT ONLY until he says, by the sign-in kept on the phone, as every
  * new thing is: on a copy that carries the link, every other account's phone
  * draws no Wear OS row, shows no tip and sends its watch nothing. It opens
- * on his word, on or before Android 3.0's release day, with its What's new
- * line (only: 'android') then. Off again, it is his account only that day.
+ * on his word, in a pull request merged BEFORE THE ANDROID 3.0 BUILD IS
+ * STARTED, with its What's new line (only: 'android', worded "From version
+ * 3.0.0 of the app") then. Before the build, because the build's own copy is
+ * what a fresh install runs first, and Google's reviewer is not on his
+ * account: with this false in the build the reviewer's phone sends the watch
+ * nothing; turned on by update after the review it is a feature switched on
+ * behind Google's back. Off again, it is his account only that day.
  */
 export const WEAR_WATCH_FOR_EVERYONE = false

@@ -14,8 +14,9 @@ named as the watch names them.
 ### Description: one line for WHAT IT DOES
 
 The last line of the WHAT IT DOES list in en-US/full_description.txt. Only
-once Android 3.0 is live (before that, no customer's phone can talk to the
-watch), and only when he asks for the Description to change.
+once the watch itself is live on Google Play (before that, nobody can
+install it), and only when he asks for the Description to change. This is
+the only Description line for the watch; docs/app-store.md points here.
 
 ```
 • On a Wear OS watch paired with your Android phone: scenes, pedals, presets, tempo and the tuner on your wrist
@@ -24,13 +25,17 @@ watch), and only when he asks for the Description to change.
 ### App access: a paragraph for the review
 
 Play Console → App content → App access → the instruction with the review
-login → Any other information, after what is there. Pasted on release day,
-when the watch is opted in to Google's Wear OS review, and only once the
-watch is switched on for every account (`WEAR_WATCH_FOR_EVERYONE`): before
-that, the reviewer's phone sends the watch nothing.
+login → Any other information, after what is there. Pasted with the phone's
+own 3.0 (it is true before the watch is opted in as well as after), or at
+the latest when the watch is opted in to Google's Wear OS review. It holds
+only for a 3.0 build made with the watch switched on for every account
+(`WEAR_WATCH_FOR_EVERYONE`, which goes to true before the build is started:
+docs/wear/README.md, step 11): with the switch off in the build, the
+reviewer's phone sends the watch nothing. This is the only App access
+paragraph for the watch; docs/app-store.md points here.
 
 ```
-Wear OS watch, new in 3.0: the watch app works through the phone app and has no sign-in of its own. Pair the watch with an Android phone that has Fractal Remote 3.0. On the phone, sign in with this account, or use the demo (Get started, Got it, Start free demo, pick any unit, Play with ..., then Let’s go), open Play and keep it open. Then open Fractal Remote on the watch and swipe up or down between Scenes, Pedals, Presets, Tempo and Tuner. A scene or a pedal tapped on the watch changes on the phone's Play screen too; hold a pedal for its channels. With the phone app closed, the watch asks for it to be opened on Play. A Wear OS watch paired with an iPhone cannot use Google's watch link, and the watch app says so.
+Wear OS watch, new in 3.0: the watch app works through the phone app and has no sign-in of its own. Pair the watch with an Android phone that has Fractal Remote 3.0. On the phone, sign in with this account, or use the demo (Get started, Got it, Start free demo, pick any unit, Play with ..., then Let’s go), open Play and keep it open. Then open Fractal Remote on the watch and swipe up or down between Scenes, Pedals, Presets, Tempo and Tuner. A scene or a pedal tapped on the watch changes on the phone's Play screen too; hold a pedal for its channels and quick edit. With the phone app closed, the watch asks for it to be opened on Play. A Wear OS watch paired with an iPhone cannot use Google's watch link, and the watch app says so.
 ```
 
 ### Release notes for the Wear OS track

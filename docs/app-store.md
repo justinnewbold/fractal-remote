@@ -3947,30 +3947,45 @@ Description are still as they were (the two bullets below).
 
 ## 3.0.0: the next store version, both phones (drafted 11 December 2026)
 
-**Marked [CHECK AT THE FINAL REVIEW]** in this section, each to be settled
-before anything is sent, and the mark taken out then:
+**Marked [CHECK AT THE FINAL REVIEW]** below: what the final review (11
+December 2026, against main at 2.7.20) could not settle by itself. Each
+mark is taken out when its answer is in:
 
-1. The developer-only sentence in the notes: it names Play's views (preset
-   tiles, and the layouts for iPad and an opened iPhone Duo) and the iPhone
-   Duo's extras as the developer's. Name them as mobile/src/lib/features.js
-   leaves them (`PLAY_VIEWS_FOR_EVERYONE`, `sidesAdmin`, `duoMine`) on the
-   day the build is cut, and drop any he opens before.
-2. The guideline pass's findings below: each says where it stands on 11
-   December (in hand on the prebuild-fixups branch, or his). Read each again
-   against main once that branch is merged.
-3. Everything about the Wear OS watch app (not on main on 11 December): the
-   first line of Google Play's release notes, the watch paragraph of App
-   access, the Description sentence, the watch's pictures, and
-   `WEAR_WATCH_FOR_EVERYONE`, which has to be true on main before the
-   Android build so the build carries it.
-4. TONE3000 in the demo: the notes say Preview and Get need a unit. If the
-   change that makes them say so in the demo is merged (it was being made
-   on 11 December), nothing changes here; if not, the sentence is still true.
-5. The trial email: App access says nothing of it while its switch is off.
-   If it is on by the time Android goes for review, the privacy page's trial
-   paragraph has to be the new one first, and App access gains a line.
-6. The build number in store/app-store/3.0.0.json (`[build number]`) and
-   the Tested on line (`testedOn`), both left as placeholders.
+1. The Wear OS watch's switch [CHECK AT THE FINAL REVIEW]:
+   `WEAR_WATCH_FOR_EVERYONE` goes to true on his word, in a pull request
+   merged before the build is started (docs/wear/README.md, step 11), so
+   the Android build carries it switched on. With it false in the build,
+   Google's reviewer (not his account, and on the copy built into a fresh
+   install) gets a watch that only waits.
+2. The trial email [CHECK AT THE FINAL REVIEW]: App access says nothing of
+   it while its switch is off. If it is on when Android goes for review,
+   App access gains: "Trial emails: a trial account may get up to two
+   emails from the developer about its trial, and one of them can add 7
+   days (never to a trial started on an iPhone or iPad). Nothing changes in
+   the app."
+3. Build day [CHECK AT THE FINAL REVIEW]: the build number in
+   store/app-store/3.0.0.json (`[build number]`) and its Tested on line
+   (`testedOn`), both placeholders until the build is up. The store job
+   refuses to write a text with a bracketed placeholder left in it.
+
+**Settled at the final review:**
+
+- The developer-only sentence in the notes stands as written: Play's views
+  (`PLAY_VIEWS_FOR_EVERYONE`, false) and the iPhone Duo's extras
+  (`sidesAdmin`, `duoMine`) are his account's alone. If he opens either
+  before the build, the third swap in store/app-store/3.0.0.json and App
+  access's last paragraph change in that pull request.
+- The guideline pass's findings that were code are on main since 2.7.19
+  (#1017); what is left is listed below, each with whose it is.
+- TONE3000 in the demo: merged in 2.7.19 (Preview and Get say what they
+  need), so the notes' sentence is true.
+- The Wear OS watch app is on main (2.7.20), asleep. Every word about it
+  for Google Play is in one place, store/google-play/wear-drafts.md.
+- Every claim in the notes and What's New was traced to a switch that is
+  true for every account on main, and the demo was traced through to the
+  watch: with the switch on and the phone's half in the build, the phone's
+  demo feeds the watch and takes its taps (read from the code; not seen on
+  a watch).
 
 **What it is.** Both phones' next store version, built for testers first
 and released on Justin's word, exactly as 2.0.0 was (CLAUDE.md, *Or build
@@ -3999,8 +4014,8 @@ Wear app no longer has to be named in the listing); 16 KB page sizes from
 Library 8 by 31 August 2027; Data safety's newest change-log entry is 5
 December 2023.
 
-What the pass found, one line each, and where it stands [CHECK AT THE
-FINAL REVIEW]:
+What the pass found, one line each, and where it stands on main at 2.7.20
+(the final review, 11 December 2026):
 
 - **The review notes carried over were wrong for a build made from main**
   (the independent-app card step, "close the app and open it again", and
@@ -4009,18 +4024,18 @@ FINAL REVIEW]:
 - **Google's App access note had the same card step and an old Bluetooth
   and TONE3000 paragraph.** Written fresh, below; his to paste.
 - **The privacy page's trial paragraph** says one trial email, never more;
-  since 2.7.15 there can be a second. In hand on prebuild-fixups; it has to
-  be live before the trial email's switch goes on.
+  since 2.7.15 there can be a second. On main since 2.7.19 (#1017), and
+  live on the website with it.
 - **The privacy page's TONE3000 paragraph** named the Axe-Fx III only; it
-  works on the FM9 and AM4 too, and from Settings. In hand on
-  prebuild-fixups.
+  works on the FM9 and AM4 too, and from Settings. On main since 2.7.19
+  (#1017).
 - **The two permission sentences** (photos, Bluetooth) understated what the
   app does. Waiting in docs/pending/purpose-strings.patch, for this build.
 - **The store-text job reported a deletion swap as done** without cutting
-  anything. In hand on prebuild-fixups; none of 3.0.0's swaps is a
-  deletion.
+  anything. On main since 2.7.19 (#1017), tested in test/limits.mjs; none
+  of 3.0.0's swaps is a deletion.
 - **The website's walkthrough said the app works with a computer** to every
-  phone browser. In hand on prebuild-fixups.
+  phone browser. On main since 2.7.19 (#1017).
 - **What's new names 2.3.5 as a store version.** For the release-day pull
   request: "From version 3.0.0 of the app (2.3.5 on TestFlight)".
 - **Three server emails**: the setup email said the app does not save over
@@ -4038,10 +4053,15 @@ FINAL REVIEW]:
   member-made captures without a unit, which makes the user-made-content
   question (1.2, and the age rating) easier to notice. His to answer, as at
   2.0.0; keep TONE3000's written approval to hand.
-- **The Wear OS watch** [CHECK AT THE FINAL REVIEW]: the switch on before
-  the build; a closed Wear track with only his address before the opt-in
-  (the one exception to "no closed testing", the watch only); the watch
-  sent apart from listing changes.
+- **The two permission sentences, again**: the photos one left out the
+  video a bug report can carry. The waiting patch says "a screenshot or
+  video" since the final review.
+- **The Wear OS watch**: the switch on before the build, on his word
+  (mark 1, above); the watch opted in only after the phone's 3.0.0 is live
+  on Google Play; a closed Wear track with only his address only if Play
+  insists, and on his yes (the one exception to "no closed testing", the
+  watch only); the watch sent apart from listing changes. Its steps are
+  docs/wear/README.md's.
 
 ### Notes for App Review, 3.0.0
 
@@ -4101,13 +4121,13 @@ such line, and it was the largest to cut).
 
 ### What's New in This Version, 3.0.0
 
-In the same file (`whatsNew`): 1,000 characters of Apple's 4000. Written for
+In the same file (`whatsNew`): 1,034 characters of Apple's 4000. Written for
 an App Store 2.0.0 owner, whose copy stopped taking updates on 25
 November, so it leads with what they have not had as a store version. No
 Wear OS, no VP4, nothing that is the developer's only.
 
 ```
-• Over Bluetooth or USB: Edit chain moves, adds and removes blocks; rename presets and scenes; the looper, modifiers, cab picker and the unit’s own metronome click.
+• Over Bluetooth or USB: Edit chain moves, adds and removes blocks; rename presets and scenes; and on an FM3, FM9 or Axe-Fx III, the looper, modifiers, cab picker and the unit’s own metronome click.
 • Your Bluetooth adapter connects by itself after you choose it once, and again when it drops.
 • NAM and TONE3000 on more units: the AM4 (firmware 3.00) and the FM9 (firmware 13.00), as well as the Axe-Fx III. TONE3000 has its own button in Settings.
 • Hold a pedal on Play to swap it for another block, or swap the Amp for a NAM block. Its quick edit now says what the channel it’s on is playing.
@@ -4132,12 +4152,11 @@ NAM. If he wants it brought up to date, these two pairs go into
 
 ### Google Play release notes, 3.0.0
 
-Play Console → the release being promoted → Release notes (en-US): 425 of
-Play's 500 characters with the first line, 334 without it. No Apple device
-named. Android owners have had nearly all of this by update.
+Play Console → the release being promoted → Release notes (en-US): 334 of
+Play's 500 characters. No Apple device named. Android owners have had
+nearly all of this by update.
 
 ```
-• Wear OS: scenes, pedals, presets, tempo and the tuner on a watch paired with your phone.
 • Over Bluetooth or USB: Edit chain, rename, the looper, modifiers, cab picker and the unit’s click.
 • NAM and TONE3000 on the AM4 and FM9 too. TONE3000 is in Settings.
 • Hold a pedal to swap it for another block.
@@ -4146,9 +4165,12 @@ named. Android owners have had nearly all of this by update.
 • Tapping a song in a setlist sets its scene and tempo.
 ```
 
-The first line only if the watch app is in the build [CHECK AT THE FINAL
-REVIEW]. Release notes are public: no reviewer's steps in them, the
-watch's least of all (they go in App access, below).
+No line about the watch here: the phone is promoted before the watch is
+opted in, so the phone's public notes would promise a watch app nobody can
+install yet. The watch's own track carries its notes
+(store/google-play/wear-drafts.md). Release notes are public: no
+reviewer's steps in them, the watch's least of all (they go in App access,
+below).
 
 ### Google Play App access, 3.0.0
 
@@ -4185,66 +4207,85 @@ Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's 
 Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has views still being finished (preset tiles, and layouts for tablets and folding phones). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
 ```
 
-And, only once the watch app is in the build [CHECK AT THE FINAL REVIEW],
-this paragraph after the NAM one. It rests on the phone's demo feeding the
-watch, which nobody has seen over Android's link: if it does not, it says
-the watch needs a real unit and points to a video instead.
-
-```
-Wear OS watch app: it works only with the phone app. Pair the watch with an Android phone, install Fractal Remote on both, sign in on the phone with this account, open the demo (Start free demo, pick any unit, Let’s go) and stay on the Play screen. Open Fractal Remote on the watch: swipe up and down for Scenes, Pedals, Presets, Tempo and Tuner. Hold a pedal for its channels and knobs.
-```
+The watch's paragraph for App access is store/google-play/wear-drafts.md's
+(*App access: a paragraph for the review*), pasted after the NAM one with
+the phone's own 3.0 or, at the latest, when the watch is opted in. It is
+the only one: a second draft that stood here told the reviewer to sign in
+and then open the demo, which is reached before the sign-in, not after it.
 
 ### Google Play: the Wear OS sentence and the watch's pictures
 
-[CHECK AT THE FINAL REVIEW: the watch app is not on main yet.] The
-Description changes only when he asks for it on Google Play (play-text).
-It says "Wear OS", never "Android Wear", and promises only the watch's
-pages. Its own short block, before BLUETOOTH OR A USB CABLE:
-
-```
-ON YOUR WRIST
-Works with a Wear OS watch paired to your Android phone: change scenes, switch pedals and their channels, step through presets, tap the tempo, feel the metronome on your wrist and tune up, with Fractal Remote open on your phone.
-```
-
-Each part of it to be held to the watch app as merged: the wrist
-metronome runs only while the watch app is on screen and the phone's
-metronome is on; the phone's Play screen has to be up for a live picture;
-quick edit on a held pedal only where the phone offers it. No tile,
-complication or always-on screen is named: the first watch app has none.
+The Description's line for the watch is store/google-play/wear-drafts.md's
+(one bullet at the end of WHAT IT DOES), sent by play-text only when he
+asks, once the watch itself is live. It says "Wear OS" and promises only
+the watch's pages: no tile, complication or always-on screen is named,
+since the first watch app has none.
 
 The pictures Google asks for (Wear OS quality checklist, WO-G5): at least
 one, square (1:1), the app's own screen only, no device frame, no text or
-graphics added, no transparent background or masking. Take them with
-Android Studio's "Play Store Compatible" screenshot option on the large
-round Wear emulator, in the demo: Scenes, Pedals, quick edit and the
-Tuner. Kept in store/google-play/screenshots/3.0.0/wear/, and sent by
-play-text's screenshots mode only on his word.
+graphics added, no transparent background or masking. wear.yml's emulator
+job takes them from the real app on a large round Wear OS emulator, in the
+watch's own demo (the `wear-play-screens` artifact: Scenes, Pedals,
+Presets, Tempo, the Tuner and quick edit). The ones he picks are kept in
+store/google-play/screenshots/3.0.0/wear/ and added in Play Console.
 
 ### Submission day for 3.0.0
 
 Testers first, then release on his word, as 2.0.0 (CLAUDE.md, *Or build
 them for testers first*):
 
+0. **Before the build, on his word:** the pull request that turns the
+   watch on for every account (`WEAR_WATCH_FOR_EVERYONE`, with its What's
+   new line marked for Android and worded "From version 3.0.0 of the
+   app"). Its checks green, and the free compiles green on main with every
+   waiting patch in (duo.yml by hand for the iPhone, android-minified's r8
+   job for Android, wear.yml for the watch).
 1. **His yes to the build pair.** Then mobile.yml by hand: platform `all`,
    profile `production`, Send ticked, "Build the next store version"
    ticked, "The version number the stores show for this build" at 3.0.0,
-   and "Send Android to Google Play's internal testing track" ticked. The
-   iPhone goes to TestFlight, Android to Play's internal track.
-2. **The first pull request after it** writes the build's row in
-   docs/expo-builds.md and docs/pending/next-store.json.
+   "Send Android to Google Play's internal testing track" ticked, AND
+   keep_packages ticked: seven Expo packages are behind Expo's newest
+   patches (11 December), and without the box the run stops at expo-doctor
+   before anything is queued (no slot spent, a run wasted). Lining the
+   packages up is never done in this build: it would move main's own
+   fingerprint. The iPhone goes to TestFlight, Android to Play's internal
+   track.
+2. **The first pull request after it** writes a December section in
+   docs/expo-builds.md (the build's row, and a "Left this month: N iOS, N
+   Android" line from his own count), and docs/pending/next-store.json:
+   the two phones' values from the build's runtime version on expo.dev,
+   checked against `npm run fingerprint` with the patches in, and the Apple
+   Watch's hash, which no waiting patch moves. Measured on main at 2.7.20
+   with the three patches in (they hold only while nothing native, no patch
+   and no package moves before the build): ios 6976f477…, android
+   14143ee7…, watch 34149f04…. `node scripts/next-store.mjs --strict`
+   before it merges.
 3. **Testers try it.** Every merge publishes twice until release day.
 4. **Release day, on his word**: the pull request that applies docs/pending
    to main, deletes the patches and next-store.json, moves the app's number
    to 3.0.0 and records the fingerprint, which has to be next-store.json's
    own; What's new's 2.3.5 line to "From version 3.0.0 of the app (2.3.5 on
-   TestFlight)"; and, if the watch is in, `WEAR_WATCH_FOR_EVERYONE` true
-   before or in it.
-5. **App Store Connect, his.** There can be only one version in
-   preparation, and 2.3.5 is there (PREPARE_FOR_SUBMISSION): change its
-   version number to 3.0.0 in App Store Connect first, so the job finds it
-   with the notes he left on it (if it is deleted instead, the job starts
-   from 2.0.0's notes, finds the developer-only sentence missing and
-   writes nothing). Put the build number in store/app-store/3.0.0.json and
+   TestFlight)"; the privacy page's paragraph about a watch (a computer
+   release: what the phone sends a watch and the watch sends back, and
+   that each keeps the last picture until the next replaces it; never
+   "nothing is kept"); the README's table emptied with the patch files;
+   and test/bluetooth.mjs keeping only the new permission sentences.
+   `WEAR_WATCH_FOR_EVERYONE` is already true by then (step 0). When to
+   merge it is his: on the day he submits, as at 2.0.0, which freezes
+   every Android 2.0.0 copy on its last update for as long as the review
+   takes; or once both stores have approved, which keeps those copies on
+   fixes until then (the testers' second update reaches the 3.0 builds,
+   the reviewers' included, either way).
+5. **App Store Connect.** There can be only one version in preparation,
+   and 2.3.5 is there (PREPARE_FOR_SUBMISSION, never sent). Since the
+   final review the job gives that version the number 3.0.0 itself and
+   keeps the notes he left on it (the unticked run says "would be
+   renumbered"); he can also change the number by hand in App Store
+   Connect first, which comes to the same. NOT deleted: then the job
+   starts from 2.0.0's notes, finds the developer-only sentence missing
+   and writes nothing. Apple's answer to the renumbering has not been
+   seen: if it is refused, the run stops there with Apple's own reason,
+   and the by-hand way is the fallback. Put the build number in store/app-store/3.0.0.json and
    fill in its Tested on line. Run store-text's "A new version's texts"
    UNTICKED first: a "missing" means that swap's left side has to be copied
    from what is really there. Then with Write it. Then the age rating's two
@@ -4253,9 +4294,10 @@ them for testers first*):
 6. **Play Console, his.** App access as above (any day). Data safety's two
    checks. Test and release → Internal testing → the 3.0.0 release →
    Promote release → Production, with the release notes above.
-7. **The watch, if it is in**: opted in only after the phone's 3.0.0 has
-   been reviewed, from a closed Wear track carrying the same bundle, sent
-   on its own, with no listing change beside it.
+7. **The watch**: opted in only after the phone's 3.0.0 is live on Google
+   Play (docs/wear/README.md, step 12), promoted from its internal testing
+   track (a closed Wear track only if Play insists, on his yes), on its
+   own, with no listing change beside it.
 
 ### Live day for 3.0.0 (each store's own day, not before)
 

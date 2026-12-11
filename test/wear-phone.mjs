@@ -30,7 +30,7 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm,
  * Android copy out today. The first effect of useWatchBridge is run once,
  * as on Play; `listening` says whether it asked the module for its requests.
  */
-async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false }) {
+async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false, kind = 'phone' }) {
   const dir = mkdtempSync(join(tmpdir(), 'wear-phone-'))
   const bench = { listening: false, sent: 0 }
   const native =
@@ -44,7 +44,8 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
     'react-native.mjs': `export const AppState = { currentState: 'active' }\nexport const Platform = { OS: '${os}' }\n`,
     'expo.mjs': `import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = (name) => (name === 'FractalWatch' ? ${native} : null)\n`,
     'bluetooth.mjs': `export const bluetoothAdmin = () => ${his === true}\n`,
-    'features.mjs': `export const WEAR_WATCH_FOR_EVERYONE = ${everyone === true}\n`
+    'features.mjs': `export const WEAR_WATCH_FOR_EVERYONE = ${everyone === true}\n`,
+    'device-word.mjs': `export const deviceKind = () => '${kind}'\n`
   }
   /* Everything else the bridge imports: a stand-in that does nothing, with the few answers watchHow reads said outright. */
   let src = read('mobile/src/lib/watchBridge.js')
@@ -62,6 +63,7 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
     .replace("from 'react-native'", "from './react-native.mjs'")
     .replace("from './bluetooth'", "from './bluetooth.mjs'")
     .replace("from './features'", "from './features.mjs'")
+    .replace("from './device-word'", "from './device-word.mjs'")
   const left = [...files['watchBridge.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm), ...files['wearHere.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)]
     .map((m) => m[1])
     .filter((m) => !m.endsWith('.mjs'))
@@ -90,7 +92,7 @@ function wearHashIn(root) {
 
 export function run(test) {
   test('wear phone: the switch is off, so a Wear OS watch is his account’s first', () => {
-    assert.match(read('mobile/src/lib/features.js'), /^export const WEAR_WATCH_FOR_EVERYONE = false$/m, 'the Wear OS watch was opened to everybody: that is on his word, on or before Android 3.0’s release day, with its What’s new line')
+    assert.match(read('mobile/src/lib/features.js'), /^export const WEAR_WATCH_FOR_EVERYONE = false$/m, 'the Wear OS watch was opened to everybody: that is on his word, before the Android 3.0 build is started, with its What’s new line')
   })
 
   test('wear phone: the rule is an Android phone, and his account or the switch; never an iPhone', async () => {
@@ -102,6 +104,24 @@ export function run(test) {
     assert.equal(f({ os: 'ios', his: true, everyone: true }), false, 'an iPhone was offered a Wear OS watch')
     assert.equal(f({ os: 'android', his: 'yes' }), false, 'an answer that is not exactly yes was taken for his account')
     assert.equal(f(), false)
+    /* A Wear OS watch pairs with a phone: an Android tablet is offered none, whoever is signed in. */
+    assert.equal(f({ os: 'android', his: true, everyone: true, tablet: true }), false, 'an Android tablet was offered a Wear OS watch')
+  })
+
+  test('wear phone: an Android tablet is offered no Wear OS watch and sends one nothing, with the switch on too', async () => {
+    for (const who of [{ his: true }, { everyone: true }]) {
+      const tablet = await bridgeOn({ os: 'android', module: { paired: true }, kind: 'tablet', ...who })
+      assert.equal(tablet.bridge.wearOpen(), false, 'Settings would draw the Wear OS row and Tap on the watch on a tablet')
+      assert.equal(tablet.here.wearShut(), true)
+      assert.equal(tablet.bench.listening, false, 'a tablet listens for a watch it cannot have')
+      assert.equal(tablet.bridge.watchPaired(), false, 'Play’s tip would come up on a tablet')
+      const phone = await bridgeOn({ os: 'android', module: { paired: true }, kind: 'phone', ...who })
+      assert.equal(phone.bridge.wearOpen(), true, 'the phone lost its watch with the tablet')
+      assert.equal(phone.bench.listening, true)
+    }
+    /* An iPad's Apple Watch rows are the Apple Watch's own business: nothing here answers for iOS. */
+    const ipad = await bridgeOn({ os: 'ios', module: { paired: true }, kind: 'ipad', his: true })
+    assert.equal(ipad.here.wearShut(), false, 'the Wear OS gate shut something on iOS')
   })
 
   test('wear phone: asleep on every Android copy out today, which has no watch module', async () => {

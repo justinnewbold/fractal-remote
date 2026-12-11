@@ -26,12 +26,20 @@ password, a file on his computer or a new Google robot.
   the watch the way an iPhone can. Keeping it reachable in the background
   would be a later phone build, and a notification on the phone.)
 - **Android phones only.** A Wear OS watch paired with an iPhone cannot use
-  Google's watch link, and the watch says so.
+  Google's watch link, and the watch says so. And phones, not tablets: a
+  Wear OS watch pairs with a phone, so an Android tablet shows none of the
+  watch's rows.
 - **His account first.** On the phone the watch's rows, its tip on Play and
   the link itself open only for his account (the sign-in kept on the
   phone), until the switch `WEAR_WATCH_FOR_EVERYONE` in
-  mobile/src/lib/features.js goes to true. It is false. That switch going
-  back to false in an update is also the way to shut it again in a hurry.
+  mobile/src/lib/features.js goes to true. It is false. It goes to true on
+  his word, in a pull request merged BEFORE the 3.0 build is started
+  (step 11), so the build carries it switched on. That switch going back to
+  false in an update is also the way to shut it again in a hurry. What the
+  wrist shows then, for every account but his: "Open Fractal Remote on your
+  phone, on the Play screen", even while the phone is on Play. The watch
+  has no sentence of its own for a shut account yet; that would be a later
+  watch release.
 - **No Expo build is spent on the watch.** The watch is built and sent by
   GitHub (.github/workflows/wear.yml), for free, from the wear/ folder. The
   phone's half rides the 3.0 Android build pair, which happens anyway
@@ -122,7 +130,7 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
    release → Advanced settings → **Form factors** → Add form factor →
    **Wear OS**. Then **Manage** beside Wear OS → tick **Use a dedicated
    release track for Wear OS** → Save. Do not agree to the Wear OS review
-   yet if Play offers it (step 11 says when).
+   yet if Play offers it (step 12 says when).
 3. **Put himself on the watch's testers.** Test and release → Testing →
    Internal testing → choose **Wear OS** at the top → Testers → tick his
    testers list (or make one with the Google account his watch uses) →
@@ -176,29 +184,40 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
     (store/google-play/wear-drafts.md). The Description changes only when
     he asks.
 
-### Release day (Android 3.0 live on Google Play)
+### Before the 3.0 build is started
 
-11. **Never before Android 3.0 is live.** Until then every customer's phone
-    lacks the watch's half, and the watch would only ever say "update your
-    phone". On the day, in this order:
-    1. Say the word, and Claude turns the switch on for every account
-       (`WEAR_WATCH_FOR_EVERYONE` to true, with its What's new line), and
-       merges it.
-    2. Then Play Console → Advanced settings → Form factors → Wear OS →
-       **opt in** and agree to the Wear OS review. Not before the switch is
-       on: Google's reviewer is not on his account, so before it the
-       reviewer's phone sends the watch nothing and the watch only waits.
-    3. Paste the review note (wear-drafts.md) into App content → App
-       access → Any other information.
-    4. Test and release → Testing → Internal testing → **Wear OS** → the
+11. **Say the word, and the watch is switched on for every account.** Claude
+    turns `WEAR_WATCH_FOR_EVERYONE` to true, with its What's new line, in a
+    pull request merged before the 3.0 build pair is started. It has to be
+    in the build: Google's reviewer is not on his account, and a freshly
+    installed app runs the copy built into it on its first launch, so with
+    the switch off in the build the reviewer's phone sends the watch nothing
+    and the watch only waits. Turning it on later by an update, on a build
+    Google has already reviewed, is what Google forbids. It changes nothing
+    on any phone without 3.0: no phone out today has the watch's half.
+
+### Release day for the watch (after Android 3.0 is live on Google Play)
+
+12. **Never before Android 3.0 is live.** Until then a phone from Google
+    Play lacks the watch's half, the reviewer's too, and the watch would
+    only ever say "Install or update Fractal Remote on your phone". The
+    pictures (step 9) have to be in first. Then, in this order:
+    1. Play Console → Advanced settings → Form factors → Wear OS →
+       **opt in** and agree to the Wear OS review.
+    2. Paste the review note (wear-drafts.md) into App content → App
+       access → Any other information, if it did not go in with the phone's
+       own 3.0.
+    3. Test and release → Testing → Internal testing → **Wear OS** → the
        release → **Promote release** → Production → Start rollout. Google
        reviews it; the result shows under the Wear OS form factor, with an
        email if it is refused.
-12. **If Play insists on a closed test first** (one of Google's pages says
-    so, another does not), make a closed Wear OS track with just his
-    email, upload the same bundle there by hand (step 5's way), and promote
-    from it. Claude's send only ever writes internal testing.
-13. **If Google refuses the watch,** the phone can be held up by it: a
+13. **If Play insists on a closed test first** (one of Google's pages says
+    so, another does not), that is his to decide: it would be the one
+    exception to "no closed testing", for the watch only. On his yes, make
+    a closed Wear OS track with just his email, upload the same bundle
+    there by hand (step 5's way), and promote from it. Claude's send only
+    ever writes internal testing.
+14. **If Google refuses the watch,** the phone can be held up by it: a
     refused Wear OS bundle can block listing changes. Tell Claude; the cure
     is a fixed watch release, or replacing the watch's release with an
     empty one.

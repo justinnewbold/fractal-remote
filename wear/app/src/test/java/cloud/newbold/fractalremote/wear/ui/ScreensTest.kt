@@ -9,7 +9,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performRotaryScrollInput
@@ -142,6 +149,76 @@ abstract class ScreenPictures {
         walk(root)
         return out
     }
+
+    /*
+     * A FINGER REACHES EVERY PAGE, AND GETS BACK. Three of the five pages
+     * scroll inside the pager that holds them (eight scenes, six pedals, the
+     * tempo page), so going on from one of those is two things in a row: the
+     * page's own list comes to its end, and then the pager takes the swipe.
+     * Nothing checked that the second ever happens until the first run on a
+     * Wear OS emulator (11 December 2026) came back with four swipes and the
+     * Scenes page still on the screen. Each page is known by something on it
+     * at rest; a page may take a swipe or two of its own list first, never
+     * more than five in all.
+     */
+    private fun onShow(mark: SemanticsMatcher): Boolean =
+        compose.onAllNodes(mark).fetchSemanticsNodes().any { it.boundsInRoot.height > 0f && it.boundsInRoot.width > 0f }
+
+    private fun swipeTo(mark: SemanticsMatcher, up: Boolean, what: String) {
+        var swipes = 0
+        while (!onShow(mark) && swipes < 5) {
+            compose.onRoot().performTouchInput {
+                if (up) swipeUp(startY = height * 0.78f, endY = height * 0.18f, durationMillis = 120)
+                else swipeDown(startY = height * 0.22f, endY = height * 0.82f, durationMillis = 120)
+            }
+            compose.waitForIdle()
+            swipes += 1
+        }
+        assertTrue("on the $watch watch a finger never got to $what (five swipes ${if (up) "up" else "down"})", onShow(mark))
+    }
+
+    @Test fun aFingerReachesEveryPageAndGetsBack() {
+        compose.setContent(screen(linked(sample), WatchPage.SCENES))
+        compose.waitForIdle()
+        val scenes = hasText(Words.SCENES)
+        val pedals = hasText(Words.PEDALS)
+        val presets = hasText(Words.presetHeading(sample.slotLine))
+        val tempo = hasContentDescription(Words.TAP_SPOKEN)
+        val tuner = hasText(Words.TUNER)
+        assertTrue("the Scenes page is not the first on show", onShow(scenes))
+        swipeTo(pedals, up = true, what = "Pedals from Scenes")
+        swipeTo(presets, up = true, what = "Presets from Pedals")
+        swipeTo(tempo, up = true, what = "Tempo from Presets")
+        swipeTo(tuner, up = true, what = "the Tuner from Tempo")
+        swipeTo(tempo, up = false, what = "Tempo from the Tuner")
+        swipeTo(presets, up = false, what = "Presets from Tempo")
+        swipeTo(pedals, up = false, what = "Pedals from Presets")
+        swipeTo(scenes, up = false, what = "Scenes from Pedals")
+    }
+
+    /*
+     * A SWIPE TO THE RIGHT CLOSES WHAT A HOLD OPENED, and lands on the Pedals
+     * page it was opened from: a held pedal's channels, and its quick edit.
+     * On the first emulator run the picture taken after that swipe still
+     * showed quick edit, and nothing here said whether the app or the
+     * emulator's injected swipe was at fault.
+     */
+    private fun aSwipeCloses(state: WatchState, what: String) {
+        compose.setContent {
+            Screens(view = linked(state), send = {}, openOnPhone = {}, startPage = WatchPage.PEDALS, pick = 58, clock = { 0L })
+        }
+        compose.waitForIdle()
+        val pedals = hasText(Words.PEDALS)
+        val a = hasContentDescription(Words.channelSpoken("A"))
+        assertTrue("$what did not open over the pages on the $watch watch", onShow(a))
+        compose.onRoot().performTouchInput { swipeRight(startX = width * 0.08f, endX = width * 0.92f, durationMillis = 200) }
+        compose.waitForIdle()
+        assertTrue("a swipe to the right did not close $what on the $watch watch", !onShow(a))
+        assertTrue("closing $what did not land on the Pedals page on the $watch watch", onShow(pedals))
+    }
+
+    @Test fun aSwipeClosesAHeldPedalsChannels() = aSwipeCloses(sample, "a held pedal's channels")
+    @Test fun aSwipeClosesQuickEdit() = aSwipeCloses(sample.quickDemo, "quick edit")
 
     @Test fun scenes() = shot("scenes", screen(linked(sample), WatchPage.SCENES))
     @Test fun scenesOfAnAm4() = shot("scenes-am4", screen(linked(sample.am4Demo), WatchPage.SCENES))

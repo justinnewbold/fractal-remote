@@ -1,6 +1,7 @@
 import { Platform } from 'react-native'
 
 import { bluetoothAdmin } from './bluetooth'
+import { deviceKind } from './device-word'
 import { WEAR_WATCH_FOR_EVERYONE } from './features'
 
 /*
@@ -30,16 +31,26 @@ import { WEAR_WATCH_FOR_EVERYONE } from './features'
  * watch pairs with a phone, not a tablet), never "this phone".
  */
 
-/** The rule, with nothing read: an Android phone, and his account or the switch. Pure, so test/wear-phone.mjs runs it as it is. */
-export function wearAllowedFor({ os, his = false, everyone = false } = {}) {
-  return os === 'android' && (his === true || everyone === true)
+/*
+ * The rule, with nothing read: an Android PHONE, and his account or the
+ * switch. Pure, so test/wear-phone.mjs runs it as it is.
+ *
+ * NEVER A TABLET (the final review before 3.0, 11 December 2026): a Wear OS
+ * watch pairs with a phone, so on an Android tablet the Settings row and Tap
+ * on the watch could only ever lead with a red "no watch is connected to
+ * your phone" on a device that is not a phone and can have no watch. The
+ * Apple Watch's rows leave an iPad out the same way.
+ */
+export function wearAllowedFor({ os, his = false, everyone = false, tablet = false } = {}) {
+  return os === 'android' && tablet !== true && (his === true || everyone === true)
 }
 
 /** Whether this is the Android phone, where a watch is a Wear OS watch. */
 export const onWear = () => Platform.OS === 'android'
 
 /** Whether this account may use a Wear OS watch here: his, until the switch says everybody. */
-export const wearAllowed = () => wearAllowedFor({ os: Platform.OS, his: bluetoothAdmin() === true, everyone: WEAR_WATCH_FOR_EVERYONE })
+export const wearAllowed = () =>
+  wearAllowedFor({ os: Platform.OS, his: bluetoothAdmin() === true, everyone: WEAR_WATCH_FOR_EVERYONE, tablet: deviceKind() === 'tablet' })
 
 /** The bridge's guard: an Android phone whose account the watch is not open to. Never true on an iPhone. */
 export const wearShut = () => onWear() && !wearAllowed()

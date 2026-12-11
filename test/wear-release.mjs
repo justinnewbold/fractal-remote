@@ -17,7 +17,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -338,7 +338,8 @@ export function run(test) {
       const got = await run({ env, fetch: async () => { throw new Error('Expo asked when the secrets were set') }, log: lines(), mask: (t) => masked.push(t), certificate: () => sha })
       assert.equal(got.file, join(dir, 'wear-key', 'upload.keystore'))
       assert.equal(readFileSync(got.file, 'utf8'), 'ks')
-      assert.equal(statSync(got.file).mode & 0o777, 0o600, 'the keystore can be read by others')
+      /* Windows has no such modes (a file reads back 0666 whatever was asked), and the job that writes the key runs on Linux only. */
+      if (process.platform !== 'win32') assert.equal(statSync(got.file).mode & 0o777, 0o600, 'the keystore can be read by others')
       const handed = readFileSync(ghEnv, 'utf8')
       for (const name of ['WEAR_KEYSTORE', 'WEAR_KEYSTORE_PASSWORD', 'WEAR_KEY_ALIAS', 'WEAR_KEY_PASSWORD', 'WEAR_UPLOAD_SHA256']) assert.match(handed, new RegExp(`^${name}<<WEAR_[0-9a-f]{24}$`, 'm'))
       assert.ok(handed.includes('pw\nwith a line'), 'a password with a line break did not survive')
@@ -466,6 +467,43 @@ export function run(test) {
     assert.match(release, /- name: The key is removed\n {8}if: always\(\)\n {8}run: rm -rf "\$RUNNER_TEMP\/wear-key"\n/)
     assert.ok(release.trimEnd().endsWith('rm -rf "$RUNNER_TEMP/wear-key"'), 'a step comes after the key is removed')
     assert.ok(!/production/.test(release), 'the release names production')
+  })
+
+  /*
+   * A FILTER THAT NAMES NO TEST CLASS STOPS THE JOB. The first run of the
+   * screens job on GitHub (11 December 2026) asked Gradle for
+   * '*.ui.ScreensTest', which is the FILE's name: the classes in it are
+   * SmallRoundScreensTest, LargeRoundScreensTest and SquareScreensTest, so
+   * Gradle found nothing and failed. Every --tests pattern the workflow
+   * hands Gradle has to match a class the watch's tests really declare.
+   */
+  test('wear.yml: every --tests filter names a test class the watch really has', () => {
+    const yml = read('.github/workflows/wear.yml')
+    const root = new URL('../wear/app/src/test/java/', import.meta.url)
+    const classes = []
+    const walk = (dir, pkg) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(new URL(`${e.name}/`, dir), pkg ? `${pkg}.${e.name}` : e.name)
+        else if (e.name.endsWith('.kt')) {
+          const text = readFileSync(new URL(e.name, dir), 'utf8')
+          for (const m of text.matchAll(/^(?:(?:open|internal|public)\s+)*class\s+([A-Za-z0-9_]+)/gm)) classes.push(`${pkg}.${m[1]}`)
+        }
+      }
+    }
+    walk(root, '')
+    assert.ok(classes.length > 5, 'the watch’s test classes were not found')
+    const filters = [...yml.matchAll(/--tests\s+'([^']+)'/g)].map((m) => m[1])
+    assert.ok(filters.length >= 1, 'wear.yml hands Gradle no --tests filter any more: this test has nothing to hold')
+    for (const f of filters) {
+      const re = new RegExp(`^${f.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
+      const hit = classes.filter((c) => re.test(c))
+      assert.ok(hit.length >= 1, `wear.yml asks Gradle for --tests '${f}', and no test class in wear/ is called that`)
+    }
+    /* The pictures' job takes all three watch shapes, not one. */
+    const shots = filters.find((f) => /Screens/.test(f))
+    assert.ok(shots, 'no filter for the screen pictures')
+    const re = new RegExp(`^${shots.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
+    assert.deepEqual(classes.filter((c) => re.test(c)).map((c) => c.split('.').pop()).sort(), ['LargeRoundScreensTest', 'SmallRoundScreensTest', 'SquareScreensTest'])
   })
 
   test('wear.yml: every secret is in one step’s environment, and never printed', () => {

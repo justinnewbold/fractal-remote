@@ -179,7 +179,7 @@ jobs:
       # Roborazzi writes its pictures only when asked to record: a plain test
       # run checks the pages and writes nothing.
       - name: A picture of every page, on three watches
-        run: ./gradlew :app:recordRoborazziDebug --tests '*.ui.ScreensTest'
+        run: ./gradlew :app:recordRoborazziDebug --tests '*.ui.*ScreensTest'
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -334,26 +334,72 @@ jobs:
           PKG=cloud.newbold.fractalremote
           adb install -r wear-apk/app-debug.apk
           front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q "$PKG"; }
-          open() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$APP" --ez demo true "$@" >/dev/null; sleep 4; }
+          # What is on the screen, as its words: the app's text and spoken
+          # labels, read from the watch's own accessibility tree. Kept in a
+          # variable and matched there, never piped into grep -q (which stops
+          # reading early and fails the pipe under pipefail).
+          # The last reading is removed first, so a screen that could not be
+          # read is no words at all, never the screen before it.
+          words() { adb shell rm -f /sdcard/fractal-ui.xml >/dev/null 2>&1 || true; adb shell uiautomator dump /sdcard/fractal-ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/fractal-ui.xml 2>/dev/null || true; }
+          said() { W_NOW="$(words)"; [[ "$W_NOW" == *"$1"* ]]; }
+          tell() { echo "On the screen now:"; printf '%s' "${W_NOW:-}" | tr '>' '\n' | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -40 || true; front && echo "(the app is in front)" || echo "(the app is NOT in front)"; }
+          # THE FIRST RUN TOOK ITS PICTURES FOUR SECONDS AFTER EACH START, and
+          # the first three were the emulator's own "Starting…" and the fourth
+          # its watch face: a watch that has only just booted is still bringing
+          # its home screen up, and takes the front back when it arrives. So a
+          # page is opened and then WAITED FOR, by a word that is only on that
+          # page, and started again if something else has taken the front.
+          show() {
+            local mark="$1"; shift
+            adb shell am force-stop "$PKG"
+            for try in $(seq 1 45); do
+              front || adb shell am start -W -n "$APP" --ez demo true "$@" >/dev/null 2>&1 || true
+              sleep 2
+              if front && said "$mark"; then return 0; fi
+            done
+            echo "::error::The watch never showed \"$mark\" (asked for: $*)"; tell; return 1
+          }
           shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "picture: $1"; }
-          # One picture of each page, opened at it.
-          for page in scenes pedals presets tempo tuner; do open --es page "$page"; shot "$page"; done
-          open --es page tuner --ez tunerDemo true; shot tuner-on
-          open --es page pedals --ez quickDemo true --es pick 58; shot quick-edit
-          # The pages swiped through from the first: the app stays in front.
-          open --es page scenes
           SIZE="$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -n 1)"
           W="${SIZE% *}"; H="${SIZE#* }"
-          for i in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 300; sleep 1; shot "swiped-$i"; done
+          # One picture of each page, opened at it and seen to be it.
+          show 'SCENES' --es page scenes; shot scenes
+          show 'PEDALS' --es page pedals; shot pedals
+          show 'PRESET ' --es page presets; shot presets
+          show 'Tap tempo' --es page tempo; shot tempo
+          show 'TUNER' --es page tuner; shot tuner
+          show 'Stop tuning' --es page tuner --ez tunerDemo true; shot tuner-on
+          show 'Channel A' --es page pedals --ez quickDemo true --es pick 58; shot quick-edit
+          # The pages flicked through from the first, as a finger does it: a
+          # long, quick swipe (the first run's slow half-screen drag only
+          # scrolled the scenes and let the page spring back). A page that
+          # scrolls takes a flick or two of its own first.
+          flick_to() {
+            local mark="$1"
+            for i in 1 2 3 4 5; do
+              adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 15 / 100)) 120; sleep 2
+              if said "$mark"; then return 0; fi
+            done
+            echo "::error::Five flicks up never reached \"$mark\""; tell; return 1
+          }
+          show 'SCENES' --es page scenes
+          flick_to 'PEDALS'; shot swiped-to-pedals
+          flick_to 'PRESET '; shot swiped-to-presets
+          flick_to 'Tap tempo'; shot swiped-to-tempo
+          flick_to 'TUNER'; shot swiped-to-tuner
           front || { echo "::error::Swiping through the pages took the watch out of the app"; exit 1; }
-          # Held to quick edit, then swiped away from its left edge: back on the pages, still in the app.
-          open --es page pedals --ez quickDemo true --es pick 58
-          adb shell input swipe 2 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 250; sleep 2
+          # Held to quick edit, then swiped away to the right: back on the
+          # Pedals page, still in the app. The swipe starts a tenth of the way
+          # in: the first run's started on the very edge of the glass (2 px)
+          # and nothing took it, neither the app nor the watch.
+          show 'Channel A' --es page pedals --ez quickDemo true --es pick 58
+          adb shell input swipe $((W * 10 / 100)) $((H / 2)) $((W * 92 / 100)) $((H / 2)) 200; sleep 2
           front || { echo "::error::Swiping quick edit away left the app altogether"; exit 1; }
+          if said 'Channel A' || ! said 'PEDALS'; then echo "::error::A swipe to the right did not close quick edit and land on Pedals"; tell; exit 1; fi
           shot after-quick-dismissed
           # And from the pages themselves, the same swipe leaves the app (Google's swipe to dismiss).
-          adb shell input swipe 2 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 250; sleep 2
-          if front; then echo "::error::A swipe from the left edge did not leave the app"; exit 1; fi
+          adb shell input swipe $((W * 10 / 100)) $((H / 2)) $((W * 92 / 100)) $((H / 2)) 200; sleep 3
+          if front; then W_NOW="$(words)"; echo "::error::A swipe to the right on the pages did not leave the app"; tell; exit 1; fi
           # Google Play's watch screenshots are square (1:1), the app alone.
           for f in "$OUT"/*.png; do
             python3 - "$f" <<'PY'

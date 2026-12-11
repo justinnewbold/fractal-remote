@@ -63,8 +63,10 @@ give-up. This is the lasting cure, in the module itself:
   ("connected with no screen, MIDI asked to take it (0)").
 
 It carries its own test changes (test/bluetooth.mjs, the test that reads
-the Swift). It moves the ios line only. NOT COMPILED until duo.yml is run
-on it, NOT SEEN ON A PHONE. What only a phone can show: that a copy which
+the Swift). It moves the ios line only. IT COMPILED ON GITHUB on 11
+December 2026 (duo.yml by hand on main at 2.7.17, run 48858585942: the app
+built with Xcode 27.1, opened and stayed open, and built for a real iPhone
+and watch), and the patch has not changed since. NOT SEEN ON A PHONE. What only a phone can show: that a copy which
 "began with a restart from inside the app" lists an adapter that was not
 connected at the restart; that the port is listed after the Rejoiner's
 connect; and how long the first client takes on the main thread.
@@ -79,8 +81,10 @@ them were no longer the whole truth:
   mobile/app.json): the same picker chooses the account's profile photo
   (lib/accountPhoto) as well as a bug report's screenshots (lib/shots), and
   the sentence named only the screenshots. Now: "…only when you choose a
-  screenshot for a bug report or a profile photo, and sends only the ones
-  you pick."
+  screenshot or video for a bug report, or a profile photo, and sends only
+  the ones you pick." (The video went in at the final review, 11 December:
+  a report can carry one, lib/shots `pickMedia`, and the first wording of
+  this patch left it out.)
 - Bluetooth (`NSBluetoothAlwaysUsageDescription`, ios.infoPlist): it said
   "change presets and scenes from your phone". Over Bluetooth the app also
   edits and saves the unit, and it asks on an iPad too. Now: "…so you can
@@ -97,8 +101,6 @@ The two sentences are pinned in test/bluetooth.mjs, beside each other in
 new wording when `PENDING_APPLIED` is set and the old one otherwise, so on
 release day both keep the new wording only. test/reports.mjs only checks
 that the photos sentence names no device.
-
-Before it, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
 
 ## wear-link (11 December 2026)
 
@@ -172,7 +174,7 @@ are signed with the same key, so the check on his wrist is the Play
 internal test tracks for both, never a phone APK beside a watch built
 here.
 
-Before this, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
+Before these three, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
 iPad the app connects the Bluetooth adapter itself, and makes its view of
 MIDI afresh when Apple's screen closes with nothing it can see) was applied
 on 25 November 2026, in the release-day pull request for the iPhone's store
