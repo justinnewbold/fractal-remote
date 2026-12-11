@@ -1030,3 +1030,25 @@ export const POP_NOW_PLAYING_FOR_EVERYONE = true
  */
 /* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Not seen on a unit when it opened. */
 export const AMP_ON_OFF_FOR_EVERYONE = true
+
+/**
+ * A WEAR OS WATCH, on an Android phone (lib/wearHere, lib/watchBridge): the
+ * Apple Watch's pages on an Android watch, through the same picture and the
+ * same eleven requests (shared/watch-link.mjs). The watch app is its own
+ * build on GitHub (wear/), and the phone's half of the link is native, a
+ * waiting patch for the 3.0 Android build (docs/pending/wear-link.patch),
+ * so no Android copy out today has it: there `FractalWatch` answers nothing
+ * and every line of this is asleep whatever this says.
+ *
+ * HIS ACCOUNT ONLY until he says, by the sign-in kept on the phone, as every
+ * new thing is: on a copy that carries the link, every other account's phone
+ * draws no Wear OS row, shows no tip and sends its watch nothing. It opens
+ * on his word, in a pull request merged BEFORE THE ANDROID 3.0 BUILD IS
+ * STARTED, with its What's new line (only: 'android', worded "From version
+ * 3.0.0 of the app") then. Before the build, because the build's own copy is
+ * what a fresh install runs first, and Google's reviewer is not on his
+ * account: with this false in the build the reviewer's phone sends the watch
+ * nothing; turned on by update after the review it is a feature switched on
+ * behind Google's back. Off again, it is his account only that day.
+ */
+export const WEAR_WATCH_FOR_EVERYONE = false

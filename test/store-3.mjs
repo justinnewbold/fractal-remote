@@ -17,8 +17,8 @@
  *     word for word, and stay inside Apple's 4000 bytes;
  *   - Google's release notes fit Play's 500 and name no Apple device, and
  *     App access has no card step;
- *   - every "[CHECK AT THE FINAL REVIEW]" is in the 3.0.0 section, which
- *     opens on the list of them.
+ *   - every "[CHECK AT THE FINAL REVIEW]" still left is in the 3.0.0
+ *     section, which opens on the list of them.
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -100,15 +100,61 @@ export function run(test) {
     assert.doesNotMatch(access, /\[[^\]]*(password|login)[^\]]*\]|@/i, 'App access carries a login')
   })
 
+  test('the store job refuses a placeholder left in a text for Apple, and names it', async () => {
+    const { placeholders } = await import('../scripts/store-release.mjs')
+    const plan = JSON.parse(read('store/app-store/3.0.0.json'))
+    /* As drafted, before its build: the build number and the Tested on line are still placeholders, and both are found. */
+    const left = placeholders(plan)
+    if (plan.build === '[build number]') assert.ok(left.includes('build: [build number]'))
+    if (/\[/.test(plan.testedOn)) assert.ok(left.some((l) => l.startsWith('testedOn: [')), 'a bracket in the Tested on line is not seen')
+    /* Filled in, nothing is found: a real line has no brackets. */
+    const filled = { ...plan, build: '35', testedOn: 'Tested on: iPhone 17 Pro Max, iOS 27.2.1; Apple Watch Ultra 2, watchOS 27.2.' }
+    assert.deepEqual(placeholders(filled), [])
+    /* And one anywhere else that goes to Apple is found too. */
+    assert.deepEqual(placeholders({ ...filled, whatsNew: 'New: [to write]' }), ['whatsNew: [to write]'])
+    assert.deepEqual(placeholders({ ...filled, notes: [['old', 'new [link]']] }), ['notes: [link]'])
+    assert.deepEqual(placeholders({ ...filled, build: 'next' }), [], 'a build that is no number is the build lookup’s to refuse, not a placeholder')
+    /* Write it stops on one before anything is asked of Apple; without it the run only says so. */
+    const code = read('scripts/store-release.mjs')
+    const at = code.indexOf('const left = placeholders(plan)')
+    assert.ok(at > 0 && at < code.indexOf('ASC_KEY_ID'), 'the placeholders are looked for after Apple has been asked something')
+    assert.match(code, /if \(left\.length && apply\) throw new Error\(/)
+  })
+
+  test('the store job gives a version still in preparation the new number, where the new one is not there yet', async () => {
+    const { toRenumber } = await import('../scripts/store-release.mjs')
+    const v = (versionString, appVersionState, id = versionString) => ({ id, attributes: { versionString, appVersionState } })
+    const live = v('2.0.0', 'READY_FOR_DISTRIBUTION')
+    const draft = v('2.3.5', 'PREPARE_FOR_SUBMISSION')
+    assert.equal(toRenumber([draft, live], '3.0.0'), draft, 'the unsent 2.3.5 is not the one 3.0.0 takes over')
+    assert.equal(toRenumber([v('3.0.0', 'PREPARE_FOR_SUBMISSION'), live], '3.0.0'), null, 'a version already at the new number was renumbered')
+    assert.equal(toRenumber([live], '3.0.0'), null, 'with nothing in preparation a version is made, not renumbered')
+    assert.equal(toRenumber([v('2.3.5', 'WAITING_FOR_REVIEW'), live], '3.0.0'), null, 'a version sent for review was renumbered')
+    assert.equal(toRenumber([v('2.3.5', 'REJECTED'), live], '3.0.0')?.attributes.versionString, '2.3.5')
+    /* The older name for the state is read too. */
+    assert.equal(toRenumber([{ id: 'x', attributes: { versionString: '2.3.5', appStoreState: 'PREPARE_FOR_SUBMISSION' } }], '3.0.0')?.id, 'x')
+    /* It is a rename of that one version, never a second version made beside it. */
+    const code = read('scripts/store-release.mjs')
+    assert.match(code, /const other = mine \? null : toRenumber\(versions, version\)\n  if \(other\) \{[\s\S]{0,500}method: 'PATCH',\n\s+body: JSON\.stringify\(\{ data: \{ type: 'appStoreVersions', id: other\.id, attributes: \{ versionString: version \} \} \}\)/)
+    assert.match(code, /\} else if \(!mine\) \{\n    say\('made', `version \$\{version\}`\)/)
+  })
+
   test('3.0.0: every mark for the final review is in its section, which opens on the list of them', () => {
     const doc = read('docs/app-store.md')
     const at = doc.indexOf('## 3.0.0:')
     const end = doc.indexOf('\n## ', at + 1)
     assert.ok(at > -1 && end > at)
     const section = doc.slice(at, end)
+    /*
+     * Any number of them, none included: the final review (11 December
+     * 2026) settled three and left three for his answers and for build day,
+     * and each goes as its answer comes. What is held is that none strays
+     * outside the section, and that while any is left the section still
+     * opens on the list of them.
+     */
     const marks = doc.split(MARK).length - 1
-    assert.ok(marks > 1 && section.split(MARK).length - 1 === marks, 'a final-review mark is outside the 3.0.0 section')
-    assert.ok(section.indexOf(MARK) < section.indexOf('### '), 'the section does not open on the list of its marks')
+    assert.equal(section.split(MARK).length - 1, marks, 'a final-review mark is outside the 3.0.0 section')
+    if (marks > 0) assert.ok(section.indexOf(MARK) < section.indexOf('### '), 'the section does not open on the list of its marks')
     assert.doesNotMatch(read('store/app-store/3.0.0.json'), /\[CHECK/)
   })
 }

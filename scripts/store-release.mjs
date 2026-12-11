@@ -83,11 +83,54 @@ export function newNotes(notes, plan) {
   return { text, report, bad: report.filter((l) => /missing|ambiguous/.test(l)) }
 }
 
+/*
+ * A PLACEHOLDER LEFT IN A TEXT WOULD BE SENT TO APPLE AS IT IS (the final
+ * review before 3.0, 11 December 2026). A version's file is drafted before
+ * its build exists, with "[build number]" and a Tested on line of
+ * "[iPhone model], iOS [version]". The build's placeholder stopped the job
+ * by itself (no such build is found); the Tested on line's did not, and
+ * would have gone into the notes for App Review word for word. So every
+ * text of the plan is read for a bracketed word, and Write it refuses one.
+ */
+export function placeholders(plan) {
+  const texts = {
+    build: /^\d+$/.test(plan.build ?? '') ? '' : String(plan.build ?? ''),
+    testedOn: plan.testedOn ?? '',
+    notesNew: plan.notesNew ?? '',
+    whatsNew: plan.whatsNew ?? '',
+    notes: (plan.notes ?? []).map((p) => p[1]).join('\n'),
+    description: (plan.description ?? []).map((p) => p[1]).join('\n')
+  }
+  const out = []
+  for (const [name, text] of Object.entries(texts)) {
+    for (const m of text.matchAll(/\[[^\]\n]+\]/g)) out.push(`${name}: ${m[0]}`)
+  }
+  return out
+}
+
+/*
+ * THE VERSION TO WRITE TO. App Store Connect holds one version in
+ * preparation at a time. Where the number asked for is not there yet and
+ * another version is still being prepared (2.3.5 was drafted and never sent
+ * for review, and 3.0.0 takes its place), making a second one is refused: that
+ * one is given the new number instead, and keeps the notes left on it, which
+ * the swaps start from. Null where nothing can be renumbered.
+ */
+export function toRenumber(versions, version) {
+  const state = (v) => v.attributes.appVersionState ?? v.attributes.appStoreState ?? ''
+  if (versions.some((v) => v.attributes.versionString === version)) return null
+  const open = versions.filter((v) => /PREPARE_FOR_SUBMISSION|REJECTED/.test(state(v)))
+  return open.length === 1 ? open[0] : null
+}
+
 async function main() {
   const version = process.argv[2]
   const apply = process.argv.includes('--apply')
   if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new Error('which version? e.g. 2.0.0')
   const plan = JSON.parse(readFileSync(new URL(`../store/app-store/${version}.json`, import.meta.url), 'utf8'))
+  const left = placeholders(plan)
+  if (left.length && apply) throw new Error(`a placeholder is still in ${version}'s texts, and would go to Apple as it is: ${left.join('; ')}`)
+  if (left.length) console.log(`with Write it this would stop: a placeholder is still in ${version}'s texts (${left.join('; ')})`)
   const wholeFile = new URL(`../store/app-store/${version}-description.txt`, import.meta.url)
   const whole = existsSync(wholeFile) ? readFileSync(wholeFile, 'utf8').trim() : ''
   if ([...whole].length > 4000) throw new Error(`the Description is ${[...whole].length} characters; App Store Connect takes 4000`)
@@ -120,7 +163,19 @@ async function main() {
   if (mine && !/PREPARE_FOR_SUBMISSION|REJECTED/.test(state(mine))) {
     throw new Error(`${version} is ${state(mine)}: not a version that can be edited`)
   }
-  if (!mine) {
+  const other = mine ? null : toRenumber(versions, version)
+  if (other) {
+    /* Named by its number only, which is no secret: the notes on it are never printed. */
+    say('renumbered', `version ${other.attributes.versionString} (${state(other)}) to ${version}, keeping the notes on it`)
+    if (apply) {
+      mine = (
+        await asc(`/v1/appStoreVersions/${other.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ data: { type: 'appStoreVersions', id: other.id, attributes: { versionString: version } } })
+        })
+      ).data
+    } else mine = other
+  } else if (!mine) {
     say('made', `version ${version}`)
     if (apply) {
       mine = (

@@ -1,0 +1,720 @@
+diff --git a/mobile/modules/fractal-wear/android/build.gradle b/mobile/modules/fractal-wear/android/build.gradle
+new file mode 100644
+index 0000000..725c337
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/build.gradle
+@@ -0,0 +1,24 @@
++plugins {
++  id 'com.android.library'
++  id 'expo-module-gradle-plugin'
++}
++
++group = 'cloud.newbold.fractalremote'
++version = '1.0.0'
++
++android {
++  namespace "cloud.newbold.fractalremote.wearlink"
++  // Expo's module plugin reads these and refuses to configure the module
++  // without them ("'android.defaultConfig.versionName' is not defined").
++  defaultConfig {
++    versionCode 1
++    versionName '1.0.0'
++  }
++}
++
++dependencies {
++  // Google's Data Layer, the only road between an Android phone and a Wear
++  // OS watch. The watch app (wear/) is built against the same version, so
++  // the two ends speak one library. Its own minSdk is 23, under the app's 24.
++  implementation 'com.google.android.gms:play-services-wearable:20.0.1'
++}
+diff --git a/mobile/modules/fractal-wear/android/src/main/AndroidManifest.xml b/mobile/modules/fractal-wear/android/src/main/AndroidManifest.xml
+new file mode 100644
+index 0000000..a874c72
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/AndroidManifest.xml
+@@ -0,0 +1,30 @@
++<manifest xmlns:android="http://schemas.android.com/apk/res/android">
++  <!--
++    Merged into the app's own manifest at build time.
++
++    The listener for the Wear OS watch. Play services starts it for a message
++    or a request from the watch whose path starts /fractal/, and for nothing
++    else: the watch's commands come as requests to /fractal/cmd
++    (MessageClient.sendRequest, so the watch knows the phone took it) and are
++    answered at once. It is started even when the app's process is not
++    running, so a command that comes then is held for a moment, as the
++    iPhone's module holds one, in case the app is opened.
++
++    Exported, as Play services' own binding requires; the data filter keeps it
++    to the Wear OS link, and Play services only delivers a message from a
++    watch app signed with the same key as this one.
++
++    No permission is asked for: the Data Layer needs none.
++  -->
++  <application>
++    <service
++      android:name="cloud.newbold.fractalremote.wearlink.WearListener"
++      android:exported="true">
++      <intent-filter>
++        <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
++        <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
++        <data android:scheme="wear" android:host="*" android:pathPrefix="/fractal/" />
++      </intent-filter>
++    </service>
++  </application>
++</manifest>
+diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/FractalWearModule.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/FractalWearModule.kt
+new file mode 100644
+index 0000000..c33fdc3
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/FractalWearModule.kt
+@@ -0,0 +1,68 @@
++package cloud.newbold.fractalremote.wearlink
++
++import expo.modules.kotlin.modules.Module
++import expo.modules.kotlin.modules.ModuleDefinition
++
++/*
++ * THE ANDROID PHONE'S END OF THE WATCH LINK, FOR A WEAR OS WATCH.
++ *
++ * It takes the iPhone's module's own name and calls (mobile/modules/
++ * fractal-watch, FractalWatchModule.swift), so src/lib/watchBridge.js asks
++ * for "FractalWatch" and gets whichever one the phone was built with, and
++ * not one line of the bridge, watch-link or the watch's pages knows which
++ * phone it is on. Each platform links only its own (this module is Android's
++ * alone, expo-module.config.json), so the two never meet.
++ *
++ *   sendState(json, urgent) the Play screen's picture, to the watch
++ *                           (WearLink.send says how).
++ *   isPaired()              a Wear OS watch paired with the app on it.
++ *   wakes()                 false: a command from the watch reaches the
++ *                           JavaScript only while the app is running, so the
++ *                           help says to keep the Play screen open. Android
++ *                           lets an app start nothing on the screen from the
++ *                           background, and a service kept running for the
++ *                           watch would be a notification and a battery cost:
++ *                           a later build, if it is wanted.
++ *   onCommand { json, at }  a request from the watch, in watch-link's words,
++ *                           with when the phone took it. The phone does
++ *                           nothing with it here: the JavaScript checks it
++ *                           against the last picture sent (watchCommand)
++ *                           before anything reaches the unit.
++ */
++class FractalWearModule : Module() {
++  override fun definition() = ModuleDefinition {
++    Name("FractalWatch")
++
++    Events("onCommand")
++
++    OnCreate {
++      appContext.reactContext?.let { WearLink.start(it) }
++    }
++
++    OnStartObserving {
++      WearLink.listen(this@FractalWearModule) { json, at ->
++        sendEvent("onCommand", mapOf("json" to json, "at" to at))
++      }
++    }
++
++    OnStopObserving {
++      WearLink.unlisten(this@FractalWearModule)
++    }
++
++    OnDestroy {
++      WearLink.unlisten(this@FractalWearModule)
++    }
++
++    Function("sendState") { json: String, urgent: Boolean ->
++      WearLink.send(json, urgent)
++    }
++
++    Function("isPaired") {
++      WearLink.paired()
++    }
++
++    Function("wakes") {
++      false
++    }
++  }
++}
+diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearLink.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearLink.kt
+new file mode 100644
+index 0000000..5a72dd2
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearLink.kt
+@@ -0,0 +1,186 @@
++package cloud.newbold.fractalremote.wearlink
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import android.util.Log
++import com.google.android.gms.common.ConnectionResult
++import com.google.android.gms.common.GoogleApiAvailability
++import com.google.android.gms.wearable.CapabilityClient
++import com.google.android.gms.wearable.PutDataMapRequest
++import com.google.android.gms.wearable.Wearable
++
++/*
++ * THE PHONE'S END OF THE WEAR OS WATCH LINK, for the app's whole life.
++ *
++ * One of these for the process, not one per module: the listener service
++ * (WearListener) hands it the watch's commands whether or not the
++ * JavaScript, and with it FractalWearModule, is running. When it is not (the
++ * app shut, the service started by the watch in a fresh process), a command
++ * is held for a moment, as the iPhone's module holds one, and handed over if
++ * the app is opened in time.
++ *
++ * What it does, the Apple Watch's link on Google's Data Layer:
++ *
++ *   send(json, urgent)  the live picture as a message to /fractal/state, to
++ *                       each watch heard from lately (WEAR_HEARD_MS); and,
++ *                       when urgent, as the kept picture, a DataItem at
++ *                       /fractal/picture ("state" the picture, "at" when),
++ *                       at most every WEAR_PICTURE_EVERY_MS, the last always
++ *                       written. Nothing at all while no watch with the app
++ *                       is paired (or has just asked anything).
++ *   paired()            a watch is paired with the app on it ("the watch's
++ *                       capability", fractal_remote_watch, on any node,
++ *                       reachable or not, as the iPhone's isPaired is paired
++ *                       and installed, not "near"). Answered from what was
++ *                       last found, so the JavaScript can ask it at once.
++ *   received(node, json) a command from the watch.
++ *
++ * NOTHING THROWS INTO THE APP. A phone without Google Play services, or
++ * without the Wear OS app (so no Data Layer), says no watch is paired and
++ * sends nothing: the emulators the app is tried on have neither.
++ *
++ * It keeps the APPLICATION's context, never an activity's, which lives as
++ * long as the process does: so lint's warning about a context in a static
++ * field is switched off for it.
++ */
++@SuppressLint("StaticFieldLeak")
++internal object WearLink {
++  const val PATH_STATE = "/fractal/state"
++  const val PATH_PICTURE = "/fractal/picture"
++  const val PATH_CMD = "/fractal/cmd"
++  const val PICTURE_KEY = "state"
++  const val PICTURE_AT_KEY = "at"
++  const val WATCH_CAPABILITY = "fractal_remote_watch"
++  private const val TAG = "FractalWear"
++
++  private val lock = Any()
++  private val main = Handler(Looper.getMainLooper())
++  private val held = Held()
++  private val heard = Heard()
++  private val kept = Kept()
++
++  private var app: Context? = null
++  @Volatile private var usable = false
++  @Volatile private var watches: Set<String> = emptySet()
++  private var owner: Any? = null
++  private var listener: ((String, Double) -> Unit)? = null
++
++  /* Started once for the process; a second start (the JavaScript reloaded for an update) changes nothing. */
++  fun start(context: Context) {
++    val ctx = synchronized(lock) {
++      if (app != null) return
++      context.applicationContext.also { app = it }
++    }
++    try {
++      if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) != ConnectionResult.SUCCESS) {
++        Log.i(TAG, "no Google Play services: no Wear OS watch")
++        return
++      }
++      val capabilities = Wearable.getCapabilityClient(ctx)
++      GoogleApiAvailability.getInstance()
++        .checkApiAvailability(capabilities)
++        .addOnSuccessListener {
++          usable = true
++          capabilities.addListener({ look(ctx) }, WATCH_CAPABILITY)
++          look(ctx)
++        }
++        .addOnFailureListener { Log.i(TAG, "no Wear OS on this phone: ${it.message}") }
++    } catch (e: Exception) {
++      Log.w(TAG, "the Wear OS link could not start", e)
++    }
++  }
++
++  /* Which watches have the app, paired near or not; asked at start and at every change Play services reports. */
++  private fun look(ctx: Context) {
++    try {
++      Wearable.getCapabilityClient(ctx)
++        .getCapability(WATCH_CAPABILITY, CapabilityClient.FILTER_ALL)
++        .addOnSuccessListener { info -> watches = info.nodes.map { it.id }.toSet() }
++        .addOnFailureListener { watches = emptySet() }
++    } catch (e: Exception) {
++      watches = emptySet()
++    }
++  }
++
++  fun paired(): Boolean = usable && watches.isNotEmpty()
++
++  /* Whether the JavaScript is listening for commands now: what the watch's request is answered with (WearListener). */
++  fun listening(): Boolean = synchronized(lock) { listener != null }
++
++  fun send(json: String, urgent: Boolean) {
++    val ctx = app ?: return
++    if (!usable) return
++    val open = synchronized(lock) { heard.open(SystemClock.elapsedRealtime()) }
++    /* A watch that has just asked is one with the app, even before Play services has said so. */
++    if (watches.isEmpty() && open.isEmpty()) return
++    val bytes = json.toByteArray(Charsets.UTF_8)
++    try {
++      val messages = Wearable.getMessageClient(ctx)
++      /* Fire and forget: a watch gone out of reach since it last asked is not a fault on the phone. */
++      for (node in open) messages.sendMessage(node, PATH_STATE, bytes)
++    } catch (e: Exception) {
++      Log.w(TAG, "a picture did not go to the watch", e)
++    }
++    if (!urgent) return
++    val step = synchronized(lock) { kept.offer(json, SystemClock.elapsedRealtime()) }
++    when (step) {
++      is Kept.Step.Now -> keep(ctx, step.json)
++      is Kept.Step.Later -> main.postDelayed({
++        val due = synchronized(lock) { kept.due(SystemClock.elapsedRealtime()) }
++        if (due != null) keep(ctx, due)
++      }, step.ms)
++      Kept.Step.Wait -> Unit
++    }
++  }
++
++  private fun keep(ctx: Context, json: String) {
++    try {
++      val request = PutDataMapRequest.create(PATH_PICTURE).apply {
++        dataMap.putString(PICTURE_KEY, json)
++        dataMap.putLong(PICTURE_AT_KEY, System.currentTimeMillis())
++      }.asPutDataRequest().setUrgent()
++      Wearable.getDataClient(ctx).putDataItem(request)
++    } catch (e: Exception) {
++      Log.w(TAG, "the kept picture was not written", e)
++    }
++  }
++
++  /*
++   * A command from the watch, from WearListener's thread. `at` is when the
++   * phone took it, in milliseconds since 1970 (the clock Date.now() reads),
++   * so the JavaScript counts its 1.5-second tap deadline from here and not
++   * from when Play came to listen, exactly as the iPhone's module stamps it.
++   */
++  fun received(node: String, json: String) {
++    val at = System.currentTimeMillis().toDouble()
++    val deliver = synchronized(lock) {
++      heard.mark(node, SystemClock.elapsedRealtime())
++      val now = listener
++      if (now == null) held.add(json, at)
++      now
++    }
++    if (deliver != null) main.post { deliver(json, at) }
++  }
++
++  /* The JavaScript is listening: what came while it was not, and is still fresh, is handed over first, in order. */
++  fun listen(by: Any, to: (String, Double) -> Unit) {
++    val fresh = synchronized(lock) {
++      owner = by
++      listener = to
++      held.take(System.currentTimeMillis().toDouble())
++    }
++    if (fresh.isNotEmpty()) main.post { for ((json, at) in fresh) to(json, at) }
++  }
++
++  /* Only the module that listens stops the listening: after a reload the old one is let go after the new one has started. */
++  fun unlisten(by: Any) {
++    synchronized(lock) {
++      if (owner !== by) return
++      owner = null
++      listener = null
++    }
++  }
++}
+diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearListener.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearListener.kt
+new file mode 100644
+index 0000000..39e72fa
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearListener.kt
+@@ -0,0 +1,38 @@
++package cloud.newbold.fractalremote.wearlink
++
++import com.google.android.gms.tasks.Task
++import com.google.android.gms.tasks.Tasks
++import com.google.android.gms.wearable.MessageEvent
++import com.google.android.gms.wearable.WearableListenerService
++
++/*
++ * WHAT THE WATCH SAYS, HEARD. Play services starts this for a message or a
++ * request under /fractal/ (the manifest's filter), whether or not the app is
++ * running, and calls it on a thread of its own.
++ *
++ * A command comes as a request to /fractal/cmd and is answered at once: an
++ * unanswered request is a failure to the watch, which would send the command
++ * again a second later (PhoneLink.swift's rule, kept on the watch). The
++ * answer says whether the JavaScript heard it: one byte,
++ * WEAR_REPLY_LISTENING, when Play is open and the command went to it;
++ * nothing when the app is shut and the command was only held (it is dropped
++ * unless the app opens within WEAR_HELD_MS). This service is started either
++ * way, so without that byte the watch could not tell a phone with Play open
++ * from one with the app shut, and would draw live tiles whose taps went
++ * nowhere. On nothing it says to open Fractal Remote on Play. What the
++ * command does is the JavaScript's to decide (watch-link's watchCommand), as
++ * on the iPhone.
++ *
++ * A plain message to the same path is taken the same way, so a watch that
++ * sends one rather than a request is heard too.
++ */
++class WearListener : WearableListenerService() {
++  override fun onRequest(nodeId: String, path: String, request: ByteArray): Task<ByteArray>? {
++    if (path == WearLink.PATH_CMD) WearLink.received(nodeId, String(request, Charsets.UTF_8))
++    return Tasks.forResult(if (WearLink.listening()) byteArrayOf(WEAR_REPLY_LISTENING) else ByteArray(0))
++  }
++
++  override fun onMessageReceived(event: MessageEvent) {
++    if (event.path == WearLink.PATH_CMD) WearLink.received(event.sourceNodeId, String(event.data, Charsets.UTF_8))
++  }
++}
+diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt
+new file mode 100644
+index 0000000..6590359
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt
+@@ -0,0 +1,111 @@
++package cloud.newbold.fractalremote.wearlink
++
++/*
++ * THE RULES OF THE PHONE'S END, WITH NO ANDROID IN THEM, so they can be run
++ * on a computer with a pretend clock (the probe's tests) and read by
++ * test/wear-native.mjs. WearLink does the talking; this says when.
++ *
++ * Every time here is in milliseconds on the clock the caller hands in, so
++ * nothing below reads a clock of its own.
++ */
++
++/* A command that came while no JavaScript listened is kept this long, and at most this many (FractalWatchModule.swift's HOLD_SECONDS and its eight). */
++internal const val WEAR_HELD_MS = 15_000L
++internal const val WEAR_HELD_MAX = 8
++
++/* At most one kept picture (the DataItem) every two seconds, the last always written. */
++internal const val WEAR_PICTURE_EVERY_MS = 2_000L
++
++/*
++ * HOW LONG A WATCH COUNTS AS OPEN after it last asked anything. The watch
++ * checks in every twenty seconds while it is on its screen (watch-link
++ * WATCH_HERE_MS, `here`, counted on its two-second tick), and says hello
++ * the moment it finds the phone. A message to a watch whose app is shut
++ * still starts its listener there, four times a second, for nothing; so the
++ * live picture goes only to a watch heard from in this long. A check-in is
++ * never tried a second later (it is sent once or not at all), but one that
++ * fails is due again at the watch's next two-second tick, which this leaves
++ * room for.
++ * The kept picture is not held to it: that is what a watch opened cold
++ * draws first.
++ */
++internal const val WEAR_HEARD_MS = 25_000L
++
++/*
++ * What a command from the watch is answered with when the JavaScript is
++ * listening (Play open); nothing at all when it is not. The watch reads the
++ * one byte as "Play heard it" (shared/wear-link.mjs WEAR_REPLY_LISTENING).
++ */
++internal const val WEAR_REPLY_LISTENING: Byte = 1
++
++/* Commands held for a JavaScript listener not there yet, oldest first, each with when it came. */
++internal class Held(private val max: Int = WEAR_HELD_MAX, private val keepMs: Long = WEAR_HELD_MS) {
++  private val items = ArrayDeque<Pair<String, Double>>()
++
++  fun add(json: String, at: Double) {
++    items.addLast(json to at)
++    while (items.size > max) items.removeFirst()
++  }
++
++  /* Everything still fresh, in the order it came; the rest is dropped, and nothing is kept. */
++  fun take(now: Double): List<Pair<String, Double>> {
++    val fresh = items.filter { now - it.second < keepMs }
++    items.clear()
++    return fresh
++  }
++
++  val size: Int get() = items.size
++}
++
++/* Which watches have asked anything lately, by their node id. */
++internal class Heard(private val windowMs: Long = WEAR_HEARD_MS) {
++  private val last = HashMap<String, Long>()
++
++  fun mark(node: String, now: Long) {
++    last[node] = now
++  }
++
++  /* The watches to send the live picture to; one not heard from in the window is forgotten. */
++  fun open(now: Long): List<String> {
++    last.entries.removeAll { now - it.value >= windowMs }
++    return last.keys.sorted()
++  }
++}
++
++/*
++ * THE KEPT PICTURE'S PACE. `offer` says what to do with a new picture: write
++ * it now, write the newest one later (after `later` ms, once), or nothing,
++ * because a later write is already waiting and will take this one. `due` is
++ * that later write: the newest picture offered meanwhile, or null.
++ */
++internal class Kept(private val everyMs: Long = WEAR_PICTURE_EVERY_MS) {
++  sealed class Step {
++    data class Now(val json: String) : Step()
++    data class Later(val ms: Long) : Step()
++    object Wait : Step()
++  }
++
++  private var lastAt: Long? = null
++  private var waiting: String? = null
++  private var timer = false
++
++  fun offer(json: String, now: Long): Step {
++    val since = lastAt?.let { now - it }
++    if (!timer && (since == null || since >= everyMs)) {
++      lastAt = now
++      return Step.Now(json)
++    }
++    waiting = json
++    if (timer) return Step.Wait
++    timer = true
++    return Step.Later(everyMs - (since ?: 0L))
++  }
++
++  fun due(now: Long): String? {
++    timer = false
++    val json = waiting ?: return null
++    waiting = null
++    lastAt = now
++    return json
++  }
++}
+diff --git a/mobile/modules/fractal-wear/android/src/main/res/raw/keep_fractal_wear.xml b/mobile/modules/fractal-wear/android/src/main/res/raw/keep_fractal_wear.xml
+new file mode 100644
+index 0000000..ffe9dd4
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/res/raw/keep_fractal_wear.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  Nothing in the app's code names the list above: Play services finds it by
++  its name. So the resource shrinker would take it away, and every watch would
++  then think the phone has no Fractal Remote (seen on the watch's own build,
++  where the list was gone from the release APK without its keep file).
++-->
++<resources xmlns:tools="http://schemas.android.com/tools"
++  tools:keep="@array/android_wear_capabilities" />
+diff --git a/mobile/modules/fractal-wear/android/src/main/res/values/wear.xml b/mobile/modules/fractal-wear/android/src/main/res/values/wear.xml
+new file mode 100644
+index 0000000..bff2585
+--- /dev/null
++++ b/mobile/modules/fractal-wear/android/src/main/res/values/wear.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  What a Wear OS watch looks for to know this phone has Fractal Remote on it.
++  Play services reads this list from the app's resources by its name, and the
++  watch app (wear/) asks for "fractal_remote_phone": a phone with an older
++  copy, or none, has no such name, and the watch then says to install or
++  update Fractal Remote on the phone instead of waiting for ever. The watch
++  advertises its own name in its own wear.xml, which this end looks for
++  (WearLink.kt). Both names are shared/wear-link.mjs's, and
++  test/wear-link.mjs holds them; the watch's is never written here.
++-->
++<resources>
++  <string-array name="android_wear_capabilities" translatable="false">
++    <item>fractal_remote_phone</item>
++  </string-array>
++</resources>
+diff --git a/mobile/modules/fractal-wear/expo-module.config.json b/mobile/modules/fractal-wear/expo-module.config.json
+new file mode 100644
+index 0000000..768bf61
+--- /dev/null
++++ b/mobile/modules/fractal-wear/expo-module.config.json
+@@ -0,0 +1,6 @@
++{
++  "platforms": ["android"],
++  "android": {
++    "modules": ["cloud.newbold.fractalremote.wearlink.FractalWearModule"]
++  }
++}
+diff --git a/test/wear-native.mjs b/test/wear-native.mjs
+new file mode 100644
+index 0000000..cb02232
+--- /dev/null
++++ b/test/wear-native.mjs
+@@ -0,0 +1,160 @@
++/*
++ * THE ANDROID PHONE'S HALF OF THE WEAR OS WATCH LINK, READ AS IT IS BUILT.
++ *
++ * mobile/modules/fractal-wear is a waiting patch (docs/pending/wear-link.patch)
++ * until the 3.0 build pair, and this file comes with it: so it runs in
++ * web.yml's second pass, with every waiting patch in, and from the day the
++ * patch goes into main. test/wear-link.mjs already holds the module to the
++ * shared names (its JavaScript name, the paths, the capabilities); this holds
++ * what that file does not, the rest of what the JavaScript and the watch
++ * count on, as the Kotlin is written:
++ *
++ *   - the calls are the iPhone module's own, with the same arguments, and
++ *     `onCommand` carries `json` and `at` as watchBridge.js reads them;
++ *   - wakes() is false, so the help says to keep Play open (the module
++ *     starts nothing from the background);
++ *   - the rules' numbers are shared/wear-link.mjs's, and the "heard lately"
++ *     window outlasts the watch's own check-in, so an open watch is never
++ *     left without its live picture between two check-ins;
++ *   - a request from the watch is answered at once, with the one byte that
++ *     says Play heard it only while the JavaScript listens (nothing while
++ *     the app is shut), and the listener the manifest names is the class
++ *     that does it, under the filter's actions;
++ *   - the capability's list is kept from the resource shrinker by name.
++ *
++ * The Kotlin was compiled, and its rules run with a pretend clock, against
++ * Google's own play-services-wearable 20.0.1 outside the repository (the
++ * W7 report); android-minified.yml compiles it inside the real app, with R8,
++ * and checks the built app still has the listener and the list.
++ */
++import assert from 'node:assert/strict'
++import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
++import { join, dirname } from 'node:path'
++import { fileURLToPath } from 'node:url'
++
++const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
++const DIR = 'mobile/modules/fractal-wear'
++const KT = `${DIR}/android/src/main/java/cloud/newbold/fractalremote/wearlink`
++const read = (p, root) => readFileSync(join(root, p), 'utf8')
++/* Comments out, so a name written in a note never passes for one in the code. */
++const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
++const flat = (src) => code(src).replace(/\s+/g, ' ')
++
++function walk(dir, root) {
++  const out = []
++  if (!existsSync(join(root, dir))) return out
++  for (const name of readdirSync(join(root, dir))) {
++    const p = `${dir}/${name}`
++    if (statSync(join(root, p)).isDirectory()) out.push(...walk(p, root))
++    else out.push(p)
++  }
++  return out
++}
++
++/* A Kotlin `const val NAME = 15_000L` as a number, or undefined. */
++function constant(src, name) {
++  const m = new RegExp(`\\bconst val ${name}\\b(?:\\s*:\\s*\\w+)?\\s*=\\s*([-0-9_.]+)[Ll]?`).exec(src)
++  return m ? Number(m[1].replace(/_/g, '')) : undefined
++}
++
++/** What is wrong with the phone's Wear OS module in the tree under `root`, or null when it is not there. */
++export async function nativeProblems(root = ROOT) {
++  if (!existsSync(join(root, DIR))) return null
++  const N = await import('../shared/wear-link.mjs')
++  const L = await import('../shared/watch-link.mjs')
++  const problems = []
++  const say = (ok, why) => {
++    if (!ok) problems.push(why)
++  }
++  const file = (p) => (existsSync(join(root, p)) ? read(p, root) : '')
++
++  /* The calls, and the event, as the iPhone's module has them and watchBridge.js makes them. */
++  const mod = flat(file(`${KT}/FractalWearModule.kt`))
++  say(/\bclass FractalWearModule : Module\(\)/.test(mod), 'there is no FractalWearModule class')
++  say(mod.includes('Events("onCommand")'), 'the module does not say it sends onCommand')
++  say(/Function\("sendState"\) \{ json: String, urgent: Boolean ->/.test(mod), 'sendState does not take the picture and whether it is urgent, as watchBridge.js sends them')
++  say(/Function\("isPaired"\) \{ WearLink\.paired\(\) \}/.test(mod), 'isPaired is not the link’s answer')
++  say(/Function\("wakes"\) \{ false \}/.test(mod), 'wakes() says the phone may be locked, and the module wakes nothing')
++  say(/OnStartObserving \{ WearLink\.listen\(/.test(mod), 'the commands held while nothing listened are not handed over when the JavaScript listens')
++  say(/OnStopObserving \{ WearLink\.unlisten\(/.test(mod) && /OnDestroy \{ WearLink\.unlisten\(/.test(mod), 'a module that stops listening, or goes, is still handed commands')
++  say(mod.includes('sendEvent("onCommand", mapOf("json" to json, "at" to at))'), 'onCommand does not carry json and at, which watchBridge.js reads')
++  const bridge = read('mobile/src/lib/watchBridge.js', root)
++  say(/event\?\.json/.test(bridge) && /event\?\.at/.test(bridge), 'watchBridge.js no longer reads the event’s json and at')
++  say(/watch\.sendState\(JSON\.stringify\(state\), urgent\)/.test(bridge), 'watchBridge.js calls sendState another way')
++
++  /* The module the config names is the class that is there. */
++  let config = null
++  try {
++    config = JSON.parse(file(`${DIR}/expo-module.config.json`))
++  } catch {
++    problems.push('expo-module.config.json is not JSON')
++  }
++  if (config) {
++    say(JSON.stringify(config.android?.modules) === '["cloud.newbold.fractalremote.wearlink.FractalWearModule"]', 'expo-module.config.json names another module than FractalWearModule')
++    say(!('apple' in config), 'expo-module.config.json has an iPhone part, which would put a second FractalWatch beside the Apple Watch’s')
++  }
++
++  /* The numbers. */
++  const rules = code(file(`${KT}/WearRules.kt`))
++  say(constant(rules, 'WEAR_HELD_MS') === N.WEAR_HELD_MS, `WEAR_HELD_MS is not ${N.WEAR_HELD_MS}`)
++  say(constant(rules, 'WEAR_HELD_MAX') === N.WEAR_HELD_MAX, `WEAR_HELD_MAX is not ${N.WEAR_HELD_MAX}`)
++  say(constant(rules, 'WEAR_PICTURE_EVERY_MS') === N.WEAR_PICTURE_EVERY_MS, `WEAR_PICTURE_EVERY_MS is not ${N.WEAR_PICTURE_EVERY_MS}`)
++  const heard = constant(rules, 'WEAR_HEARD_MS')
++  say(
++    heard > L.WATCH_HERE_MS + 2 * L.WATCH_HERE_TICK_MS,
++    `a watch is counted open for ${heard} ms after it last asked, and it checks in only every ${L.WATCH_HERE_MS} ms (on a ${L.WATCH_HERE_TICK_MS} ms tick, a lost one asked again at the next tick): an open watch would go without its picture`
++  )
++  say(heard <= 2 * L.WATCH_HERE_MS, `a watch is counted open for ${heard} ms after it last asked: a shut watch app would be sent pictures for nothing that long`)
++  say(/class Held\(private val max: Int = WEAR_HELD_MAX, private val keepMs: Long = WEAR_HELD_MS\)/.test(flat(rules)), 'the held commands do not use the shared numbers')
++  say(/class Heard\(private val windowMs: Long = WEAR_HEARD_MS\)/.test(flat(rules)), 'the watches heard lately do not use WEAR_HEARD_MS')
++  say(/class Kept\(private val everyMs: Long = WEAR_PICTURE_EVERY_MS\)/.test(flat(rules)), 'the kept picture is not paced by WEAR_PICTURE_EVERY_MS')
++
++  /* The link: the kept picture's keys, paired as the iPhone means it, the live picture only to a watch heard lately. */
++  const link = flat(file(`${KT}/WearLink.kt`))
++  say(link.includes(`const val PICTURE_KEY = "${N.WEAR_PICTURE_KEY}"`) && link.includes(`const val PICTURE_AT_KEY = "${N.WEAR_PICTURE_AT_KEY}"`), 'the kept picture’s keys are not the ones the watch reads')
++  say(link.includes(`const val PATH_CMD = "${N.WEAR_PATH_CMD}"`), 'the link’s command path is not the shared one')
++  say(/getCapability\(WATCH_CAPABILITY, CapabilityClient\.FILTER_ALL\)/.test(link), 'paired is asked of watches in reach only: a watch out of reach would hide the Settings row')
++  say(/for \(node in open\) messages\.sendMessage\(node, PATH_STATE, bytes\)/.test(link), 'the live picture does not go to the watches heard lately')
++  say(/\.asPutDataRequest\(\)\.setUrgent\(\)/.test(link) && /putDataItem\(request\)/.test(link), 'the kept picture is not written as an urgent DataItem')
++  say(/if \(!urgent\) return/.test(link), 'a picture that only moved the tuner is kept too, which is not worth the Bluetooth')
++  say(/isGooglePlayServicesAvailable\(ctx\) != ConnectionResult\.SUCCESS/.test(link) && /checkApiAvailability\(capabilities\)/.test(link), 'a phone without Play services or Wear OS is not told apart before the Data Layer is asked')
++
++  /* The listener: requests answered at once; the manifest names it, under both actions, for /fractal/ only. */
++  const listener = flat(file(`${KT}/WearListener.kt`))
++  say(/class WearListener : WearableListenerService\(\)/.test(listener), 'there is no WearListener service')
++  say(/override fun onRequest\(nodeId: String, path: String, request: ByteArray\): Task<ByteArray>\? \{[^}]*return Tasks\.forResult\(if \(WearLink\.listening\(\)\) byteArrayOf\(WEAR_REPLY_LISTENING\) else ByteArray\(0\)\) \}/.test(listener), 'a request from the watch is not answered at once with whether Play heard it: the watch would send it again, or draw live tiles over a shut app')
++  say(constant(rules, 'WEAR_REPLY_LISTENING') === N.WEAR_REPLY_LISTENING, `WEAR_REPLY_LISTENING is not ${N.WEAR_REPLY_LISTENING}, the byte the watch reads as Play open`)
++  say(/fun listening\(\): Boolean = synchronized\(lock\) \{ listener != null \}/.test(link), 'the link does not say whether the JavaScript is listening')
++  say(/if \(path == WearLink\.PATH_CMD\) WearLink\.received\(nodeId,/.test(listener), 'a request to the command path is not handed on')
++  const manifest = flat(file(`${DIR}/android/src/main/AndroidManifest.xml`))
++  say(/<service android:name="cloud\.newbold\.fractalremote\.wearlink\.WearListener" android:exported="true">/.test(manifest), 'the manifest does not name the listener, exported for Play services')
++  for (const action of ['MESSAGE_RECEIVED', 'REQUEST_RECEIVED']) say(manifest.includes(`<action android:name="com.google.android.gms.wearable.${action}" />`), `the listener is not started for ${action}`)
++  say(manifest.includes(`<data android:scheme="wear" android:host="*" android:pathPrefix="${N.WEAR_PATH_PREFIX}" />`), 'the listener is not kept to the wear scheme and the shared prefix')
++  say(!/uses-permission/.test(manifest), 'the module asks for a permission, which the Data Layer does not need')
++
++  /* The capability's list survives the resource shrinker. */
++  const keep = walk(`${DIR}/android/src/main/res/raw`, root).map((p) => read(p, root)).join('\n')
++  say(/tools:keep="@array\/android_wear_capabilities"/.test(keep), 'nothing keeps android_wear_capabilities from the resource shrinker, and no watch would find the phone')
++
++  /* Its one library, the watch's own version. */
++  const gradle = file(`${DIR}/android/build.gradle`)
++  say(/implementation 'com\.google\.android\.gms:play-services-wearable:20\.0\.1'/.test(gradle), 'the module is not built against play-services-wearable 20.0.1')
++  const watchLibs = existsSync(join(root, 'wear/gradle/libs.versions.toml')) ? read('wear/gradle/libs.versions.toml', root) : ''
++  const watchHas = /playServicesWearable\s*=\s*"([^"]+)"/.exec(watchLibs)?.[1]
++  if (watchHas) say(watchHas === '20.0.1', `the watch is built against play-services-wearable ${watchHas} and the phone against 20.0.1`)
++
++  /* And the free build of the real app checks both survive R8 and the resource shrinker. */
++  const minified = read('.github/workflows/android-minified.yml', root)
++  const step = minified.slice(minified.indexOf('- name: A Wear OS watch can still find the phone and be heard'))
++  say(minified.includes('- name: A Wear OS watch can still find the phone and be heard'), 'android-minified.yml no longer checks the built app for the watch’s listener and capability')
++  say(/wearlink\.WearListener/.test(step) && /array\/android_wear_capabilities/.test(step) && /fractal_remote_phone/.test(step), 'android-minified.yml’s Wear OS check no longer looks for the listener and the capability')
++  return problems
++}
++
++export function run(test) {
++  test('wear native: the phone’s Wear OS module is the iPhone module’s shape, on the shared numbers, and answers the watch at once', async () => {
++    const problems = await nativeProblems()
++    if (problems === null) return
++    assert.deepEqual(problems, [])
++  })
++}
+diff --git a/test/run.mjs b/test/run.mjs
+--- a/test/run.mjs
++++ b/test/run.mjs
+@@ -7082,6 +7082,8 @@
+ adapterStillAway(test)
+ const { run: connectSearch } = await import('./connect-search.mjs')
+ connectSearch(test)
++const { run: wearNative } = await import('./wear-native.mjs')
++wearNative(test)
+ const { run: tunerHosts } = await import('./tuner-hosts.mjs')
+ tunerHosts(test)
+ const { run: backups } = await import('./backups.mjs')

@@ -1,0 +1,71 @@
+# EVERY VERSION THE WATCH APP IS BUILT WITH, and why each is that one.
+#
+# These are the versions proved to build together on 11 December 2026 (a
+# probe that ran assembleDebug, the JVM and Robolectric tests, a Roborazzi
+# picture of a round 192 dp screen and a signed bundleRelease). Two of them
+# are held back on purpose, and moving either is not a routine bump:
+#
+#   wearCompose 1.6.2   Wear Compose Material 3 1.7.x says, in its own
+#                       metadata, that it needs compileSdk 37 and the Android
+#                       Gradle plugin 9.1. The newest 1.6 is what builds with
+#                       the tools below.
+#   roborazzi 1.60.0    from 1.61.0 every Roborazzi jar is written for Kotlin
+#                       2.3, which Kotlin 2.1 cannot read.
+#
+# The Android Gradle plugin and Kotlin are the phone's own line (React
+# Native 0.86 pins AGP 8.12 and Kotlin 2.1.20), so the two projects cannot
+# drift into needing different Java. This project is separate from the
+# phone's, so they can move on their own when the watch needs them to.
+#
+# targetSdk 35, not 36: on Wear OS 6 an app that targets 36 is always on and
+# dimmed by default, which needs an ambient design the watch does not have
+# yet. minSdk 30 is Wear OS 3.
+
+[versions]
+agp = "8.12.3"
+kotlin = "2.1.20"
+compileSdk = "36"
+targetSdk = "35"
+minSdk = "30"
+buildTools = "36.0.0"
+wearCompose = "1.6.2"
+compose = "1.9.0"
+activityCompose = "1.10.1"
+coreSplash = "1.0.1"
+wearToolingPreview = "1.0.0"
+playServicesWearable = "20.0.1"
+# The watch's own answers about its phone (RemotePhoneStore): an iPhone told apart, and Open on phone.
+wearInteractions = "1.1.0"
+serializationJson = "1.8.1"
+junit = "4.13.2"
+robolectric = "4.16.1"
+roborazzi = "1.60.0"
+androidxTestCore = "1.6.1"
+
+[libraries]
+wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
+wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
+wear-compose-navigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "wearCompose" }
+wear-compose-ui-tooling = { module = "androidx.wear.compose:compose-ui-tooling", version.ref = "wearCompose" }
+wear-tooling-preview = { module = "androidx.wear:wear-tooling-preview", version.ref = "wearToolingPreview" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplash" }
+wear-phone-interactions = { module = "androidx.wear:wear-phone-interactions", version.ref = "wearInteractions" }
+wear-remote-interactions = { module = "androidx.wear:wear-remote-interactions", version.ref = "wearInteractions" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "compose" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "compose" }
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

@@ -10805,7 +10805,7 @@ export function run(test) {
     assert.equal(
       picker[1].photosPermission,
       process.env.PENDING_APPLIED
-        ? 'Fractal Remote opens your photos only when you choose a screenshot for a bug report or a profile photo, and sends only the ones you pick.'
+        ? 'Fractal Remote opens your photos only when you choose a screenshot or video for a bug report, or a profile photo, and sends only the ones you pick.'
         : 'Fractal Remote opens your photos only when you choose a screenshot to add to a bug report, and sends only the ones you pick.',
       'the photos permission no longer says what it is for'
     )

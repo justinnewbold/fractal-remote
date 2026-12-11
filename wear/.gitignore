@@ -1,0 +1,8 @@
+# What Gradle and Android Studio make here, never committed.
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+.idea/
+*.iml

@@ -100,6 +100,7 @@ import { presetTag } from '../lib/colourPage'
 import { tagEdge } from '../components/PresetTag'
 import { shortBlock } from '../lib/shortName'
 import { useWatchBridge, watchHow, watchPaired } from '../lib/watchBridge'
+import { WEAR_TIP_TITLE, onWear } from '../lib/wearHere'
 import { useSiriPlay } from '../lib/siri'
 import { findLooper } from '../lib/looper'
 import UnlockOffer from '../components/UnlockOffer'
@@ -2417,8 +2418,14 @@ export default function Stage({
       <Tuner on={tunerOn && !tunerBeside && !stageView} reading={tuning} onClose={() => writeTuner(false)} down={down} />
 
       {/* The Apple Watch's one-time tip, after the channel tip: a sheet like
-          the others, so on the frame with them. */}
-      <Sheet open={watchTip && !coach && !notesUp} onClose={() => setWatchTip(false)} title="Your Apple Watch" note="Fractal Remote is on your watch">
+          the others, so on the frame with them. On an Android phone it is a
+          Wear OS watch's, by the same turn and the same once (lib/coach's
+          key: no Android phone has ever been shown the Apple Watch's), with
+          its own title laid over the Apple Watch's (lib/wearHere) and
+          watchHow's lines in a Wear OS watch's words. It comes up there only
+          for an account the Wear OS watch is open to: watchPaired says no
+          for any other (lib/watchBridge). */}
+      <Sheet open={watchTip && !coach && !notesUp} onClose={() => setWatchTip(false)} title="Your Apple Watch" {...(onWear() ? { title: WEAR_TIP_TITLE } : null)} note="Fractal Remote is on your watch">
         <View style={{ gap: space.md }}>
           {watchHow().map((line) => (
             <Text key={line} style={{ color: color.silk, fontSize: font.small, lineHeight: 21 }}>

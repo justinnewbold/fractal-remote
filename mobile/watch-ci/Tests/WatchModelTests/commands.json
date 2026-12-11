@@ -1,0 +1,353 @@
+{
+  "about": [
+    "Every command a watch sends, as the exact JSON the Apple Watch sends it (Model.swift, WatchCommand.json), with the phone’s answer to it (shared/watch-link.mjs, watchCommand) for `state`.",
+    "`once`: sent once or not at all, never tried again (WatchCommand.once; shared/wear-link.mjs WEAR_ONCE).",
+    "`refuse`: commands the phone answers with null for `state`; a watch must never build them.",
+    "Written by `node scripts/wear-commands.mjs` from shared/watch-link.mjs; test/wear-link.mjs fails when it is not what that writes."
+  ],
+  "state": {
+    "v": 1,
+    "at": 1759363200000,
+    "linked": true,
+    "preset": {
+      "number": 12,
+      "label": "012",
+      "name": "Crunch Rhythm"
+    },
+    "canPrevious": false,
+    "canNext": false,
+    "scene": 1,
+    "scenes": [
+      "Clean",
+      "Crunch",
+      "Lead",
+      "Scene 4",
+      "Scene 5",
+      "Scene 6",
+      "Scene 7",
+      "Scene 8"
+    ],
+    "pedals": [
+      {
+        "id": 50,
+        "short": "DRV",
+        "name": "Drive 1",
+        "on": true,
+        "fill": "#c0392b",
+        "ink": "#ffffff",
+        "channel": "B",
+        "channels": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "word": ""
+      }
+    ],
+    "tuner": {
+      "on": false,
+      "note": "",
+      "octave": -1,
+      "cents": 0,
+      "inTune": false
+    },
+    "metronome": {
+      "on": false,
+      "bpm": 0
+    },
+    "tempo": {
+      "bpm": 121.4,
+      "tap": true,
+      "why": "",
+      "wrist": true,
+      "running": false
+    },
+    "tunerStays": true,
+    "pages": [
+      "tuner",
+      "scenes",
+      "presets",
+      "tempo",
+      "pedals"
+    ],
+    "hidden": [
+      "presets"
+    ],
+    "quickEdit": true,
+    "quick": {
+      "id": 50,
+      "knobs": [
+        {
+          "key": "11",
+          "name": "Drive",
+          "text": "6.20",
+          "at": 0.62,
+          "min": 0,
+          "max": 10,
+          "log": false,
+          "unit": ""
+        },
+        {
+          "key": "12",
+          "name": "Low Cut",
+          "text": "632.46 Hz",
+          "at": 0.5,
+          "min": 20,
+          "max": 20000,
+          "log": true,
+          "unit": "Hz"
+        }
+      ]
+    }
+  },
+  "send": [
+    {
+      "json": "{\"do\":\"hello\",\"knows\":[\"pages\",\"tempo\",\"stay\",\"here\",\"quick\"]}",
+      "once": false,
+      "phone": {
+        "do": "hello",
+        "knows": [
+          "pages",
+          "tempo",
+          "stay",
+          "here",
+          "quick"
+        ]
+      }
+    },
+    {
+      "json": "{\"do\":\"here\"}",
+      "once": true,
+      "phone": {
+        "do": "here"
+      }
+    },
+    {
+      "json": "{\"do\":\"tap\"}",
+      "once": true,
+      "phone": {
+        "do": "tap"
+      }
+    },
+    {
+      "json": "{\"do\":\"wrist\",\"on\":true}",
+      "once": false,
+      "phone": {
+        "do": "wrist",
+        "on": true
+      }
+    },
+    {
+      "json": "{\"do\":\"wrist\",\"on\":false}",
+      "once": false,
+      "phone": {
+        "do": "wrist",
+        "on": false
+      }
+    },
+    {
+      "json": "{\"do\":\"scene\",\"index\":0}",
+      "once": false,
+      "phone": {
+        "do": "scene",
+        "index": 0
+      }
+    },
+    {
+      "json": "{\"do\":\"scene\",\"index\":7}",
+      "once": false,
+      "phone": {
+        "do": "scene",
+        "index": 7
+      }
+    },
+    {
+      "json": "{\"do\":\"pedal\",\"id\":50,\"on\":false}",
+      "once": false,
+      "phone": {
+        "do": "pedal",
+        "id": 50,
+        "on": false
+      }
+    },
+    {
+      "json": "{\"do\":\"pedal\",\"id\":50,\"on\":true}",
+      "once": false,
+      "phone": {
+        "do": "pedal",
+        "id": 50,
+        "on": true
+      }
+    },
+    {
+      "json": "{\"do\":\"channel\",\"id\":50,\"channel\":\"C\"}",
+      "once": false,
+      "phone": {
+        "do": "channel",
+        "id": 50,
+        "channel": "C"
+      }
+    },
+    {
+      "json": "{\"do\":\"preset\",\"step\":-1}",
+      "once": false,
+      "phone": {
+        "do": "preset",
+        "step": -1
+      }
+    },
+    {
+      "json": "{\"do\":\"preset\",\"step\":1}",
+      "once": false,
+      "phone": {
+        "do": "preset",
+        "step": 1
+      }
+    },
+    {
+      "json": "{\"do\":\"tuner\",\"on\":true}",
+      "once": false,
+      "phone": {
+        "do": "tuner",
+        "on": true
+      }
+    },
+    {
+      "json": "{\"do\":\"tuner\",\"on\":false}",
+      "once": false,
+      "phone": {
+        "do": "tuner",
+        "on": false
+      }
+    },
+    {
+      "json": "{\"do\":\"knobs\",\"id\":50}",
+      "once": true,
+      "phone": {
+        "do": "knobs",
+        "id": 50
+      }
+    },
+    {
+      "json": "{\"do\":\"knobs\",\"id\":null}",
+      "once": true,
+      "phone": {
+        "do": "knobs",
+        "id": null
+      }
+    },
+    {
+      "json": "{\"do\":\"knob\",\"id\":50,\"key\":\"11\",\"at\":0.437}",
+      "once": true,
+      "phone": {
+        "do": "knob",
+        "id": 50,
+        "key": "11",
+        "at": 0.437
+      }
+    },
+    {
+      "json": "{\"do\":\"knob\",\"id\":50,\"key\":\"12\",\"at\":0.05}",
+      "once": true,
+      "phone": {
+        "do": "knob",
+        "id": 50,
+        "key": "12",
+        "at": 0.05
+      }
+    }
+  ],
+  "refuse": [
+    {
+      "json": "{\"do\":\"scene\",\"index\":8}",
+      "why": "a scene past the last one the picture showed",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"scene\",\"index\":-1}",
+      "why": "a scene before the first",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"scene\",\"index\":\"1\"}",
+      "why": "a scene by text, not a number",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"pedal\",\"id\":51,\"on\":true}",
+      "why": "a pedal the picture never showed",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"pedal\",\"id\":50,\"on\":\"true\"}",
+      "why": "on or off by text, not true or false",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"channel\",\"id\":50,\"channel\":\"E\"}",
+      "why": "a channel the pedal was not offered",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"channel\",\"id\":50,\"channel\":\"c\"}",
+      "why": "a channel in small letters",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"preset\",\"step\":2}",
+      "why": "a step of more than one preset",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"preset\",\"step\":0}",
+      "why": "a step of none",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"tuner\",\"on\":1}",
+      "why": "the tuner by a number, not true or false",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"knobs\",\"id\":70}",
+      "why": "the knobs of a pedal the picture never showed",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"knob\",\"id\":50,\"key\":\"99\",\"at\":0.5}",
+      "why": "a knob the open sheet did not list",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"knob\",\"id\":50,\"key\":\"11\",\"at\":1.5}",
+      "why": "a knob past the end of its travel",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"knob\",\"id\":51,\"key\":\"11\",\"at\":0.5}",
+      "why": "a knob of another pedal than the open sheet’s",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"save\"}",
+      "why": "something a watch may never ask",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"select\",\"number\":5}",
+      "why": "a preset by number, which a watch may never ask",
+      "phone": null
+    },
+    {
+      "json": "{\"do\":\"tempo\",\"bpm\":120}",
+      "why": "a tempo by number, which a watch may never set",
+      "phone": null
+    },
+    {
+      "json": "{}",
+      "why": "no command at all",
+      "phone": null
+    }
+  ]
+}

@@ -32,6 +32,7 @@ those must still pass the other.
 |---|---|---|
 | `midi-on-main.patch` | On an iPhone or iPad the app's own code makes its MIDI connection on the main thread whoever asks first, so a refresh of the app can no longer leave Bluetooth unable to see an adapter; and the adapter it connects by itself is handed to iOS's Bluetooth MIDI driver | ios |
 | `purpose-strings.patch` | The two sentences the phone shows when it first asks for the photos and for Bluetooth: the photos one names the profile photo as well as a bug report's screenshot, and the Bluetooth one says this device (an iPad as well as an iPhone) and that it controls and edits the unit | android, ios |
+| `wear-link.patch` | The Android phone's half of the Wear OS watch: the phone sends the watch the Play screen's picture and hears what the watch asks, as an iPhone does with an Apple Watch | android |
 
 **midi-on-main.patch, and why it waits** (11 December 2026, for the 3.0
 build pair). "Yes, I want to do a new build" (Justin, told that every new
@@ -62,8 +63,10 @@ give-up. This is the lasting cure, in the module itself:
   ("connected with no screen, MIDI asked to take it (0)").
 
 It carries its own test changes (test/bluetooth.mjs, the test that reads
-the Swift). It moves the ios line only. NOT COMPILED until duo.yml is run
-on it, NOT SEEN ON A PHONE. What only a phone can show: that a copy which
+the Swift). It moves the ios line only. IT COMPILED ON GITHUB on 11
+December 2026 (duo.yml by hand on main at 2.7.17, run 48858585942: the app
+built with Xcode 27.1, opened and stayed open, and built for a real iPhone
+and watch), and the patch has not changed since. NOT SEEN ON A PHONE. What only a phone can show: that a copy which
 "began with a restart from inside the app" lists an adapter that was not
 connected at the restart; that the port is listed after the Rejoiner's
 connect; and how long the first client takes on the main thread.
@@ -78,8 +81,10 @@ them were no longer the whole truth:
   mobile/app.json): the same picker chooses the account's profile photo
   (lib/accountPhoto) as well as a bug report's screenshots (lib/shots), and
   the sentence named only the screenshots. Now: "…only when you choose a
-  screenshot for a bug report or a profile photo, and sends only the ones
-  you pick."
+  screenshot or video for a bug report, or a profile photo, and sends only
+  the ones you pick." (The video went in at the final review, 11 December:
+  a report can carry one, lib/shots `pickMedia`, and the first wording of
+  this patch left it out.)
 - Bluetooth (`NSBluetoothAlwaysUsageDescription`, ios.infoPlist): it said
   "change presets and scenes from your phone". Over Bluetooth the app also
   edits and saves the unit, and it asks on an iPad too. Now: "…so you can
@@ -97,7 +102,79 @@ new wording when `PENDING_APPLIED` is set and the old one otherwise, so on
 release day both keep the new wording only. test/reports.mjs only checks
 that the photos sentence names no device.
 
-Before it, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
+## wear-link (11 December 2026)
+
+The Wear OS watch app (wear/, built and released on GitHub, never by Expo)
+talks to the phone over Google's Data Layer, and an Android phone has no
+end for it until a build carries one. This patch is that end:
+mobile/modules/fractal-wear, a local Expo module for Android alone, whose
+JavaScript name is the iPhone's own, `FractalWatch`, with the iPhone
+module's calls (`sendState(json, urgent)`, `isPaired()`, `wakes()`) and
+event (`onCommand { json, at }`). So src/lib/watchBridge.js, watch-link,
+the watch's pages and quick edit run on Android as they are; the
+JavaScript half (lib/wearHere, the Settings rows, Play's tip) is merged
+and inert, and waits for this module and for his account or
+`WEAR_WATCH_FOR_EVERYONE` (mobile/src/lib/features.js, false).
+
+What it does (WearLink.kt, the rules in WearRules.kt):
+
+- The live picture goes as a message to `/fractal/state`, only to a watch
+  that has asked anything in the last 25 seconds (the watch checks in
+  every 20 while it is on its screen and says hello the moment it finds
+  the phone), so a watch whose app is shut is not woken four times a
+  second for nothing.
+- The kept picture, the one a watch opened cold draws first, is a
+  DataItem at `/fractal/picture` ("state" and "at"), written only for a
+  picture that is not just the tuner moving, at most every two seconds,
+  the last always written.
+- `isPaired()` is a watch paired with the watch app on it, near or not
+  (the capability `fractal_remote_watch`), answered from what was last
+  found. A phone without Google Play services, or without Wear OS, says
+  no and sends nothing; nothing throws into the app.
+- The watch's commands come as requests to `/fractal/cmd` and are
+  answered at once (an unanswered one is a failure the watch sends again
+  a second later), with one byte while the JavaScript listens and nothing
+  while it does not: Play services starts the listener either way, and on
+  nothing the watch says to open Fractal Remote on Play rather than draw
+  live tiles whose taps go nowhere. WearListener, a WearableListenerService the manifest
+  names under `/fractal/`, hands each to the JavaScript with the moment
+  it came (`at`), or holds up to eight for fifteen seconds while nothing
+  listens, as the iPhone's module does.
+- `wakes()` is false: Android lets an app start nothing on the screen
+  from the background, so the help says to keep Play open on the phone.
+  A service kept running for the watch (a notification, and battery) is
+  a later build, if it is wanted.
+- The phone advertises `fractal_remote_phone` (res/values/wear.xml), kept
+  from the resource shrinker by name (res/raw/keep_fractal_wear.xml).
+
+It adds one library, play-services-wearable 20.0.1 (the watch's own
+version), and nothing to mobile/package.json, app.json or eas.json. It
+brings test/wear-native.mjs and its line in test/run.mjs, which run in
+web.yml's second pass; test/wear-link.mjs already holds the module's
+names to shared/wear-link.mjs from the patch itself.
+android-minified.yml (on main) checks the built app still has the
+listener and the capability after R8.
+
+It moves the android line of `npm run fingerprint` (a new native module).
+By the house rule the build is still both phones together; it rides the
+3.0 build pair.
+
+NOT SEEN ON A DEVICE, and what only one can show: a watch finding the
+phone and the phone the watch; a command reaching Play and its 1.5
+second tap deadline met over Bluetooth; how fast a picture reaches the
+wrist, four a second; the kept picture drawn on a watch opened cold; the
+listener started in a fresh process with the app shut (a command then is
+held fifteen seconds and is of use only if the app is opened); the app
+starting on a phone with no Google Play services (the emulators
+android-minified runs) with no crash. The Kotlin was compiled, linted
+and its rules run with a pretend clock against Google's own library
+outside the repository, with a stand-in for Expo's module builder; the
+real compile is android-minified's. Phone and watch talk only when both
+are signed with the same key, so the check on his wrist is the Play
+internal test tracks for both, never a phone APK beside a watch built
+here.
+
+Before these three, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
 iPad the app connects the Bluetooth adapter itself, and makes its view of
 MIDI afresh when Apple's screen closes with nothing it can see) was applied
 on 25 November 2026, in the release-day pull request for the iPhone's store

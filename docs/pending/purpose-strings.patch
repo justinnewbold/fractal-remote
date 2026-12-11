@@ -16,7 +16,7 @@ index 84f0cec..46c792c 100644
          "expo-image-picker",
          {
 -          "photosPermission": "Fractal Remote opens your photos only when you choose a screenshot to add to a bug report, and sends only the ones you pick.",
-+          "photosPermission": "Fractal Remote opens your photos only when you choose a screenshot for a bug report or a profile photo, and sends only the ones you pick.",
++          "photosPermission": "Fractal Remote opens your photos only when you choose a screenshot or video for a bug report, or a profile photo, and sends only the ones you pick.",
            "cameraPermission": "Fractal Remote never uses the camera. Screenshots for a bug report come only from photos you choose.",
            "microphonePermission": false
          }

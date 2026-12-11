@@ -1058,7 +1058,9 @@ async function watchOnABench() {
       /* lib/metronome's two for the Tempo page, which that watch never asks for; and where the phone's beats fall, which that watch is never sent. */
       'setWatchTap = () => {}', 'useMetronome = () => ({})', 'phoneBeat = () => null', 'onPhoneBeatMoved = () => () => {}', 'watchKnowsBeat = () => false',
       /* lib/watchQuickEdit, for a watch that has not said it knows quick edit: nothing sent, nothing kept, nothing asked. */
-      'onQuickChange = () => {}', 'quickAsked = () => {}', 'quickFollows = () => {}', 'quickHeard = () => {}', 'quickToSend = () => null']),
+      'onQuickChange = () => {}', 'quickAsked = () => {}', 'quickFollows = () => {}', 'quickHeard = () => {}', 'quickToSend = () => null',
+      /* lib/wearHere, as an iPhone answers it: never a Wear OS watch, never shut (test/wear-phone.mjs runs the Android side). */
+      'onWear = () => false', 'wearAllowed = () => false', 'wearShut = () => false']),
     'debugLog.mjs': "import { bench } from './bench.mjs'\nexport const logDebug = (...a) => { bench.log.push(a.join(' ')) }\n",
     /* untilConnected as link.js's: true at once while the link is up, else when it comes back, or false once `ms` (8 s if not said) is up. */
     'link.mjs': "import * as clock from './clock.mjs'\nimport { bench } from './bench.mjs'\nexport const probeNow = () => { bench.probes++ }\nexport const untilConnected = (ms = 8000) => (bench.gate ? Promise.race([bench.gate.promise, new Promise((r) => clock.setTimeout(() => r(false), ms))]) : Promise.resolve(true))\n",
@@ -1114,7 +1116,8 @@ async function watchOnABench() {
     ["from './metronome'", "from './stub.mjs'"],
     ["from './am4-boost'", "from './stub.mjs'"],
     ["from './watchPages'", "from './stub.mjs'"],
-    ["from './watchQuickEdit'", "from './stub.mjs'"]
+    ["from './watchQuickEdit'", "from './stub.mjs'"],
+    ["from './wearHere'", "from './stub.mjs'"]
   ]) {
     assert.ok(src.includes(from), `lib/watchBridge no longer imports ${from}: the bench needs telling`)
     src = src.replace(from, to)

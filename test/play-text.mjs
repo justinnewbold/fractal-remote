@@ -787,8 +787,12 @@ export function run(test) {
     const src = read('scripts/play-text.mjs')
     const from = [...src.matchAll(/^import\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1])
     assert.ok(from.length >= 4, 'the script’s imports could not be read')
-    assert.deepEqual(from.filter((f) => !f.startsWith('node:') && !f.startsWith('../shared/')), [], 'the script needs a package from npm')
+    /* ./play-auth.mjs is the Google sign-in it shares with the watch's release, held to the same rule just below. */
+    assert.deepEqual(from.filter((f) => !f.startsWith('node:') && !f.startsWith('../shared/') && f !== './play-auth.mjs'), [], 'the script needs a package from npm')
+    const authFrom = [...read('scripts/play-auth.mjs').matchAll(/^import\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1])
+    assert.deepEqual(authFrom.filter((f) => !f.startsWith('node:')), [], 'the shared sign-in needs a package from npm')
     assert.ok(!/\bimport\s*\(|\brequire\s*\(/.test(src), 'the script loads something at run time that this cannot see')
+    assert.ok(!/\bimport\s*\(|\brequire\s*\(/.test(read('scripts/play-auth.mjs')), 'the shared sign-in loads something at run time that this cannot see')
     assert.ok(src.includes('process.env.GOOGLE_PLAY_KEY'), 'the script reads its key from somewhere else than the environment')
   })
 

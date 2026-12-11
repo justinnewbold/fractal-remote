@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WHAT THIS WATCH APP SAYS IT IS, to the phone it is paired with. Google's
+  Data Layer reads this list and offers it to the phone, which looks for
+  this name to find a watch with Fractal Remote on it (and the watch looks
+  for the phone's own name in the same way). The name is spelt once, in
+  shared/wear-link.mjs, and test/wear-link.mjs holds this file to it.
+
+  Nothing in the code names this list, so the release build's resource
+  shrinker would take it out: res/raw/keep_wear.xml keeps it.
+-->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>fractal_remote_watch</item>
+    </string-array>
+</resources>

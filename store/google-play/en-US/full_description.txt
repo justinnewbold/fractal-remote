@@ -18,7 +18,7 @@ WHAT IT DOES
 • Tuner, with the note and how far off you are
 • Tap tempo, with the tempo on the button
 • Setlists and starred presets, kept with your account across devices
-• Colors that can match your Fractal unit (Settings → Colors), so you find things by looking
+• Colors that can match your Fractal unit (Settings → Play screen → Colors), so you find things by looking
 
 BLUETOOTH OR A USB CABLE: NO COMPUTER NEEDED
 With a Bluetooth MIDI adapter on the unit's MIDI jacks, your phone controls an AM4, FM3, FM9, Axe-Fx III or VP4 directly, within about 30 feet: presets, scenes, effects on and off, channels, tempo, the tuner, editing and saving (on a VP4, presets and scenes). A USB cable from the unit into your phone does the same. Both are part of the full version. The adapters are sold separately, by other companies (CME, Yamaha and others). An adapter may overheat on an FM3: use one at your own risk, and unplug it if it gets hot. What to buy and how to plug it in: Settings → My rig → Bluetooth.

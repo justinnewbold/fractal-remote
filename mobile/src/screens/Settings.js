@@ -70,7 +70,8 @@ import NoComputerWords, { NoComputerOtherWay } from '../components/NoComputer'
 import SendLinkButton from '../components/SendLinkButton'
 import { quitEditor } from '../lib/editors'
 import { isAdmin } from '../lib/admin'
-import { watchHow, watchPaired, watchSupported } from '../lib/watchBridge'
+import { watchHow, watchPaired, watchSupported, wearOpen } from '../lib/watchBridge'
+import { WEAR_KEEP, WEAR_NOT_PAIRED, WEAR_PAIRED, WEAR_ROW_OFF, WEAR_ROW_ON, WEAR_SETUP, WEAR_TAP_LINE, WEAR_TITLE, onWear } from '../lib/wearHere'
 import { useSiriLinksOpen } from '../lib/siri'
 import { siriRow } from '../lib/siri-help'
 import { siriPresent } from '../lib/siriPipe'
@@ -969,6 +970,14 @@ export default function Settings({
                 status={watchPaired() ? 'On your watch · how to use it' : 'Scenes, pedals, presets and the tuner on your wrist'}
                 onPress={() => setPage('watch')}
               />
+            ) : null}
+            {/* And on an Android phone, a Wear OS watch (lib/wearHere): the
+                same page, in a Wear OS watch's words, only on a build that
+                carries the Android half of the link and for an account it is
+                open to (his, until features WEAR_WATCH_FOR_EVERYONE). One
+                page for both watches, so its rows are drawn once. */}
+            {Platform.OS === 'android' && wearOpen() ? (
+              <SetupRow title={WEAR_TITLE} status={watchPaired() ? WEAR_ROW_ON : WEAR_ROW_OFF} onPress={() => setPage('watch')} />
             ) : null}
             {/* "Update a section in the app that will say how to manage
                 Siri." The phrases, the one rule, the shortcuts and how to
@@ -2099,6 +2108,19 @@ export default function Settings({
                 </Text>
               </>
             ) : null}
+            {/* The same switch for a Wear OS watch, on an Android phone it is open to (lib/wearHere): the wrist keeps time whichever end clicks. */}
+            {Platform.OS === 'android' && wearOpen() ? (
+              <>
+                <Section>{WEAR_TITLE}</Section>
+                <Press
+                  label={clickSetting.watch ? 'Tap on the watch: on' : 'Tap on the watch: off'}
+                  tone="live"
+                  on={clickSetting.watch}
+                  onPress={() => changeClick({ watch: !clickSetting.watch })}
+                />
+                <Text style={{ color: color.silkDim, fontSize: font.small, paddingHorizontal: space.sm }}>{WEAR_TAP_LINE}</Text>
+              </>
+            ) : null}
           </View>
         </>
       ) : null}
@@ -2228,12 +2250,19 @@ export default function Settings({
 
       {page === 'watch' ? (
         <>
-          {head('Apple Watch', 'back')}
+          {/* One page for both watches: on an Android phone its title, its
+              note and its set-up lines are a Wear OS watch's (lib/wearHere),
+              and the rows below are the same rows. */}
+          {head(onWear() ? WEAR_TITLE : 'Apple Watch', 'back')}
           <View style={{ gap: space.md }}>
             <Note tone={watchPaired() ? undefined : 'fault'}>
-              {watchPaired()
-                ? 'Fractal Remote is on your Apple Watch.'
-                : 'No Apple Watch with Fractal Remote on it is paired with this iPhone yet.'}
+              {onWear()
+                ? watchPaired()
+                  ? WEAR_PAIRED
+                  : WEAR_NOT_PAIRED
+                : watchPaired()
+                  ? 'Fractal Remote is on your Apple Watch.'
+                  : 'No Apple Watch with Fractal Remote on it is paired with this iPhone yet.'}
             </Note>
 
             {/* The watch's pages, which are shown and in what order: "can we
@@ -2255,14 +2284,14 @@ export default function Settings({
             </Text>
 
             <Section>Setting it up</Section>
-            {WATCH_SETUP.map((line) => (
+            {(onWear() ? WEAR_SETUP : WATCH_SETUP).map((line) => (
               <Text key={line} style={{ color: color.silk, fontSize: font.body, lineHeight: 24 }}>
                 {line}
               </Text>
             ))}
 
             <Section>Keeping it on screen</Section>
-            {WATCH_KEEP.map((line) => (
+            {(onWear() ? WEAR_KEEP : WATCH_KEEP).map((line) => (
               <Text key={line} style={{ color: color.silk, fontSize: font.body, lineHeight: 24 }}>
                 {line}
               </Text>

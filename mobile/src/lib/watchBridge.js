@@ -15,6 +15,7 @@ import { boostPedals } from './am4-boost'
 import { boostNow, pedalSlug } from './rig'
 import { noteWatchKnows, pagesToSend, tunerStaysToSend, useWatchPages, watchChecksIn, watchHasTempo, watchKnowsBeat } from './watchPages'
 import { onQuickChange, quickAsked, quickFollows, quickHeard, quickToSend } from './watchQuickEdit'
+import { onWear, wearAllowed, wearShut } from './wearHere'
 
 /*
  * THE APPLE WATCH, FROM THE PHONE'S SIDE.
@@ -60,6 +61,16 @@ function link() {
 
 /** Whether this build can talk to a watch at all. */
 export const watchSupported = () => !!link()
+
+/*
+ * AND ON AN ANDROID PHONE, A WEAR OS WATCH (lib/wearHere): the same module
+ * name and the same calls, so everything below runs there as it is. Only
+ * in a build that carries the Android half (the 3.0 Android build), and
+ * only for an account the Wear OS watch is open to: his, until features
+ * WEAR_WATCH_FOR_EVERYONE. Never true on an iPhone, whose own gates are
+ * the Apple Watch's and are not asked this.
+ */
+export const wearOpen = () => wearAllowed() && watchSupported()
 
 /*
  * How long after the phone heard a Tuner off from a woken phone its second
@@ -130,14 +141,43 @@ export const WATCH_HOW_PAGES_TEMPO = 'Swipe up or down on the watch, or turn the
 export const WATCH_HOW_TEMPO = 'Tempo shows the tempo. Tap its button in time to set a new one.'
 /* And the tuner's line, where its "stays on when you swipe away" switch is on (components/WatchTunerStays, on the same page): WATCH_HOW's says it turns off when its page is left, which that switch undoes. */
 export const WATCH_HOW_TUNER_STAYS = 'The tuner starts only when you tap it. Leaving its page doesn’t stop it, as you chose above: tap Stop tuning.'
-export function watchHow() {
+function appleHow() {
   const lines = howLines()
   const tuner = tunerStaysToSend() === true ? WATCH_HOW_TUNER_STAYS : lines[3]
   return watchHasTempo() ? [lines[0], WATCH_HOW_PAGES_TEMPO, lines[2], WATCH_HOW_TEMPO, tuner] : [...lines.slice(0, 3), tuner]
 }
 
+/*
+ * HOW A WEAR OS WATCH IS USED, said on an Android phone in place of the
+ * Apple Watch's lines that name an iPhone or the Digital Crown: the same
+ * pages in the same order, a crown or a bezel to move between them. The
+ * rest (a scene, a pedal, Tempo's tap, the tuner) is the same watch and
+ * the same words, so they are not copied. A Wear OS watch never wakes the
+ * phone (its module's wakes() is false), so the locked-phone lines are
+ * never this phone's; mapped all the same, to the open line, so nothing
+ * about an iPhone can reach an Android screen.
+ */
+export const WEAR_HOW_OPEN = 'Keep the Play screen open on your phone while you use the watch. The watch works through this app, so it stops when the app is closed, and may stop once the phone has been locked a while.'
+export const WEAR_HOW_PAGES = 'Swipe up or down on the watch, or turn its crown or bezel, to move between its four pages: Scenes, Pedals, Presets and Tuner.'
+export const WEAR_HOW_PAGES_TEMPO = 'Swipe up or down on the watch, or turn its crown or bezel, to move between its pages: Scenes, Pedals, Presets, Tempo and Tuner.'
+const WEAR_SAYS = new Map([
+  [WATCH_HOW_OPEN, WEAR_HOW_OPEN],
+  [WATCH_HOW_LOCKED, WEAR_HOW_OPEN],
+  [WATCH_HOW_LOCKED_HERE, WEAR_HOW_OPEN],
+  [WATCH_HOW[1], WEAR_HOW_PAGES],
+  [WATCH_HOW_PAGES_TEMPO, WEAR_HOW_PAGES_TEMPO]
+])
+
+/** How the watch is used, in this watch's words: the Apple Watch's, or on an Android phone a Wear OS watch's, line for line. */
+export function watchHow() {
+  const lines = appleHow()
+  return onWear() ? lines.map((line) => WEAR_SAYS.get(line) || line) : lines
+}
+
 /** A watch is paired with this phone and has the watch app on it. False on any doubt. */
 export function watchPaired() {
+  /* And on an Android phone whose account the Wear OS watch is not open to (lib/wearHere wearShut): there Play's one-time tip is not shown and nothing says a watch is there. */
+  if (wearShut()) return false
   try {
     return link()?.isPaired?.() === true
   } catch {
@@ -179,6 +219,13 @@ export function useWatchBridge(picture, step) {
      false, components/Sides): the watch sees what it sees when Play is not
      open, and a Play shown again starts afresh. */
   useEffect(() => {
+    /*
+     * THE ONE GUARD ON AN ANDROID PHONE, and so the emergency off: an
+     * account the Wear OS watch is not open to (lib/wearHere wearShut) sends
+     * its watch nothing and listens for nothing. Never true on an iPhone.
+     * Asked when Play is shown (and shown again), as the rest of this is.
+     */
+    if (wearShut()) return undefined
     const watch = link()
     if (!watch) return undefined
     if (!awake) return undefined

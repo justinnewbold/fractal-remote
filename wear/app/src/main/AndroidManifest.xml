@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  THE WATCH APP'S MANIFEST. What is here is what Google Play reads to offer it
+  to watches only, paired with a phone:
+
+  - android.hardware.type.watch, required (never required="false"): Play
+    offers the bundle to watches and nothing else.
+  - com.google.android.wearable.standalone false: it is the phone's
+    companion, offered only to a watch paired with a phone, since everything
+    it does goes through Fractal Remote on that phone.
+  - VIBRATE: the haptic tap on every button and the wrist metronome's beat.
+
+  The screen (an activity) and the listener for the phone's messages (a
+  service) are added by the parts that make them, each with its own entry.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
+        android:label="Fractal Remote"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Fractal.Starting">
+
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="false" />
+
+        <!--
+          The one screen: the pages, the screens over them, and the waiting
+          page (MainActivity, ui/). Opened from the watch's list of apps.
+          taskAffinity empty, as Google asks of a watch app, so it never
+          joins another app's stack of screens; exported for the launcher
+          and for the emulator's pictures (adb's am start).
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Fractal.Starting">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          The phone's live picture (link/PhoneListener.kt). Started for a
+          message under /fractal/ only, the one prefix both ends share
+          (shared/wear-link.mjs), so nothing else on the phone wakes it.
+          Exported, as Google's Data Layer has to reach it; it takes nothing
+          but the picture, and only from an app signed as this one is.
+        -->
+        <service
+            android:name=".link.PhoneListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/fractal/"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+    </application>
+
+</manifest>
