@@ -18,7 +18,7 @@
  * more tried than read.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 /* THE BUILD LEDGER, a build at a time: docs/expo-builds.md's rows, read the one way test/bluetooth.mjs reads them too. */
 import { ledgerBuilds, withoutOpening } from './ledger.mjs'
@@ -1150,7 +1150,7 @@ export function run(test) {
     const reminder = setupEmail('reminder', 'fan@example.com', { bluetooth: true, editing: false })
     const secondWithEdit = second.replace(
       ', with no editing or saving. ',
-      '. You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, with no saving (save on the unit itself). '
+      '. You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, and save the preset from the app. '
     )
     assert.notEqual(secondWithEdit, second, 'the Bluetooth paragraph no longer ends its units sentence where the editing sentence goes')
     /* The FM3's words are a warning at the owner's own risk, never a "never", in the function itself as in every email it sends (16 November 2026). */
@@ -1273,7 +1273,16 @@ export function run(test) {
     assert.match(fn, /^export const EDIT_IN_EMAILS = (true|false)$/m, 'the editing switch is not a plain true or false')
 
     /* The sentence, exactly, and the units it names. */
-    const editLine = 'You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, with no saving (save on the unit itself).'
+    /*
+     * And saving since 11 December 2026: "with no saving (save on the unit
+     * itself)" had been untrue since 2.0.1 opened Save over Bluetooth or the
+     * cable on these four (SAVE_OVER_BLUETOOTH_FOR_EVERYONE). Held to that
+     * switch below, so the sentence cannot promise a save that is shut.
+     */
+    const editLine = 'You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, and save the preset from the app.'
+    const { SAVE_OVER_BLUETOOTH_FOR_EVERYONE } = await import('../mobile/src/lib/features.js')
+    assert.equal(SAVE_OVER_BLUETOOTH_FOR_EVERYONE, true, 'the setup email says the app saves over Bluetooth, and that switch is shut')
+    assert.doesNotMatch(editLine, /no saving|save on the unit/i, 'the setup email tells a player to save on the unit again')
     const on = setupEmail('first', 'fan@example.com', { bluetooth: true, editing: true })
     const off = setupEmail('first', 'fan@example.com', { bluetooth: true, editing: false })
     assert.ok(on.text.includes(`on an AM4, FM3, FM9, Axe-Fx III or VP4 (on a VP4, presets and scenes only). ${editLine} On an FM3, a Bluetooth adapter may overheat`),'the Bluetooth paragraph with editing is not the planned sentence, after the VP4’s scope and before the FM3’s warning')
@@ -2425,6 +2434,92 @@ export function run(test) {
     assert.match(sql, /revoke all on function public\.note_download_link\(text, integer\) from public, anon, authenticated;/)
     /* A "no" is still answered as sent, as the ten-minute limit always was, so a flood learns nothing and a person sees no error. */
     assert.match(read('supabase/functions/download-link/index.ts'), /if \(recently !== false\) \{[\s\S]*?return json\(\{ sent: true \}\)/)
+  })
+
+  /*
+   * THE "YOU HAVE FULL ACCESS" EMAIL, AS IT GOES (11 December 2026, the 3.0.0
+   * review's P2). It said "you also need the free computer app, which holds
+   * the USB cable", which breaks the 9 December rule (a computer is never
+   * said to be required), and it went from noreply with no reply address. Run
+   * whole: a grant that is news to the account, Resend's call caught.
+   */
+  test('the full-access email says Bluetooth or a cable first, the computer app as optional, and a reply comes to Justin', async () => {
+    const ann = { id: CUSTOMER, email: 'ann@example.com' }
+    let asked = 0
+    const more = (c) => {
+      if (c.url.endsWith('/active_entitlements')) {
+        asked += 1
+        return new Response(JSON.stringify({ items: asked > 1 ? [{ entitlement_id: 'entl-full' }] : [] }), { status: 200 })
+      }
+      if (c.url.endsWith('/actions/grant_entitlement')) return new Response('{}', { status: 200 })
+      if (c.url === 'https://api.resend.com/emails') return new Response('{"id":"x"}', { status: 200 })
+      if (/\/rest\/v1\/rpc\/(record_entitlement|drop_waiting_grant)$/.test(c.url)) return new Response('null', { status: 200 })
+      return null
+    }
+    ENV.RESEND_API_KEY = 're_key'
+    let run
+    try {
+      run = await grantAccess({ token: 'his-token', body: { action: 'grant', email: 'ann@example.com' }, account: ann, more })
+    } finally {
+      delete ENV.RESEND_API_KEY
+    }
+    const mail = run.calls.find((c) => c.url === 'https://api.resend.com/emails')
+    assert.ok(mail, 'a grant that was news sent no email')
+    assert.equal(mail.body.reply_to, 'justinnewbold@gmail.com', 'a reply to the full-access email does not come to Justin')
+    const words = mail.body.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    assert.doesNotMatch(words, /you also need|which holds the USB cable|need the (free )?computer app/i, 'the email says the computer app is needed again')
+    const bt = words.indexOf('Bluetooth MIDI adapter')
+    const pc = words.indexOf('The free computer app is optional')
+    assert.ok(bt > -1 && pc > bt, 'the email does not name Bluetooth first and the computer app after it, as optional')
+    assert.match(words, /a USB cable into your phone, with no computer: in the app, Settings → My rig → Bluetooth\./)
+    assert.match(words, /optional, for less lag and a steadier connection: https:\/\/fractal\.newbold\.cloud\/downloads/)
+    assert.doesNotMatch(words, /VP4|\btried\b|\btested\b|official/i)
+  })
+
+  /*
+   * THE DOWNLOAD LINK, AS IT GOES (11 December 2026, the 3.0.0 review's
+   * P13): it went from noreply with no reply address and did not say why the
+   * person got it. Its only caller is the phone app (mobile/src/lib/
+   * downloadLink.js), never the website, so the line names the app. Run
+   * whole, with a fresh copy of the function and Resend's call caught.
+   */
+  test('the download-link email says why it came, names the app that asked, and a reply comes to Justin', async () => {
+    const calls = []
+    const was = { fetch: globalThis.fetch, Deno: globalThis.Deno, error: console.error, log: console.log }
+    const env = { SUPABASE_URL: PROJECT, SUPABASE_SERVICE_ROLE_KEY: SERVICE, RESEND_API_KEY: 're_key' }
+    let handler = null
+    globalThis.Deno = { serve: (h) => (handler = h), env: { get: (n) => env[n] || undefined } }
+    globalThis.fetch = async (url, init = {}) => {
+      const call = { url: String(url), body: init.body ? JSON.parse(init.body) : null }
+      calls.push(call)
+      if (call.url.endsWith('/rest/v1/rpc/note_download_link')) return new Response('true', { status: 200 })
+      return new Response('{"id":"x"}', { status: 200 })
+    }
+    console.error = () => {}
+    console.log = () => {}
+    try {
+      await import(new URL(`../supabase/functions/download-link/index.ts?run=${Date.now()}`, import.meta.url).href)
+      const res = await handler(new Request('https://functions.test/download-link', { method: 'POST', body: JSON.stringify({ email: 'bob@example.com' }) }))
+      assert.deepEqual(await res.json(), { sent: true })
+    } finally {
+      Object.assign(globalThis, { fetch: was.fetch, Deno: was.Deno })
+      console.error = was.error
+      console.log = was.log
+    }
+    const mail = calls.find((c) => c.url === 'https://api.resend.com/emails')?.body
+    assert.ok(mail, 'no email went')
+    assert.equal(mail.reply_to, 'justinnewbold@gmail.com', 'a reply to the download link does not come to Justin')
+    assert.deepEqual(mail.to, ['bob@example.com'])
+    const words = mail.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    assert.match(words, /You got this because this address was entered in the Fractal Remote app to send the download link\. If that wasn’t you, you can ignore this email\./)
+    assert.doesNotMatch(words, /typed into fractal\.newbold\.cloud/, 'the email says the website asked, which never calls this function')
+    /* And it is true: the phone is the only caller. */
+    const files = (dir) =>
+      readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true })
+        .map((f) => `${dir}/${String(f).replaceAll('\\', '/')}`)
+        .filter((f) => /\.(m?js|jsx|html)$/.test(f))
+    const callers = ['src', 'shared', 'public', 'desktop/lib', 'mobile/src'].flatMap(files).filter((f) => read(f).includes('functions/v1/download-link'))
+    assert.deepEqual(callers, ['mobile/src/lib/downloadLink.js'], 'something but the phone app calls download-link, so its email’s why-line is not the whole truth')
   })
 
   /*

@@ -165,3 +165,37 @@ export const T3K_SIGN_OUT_FAILED = 'TONE3000’s sign-in couldn’t be removed j
  */
 export const T3K_FRONT_TITLE = 'TONE3000'
 export const T3K_FRONT_LINE = 'Search captures, preview them, and send one to your unit'
+
+/*
+ * PREVIEW AND GET WITH NO UNIT HERE THAT CAN TAKE A CAPTURE (11 December
+ * 2026). Since 2.7.7 Settings → TONE3000 is open to every account, the demo
+ * included, and an App Store reviewer opens it in the demo with no unit.
+ * Until then a tap on Preview or Get fetched the capture's file from
+ * TONE3000 first and only then asked the unit, which answered "Sending a
+ * capture needs an Axe-Fx III, through a computer, an adapter or its USB
+ * cable." (the demo, a VP4) or "Captures go to an Axe-Fx III, an FM9 or an
+ * AM4. If yours is one of those, update the computer app." (an FM3, which
+ * is no matter of updating), under a "Not on your Axe-Fx III" card. Now the
+ * page asks first: in the demo, with no unit known, or with a unit that has
+ * no NAM block, nothing is fetched and nothing is sent, and the capture's
+ * line says why in one of these. Browsing and searching are as they were.
+ *
+ * Only the three units with a NAM block (by the name the rig has for the
+ * unit linked, the codec's own short names) can take one. The name is all
+ * that is asked: a unit that has one and is on an older firmware is still
+ * answered by the unit, as before.
+ */
+export const NAM_UNITS = ['Axe-Fx III', 'FM9', 'AM4']
+export const CAPTURES_DEMO = 'The demo has no unit to put a capture on. Preview and Get need an Axe-Fx III, FM9 or AM4 connected.'
+export const CAPTURES_NO_UNIT = 'Preview and Get put the capture on your unit, so they need an Axe-Fx III, FM9 or AM4 connected.'
+export const capturesNoNam = (name) => `The ${name} has no NAM block, so Preview and Get have nowhere to put a capture. They need an Axe-Fx III, FM9 or AM4 connected.`
+
+/** Why Preview and Get can send nothing here, or null where they can try: `demo` is the demo on, `deviceName` the rig's name for the unit linked ('' for none). */
+export function noUnitForCaptures({ demo = false, deviceName = '' } = {}) {
+  if (demo === true) return CAPTURES_DEMO
+  const name = String(deviceName || '').trim()
+  if (NAM_UNITS.includes(name)) return null
+  /* No unit, or one the computer could not name ("—", "0x13"): said as no unit. */
+  if (!name || !/^[A-Za-z]/.test(name)) return CAPTURES_NO_UNIT
+  return capturesNoNam(name)
+}

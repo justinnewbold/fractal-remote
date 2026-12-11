@@ -10785,10 +10785,29 @@ export function run(test) {
      * when it asks. Apple's 5.1.1(ii) help: "Name the specific feature or
      * outcome the data makes possible", and give "a concrete example".
      */
+    /*
+     * docs/pending/purpose-strings.patch (the 3.0 build pair) says this
+     * device, since it asks on an iPad too, and that the app edits the unit
+     * as well: web.yml's second run, with every waiting patch in
+     * (PENDING_APPLIED), holds the new sentence; the tree keeps the old one
+     * until the patch goes into main.
+     */
     assert.equal(
       app.expo.ios.infoPlist.NSBluetoothAlwaysUsageDescription,
-      'Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can change presets and scenes from your phone without a computer.',
+      process.env.PENDING_APPLIED
+        ? 'Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can control and edit it from this device without a computer.'
+        : 'Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can change presets and scenes from your phone without a computer.',
       'the Bluetooth permission no longer says what it is for and what the player gets'
+    )
+    /* The same patch names the profile photo in the photos sentence (both lib/accountPhoto and lib/shots open the library). */
+    const picker = (app.expo.plugins || []).find((p) => Array.isArray(p) && p[0] === 'expo-image-picker')
+    assert.ok(picker, 'expo-image-picker is no longer listed with its settings in mobile/app.json')
+    assert.equal(
+      picker[1].photosPermission,
+      process.env.PENDING_APPLIED
+        ? 'Fractal Remote opens your photos only when you choose a screenshot for a bug report or a profile photo, and sends only the ones you pick.'
+        : 'Fractal Remote opens your photos only when you choose a screenshot to add to a bug report, and sends only the ones you pick.',
+      'the photos permission no longer says what it is for'
     )
 
     /* mobile/.gitignore drops android/; the module's own Android code has to be let back in, or EAS builds without it. */
@@ -13668,7 +13687,7 @@ export function run(test) {
     /* And as the button it was: a Preview that stopped still plays when it lands, a Get still does not. Kept by capture, apart from the send in hand, which a Play under another capture takes over. */
     assert.match(bare, /\{halted \? <Press label=\{`Send it again to slot \$\{namSlotSaid\(halted\.again\)\}`\} sub="Over what the stopped send left there" disabled=\{!!busy\} onPress=\{\(\) => sendToUnit\(m, halted\.again, halted\.way, halted\.play, halted\.back === true\)\} \/> : null\}/)
     /* The lines under a capture are lib/captureLine's (run whole, below): the page draws what it answers, in order, and nothing else of its own. */
-    assert.match(bare, /\{captureLine\(\{ working, fetching: busy === m\.id, mine, send, at, slotSaid: at \? namSlotSaid\(at\.slot\) : '', name: named, halted \}\)\.map\(\(x, i\) => x\.card \? <SentCard key=\{i\} tone=\{x\.card\} head=\{u\(x\.head\)\} line=\{u\(x\.line\)\} more=\{u\(x\.more\)\} sent=\{x\.sent\} of=\{x\.of\} left=\{x\.left\} \/> : <Note key=\{i\}>\{u\(x\.note\)\}<\/Note> \)\}/)
+    assert.match(bare, /\{captureLine\(\{ working, fetching: busy === m\.id, mine, send, at, slotSaid: at \? namSlotSaid\(at\.slot\) : '', name: named, halted \}\)\.map\(\(x, i\) => x\.card \? <SentCard key=\{i\} tone=\{x\.card\} head=\{u\(x\.head\)\} line=\{u\(x\.line\)\} more=\{u\(x\.more\)\} sent=\{x\.sent\} of=\{x\.of\} left=\{x\.left\} \/> : <Note key=\{i\}>\{x\.raw \? x\.note : u\(x\.note\)\}<\/Note> \)\}/)
     assert.equal((bare.match(/<SentCard /g) || []).length, 1, 'a card is drawn from somewhere other than the rule')
     /* And a pick that names the slot <EMPTY> takes the send back from "done" and the capture back from "on the unit": its two buttons return, and the two Play buttons, which could only point at the same empty slot, go. */
     assert.match(bare, /so the capture did not stay there\. Send it once more\.` \}\) unplace\(id\) if \(block === playIn\) onPointed\?\.\(slot\) \} else \{/)

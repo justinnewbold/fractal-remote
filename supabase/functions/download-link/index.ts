@@ -61,6 +61,22 @@ const LINK = 'https://fractal.newbold.cloud/downloads'
  */
 const DEFAULT_FROM = 'Fractal Remote <noreply@newbold.cloud>'
 
+/*
+ * Where a reply lands, as the setup and trial emails do (the same secret,
+ * SETUP_REPLY_TO, read the same way; this address is their fallback). Until
+ * 11 December 2026 a reply to this email went to noreply and was lost.
+ */
+const DEFAULT_REPLY_TO = 'justinnewbold@gmail.com'
+
+/*
+ * Why the person got it, said in the email (11 December 2026). The only
+ * caller is the phone app (mobile/src/lib/downloadLink.js: Send link in the
+ * walkthrough and on Connect, typed or the account's own address), never the
+ * website, so it names the app. Fixed words, like everything else here.
+ */
+export const WHY_YOU_GOT_IT =
+  'You got this because this address was entered in the Fractal Remote app to send the download link. If that wasn’t you, you can ignore this email.'
+
 /** How long an address waits before it can be sent this again. */
 const EVERY_MINUTES = 10
 
@@ -166,6 +182,7 @@ Deno.serve(async (req: Request) => {
         The computer app is free. It holds the USB cable to your Fractal unit, and your phone
         connects to it.
       </p>
+      <p style="margin:16px 0 0;color:#8b9099;font-size:13px">${WHY_YOU_GOT_IT}</p>
     </div>`
 
   const res = await fetch(RESEND, {
@@ -174,6 +191,7 @@ Deno.serve(async (req: Request) => {
     body: JSON.stringify({
       from: Deno.env.get('DOWNLOAD_FROM') || DEFAULT_FROM,
       to: [email],
+      reply_to: Deno.env.get('SETUP_REPLY_TO') || DEFAULT_REPLY_TO,
       subject: 'Your Fractal Remote download link',
       html
     })

@@ -113,7 +113,8 @@ import { deviceNoun } from '../lib/device-word'
 import { logDebug } from '../lib/debugLog'
 import { gearSaid, readCallback, T3K_POWERED, toneCredit } from '../lib/tone3000'
 import { creatorImage, creatorOf, makesOf, toneBrowser, toneImage } from '../lib/tone3000Browse'
-import { capturesNote, getSays, LOOKING_FOR_SLOT, lookingForSlot, previewSays, stepsFoot, stepsFor, T3K_CATALOG_PAGE } from '../lib/tone3000Words'
+import { capturesNote, getSays, LOOKING_FOR_SLOT, lookingForSlot, noUnitForCaptures, previewSays, stepsFoot, stepsFor, T3K_CATALOG_PAGE } from '../lib/tone3000Words'
+import { useDemo } from '../lib/demo'
 import { hostPage, onTone3000Return, pageInApp, signOutHere, startOutside, t3k } from '../lib/tone3000Here'
 import { namSaid, readNam } from '../lib/nam-file'
 import { NAM_EMPTY, namRecord, namSlotSaid } from '../lib/nam-install'
@@ -280,6 +281,8 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
   /* The unit's name in every sentence here: they are written for an Axe-Fx III, and said of an AM4 where the block is an AM4's. */
   const unit = unitOfNam(playIn, deviceName)
   const u = (text) => forUnit(text, unit)
+  /* No unit here that can take a capture (the demo, none linked, or one with no NAM block): Preview and Get fetch and send nothing, and say why (lib/tone3000Words noUnitForCaptures). Browsing is as it was. */
+  const noUnit = noUnitForCaptures({ demo: useDemo(), deviceName })
   /* And where a Get goes back to from there, for the words only: the block's knobs (or its channels), or the captures on the unit. */
   const where = { n: NAM_BLOCKS.indexOf(playIn) + 1, held: held === true && typeof onDone === 'function', back: backTo === 'captures' ? 'captures' : backTo === 'channels' ? 'channels' : 'knobs' }
   /* null until the device has said whether a sign-in is kept: neither the list nor the sign-in card is drawn on a guess. */
@@ -588,6 +591,12 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
      * this capture, in place of the note up top. Nothing fetched, nothing
      * asked of the unit, no slot taken.
      */
+    /* NO UNIT HERE THAT CAN TAKE ONE: nothing fetched from TONE3000, nothing asked of a unit. A plain note under this capture, never the "Not on your Axe-Fx III" card. */
+    if (noUnit) {
+      logDebug('tone3000', `capture ${m.id} (${captureLabel(m)}) was not fetched or sent: ${noUnit}`)
+      setSend({ id: m.id, line: '', none: noUnit })
+      return
+    }
     const old = oldHere()
     if (old) {
       logDebug('tone3000', `capture ${m.id} (${captureLabel(m)}) was not sent: the computer app on ${old.name || 'the computer'} is ${old.version}, older than ${CAPTURES_KEPT_FROM}, which puts the name XORed in, and the unit drops most of those`)
@@ -1006,7 +1015,9 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
             </View>
           ) : null}
           {/* The computer app is too old to have a capture kept: said once, here, as the view opens, so the buttons are not a surprise; a capture whose button was tapped says it under itself instead (lib/captureComputer tooOldUpTop). */}
-          {tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{u(tooOldWords(computer))}</Note> : null}
+          {!noUnit && tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{u(tooOldWords(computer))}</Note> : null}
+          {/* No unit here that can take a capture: said once up top as the view opens, and under a capture once its button is tapped instead. Never through the unit-name swap: it names the three units that can. */}
+          {noUnit && !!(models && models.length) && !send?.none ? <Note>{noUnit}</Note> : null}
           {(models || []).map((m) => {
             const named = captureLabel(m)
             const mine = send?.id === m.id
@@ -1045,7 +1056,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
                   run whole by a test. This draws what it answers, in order.
                 */}
                 {captureLine({ working, fetching: busy === m.id, mine, send, at, slotSaid: at ? namSlotSaid(at.slot) : '', name: named, halted }).map((x, i) =>
-                  x.card ? <SentCard key={i} tone={x.card} head={u(x.head)} line={u(x.line)} more={u(x.more)} sent={x.sent} of={x.of} left={x.left} /> : <Note key={i}>{u(x.note)}</Note>
+                  x.card ? <SentCard key={i} tone={x.card} head={u(x.head)} line={u(x.line)} more={u(x.more)} sent={x.sent} of={x.of} left={x.left} /> : <Note key={i}>{x.raw ? x.note : u(x.note)}</Note>
                 )}
                 {halted ? <Press label={`Send it again to slot ${namSlotSaid(halted.again)}`} sub="Over what the stopped send left there" disabled={!!busy} onPress={() => sendToUnit(m, halted.again, halted.way, halted.play, halted.back === true)} /> : null}
                 {/* On the unit, on the Developer page: which NAM block plays it is one tap, for a capture got without a preview and for trying it in the other block. From a held block there is one block, and the capture's own two buttons play it there (above). */}

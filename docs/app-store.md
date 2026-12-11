@@ -3945,6 +3945,327 @@ Description are still as they were (the two bullets below).
   or saving" over Bluetooth: it changes when he asks for it on Google Play.
 - CLAUDE.md's "is live in both stores" paragraph.
 
+## 3.0.0: the next store version, both phones (drafted 11 December 2026)
+
+**Marked [CHECK AT THE FINAL REVIEW]** in this section, each to be settled
+before anything is sent, and the mark taken out then:
+
+1. The developer-only sentence in the notes: it names Play's views (preset
+   tiles, and the layouts for iPad and an opened iPhone Duo) and the iPhone
+   Duo's extras as the developer's. Name them as mobile/src/lib/features.js
+   leaves them (`PLAY_VIEWS_FOR_EVERYONE`, `sidesAdmin`, `duoMine`) on the
+   day the build is cut, and drop any he opens before.
+2. The guideline pass's findings below: each says where it stands on 11
+   December (in hand on the prebuild-fixups branch, or his). Read each again
+   against main once that branch is merged.
+3. Everything about the Wear OS watch app (not on main on 11 December): the
+   first line of Google Play's release notes, the watch paragraph of App
+   access, the Description sentence, the watch's pictures, and
+   `WEAR_WATCH_FOR_EVERYONE`, which has to be true on main before the
+   Android build so the build carries it.
+4. TONE3000 in the demo: the notes say Preview and Get need a unit. If the
+   change that makes them say so in the demo is merged (it was being made
+   on 11 December), nothing changes here; if not, the sentence is still true.
+5. The trial email: App access says nothing of it while its switch is off.
+   If it is on by the time Android goes for review, the privacy page's trial
+   paragraph has to be the new one first, and App access gains a line.
+6. The build number in store/app-store/3.0.0.json (`[build number]`) and
+   the Tested on line (`testedOn`), both left as placeholders.
+
+**What it is.** Both phones' next store version, built for testers first
+and released on Justin's word, exactly as 2.0.0 was (CLAUDE.md, *Or build
+them for testers first*): no new feature is opened by it. It carries what
+waits in docs/pending (the iPhone's MIDI-on-the-main-thread patch, and the
+two permission sentences), and on Android the Wear OS watch app if it is
+merged by then. Its texts are mostly catching up: Apple last reviewed 2.0.0
+(18 November 2026), and 2.3.5's notes were never sent for review, so the
+notes list what is new since 2.0.0. Google last reviewed 2.0.0 as well,
+and much of what is listed below reached Android copies by update since.
+
+### The guideline pass for 3.0.0 (11 December 2026)
+
+Apple's guidelines page said **Last Updated: October 16, 2026**, the same
+as at the 2.0.0 pass. Apple's news since 17 November: the tax and price
+post (17 November) and the award winners (3 December), read by title only.
+Still in force: the two age-rating questions of 2 November (Shared
+Location; Dating and Relationships), due by 12 January 2027, both No; and
+iPhone Duo screenshots, wanted from April 2027.
+
+Google (fetched the same day; most of its pages show no date): phone apps
+target API 36 and Wear OS apps API 35, from 31 August 2026; the Wear OS
+quality checklist's newest entry is 15 June 2026 (since 12 March 2026 a
+Wear app no longer has to be named in the listing); 16 KB page sizes from
+1 February 2027; DEX optimization from 15 February 2027; Play Billing
+Library 8 by 31 August 2027; Data safety's newest change-log entry is 5
+December 2023.
+
+What the pass found, one line each, and where it stands [CHECK AT THE
+FINAL REVIEW]:
+
+- **The review notes carried over were wrong for a build made from main**
+  (the independent-app card step, "close the app and open it again", and
+  TONE3000 "Axe-Fx III only"). Written fresh: store/app-store/3.0.0.json,
+  below.
+- **Google's App access note had the same card step and an old Bluetooth
+  and TONE3000 paragraph.** Written fresh, below; his to paste.
+- **The privacy page's trial paragraph** says one trial email, never more;
+  since 2.7.15 there can be a second. In hand on prebuild-fixups; it has to
+  be live before the trial email's switch goes on.
+- **The privacy page's TONE3000 paragraph** named the Axe-Fx III only; it
+  works on the FM9 and AM4 too, and from Settings. In hand on
+  prebuild-fixups.
+- **The two permission sentences** (photos, Bluetooth) understated what the
+  app does. Waiting in docs/pending/purpose-strings.patch, for this build.
+- **The store-text job reported a deletion swap as done** without cutting
+  anything. In hand on prebuild-fixups; none of 3.0.0's swaps is a
+  deletion.
+- **The website's walkthrough said the app works with a computer** to every
+  phone browser. In hand on prebuild-fixups.
+- **What's new names 2.3.5 as a store version.** For the release-day pull
+  request: "From version 3.0.0 of the app (2.3.5 on TestFlight)".
+- **Three server emails**: the setup email said the app does not save over
+  Bluetooth; the full-access email said the computer app is needed; the
+  download-link email had no reply address and did not say why it came.
+  Each is changed in the repository and waits for his yes and a redeploy
+  (supabase/README.md, *Words changed in three emails on 11 December 2026*).
+- **Play's Data safety**, his: TONE3000's search words (declare In-app
+  search history, or write down why not), and whether Device or other IDs
+  has "Fraud prevention, security, and compliance" ticked.
+- **Trials lengthened by hand**: Give 7 more days on Developer → Trials
+  also lengthens an iPhone or iPad trial. Apple asks only that the length
+  be stated before a trial starts. His call.
+- **TONE3000 in the demo**: a reviewer can now browse TONE3000's
+  member-made captures without a unit, which makes the user-made-content
+  question (1.2, and the age rating) easier to notice. His to answer, as at
+  2.0.0; keep TONE3000's written approval to hand.
+- **The Wear OS watch** [CHECK AT THE FINAL REVIEW]: the switch on before
+  the build; a closed Wear track with only his address before the opt-in
+  (the one exception to "no closed testing", the watch only); the watch
+  sent apart from listing changes.
+
+### Notes for App Review, 3.0.0
+
+Written to App Store Connect by the store-text workflow's "A new version's
+texts" box from store/app-store/3.0.0.json, on his word, never by hand
+here. It changes the notes already there in place: the card step out, the
+demo sentence shortened, the developer-only sentence, and 2.3.5's "New in"
+block replaced whole by "New since 2.0.0". **They are 2,382 characters
+(2,396 bytes)**, measured by running the script's own steps over 1.90.0's
+notes as submitted, then 2.0.0's file, 2.3.5's and 3.0.0's, with four
+links of the usual Google Drive length (what he changed by hand in App
+Store Connect since then is not counted). That is 32 over the 2,350 he
+liked; to come under it, the brackets after Play's views go. No VP4,
+nothing about Android or a watch other than Apple's.
+
+```
+A remote for Fractal Audio guitar units, by a Bluetooth MIDI adapter or a USB cable with no computer, or through a computer.
+
+No hardware? Use the demo, no account needed: Get started, Got it, Start free demo, pick any unit, Play with ..., then Let’s go. Every screen but Bluetooth works in the demo, Edit included.
+
+The demo account in App Review Information has the full version. In-app purchase: Unlock, at the top of the demo's Play; Restore is under Unlock Full Version.
+
+New since 2.0.0:
+• Bluetooth: the app reconnects an adapter picked once in Apple's Bluetooth MIDI screen (CoreBluetooth, foreground only).
+• With a unit over Bluetooth or USB: Edit chain, Rename, Copy channel, looper, modifiers, cab picker, the unit's click.
+• NAM on the AM4 and FM9 too. Settings, TONE3000: in the demo it signs in and searches (a free TONE3000 account); Preview and Get need a unit with a NAM block.
+• Hold a pedal on Play: Swap for another pedal or a NAM block; on an AM4's amp, Amp on / Amp off.
+• Edit chain: Clear this preset (asks first, saves nothing).
+• Settings, My rig, Backups, Restore preset in Edit and the AM4's volume button need a unit.
+
+Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Layouts still being finished show only there too: Play's views (preset tiles, iPad and iPhone Duo layouts) and the iPhone Duo's extras.
+
+Delete account: Settings, the account card, Delete account, "Delete my account" (video 3). Without the full version, it is at the foot of the purchase page.
+
+Hardware: video 1, a real FM3 through a computer; video 4, Bluetooth on a real AM4.
+
+Apple Watch: open its app with the demo's Play on the iPhone.
+
+Tested on: [iPhone model], iOS [version]; Apple Watch [model], watchOS [version].
+
+Services: Supabase (accounts), RevenueCat with Apple in-app purchase, Resend (email), Expo (updates), TONE3000 (captures, only when opened). Bluetooth and USB use no server.
+
+Videos:
+1. FM3 hardware: [FM3 video link]
+2. Presets: [presets video link]
+3. Deleting an account: [account deletion video link]
+4. Bluetooth with an AM4: [Bluetooth video link]
+```
+
+Left out on purpose: Restart now (Expo updates are named under
+Services), the setlist tap, Big pedals, Fit to screen, Done on every
+sheet, the colour of the Axe-Fx III's name, the bigger account photo
+(ordinary screens); the trial extensions (on the server; no new purchase,
+price or trial length); the computer app's own changes; the Bluetooth
+parts and their Amazon links (2.3.5's draft had a line; Apple asks for no
+such line, and it was the largest to cut).
+
+### What's New in This Version, 3.0.0
+
+In the same file (`whatsNew`): 1,000 characters of Apple's 4000. Written for
+an App Store 2.0.0 owner, whose copy stopped taking updates on 25
+November, so it leads with what they have not had as a store version. No
+Wear OS, no VP4, nothing that is the developer's only.
+
+```
+• Over Bluetooth or USB: Edit chain moves, adds and removes blocks; rename presets and scenes; the looper, modifiers, cab picker and the unit’s own metronome click.
+• Your Bluetooth adapter connects by itself after you choose it once, and again when it drops.
+• NAM and TONE3000 on more units: the AM4 (firmware 3.00) and the FM9 (firmware 13.00), as well as the Axe-Fx III. TONE3000 has its own button in Settings.
+• Hold a pedal on Play to swap it for another block, or swap the Amp for a NAM block. Its quick edit now says what the channel it’s on is playing.
+• Backups: keep copies of your presets on your computer, or on your device over Bluetooth, and put one back. A save through a computer keeps the version it replaces, under Restore preset at the bottom of Edit.
+• The AM4 has a volume button, for the preset and for the scene you’re on.
+• Clear this preset, in Edit chain, to start fresh with Quick build.
+• Tapping a song in a setlist sets its scene and tempo too.
+• Many Bluetooth fixes.
+```
+
+### Description, 3.0.0 (App Store): two sentences, his to take or leave
+
+The file's `description` is empty, so the job writes nothing to the
+Description. The live one is not untrue, only short of the FM9 and AM4 for
+NAM. If he wants it brought up to date, these two pairs go into
+`description` in store/app-store/3.0.0.json before the job is run:
+
+```
+"NAM AND TONE3000 ON THE AXE-FX III"  →  "NAM AND TONE3000 ON THE AXE-FX III, FM9 AND AM4"
+"Or hold a NAM block, tap TONE3000 and browse"  →  "Or hold a NAM block, or open TONE3000 in Settings, and browse"
+```
+
+### Google Play release notes, 3.0.0
+
+Play Console → the release being promoted → Release notes (en-US): 425 of
+Play's 500 characters with the first line, 334 without it. No Apple device
+named. Android owners have had nearly all of this by update.
+
+```
+• Wear OS: scenes, pedals, presets, tempo and the tuner on a watch paired with your phone.
+• Over Bluetooth or USB: Edit chain, rename, the looper, modifiers, cab picker and the unit’s click.
+• NAM and TONE3000 on the AM4 and FM9 too. TONE3000 is in Settings.
+• Hold a pedal to swap it for another block.
+• Backups, and Restore preset after a save.
+• AM4 volume button.
+• Tapping a song in a setlist sets its scene and tempo.
+```
+
+The first line only if the watch app is in the build [CHECK AT THE FINAL
+REVIEW]. Release notes are public: no reviewer's steps in them, the
+watch's least of all (they go in App access, below).
+
+### Google Play App access, 3.0.0
+
+App content → App access → the review account's instruction → "Any other
+information", in place of the whole of what is there now. The card step,
+the Bluetooth paragraph ("does not move or remove a block … change
+modifiers or names, or pick cabs") and TONE3000 "on an Axe-Fx III only"
+are no longer true; the card step is already untrue on every Android copy
+(the card left with 2.4.5), so this can go in any day, before the build.
+The review login and the video link stay the placeholders they are here.
+
+```
+This account has the full version.
+
+No hardware? The app has a full demo that needs no account and no gear:
+  1. Tap "Get started"
+  2. Tap "Got it"
+  3. Tap "Start free demo"
+  4. Choose any unit, tap "Play with ...", then "Let’s go"
+The demo's Edit opens the editor on a simulated unit, the way it works through a computer.
+
+Delete account: Settings (the gear, top right) → the account card at the top → Delete account → "Delete my account". A new account without the full version opens on the purchase page instead, and Delete account is at the foot of that page. Please try it on a new account, not this one.
+
+Free 7-day trial: a NEW account (not this one) sees "Start 7-day free trial" on the purchase page. One per account and one per device. It ends by itself after 7 days and charges nothing.
+
+Bluetooth, part of the full version: the phone controls an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer (a VP4: presets and scenes), through a Bluetooth MIDI adapter on the unit's MIDI jacks, or a USB cable into the phone. Settings (the gear, top right) → My rig → Bluetooth. The row is there only on a device with both MIDI and Bluetooth LE, so an emulator without them does not show it. Tap a unit, then Connect. Only then does Android ask for Nearby devices (Location on Android 11 and older, which Android needs to find a Bluetooth device; the app never reads where the phone is).
+
+Edit over Bluetooth or a USB cable, on an AM4, FM3, FM9 or Axe-Fx III: once connected, Play → Edit turns knobs, changes models, switches blocks on and off, picks a block's channel and its list settings, and Saves over the preset the unit is on. Edit chain moves, adds and removes blocks, Clear this preset empties one, and Quick build fills an empty preset. Rename, Copy channel, modifiers, the cab picker, the looper's buttons, the unit's metronome click and an FM3's Footswitches page work there too. Not on a VP4. It talks only to the unit, through no server. A video of Bluetooth on a real AM4: [Bluetooth video link]
+
+NAM and TONE3000: on an Axe-Fx III, an AM4 with firmware 3.00 or an FM9 with firmware 13.00, holding a NAM block on Play, or Settings → TONE3000, opens TONE3000 (tone3000.com, a third-party library of NAM captures) to search, preview and get a capture onto the unit. Searching and TONE3000's own sign-in page work in the demo, with a free TONE3000 account (this review account is not one); Preview and Get need a real unit with a NAM block. Settings → My rig → TONE3000 signs out of it, and so does the app's own Sign out.
+
+Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's volume button need a real unit.
+
+Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has views still being finished (preset tiles, and layouts for tablets and folding phones). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
+```
+
+And, only once the watch app is in the build [CHECK AT THE FINAL REVIEW],
+this paragraph after the NAM one. It rests on the phone's demo feeding the
+watch, which nobody has seen over Android's link: if it does not, it says
+the watch needs a real unit and points to a video instead.
+
+```
+Wear OS watch app: it works only with the phone app. Pair the watch with an Android phone, install Fractal Remote on both, sign in on the phone with this account, open the demo (Start free demo, pick any unit, Let’s go) and stay on the Play screen. Open Fractal Remote on the watch: swipe up and down for Scenes, Pedals, Presets, Tempo and Tuner. Hold a pedal for its channels and knobs.
+```
+
+### Google Play: the Wear OS sentence and the watch's pictures
+
+[CHECK AT THE FINAL REVIEW: the watch app is not on main yet.] The
+Description changes only when he asks for it on Google Play (play-text).
+It says "Wear OS", never "Android Wear", and promises only the watch's
+pages. Its own short block, before BLUETOOTH OR A USB CABLE:
+
+```
+ON YOUR WRIST
+Works with a Wear OS watch paired to your Android phone: change scenes, switch pedals and their channels, step through presets, tap the tempo, feel the metronome on your wrist and tune up, with Fractal Remote open on your phone.
+```
+
+Each part of it to be held to the watch app as merged: the wrist
+metronome runs only while the watch app is on screen and the phone's
+metronome is on; the phone's Play screen has to be up for a live picture;
+quick edit on a held pedal only where the phone offers it. No tile,
+complication or always-on screen is named: the first watch app has none.
+
+The pictures Google asks for (Wear OS quality checklist, WO-G5): at least
+one, square (1:1), the app's own screen only, no device frame, no text or
+graphics added, no transparent background or masking. Take them with
+Android Studio's "Play Store Compatible" screenshot option on the large
+round Wear emulator, in the demo: Scenes, Pedals, quick edit and the
+Tuner. Kept in store/google-play/screenshots/3.0.0/wear/, and sent by
+play-text's screenshots mode only on his word.
+
+### Submission day for 3.0.0
+
+Testers first, then release on his word, as 2.0.0 (CLAUDE.md, *Or build
+them for testers first*):
+
+1. **His yes to the build pair.** Then mobile.yml by hand: platform `all`,
+   profile `production`, Send ticked, "Build the next store version"
+   ticked, "The version number the stores show for this build" at 3.0.0,
+   and "Send Android to Google Play's internal testing track" ticked. The
+   iPhone goes to TestFlight, Android to Play's internal track.
+2. **The first pull request after it** writes the build's row in
+   docs/expo-builds.md and docs/pending/next-store.json.
+3. **Testers try it.** Every merge publishes twice until release day.
+4. **Release day, on his word**: the pull request that applies docs/pending
+   to main, deletes the patches and next-store.json, moves the app's number
+   to 3.0.0 and records the fingerprint, which has to be next-store.json's
+   own; What's new's 2.3.5 line to "From version 3.0.0 of the app (2.3.5 on
+   TestFlight)"; and, if the watch is in, `WEAR_WATCH_FOR_EVERYONE` true
+   before or in it.
+5. **App Store Connect, his.** There can be only one version in
+   preparation, and 2.3.5 is there (PREPARE_FOR_SUBMISSION): change its
+   version number to 3.0.0 in App Store Connect first, so the job finds it
+   with the notes he left on it (if it is deleted instead, the job starts
+   from 2.0.0's notes, finds the developer-only sentence missing and
+   writes nothing). Put the build number in store/app-store/3.0.0.json and
+   fill in its Tested on line. Run store-text's "A new version's texts"
+   UNTICKED first: a "missing" means that swap's left side has to be copied
+   from what is really there. Then with Write it. Then the age rating's two
+   questions (both No), his answer on user-made content, Content Rights as
+   before, and Add for Review, which is his.
+6. **Play Console, his.** App access as above (any day). Data safety's two
+   checks. Test and release → Internal testing → the 3.0.0 release →
+   Promote release → Production, with the release notes above.
+7. **The watch, if it is in**: opted in only after the phone's 3.0.0 has
+   been reviewed, from a closed Wear track carrying the same bundle, sent
+   on its own, with no listing change beside it.
+
+### Live day for 3.0.0 (each store's own day, not before)
+
+- public/store-versions.json: that store's number to 3.0.0. Moved early, it
+  tells every 2.0.0 copy to update to a version its store cannot give.
+- When both are live: the website's pages for anything they say only from
+  3.0.0, and CLAUDE.md's "is live in both stores" paragraph.
+- The Wear OS sentence in the Google Play Description, when he asks, once
+  the watch is live.
+
 ## Kept for the record: the 1.87.1 texts (not for pasting)
 
 These were written for the 1.87.1 builds of 10 October 2026, and the 1.87.11

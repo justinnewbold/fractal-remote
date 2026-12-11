@@ -33,6 +33,7 @@ import playIcon from '../../mobile/assets/icons/play.png'
 import slidersIcon from '../../mobile/assets/icons/sliders.png'
 import saveIcon from '../../mobile/assets/icons/save.png'
 import { Cta, FootRow, Steps, TipCard } from './Walk'
+import BluetoothInApps from './BluetoothInApps'
 import { AGREE_IN_BROWSER, BROWSER_HOW_BLUETOOTH, STORES } from '../../shared/stores.mjs'
 
 const PIECES = { unit: unitShot, computer: pieceComputer, phone: piecePhone }
@@ -400,12 +401,17 @@ export default function PhoneWalkthrough({ open, replay = false, computer = fals
           <>
             {/* His "Here's the app" mockup, which every page now copies.
                 The unit's name came off the top for the one sentence that
-                matters: the app needs a computer with the unit on USB. The
+                matters. In the computer's own window that is P9.demo.sub,
+                the computer with the unit on USB. In a phone's browser it is
+                the browser's own truth (11 December 2026: a computer is
+                never said to be required): a web browser connects through a
+                computer, and Bluetooth with no computer is in the free apps
+                (BluetoothInApps, shared/stores.mjs BLUETOOTH_IN_APPS). The
                 foot row says where the walkthrough lives afterwards; the
                 browser reloads into the demo, so it has nowhere to go. */}
             <Steps at={3} of={WALK_STEPS} />
             <h1 className="pw-head">{P9.demo.head}</h1>
-            <p className="pw-sub">{P9.demo.sub}</p>
+            {computer ? <p className="pw-sub">{P9.demo.sub}</p> : <BluetoothInApps className="pw-sub" />}
             {/* A VP4 is not shown SAVE: see walkthroughTips. */}
             {walkthroughTips(P9.tips, unit).map((tip) => (
               <TipCard key={tip.key} icon={TIP_ICONS[tip.key]} label={tip.label} body={tip.body} onClick={intoDemo} />

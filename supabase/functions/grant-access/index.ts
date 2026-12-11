@@ -875,6 +875,23 @@ async function reminderSample() {
  */
 const FROM = 'Fractal Remote <noreply@newbold.cloud>'
 const SITE = 'https://fractal.newbold.cloud'
+/*
+ * Where a reply lands: Justin's own inbox, as the setup and trial emails
+ * (SETUP_REPLY_TO, the same secret, read the same way; this address is the
+ * fallback they use). Until 11 December 2026 this email went from noreply
+ * with no reply address at all, so "thanks, how do I connect?" went nowhere.
+ */
+const DEFAULT_REPLY_TO = 'justinnewbold@gmail.com'
+/*
+ * How to connect, by the 9 December 2026 rule ("a computer is required ...
+ * should be optional for faster speeds and more reliable connections, but
+ * not required. And you should not say that."): Bluetooth or a USB cable
+ * into the phone first, the computer app after them, optional. Until 11
+ * December 2026 it said "you also need the free computer app, which holds
+ * the USB cable". The download link follows it on its own line.
+ */
+export const CONNECT_WORDS =
+  'To connect to your Fractal unit, use a Bluetooth MIDI adapter on its MIDI jacks or a USB cable into your phone, with no computer: in the app, Settings → My rig → Bluetooth. The free computer app is optional, for less lag and a steadier connection:'
 
 const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -891,14 +908,20 @@ async function tellThem(to: string): Promise<boolean> {
         <a href="${SITE}" style="background:#7c5cff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block;font-weight:600">Open Fractal Remote</a>
       </p>
       <p style="margin:0 0 16px">The phone app is free on the <a href="https://apps.apple.com/app/id6812916461">App Store</a> (iPhone and iPad) and on <a href="https://play.google.com/store/apps/details?id=cloud.newbold.fractalremote">Google Play</a> (Android).</p>
-      <p style="margin:0 0 16px">To control your Fractal unit, you also need the free computer app, which holds the USB cable:<br><a href="${SITE}/downloads">${SITE}/downloads</a></p>
+      <p style="margin:0 0 16px">${CONNECT_WORDS}<br><a href="${SITE}/downloads">${SITE}/downloads</a></p>
       <p style="margin:0;color:#8b9099;font-size:13px">If the app was already open, close it and open it again to see the unlock.</p>
     </div>`
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: FROM, to: [to], subject: 'You have full access to Fractal Remote', html })
+      body: JSON.stringify({
+        from: FROM,
+        to: [to],
+        reply_to: env('SETUP_REPLY_TO') || DEFAULT_REPLY_TO,
+        subject: 'You have full access to Fractal Remote',
+        html
+      })
     })
     if (!res.ok) console.error('grant-access: the email was refused', res.status, await res.text())
     return res.ok

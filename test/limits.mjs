@@ -3180,6 +3180,21 @@ export function run(test) {
     assert.equal(newNotes(text, plan).text, text)
     assert.ok(newNotes(was.replace('Edit included.', 'Edit too.'), plan).bad.length > 0, 'a line that was not found is not reported')
     assert.equal(swap('a b a', ['a', 'c']).did, 'ambiguous')
+    /*
+     * A deletion (an empty new side) and a trim (a new side inside the old)
+     * are done only when the old side is gone: every text holds '' (REVIEW
+     * 2.7, 11 December 2026: a deletion was "already" and cut nothing).
+     */
+    const del = swap('One. Two cut me. Three.', [' Two cut me.', ''])
+    assert.deepEqual(del, { text: 'One. Three.', did: 'changed' }, 'a deletion pair removes nothing')
+    assert.deepEqual(swap(del.text, [' Two cut me.', '']), { text: 'One. Three.', did: 'already' }, 'a deletion run twice is not "already"')
+    const trim = swap('Works on an Axe-Fx III only. Next.', ['Axe-Fx III only.', 'Axe-Fx III.'])
+    assert.deepEqual(trim, { text: 'Works on an Axe-Fx III. Next.', did: 'changed' }, 'a trim pair changes nothing')
+    assert.deepEqual(swap(trim.text, ['Axe-Fx III only.', 'Axe-Fx III.']), { text: trim.text, did: 'already' }, 'a trim run twice is not "already"')
+    assert.equal(swap('Nothing here.', ['Axe-Fx III only.', 'Axe-Fx III.']).did, 'missing', 'a trim whose text is not there is called done')
+    assert.deepEqual(swap('Old words.', ['Old words.', 'New words.']), { text: 'New words.', did: 'changed' })
+    assert.equal(swap('New words.', ['Old words.', 'New words.']).did, 'already')
+    assert.equal(swap('Other words.', ['Old words.', 'New words.']).did, 'missing')
     /* What goes to Apple: no VP4, inside the boxes. */
     for (const t of [plan.whatsNew, plan.notesNew, plan.testedOn, ...plan.notes.flat(), ...plan.description.flat()]) assert.doesNotMatch(t, /VP4|\bbeta\b|official/i)
     assert.ok([...plan.whatsNew].length <= 4000)

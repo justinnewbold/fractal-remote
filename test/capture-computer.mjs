@@ -38,7 +38,7 @@ const NOT_KEPT_TODAY = 'The Axe-Fx III took the capture 2 different ways and sti
  * down in H.log.
  */
 const STANDINS = `
-export const H = { slots: [], i: 0, effects: [], log: [], placed: {}, link: { link: 'connected', macName: 'raspberry pi 5', hostVersion: '1.90.63' }, through: true, linkFns: new Set(), installs: [], rig: { preset: { number: 386 }, sceneIndex: 0, bufferRev: 0 }, picks: [], switches: [], models: [{ id: 748130, name: 'FNDR BFSR VB Edge WRM2 CAB FREE' }] }
+export const H = { slots: [], i: 0, effects: [], log: [], placed: {}, link: { link: 'connected', macName: 'raspberry pi 5', hostVersion: '1.90.63' }, through: true, linkFns: new Set(), installs: [], rig: { preset: { number: 386 }, sceneIndex: 0, bufferRev: 0, deviceName: 'Axe-Fx III' }, picks: [], switches: [], models: [{ id: 748130, name: 'FNDR BFSR VB Edge WRM2 CAB FREE' }] }
 export function useState(init) {
   const k = H.i++
   if (!(k in H.slots)) H.slots[k] = { v: typeof init === 'function' ? init() : init }
@@ -78,7 +78,9 @@ export const t3k = {
 }
 export const readNam = () => ({ ok: true, a2: true }), namSaid = () => 'An A2 capture'
 export const NAM_BLOCKS = [206, 207], NAM_EMPTY = '<EMPTY>'
-export const namBlocksOf = () => NAM_BLOCKS, firstNamOf = () => NAM_BLOCKS[0], unitOfNam = () => 'Axe-Fx III', forUnit = (text) => text, useDeviceName = () => 'Axe-Fx III'
+export const namBlocksOf = () => NAM_BLOCKS, firstNamOf = () => NAM_BLOCKS[0], unitOfNam = () => 'Axe-Fx III', forUnit = (text) => (H.swap ? H.swap(text) : text), useDeviceName = () => 'Axe-Fx III'
+/* The demo (lib/demo), as a test sets it (test/tone3000-no-unit.mjs). The rig's name for the unit is H.rig.deviceName, read by the real lib/namPlayingHere: an Axe-Fx III unless a test says otherwise. */
+export const useDemo = () => H.demo === true
 export const namSlotSaid = (slot) => String(slot + 1).padStart(3, '0')
 /* What the packer would make, without a file: the name XORs to 0x02, 0x60 is packed, with or without the hash. */
 export const namRecord = (text, named) => ({ ok: true, name: named.name, words: [], xor: 0x02, byte: 0x60, hashed: named.hash !== false })
