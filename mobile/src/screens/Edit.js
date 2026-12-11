@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Alert, Image, Keyboard, PanResponder, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { at as tint } from '../lib/vivid'
 
@@ -30,7 +30,8 @@ import {
 import { vp4Here } from '../lib/device'
 import { demoUnit, isDemo } from '../lib/demo'
 import { gridReadTakesLong, overBluetooth } from '../lib/bleSwitch'
-import { PLACED_FAILED, chainEditorHere, placedReady } from '../lib/chainOnWire'
+import { PLACED_FAILED, PLACED_HELD_GO, PLACED_HELD_SUB, chainEditorHere, placedHeldLine, placedReady } from '../lib/chainOnWire'
+import { CHAIN_ASK_SAID, chainAskDoes, chainAsks, chainHoldOver, onChainAsk, takeChainAsk } from '../lib/chainTap'
 import ChainReading from '../components/ChainReading'
 import { bluetoothAdmin, useCableNow, useOutputAndSceneLevels } from '../lib/bluetooth'
 import { sceneFloor, sceneLevelToSend, sceneRowsFor } from '../lib/sceneLevel'
@@ -320,6 +321,8 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
   /* How wide the head of the page is, once it has been laid out: what `headTucked` goes by (lib/editHead). The page's width, not its contents', so nothing drawn in it can move it. */
   const [headWide, setHeadWide] = useState(null)
   const [tool, setTool] = useState(null)
+  /* The chain editor opened by a tap on Play's Chain heading where its read is the slow one: open, with that read waiting for Read the chain (lib/chainTap `chainAskDoes`; the ask's effect, below). */
+  const [chainHeld, setChainHeld] = useState(false)
   const [modStart, setModStart] = useState(null)
   /* SAVE, and it asks twice. The same piece the naming section in Setup
      uses; see components/SaveToSlot. */
@@ -468,9 +471,47 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
     setMoreOpen(false)
     setFinding(false)
     setModStart(start)
+    /* Opened from inside Edit, the chain editor reads at once, as it always has: only Play's tap holds its read (below). */
+    setChainHeld(false)
     setTool(which)
     page.current?.scrollTo({ y: 0, animated: true })
   }
+  /* A tool this preset no longer offers (a move to Bluetooth, a chain still on its way) closes. */
+  const toolShown = tool === 'chain' ? chainTools : tool === 'modifiers' ? modsHere : tool === 'rename' ? renameHere : false
+  /* Whether the chain editor's read is the slow one: the whole preset down a Bluetooth adapter from a unit with a grid (lib/bleSwitch). */
+  const chainSlow = gridReadTakesLong(caps, onCable)
+  /*
+   * PLAY'S TAP ON "CHAIN" (lib/chainTap): Edit chain opens by itself, once,
+   * where it is offered. Taken in an effect, never as the ask is heard: on a
+   * window showing two sides this Edit is already open beside Play and
+   * hears of the ask (`chainAsked` moves); on a phone it is drawn afresh
+   * and finds the ask waiting. An ask made while the editor is not offered
+   * here is left for the moment it is, and is too old after three seconds.
+   *
+   * WHAT IT DOES IS lib/chainTap `chainAskDoes`. Nothing where the editor
+   * is already open, or Rename is open. And where
+   * the editor's read is the slow one, it opens HELD (`chainHeld`): the
+   * words and Read the chain in the editor's place, and not one byte asked
+   * of the unit until that is tapped. A thumb that landed on Play's
+   * heading in the middle of a song then costs one Done; it never starts
+   * half a minute of reading that Play's own taps would wait behind. Any
+   * opening from inside Edit (More, the + tile) reads at once, as ever.
+   * The log says which, after the tap's own line.
+   */
+  const chainAsked = useSyncExternalStore(onChainAsk, chainAsks, chainAsks)
+  useEffect(() => {
+    if (!chainTools || !takeChainAsk()) return
+    const does = chainAskDoes({ open: toolShown && tool === 'chain', renaming: toolShown && tool === 'rename', slow: chainSlow })
+    logDebug('chain', 'Play’s Chain heading', CHAIN_ASK_SAID[does])
+    if (does === 'leave') return
+    openTool('chain')
+    if (does === 'held') setChainHeld(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainAsked, chainTools])
+  /* A held read stops waiting once it is no longer the slow one: the unit's USB cable plugged in, or the link through a computer (lib/chainTap `chainHoldOver`, by what is so, never by capabilities gone for a moment). The words would be untrue there, and the read is a moment. */
+  useEffect(() => {
+    if (chainHeld && chainHoldOver({ onCable, caps })) setChainHeld(false)
+  }, [chainHeld, onCable, caps])
   /*
    * QUICK BUILD (lib/quickBuild, components/QuickBuild): on a preset with
    * nothing but its Input and Output, the blocks tapped in order are laid in
@@ -489,8 +530,6 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
     saveTo.arm()
     page.current?.scrollTo({ y: 0, animated: true })
   }
-  /* A tool this preset no longer offers (a move to Bluetooth, a chain still on its way) closes. */
-  const toolShown = tool === 'chain' ? chainTools : tool === 'modifiers' ? modsHere : tool === 'rename' ? renameHere : false
   /*
    * THE CHAIN EDITOR OVER BLUETOOTH OR A USB CABLE (lib/chainOnWire). While
    * it is open the chain is asked for with every block's place (lib/device
@@ -531,6 +570,8 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
     setPlacedFailed(true)
   }, [])
   useEffect(() => {
+    /* Opened by Play's tap where this read is the slow one: nothing is asked until Read the chain is tapped (above). */
+    if (chainHeld) return undefined
     if (!chainOnWire) return undefined
     placedAsks.current += 1
     setPlacedRead(false)
@@ -544,10 +585,9 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
       /* And Play's own read again, so the chain on screen is the one every other screen expects (no places, no looper whose buttons cannot be sent). */
       refreshBlocks({ quiet: true }).catch(() => {})
     }
-  }, [chainOnWire, readPlaced])
+  }, [chainOnWire, chainHeld, readPlaced])
   /* Drawn only from a chain read with its places on this visit, every block's: a block drawn in the wrong space is a block written over. */
   const chainPlaced = !chainOnWire || (placedRead && placedReady(chainForEditor))
-  const chainSlow = gridReadTakesLong(caps, onCable)
 
   return (
     <ScrollView
@@ -846,7 +886,13 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
             <Label>The chain</Label>
             <Press label="Close" height={40} onPress={() => setTool(null)} />
           </View>
-          {placedFailed ? (
+          {chainHeld ? (
+            <>
+              {/* Opened from Play's Chain heading over a Bluetooth adapter: the read waits for this tap (lib/chainTap), and the words say what it costs. */}
+              <Note>{placedHeldLine(deviceName)}</Note>
+              <Press label={PLACED_HELD_GO} sub={PLACED_HELD_SUB} tone="signal" on onPress={() => setChainHeld(false)} />
+            </>
+          ) : placedFailed ? (
             <>
               <Note tone="warn">{PLACED_FAILED}</Note>
               <Press label="Try again" onPress={readPlaced} />

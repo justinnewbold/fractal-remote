@@ -3,8 +3,12 @@
     {
       "date": "2026-12-11",
       "day": "11 December 2026",
-      "version": "2.7.19",
+      "version": "2.7.21",
       "lines": [
+        {
+          "text": "On Play, tap the word Chain over your pedals to open the chain editor, wherever Edit has one: add, move or remove blocks without going through Edit’s menu. Over a Bluetooth adapter on an FM3, FM9 or Axe-Fx III it opens with a Read the chain button, since that read takes about half a minute.",
+          "only": null
+        },
         {
           "text": "The AM4 has a volume button now: the speaker on the top bar moves the preset’s level, and This scene moves the level of the scene you’re on. Through a computer it needs computer app 2.7.2 or later.",
           "only": null

@@ -4,8 +4,9 @@
   "days": [
     {
       "date": "2026-12-11",
-      "version": "2.7.19",
+      "version": "2.7.21",
       "lines": [
+        "On Play, tap the word Chain over your pedals to open the chain editor, wherever Edit has one: add, move or remove blocks without going through Edit’s menu. Over a Bluetooth adapter on an FM3, FM9 or Axe-Fx III it opens with a Read the chain button, since that read takes about half a minute.",
         "The AM4 has a volume button now: the speaker on the top bar moves the preset’s level, and This scene moves the level of the scene you’re on. Through a computer it needs computer app 2.7.2 or later.",
         "On an AM4 the app now lets you add a second NAM block to a preset: in Edit chain, Quick build, and the swap lists on a held pedal.",
         "After the phone has been asleep for a long while, it reconnects to your computer on the first try. And tapping the computer you’re already on in Which unit no longer makes you wait.",

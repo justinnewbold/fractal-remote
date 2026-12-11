@@ -122,6 +122,9 @@ import NoComputerWords from '../components/NoComputer'
 import SendLinkButton from '../components/SendLinkButton'
 import { fixById, fixFor } from '../lib/troubleshooting'
 import Press from '../components/Press'
+import { CHAIN_TAP_SLOP } from '../lib/chainTap'
+import { chainTapOnPlay } from '../lib/chainTapHere'
+import { MORE_ROWS } from '../lib/editMore'
 import { askQuickBuild, quickBuildHere } from '../lib/quickBuild'
 import { useQuickBuild } from '../lib/useQuickBuild'
 import { QUICK_BUILD_SUB, QUICK_BUILD_TITLE, isBareChain } from '../lib/starter-chains'
@@ -270,6 +273,8 @@ export default function Stage({
   onAccount,
   /* Settings → Colors, which the colours' one-time line opens when pressed (components/ColoursNotice). */
   onOpenColours,
+  /* Edit, with Edit chain already open: what a tap on the CHAIN heading does (lib/chainTap). App's, and null wherever Edit does not open. */
+  onEditChain = null,
   /*
    * PLAY ON ONE SIDE OF A WINDOW SHOWING TWO (components/Sides, lib/
    * twoSides): the buttons fixed to the bottom whatever the row, and no
@@ -418,6 +423,20 @@ export default function Stage({
   const quickOn = useQuickBuild()
   const quickBuildOnPlay =
     !!onOpenEdit && chain === 'ok' && isBareChain(allBlocks) && quickBuildHere({ on: quickOn, vp4: vp4Here(), caps, elsewhere: chainNow.elsewhere })
+  /*
+   * A TAP ON "CHAIN" OPENS THE CHAIN EDITOR (lib/chainTap): "where it says
+   * chains, make it so that if you tap that, it brings up the actual chain
+   * and edit" (Justin, 11 December 2026). The heading over the pedals is a
+   * button exactly where Edit offers Edit chain, only where Play has an
+   * Edit that opens (`onEditChain`, App's: never the button that says why
+   * Edit is shut), and only while it is the plain word: while it says the
+   * chain is being read, or is out of date, it is news and no button. Asked
+   * with Edit's own "another preset's" (components/ChainWait `editing`:
+   * a chain up from memory before its read counts too), so the heading is
+   * never a button where Edit would open with no editor. App's handler
+   * leaves the ask and opens Edit, which takes it (screens/Edit).
+   */
+  const chainTap = chainTapOnPlay({ opens: !!onEditChain, chain, caps, elsewhere: chainNow.elsewhere || chainNow.known })
   const tunerOn = useRig(ofTunerOn)
   const tuning = useRig(ofTuning)
   const bpm = useRig(ofBpm)
@@ -2094,9 +2113,12 @@ export default function Stage({
             quick edit" (lib/holdPop), his words of 12 November 2026.
           */}
           <View style={lined || fill ? LANE_HEADING : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Label icon={chainIcon}>{chainHeading(chain)}</Label>
+            {/* A button where Edit has a chain editor to open (lib/chainTap, above): the word, and a small chevron after it, so it reads as a way in. */}
+            <ChainHead onPress={chainTap ? onEditChain : null} says={chainHeading(chain)}>
+              <Label icon={chainIcon}>{chainHeading(chain)}</Label>
+            </ChainHead>
             {channels?.length > 1 && blocks.length && holdRoom ? (
-              <Text style={{ color: color.silkDim, fontSize: font.micro, letterSpacing: 1.5, textTransform: 'uppercase' }}>
+              <Text numberOfLines={1} style={{ flexShrink: 1, color: color.silkDim, fontSize: font.micro, letterSpacing: 1.5, textTransform: 'uppercase' }}>
                 {knobsHere ? HOLD_FOR_KNOBS : popKnobs ? HOLD_FOR_QUICK_EDIT : HOLD_FOR_CHANNELS}
               </Text>
             ) : null}
@@ -3237,6 +3259,33 @@ function RefreshNames() {
       >
         {REFRESH_NAMES[said] || REFRESH_NAMES.idle}
       </Text>
+    </Pressable>
+  )
+}
+
+/*
+ * THE CHAIN HEADING AS A BUTTON (lib/chainTap): one tap opens Edit with Edit
+ * chain up. Only the word and its small chevron take the tap, and hardly
+ * anything under them (CHAIN_TAP_SLOP): the pedals are eight points below,
+ * and a thumb that lands just over a pedal must not leave Play in the middle
+ * of a song. In the log as every button is. It is read out as the heading's
+ * own word, with what a tap opens as its hint. With no `onPress` it is the
+ * bare heading, as on every screen where Edit has no chain editor to open
+ * and whenever the heading is saying something else.
+ */
+function ChainHead({ onPress, says, children }) {
+  if (!onPress) return children
+  return (
+    <Pressable
+      onPress={() => fire(`press ${MORE_ROWS.chain.label}, from Play’s Chain heading`, onPress)}
+      hitSlop={CHAIN_TAP_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={says}
+      accessibilityHint={`Opens ${MORE_ROWS.chain.label}`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.5 : 1 })}
+    >
+      {children}
+      <Image source={chevronIcon} accessible={false} resizeMode="contain" style={{ width: 9, height: 9, tintColor: color.silkFaint }} />
     </Pressable>
   )
 }
