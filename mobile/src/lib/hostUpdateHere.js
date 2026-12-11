@@ -14,7 +14,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { bluetoothAdmin, subscribeBluetooth, useBluetoothAdmin } from './bluetooth'
 import { logDebug } from './debugLog'
 import { COMPUTER_UPDATE_FOR_EVERYONE } from './features'
-import { HOST_UPDATE_PATH, askUpdate, busySending, computerUpdateOn, factsAt, hostFactsFrom, logNote, noteSaid, sameNameTwice, stillSo, whyNotAsk } from './hostUpdate'
+import { HOST_UPDATE_PATH, askUpdate, busySending, computerUpdateOn, factsAt, hostFactsFrom, logNote, noteNameToLog, noteSaid, sameNameTwice, stillSo, whyNotAsk } from './hostUpdate'
 import { linkState, linkVia, readHostAgain, subscribeLink } from './link'
 import { keptAccount, remoteHosts, remoteRequest, remoteRollCall, remoteUserId, sendingHere } from './relay'
 
@@ -32,7 +32,7 @@ subscribeLink((s) => {
   if (run.result && !run.phase && !stillSo(run.at, s)) clearUpdateRun()
   if (!computerUpdateNow()) return
   /* And why a ready one waits, when that changes (hostUpdate logNote): the line his Pis' logs never had, and no more than one every ten minutes for a reason that only changes its sign. */
-  const next = logNote(logged, { name: s.link === 'connected' ? s.macName : null, update: s.hostUpdate, now: Date.now() })
+  const next = logNote(logged, { name: noteNameToLog({ link: s.link, via: linkVia(), name: s.macName, version: s.hostVersion }), update: s.hostUpdate, now: Date.now() })
   if (!next) return
   logged = next
   logDebug('update', noteSaid(s.macName, s.hostUpdate))

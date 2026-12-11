@@ -473,9 +473,9 @@ export function run(test) {
     /* The same switch as the layout it turns for: his account until the switch opens it. */
     assert.match(tree, /const sidewaysAllowed = sidesAdmin \|\| \(sidesAllowed && PHONE_SIDEWAYS_FOR_EVERYONE\) /)
 
-    /* The component: the whole screen (never the window) says tablet, the rule says what is wanted, and only a change is told. */
+    /* The component: the whole screen, or a tablet-sized window (the iPhone Duo opened, 9 December 2026), says tablet, the rule says what is wanted, and only a change is told. */
     const part = flat(read('mobile/src/components/PhoneTurns.js'))
-    assert.match(part, /const tablet = isTablet\(\{ pad: Platform\.OS === 'ios' && Platform\.isPad === true, width, height \}\)/)
+    assert.match(part, /const tablet = isTablet\(\{ pad: Platform\.OS === 'ios' && Platform\.isPad === true, width, height \}\) \|\| isTablet\(\{ width: win\.width, height: win\.height \}\)/)
     assert.match(part, /Dimensions\.get\('screen'\)/)
     assert.match(part, /const wanted = turnsWanted\(\{ tablet, allowed, fits, inApp, onPlay, beside, stageView \}\)/)
     assert.match(part, /const step = turnStep\(asked\.current, wanted\) if \(!step\) return/)

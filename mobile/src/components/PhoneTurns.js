@@ -62,7 +62,13 @@ export function PhoneTurns({ allowed = false, inApp = false, onPlay = false, bes
   const width = Number(screen.width) || 0
   const height = Number(screen.height) || 0
   const long = Math.max(width, height)
-  const tablet = isTablet({ pad: Platform.OS === 'ios' && Platform.isPad === true, width, height })
+  /*
+   * A window a tablet's size is a tablet's here too, whatever 'screen' says:
+   * on the iPhone Duo opened (window 669×951, 9 December 2026) React
+   * Native's 'screen' is not the window, and the Duo opened was taken for a
+   * small phone on its side at every launch.
+   */
+  const tablet = isTablet({ pad: Platform.OS === 'ios' && Platform.isPad === true, width, height }) || isTablet({ width: win.width, height: win.height })
 
   /* What this screen would have across on its side, and whether it has measured too narrow: per screen size, so a fold's two screens each have their own. */
   const size = `${Math.min(width, height)}x${long}`
@@ -75,7 +81,8 @@ export function PhoneTurns({ allowed = false, inApp = false, onPlay = false, bes
     /* Started on its side (the app restarted for an update with Play turned): what it has across is what it has now, until an upright look says better. */
     known.current.across = Math.max(0, long - insets.left - insets.right)
   }
-  if (allowed && !tablet && win.width >= long - WHOLE_WITHIN && tooNarrow({ frame, short: Math.min(width, height) })) known.current.narrow = true
+  /* On its side only where the window itself is wider than tall: a window taller than wide is never a phone on its side. */
+  if (allowed && !tablet && win.width > win.height && win.width >= long - WHOLE_WITHIN && tooNarrow({ frame, short: Math.min(width, height) })) known.current.narrow = true
   const narrow = known.current.narrow
   const fits = fitsSideways(known.current.across) && !narrow
 

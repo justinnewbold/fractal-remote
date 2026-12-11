@@ -10659,7 +10659,7 @@ export function run(test) {
      * AM4" over "on Raspberry Pi"), and over Bluetooth, in every state of the
      * link, the pill opens this note: one adapter, nothing to switch to.
      */
-    assert.match(bar, /onPress=\{\(\) => \{ tick\(\) if \(bluetooth\) \{ setSaying\(\(open\) => !open\) return \}/, 'the pill does not open the note over Bluetooth')
+    assert.match(bar, /onPress=\{\(\) => fire\(`press the unit \([^`]*`, \(\) => \{ tick\(\) if \(bluetooth\) \{ setSaying\(\(open\) => !open\) return \}/, 'the pill does not open the note over Bluetooth')
     /* With Report a problem beside Turn off Bluetooth since 25 October 2026 (onReport, App's, through the page's gate). */
     /* And `quiet`, for Connect again, since 7 November 2026. */
     assert.match(bar, /\{saying && bluetooth \? \( <Which link=\{link\} cable=\{cable\} \/\*[^*]*\*\/ quiet=\{!cable && bleUnit !== 'vp4' && !bleAnswered && link\?\.link === 'connected' && \(unitState === 'missing' \|\| unitState === 'silent'\)\} unit=\{bleUnit\} onClose=\{\(\) => setSaying\(false\)\} onReport=\{onReport\} onBluetoothPage=\{onBluetoothPage\} \/\*[^*]*\*\/ nothing=\{bleNothing\} \/> \) : null\}/)
