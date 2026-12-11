@@ -38,7 +38,7 @@ import Press from './Press'
  * was extended by, and one that has not got the full version has Give 7 more
  * days under it, asked once before it goes. At the top: the trial email's
  * switch (off until he turns it on, and asked first, because it emails real
- * people within the hour) and Send me a sample, which puts both emails in
+ * people within the hour) and Send me a sample, which puts the emails in
  * his own inbox. A server or database from before any of it says so in
  * plain words (trialNudgeProblem).
  */

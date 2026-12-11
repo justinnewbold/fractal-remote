@@ -1,26 +1,32 @@
 /**
- * THE TRIAL EMAIL: ONE, ON A FREE TRIAL'S LAST DAY, ASKING HOW IT IS GOING.
+ * THE TRIAL EMAILS: ONE ON A FREE TRIAL'S LAST DAY, AND ONE A WEEK AFTER IT.
  *
  * A trial started and never used again tells Justin nothing (25 November
  * 2026). So each trial gets one plain email from him near its end, asking
  * whether anything stopped them, with replies coming to him. And for
  * somebody who never got a unit connected, a week more by itself, said in
- * the same email. Never more than the one email a trial.
+ * the same email.
  *
- * WHICH EMAIL IS THE SHARED RULE'S, NOT THIS FILE'S: nudgePlan in
- * ../_shared/trial-rule.mjs (shared/trial-rule.mjs is the source; a test runs
- * every case). In short:
+ * Then the follow-up (11 December 2026): "I don't wanna have to manually
+ * approve people." Somebody who connected a unit and has not bought a week
+ * after the trial ended gets a week more by itself, and one email saying so.
+ * One automatic week an account, ever, whichever email gave it; and no email
+ * asks for a reply to get more time.
  *
- *   never connected, not an iPhone or iPad   a week is added
- *   (extend_trial, 'auto'), and the email    (extendedEmail)
- *   says so, no card needed
- *   an iPhone or iPad's trial, or an         the email asks, and offers more
- *   account that has connected a unit        time for a reply (askEmail)
+ * WHICH EMAIL IS THE SHARED RULE'S, NOT THIS FILE'S: nudgePlan and followPlan
+ * in ../_shared/trial-rule.mjs (shared/trial-rule.mjs is the source; a test
+ * runs every case). In short:
  *
- * An iPhone or iPad's trial is never extended here: Apple's guideline 3.1.1
- * allows a free trial in an app that is not a subscription only as an item
- * named for its length ("7-Day Trial"). More time there is Justin's to give
- * by hand (grant-access 'extend-trial') when somebody replies.
+ *   on the last day, never connected,     a week is added (extend_trial,
+ *   not an iPhone or iPad                 'auto'), and the email says so
+ *   on the last day, otherwise            the email asks how it is going
+ *   ended 7 to 30 days ago, connected,    a week is added, and the follow-up
+ *   not bought, no automatic week yet     says so
+ *
+ * An iPhone or iPad's trial is never extended by itself while FOLLOW_ON_IOS
+ * is false: Apple's guideline 3.1.1 allows a free trial in an app that is not
+ * a subscription only as an item named for its length ("7-Day Trial"). More
+ * time there is Justin's to give by hand (grant-access 'extend-trial').
  *
  * CALLED BY THE DATABASE, once an hour (run_trial_nudges in
  * supabase/migrations/20261125_trial_extensions.sql), never by an app.
@@ -29,11 +35,13 @@
  * through an RPC only service_role may call, exactly as setup-reminder does.
  * Compared in full, and both halves must exist.
  *
- * WHO IS DUE IS THE DATABASE'S RULE: trial_nudges_due() says who, and
- * claim_trial_nudge() checks that rule again at the moment of asking and
- * writes down that the email went, so asking is claiming and two runs at
- * once cannot both send. This file only sends what it has claimed, and only
- * adds a week to a trial it has claimed.
+ * WHO IS DUE IS THE DATABASE'S RULE: trial_nudges_due() and
+ * trial_follows_due() say who, and claim_trial_nudge() and
+ * claim_trial_follow() check that rule again at the moment of asking and
+ * write down that the email went, so asking is claiming and two runs at once
+ * cannot both send. This file only sends what it has claimed, and only adds a
+ * week to a trial it has claimed (supabase/migrations/20261211_trial_follow.sql
+ * for the follow-up's half).
  *
  * SWITCHED OFF UNTIL JUSTIN SAYS. With the switch off (trial_nudge_switch,
  * off to begin with) or no RESEND_API_KEY, a run only counts how many WOULD
@@ -45,15 +53,18 @@
  * only a refusal of the person's own address is held against the account
  * ('refused', never tried again); a wrong key or a limit takes the claim
  * back, and the next hour tries again; a fault on the mail service's side
- * may have gone, so the claim stays and it reads as sent.
+ * may have gone, so the claim stays and it reads as sent. For the follow-up a
+ * wrong key or a limit comes AFTER its week was added, so the claim is not
+ * taken back: it is marked 'owed', and the next hour says the week and adds
+ * nothing.
  *
  * NO ADDRESS EVER LEAVES THIS FILE except as the recipient of the email
  * itself: not in an answer, not in a log line. Counts, and account ids in
  * the log when something is refused.
  *
  * And one more caller: grant-access, with the service-role key Supabase
- * gives every function here, may ask for 'sample' and nothing else: both
- * emails, marked [Sample], to the reply address, which is Justin's own
+ * gives every function here, may ask for 'sample' and nothing else: all
+ * three emails, marked [Sample], to the reply address, which is Justin's own
  * inbox. That is how he reads the words before turning the email on. It
  * touches nothing in the database, with the switch on or off.
  *
@@ -64,7 +75,7 @@
  *   SETUP_FROM       optional; noreply@newbold.cloud, which is verified
  *   SETUP_REPLY_TO   optional; where replies go, Justin's gmail by default
  */
-import { TRIAL_EXTRA_DAYS, nudgePlan } from '../_shared/trial-rule.mjs'
+import { TRIAL_EXTRA_DAYS, followPlan, nudgePlan } from '../_shared/trial-rule.mjs'
 
 const RESEND = 'https://api.resend.com/emails'
 const DEFAULT_FROM = 'Fractal Remote <noreply@newbold.cloud>'
@@ -139,36 +150,48 @@ async function hookSecret(): Promise<string | null> {
 
 /* -------------------------------------------------------------- the words */
 
-/** Which of the two emails: 'extend' says a week was added, 'ask' offers more time for a reply. */
-export type Kind = 'ask' | 'extend'
+/** Which email: 'extend' says a week was added on the last day, 'ask' asks how it is going, 'follow' says a week was added after the trial ended. */
+export type Kind = 'ask' | 'extend' | 'follow'
 
 /**
- * THE TWO EMAILS, every word fixed here. The only thing from outside is the
+ * THE THREE EMAILS, every word fixed here. The only thing from outside is the
  * address, which is the account's own and is only ever escaped into it.
  *
  * Short, and in Justin's own voice: a question, not a pitch. No price, no
  * button, no unit named (the email cannot tell which they have), and never
  * a day of the week or a date: a trial's last day is "nearly over" in every
- * time zone. `days` is the week the 'extend' email says was added.
+ * time zone. `days` is the week 'extend' and 'follow' say was added. None of
+ * them offers more time for a reply: nobody is approved by hand.
  */
 export function nudgeEmail(kind: Kind, email: string, days: number = TRIAL_EXTRA_DAYS): { subject: string; text: string; html: string } {
   const who = String(email || '').trim()
-  const extend = kind === 'extend'
-  const subject = extend ? `${days} more days of Fractal Remote, on me` : 'How is Fractal Remote going?'
-  const opening = extend
-    ? 'Thanks for trying Fractal Remote. Your free trial was nearly over, and it looks like the app hasn’t connected to your Fractal yet.'
-    : 'Thanks for trying Fractal Remote. Your free trial is nearly over, and I wanted to ask how it’s going.'
-  const middle = extend
-    ? `So I’ve added ${days} more days to your trial. There’s nothing to do and no card needed: open the app and it carries on.`
-    : 'Is it doing what you hoped? Did anything stop you, or was something confusing?'
-  const ask = extend
-    ? 'Did something get in the way of connecting, or was anything confusing? Reply to this email and tell me. It comes straight to me, and I’ll help you get it going.'
-    : 'Reply to this email and tell me. It comes straight to me.'
-  /* Only the email that added nothing offers more: the other has just given it. */
-  const more = extend ? null : 'And if you’d like more time to try it, reply to this email and I’ll add some.'
-  const why = `You’re getting this because ${who} started a free trial of Fractal Remote. It’s the only email I’ll send about your trial.`
+  const words =
+    kind === 'follow'
+      ? {
+          subject: `${days} more days of Fractal Remote, on me`,
+          opening: 'Your free trial of Fractal Remote ended a little while ago, and I didn’t want that to be the end of it.',
+          middle: `So I’ve added ${days} more days. There’s nothing to do and no card needed: open the app and it carries on.`,
+          ask: 'If something got in the way last time, or anything was confusing, reply to this email and tell me. It comes straight to me.',
+          why: `You’re getting this because ${who} started a free trial of Fractal Remote. It’s the last email I’ll send about your trial.`
+        }
+      : kind === 'extend'
+        ? {
+            subject: `${days} more days of Fractal Remote, on me`,
+            opening: 'Thanks for trying Fractal Remote. Your free trial was nearly over, and it looks like the app hasn’t connected to your Fractal yet.',
+            middle: `So I’ve added ${days} more days to your trial. There’s nothing to do and no card needed: open the app and it carries on.`,
+            ask: 'Did something get in the way of connecting, or was anything confusing? Reply to this email and tell me. It comes straight to me, and I’ll help you get it going.',
+            why: `You’re getting this because ${who} started a free trial of Fractal Remote. It’s the only email I’ll send about your trial.`
+          }
+        : {
+            subject: 'How is Fractal Remote going?',
+            opening: 'Thanks for trying Fractal Remote. Your free trial is nearly over, and I wanted to ask how it’s going.',
+            middle: 'Is it doing what you hoped? Did anything stop you, or was something confusing?',
+            ask: 'Reply to this email and tell me. It comes straight to me.',
+            why: `You’re getting this because ${who} started a free trial of Fractal Remote. I’ll send one more at most.`
+          }
+  const { subject, opening, middle, ask, why } = words
 
-  const text = ['Hi,', '', opening, '', middle, '', ask, '', ...(more ? [more, ''] : []), 'Justin', 'Fractal Remote', '', '--', why].join('\n')
+  const text = ['Hi,', '', opening, '', middle, '', ask, '', 'Justin', 'Fractal Remote', '', '--', why].join('\n')
 
   const p = (t: string, style = 'margin:0 0 16px') => `<p style="${style}">${esc(t)}</p>`
   const html = `
@@ -176,7 +199,7 @@ export function nudgeEmail(kind: Kind, email: string, days: number = TRIAL_EXTRA
       ${p('Hi,')}
       ${p(opening)}
       ${p(middle)}
-      ${p(ask)}${more ? `\n      ${p(more)}` : ''}
+      ${p(ask)}
       ${p('Justin', 'margin:0')}
       ${p('Fractal Remote', 'margin:0 0 24px;color:#5f6670')}
       ${p(why, 'margin:0;color:#8b9099;font-size:13px')}
@@ -273,13 +296,24 @@ const planOf = (row: any, now: number) =>
     now
   })
 
+/** What the shared rule makes of one row due the follow-up at `now`. */
+const followOf = (row: any, now: number) =>
+  followPlan({
+    platform: String(row?.platform || ''),
+    connected: row?.connected === true,
+    owed: row?.owed === true,
+    endsAt: row?.ends_at ?? null,
+    autoExtendedAt: row?.auto_extended_at ?? null,
+    now
+  })
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
 
   /*
    * THE SAMPLE, for grant-access alone: the service-role key, which nothing
-   * outside these functions holds, and 'sample' is all it may ask. Both
-   * emails go to the reply address, never to an address in the request.
+   * outside these functions holds, and 'sample' is all it may ask. All
+   * three emails go to the reply address, never to an address in the request.
    */
   const auth = req.headers.get('Authorization') || ''
   const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : ''
@@ -296,7 +330,7 @@ Deno.serve(async (req: Request) => {
     if (!key) return json({ ok: false, why: 'not configured' })
     const to = env('SETUP_REPLY_TO') || DEFAULT_REPLY_TO
     const sent = []
-    for (const kind of ['extend', 'ask'] as Kind[]) sent.push(await send(key, to, kind, { sample: true }))
+    for (const kind of ['extend', 'ask', 'follow'] as Kind[]) sent.push(await send(key, to, kind, { sample: true }))
     return json({ ok: sent.every((s) => s.ok), sent: sent.filter((s) => s.ok).length })
   }
 
@@ -316,13 +350,17 @@ Deno.serve(async (req: Request) => {
       const plans = (Array.isArray(due) ? due : []).map((r: any) => planOf(r, now))
       const extend = plans.filter((p) => p === 'extend' || p === 'extended').length
       const ask = plans.filter((p) => p === 'ask').length
-      console.log(`trial-nudge: ${sending ? 'no RESEND_API_KEY set' : 'switched off'}, nothing sent and nobody given more time; ${extend} with a week added and ${ask} asking would go`)
-      return json({ sending: false, extend, ask })
+      const followDue = await rpc('trial_follows_due', { at_most: 50 })
+      const follow = (Array.isArray(followDue) ? followDue : []).map((r: any) => followOf(r, now)).filter((p) => p === 'extend' || p === 'extended').length
+      console.log(
+        `trial-nudge: ${sending ? 'no RESEND_API_KEY set' : 'switched off'}, nothing sent and nobody given more time; ${extend} with a week added, ${ask} asking and ${follow} follow-ups with a week added would go`
+      )
+      return json({ sending: false, extend, ask, follow })
     }
 
     const due = await rpc('trial_nudges_due', { at_most: AT_MOST })
     const rows = Array.isArray(due) ? due : []
-    const done = { extend: 0, ask: 0, refused: 0, skipped: 0 }
+    const done = { extend: 0, ask: 0, follow: 0, refused: 0, skipped: 0 }
     let stopped: { status: number; why: Refusal } | null = null
     let stoppedSaid = ''
     let sentOne = false
@@ -403,8 +441,96 @@ Deno.serve(async (req: Request) => {
       stoppedSaid = `${said} (${status})`
       break
     }
+
+    /*
+     * THE FOLLOW-UP (11 December 2026), only when the last-day emails were
+     * not stopped by a refusal: a refusal of the key or a limit would refuse
+     * these too. The same gap between any two emails of the whole run.
+     */
+    if (!stopped) {
+      const followDue = await rpc('trial_follows_due', { at_most: AT_MOST })
+      for (const row of (Array.isArray(followDue) ? followDue : []) as any[]) {
+        const plan = followOf(row, now)
+        const id = String(row?.account_id || '')
+        const to = String(row?.email || '').trim()
+        if (plan === 'none' || !id || to.length > 254 || !LOOKS_LIKE_EMAIL.test(to) || (await isReviewLogin(to))) {
+          done.skipped += 1
+          continue
+        }
+        /* Claimed first, as the last-day email: nothing sent twice, and nobody unclaimed given a week. */
+        if ((await rpc('claim_trial_follow', { uid: id })) !== true) {
+          done.skipped += 1
+          continue
+        }
+        /*
+         * THE WEEK, before the email that says it was added. 'extended' is a
+         * week an earlier run added whose email the mail service turned away:
+         * said, never added twice. A week the database will not add (bought a
+         * moment ago, had an automatic week, no trial) is never said: the
+         * claim is taken back and nothing goes.
+         */
+        if (plan === 'extend') {
+          let added: { ok?: boolean; why?: string } | null = null
+          try {
+            added = (await rpc('extend_trial', { uid: id, days: TRIAL_EXTRA_DAYS, who: 'auto' })) as { ok?: boolean; why?: string } | null
+          } catch (err) {
+            /*
+             * The database did not answer, or answered with something that is
+             * not JSON: the week MAY have landed. So the claim is NEVER taken
+             * back here (a row whose week landed would then read as never
+             * followed up, and no follow-up would ever say the week): it is
+             * marked owed if it can be. If the week landed, the next hour says
+             * it as 'extended'; if it did not, the owed list wants an added
+             * week, so the row is simply not due again: one follow-up missed,
+             * never a silent week. The run ends (the catch below).
+             */
+            await rpc('note_trial_follow_kind', { uid: id, which: 'owed' }).catch(() => {})
+            throw err
+          }
+          if (added?.ok !== true) {
+            console.log(`trial-nudge: no follow-up week added for account ${id} (${String(added?.why || 'no answer').slice(0, 20)}), so no email`)
+            await rpc('release_trial_follow', { uid: id })
+            done.skipped += 1
+            continue
+          }
+        }
+        if (sentOne) await pause(GAP_MS)
+        sentOne = true
+        const out = await send(key, to, 'follow', { account: id })
+        if (out.ok) {
+          done.follow += 1
+          continue
+        }
+        done.refused += 1
+        const { why, said } = refusalOf(out.status, out)
+        const status = `status ${out.status}${out.name ? `, ${out.name}` : ''}`
+        if (why === 'this email') {
+          console.error(`trial-nudge: stopped at the follow-up to account ${id}: ${said} (${status}). It is not tried again.`)
+          try {
+            await rpc('note_trial_follow_kind', { uid: id, which: 'refused' })
+          } catch {
+            console.error(`trial-nudge: could not write down the refusal for account ${id}`)
+          }
+        } else if (why === 'mail service') {
+          /* The week IS added, so the claim is never taken back: the email is owed, and the next hour says the week and adds nothing. */
+          console.error(`trial-nudge: the follow-up to account ${id}: ${said} (${status}). Its week is added, so the email is owed; the next hour says it. The run stops here.`)
+          try {
+            await rpc('note_trial_follow_kind', { uid: id, which: 'owed' })
+          } catch {
+            /* The claim stays, so it reads as sent: one email missed, never one sent twice. */
+            console.error(`trial-nudge: could not mark the follow-up owed for account ${id}, so it reads as sent`)
+          }
+        } else {
+          /* 'may have gone': the claim stays, untouched, so it is never sent again. */
+          console.error(`trial-nudge: stopped at the follow-up to account ${id}: ${said} (${status}).`)
+        }
+        stopped = { status: out.status, why }
+        stoppedSaid = `${said} (${status})`
+        break
+      }
+    }
     console.log(
-      `trial-nudge: ${done.extend} with a week added and ${done.ask} asking sent, ${done.refused} refused, ${done.skipped} skipped` +
+      `trial-nudge: ${done.extend} with a week added, ${done.ask} asking and ${done.follow} follow-ups sent, ${done.refused} refused, ${done.skipped} skipped` +
         (stopped ? `; stopped early, ${stoppedSaid}` : '')
     )
     return json({ sending: true, ...done, stopped })

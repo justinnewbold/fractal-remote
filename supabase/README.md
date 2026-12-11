@@ -923,9 +923,15 @@ A trial started and never used again tells Justin nothing. So (25 November
 2026): one plain email from him on a trial's last day asking how it is
 going; a week more by itself for somebody who never connected a unit; a
 **Give 7 more days** button on each trial on his Trials page; and every
-extension written down. Three pieces, none of them live until Justin says
-so, and the email itself **off until** he has read the sample and turned it
-on:
+extension written down. And since 11 December 2026 a second email, the
+follow-up ("I don't wanna have to manually approve people"): somebody who
+connected a unit and has not bought, a week after the trial ended (and no
+more than a month), gets a week more by itself and one email saying so.
+Nobody asks for more time by reply any more. One automatic week an account,
+ever, whichever email gave it. Never by itself on an iPhone or iPad's trial
+while `FOLLOW_ON_IOS` in shared/trial-rule.mjs is false (Apple's 3.1.1, and
+Justin's call). The pieces, none of them live until Justin says so, and the
+emails themselves **off until** he has read the sample and turned them on:
 
 - `migrations/20261125_trial_extensions.sql` — `trial_extensions` (every
   extension: whose, how many days, by `owner` or `auto`, the end before and
@@ -937,6 +943,17 @@ on:
   nothing to type or copy), and one pg_cron job, `trial-nudges`, at 41
   minutes past every hour, which calls `run_trial_nudges()`. Everything is
   service_role only.
+- `migrations/20261211_trial_follow.sql` — the follow-up's half: two more
+  columns on `trials` (`followed_at`, `follow_kind`: `extend`, `owed` when
+  the week was added and the mail service turned the email away, or
+  `refused`), who is due (`trial_follows_due`: ended 7 to 30 days ago,
+  connected, not bought, no automatic week yet, Android, the website or the
+  computer app; or owed, its week added in the last two days; owed ones
+  first), the claim (`claim_trial_follow`, which reads the same switch),
+  `note_trial_follow_kind`, `release_trial_follow`, a `trial_nudge_due`
+  that leaves out a trial that has had the follow-up, and an `owner_trials`
+  with `followed_at` and `follow_kind`. `extend_trial` and the schedule are
+  unchanged. Service_role only.
 - `functions/trial-nudge/` — reads the switch; off, it only counts, and
   sends and extends nothing; on, for each trial ending within a day it claims
   the email in the database, adds the week if one is owed, and sends through
@@ -948,7 +965,8 @@ on:
   other (Justin's account only): `extend-trial` (`{ email, days }`, 7 unless
   said, `extend_trial` as `owner`), `trial-nudge-switch` (`{ enabled }`; with
   no `enabled` it only reads) and `trial-nudge-sample` (both emails, marked
-  [Sample], to the reply address).
+  [Sample], to the reply address: all three, the last-day one that adds a
+  week, the last-day one that asks, and the follow-up).
 
 **Which email** is `nudgePlan` in shared/trial-rule.mjs (test/trial-extensions.mjs
 runs every case):
@@ -956,13 +974,15 @@ runs every case):
 | The trial | The email | The trial's end |
 | --- | --- | --- |
 | never connected a unit, started on Android, the website or the computer app | "I've added 7 more days", no card needed | 7 days later (`extend_trial`, `auto`, once per account) |
-| started on an iPhone or iPad, connected or not | asks how it is going, and offers more time for a reply | unchanged |
+| started on an iPhone or iPad, connected or not | asks how it is going | unchanged |
 | has connected a unit (a computer app seen signed in, or the phone's own note that a unit answered over Bluetooth) | the same asking email | unchanged |
+| has connected a unit, not bought, ended 7 to 30 days ago, never had an automatic week, not an iPhone or iPad | the follow-up (`followPlan`): "I've added 7 more days" | 7 days from now (`extend_trial`, `auto`) |
 
 An iPhone or iPad's trial is never extended by itself: Apple's guideline
 3.1.1 allows a free trial in an app that is not a subscription only as an
 item named for its length, and that item is the "7-Day Trial". More time
-there is Justin's button, when somebody replies.
+there is Justin's button. The follow-up leaves an iPhone or iPad's trial out
+too, while `FOLLOW_ON_IOS` is false: one constant, his call.
 
 **What moves a trial's end** is `extend_trial` and nothing else, and only
 later: from the trial's end if it is still running, from now if it is over.
@@ -977,7 +997,12 @@ address is kept (`nudge_kind` `refused`, never tried again); a wrong key or
 a limit takes the claim back, and the next hour tries again; a fault may
 have gone, so the claim stays. A week added by a run whose email was then
 turned away is still said: that trial stays due for two days, and its email
-says the week as added without adding another.
+says the week as added without adding another. The follow-up's week is
+added before its email, so a wrong key or a limit there does not take the
+claim back: it is marked `owed`, and the next hour says the week and adds
+nothing. So is a database that does not answer the week's own call (the week
+may have landed): `owed`, never released; if the week did not land, nothing
+is due again for that trial.
 
 ### Putting it live, in this order
 
@@ -990,6 +1015,9 @@ says the week as added without adding another.
    The switch is off, so the job only counts. Check:
    `select public.trial_nudge_sending();` is `false`, and
    `select public.trial_nudge_hook_secret() is not null;` is `true`.
+   Then **apply `migrations/20261211_trial_follow.sql`**, the follow-up's
+   half, BEFORE the function below is deployed: the new function asks
+   `trial_follows_due()` every hour.
 2. **Deploy the email function**:
    `supabase functions deploy trial-nudge --no-verify-jwt` (the caller is
    the database, with its own secret, as for setup-reminder). It sends
@@ -998,11 +1026,12 @@ says the week as added without adding another.
    JWT on, as it is). It carries the same `_shared/trial-rule.mjs`. The
    `entitlement` and `trial` functions need no redeploy for this.
 4. **Read the sample.** Developer → Customers → Trials → **Send me a sample**
-   puts both emails in Justin's inbox, marked [Sample]. Nothing is sent to
-   anybody else, with the switch on or off.
+   puts all three emails in Justin's inbox, marked [Sample]. Nothing is sent
+   to anybody else, with the switch on or off.
 5. **Turn the trial email on**, on the same page, only once Justin has read
-   both and said so. From the next 41 minutes past, each trial on its last
-   day gets its one email.
+   all three and said so. From the next 41 minutes past, each trial on its
+   last day gets its one email, and each trial due the follow-up (including
+   the ones that ended in the month before) gets its week and its email.
 
 Merged before step 1, nothing breaks: the Trials page lists the trials as
 before, its card says the server or the database does not have this yet, and
@@ -1012,9 +1041,10 @@ nothing until an end is moved.
 ### Checking it
 
 - The function's log each hour: `trial-nudge: switched off, nothing sent and
-  nobody given more time; 1 with a week added and 2 asking would go`, and
-  once on: `trial-nudge: 1 with a week added and 2 asking sent, 0 refused, 0
-  skipped`. Never an address.
+  nobody given more time; 1 with a week added, 2 asking and 3 follow-ups
+  with a week added would go`, and once on: `trial-nudge: 1 with a week
+  added, 2 asking and 3 follow-ups sent, 0 refused, 0 skipped`. Never an
+  address.
 - `select "by", days, old_ends_at, new_ends_at, created_at from
   public.trial_extensions order by created_at desc limit 10;`
 - The Trials page: each trial says connected or not, "Emailed on", and

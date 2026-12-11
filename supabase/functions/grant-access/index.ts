@@ -26,7 +26,7 @@
  *   extend-trial     more days on one account's trial ({ days }, 7 unless said)
  *   trial-nudge-switch  the trial email on or off ({ enabled: true } is on;
  *                    with no `enabled`, only read)
- *   trial-nudge-sample  both trial emails to his own inbox, to read first
+ *   trial-nudge-sample  the trial emails to his own inbox, to read first
  *   handled          a Paid twice (or never confirmed) row on Sales, dealt with
  *   delete           one account deleted for good, from Everyone with an
  *                    account: asked once without { confirm } to look, then
@@ -223,9 +223,10 @@ async function trialsList(): Promise<unknown[] | null> {
   try {
     /*
      * Each row as the database gives it, so what 20261125_trial_extensions.sql
-     * added goes through with nothing to list here: whether the account ever
-     * connected a unit, when the trial email went and which, and the days it
-     * was extended by, by whom and when. Never an account's id.
+     * and 20261211_trial_follow.sql added goes through with nothing to list
+     * here: whether the account ever connected a unit, when the trial email
+     * went and which, when the follow-up went and what became of it, and the
+     * days it was extended by, by whom and when. Never an account's id.
      */
     const rows = await rpc('owner_trials', {})
     return Array.isArray(rows) ? rows : null
@@ -279,7 +280,7 @@ async function trialNudgeSwitch(enabled: unknown) {
 }
 
 /*
- * BOTH TRIAL EMAILS, MARKED [Sample], to read before turning the email on.
+ * THE TRIAL EMAILS, MARKED [Sample], to read before turning the email on.
  * Sent by the trial-nudge function itself, so the words are the ones a
  * customer would get; it sends them to the address replies go to, his own,
  * and to nobody else. Nothing in the database is touched.
@@ -296,7 +297,7 @@ async function trialNudgeSample() {
     if (res.status === 404) return { ok: false, message: 'The trial email isn’t on the server yet, so there is no sample to send.' }
     if (body?.why === 'not configured') return { ok: false, message: 'The server has no mail key set, so nothing was sent.' }
     if (!res.ok || !body?.ok) return { ok: false, message: `The sample didn’t send (${res.status}).` }
-    return { ok: true, message: 'Both trial emails are on their way to your Gmail, marked [Sample]: the one that adds a week, and the one that asks. Replies to the real ones land there too.' }
+    return { ok: true, message: 'The trial emails are on their way to your Gmail, marked [Sample]: the last-day one that adds a week, the last-day one that asks, and the follow-up a week after a trial ends. Replies to the real ones land there too.' }
   } catch (err) {
     return { ok: false, message: `Could not reach the trial email (${String((err as Error)?.message || err).slice(0, 120)}).` }
   }
@@ -1222,7 +1223,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'stuck') return json(await stuck())
     if (action === 'reminders') return json(await reminderSwitch(input.on === true))
     if (action === 'reminder-sample') return json(await reminderSample())
-    /* The trial email (25 November 2026): its switch, read or set, and both emails to his own inbox. */
+    /* The trial email (25 November 2026): its switch, read or set, and the trial emails to his own inbox. */
     if (action === 'trial-nudge-switch') return json(await trialNudgeSwitch(input.enabled))
     if (action === 'trial-nudge-sample') return json(await trialNudgeSample())
 
