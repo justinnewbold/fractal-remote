@@ -26,9 +26,15 @@ import { pathToFileURL } from 'node:url'
 import { APPLE } from '../shared/stores.mjs'
 import { token } from './store-text.mjs'
 
-/** One sentence for another, exactly once; says whether it was there, already done, or missing. */
+/**
+ * One sentence for another, exactly once; says whether it was there, already done, or missing.
+ * A pair whose new side is empty (a deletion) or sits inside its old side (a trim) is done
+ * only when the old side is gone: every text holds '', and every text holding the old side
+ * holds the new one, so "the new side is there" would call it done before anything was cut.
+ */
 export function swap(text, [from, to]) {
-  if (text.includes(to)) return { text, did: 'already' }
+  const inside = to === '' || from.includes(to)
+  if (inside ? !text.includes(from) && text.includes(to) : text.includes(to)) return { text, did: 'already' }
   const n = text.split(from).length - 1
   if (n !== 1) return { text, did: n ? 'ambiguous' : 'missing' }
   return { text: text.replace(from, () => to), did: 'changed' }

@@ -306,8 +306,16 @@ export function setupEmail(
    *
    * WITH EDITING (EDIT_IN_EMAILS, from the day 1.90.0 is live in both
    * stores): the units sentence ends at the VP4's scope, and one sentence
-   * after it says Edit opens over it on the four units whose Edit is built,
-   * with no saving. Never the VP4, and never "works".
+   * after it says Edit opens over it on the four units whose Edit is built.
+   * Never the VP4, and never "works".
+   *
+   * AND SAVING, since the words of 11 December 2026 (in the repository; the
+   * deployed function changes only with Justin's yes and a redeploy): it
+   * said "with no saving (save on the unit itself)" until then, which had not
+   * been true since 2.0.1 (17 November 2026), when Save over Bluetooth or
+   * the cable opened for every account on the four (SAVE_OVER_BLUETOOTH_FOR_
+   * EVERYONE). A copy older than that store version is covered by "Update
+   * the app", two sentences before, as ever.
    *
    * NO VERSION NUMBERS IN THE WORDS, since 11 November 2026. Shown the
    * sentence as it was ("Bluetooth is offered from version 1.89.0 of the
@@ -333,7 +341,7 @@ export function setupEmail(
   const FM3_HEAT = 'On an FM3, a Bluetooth adapter may overheat: use one at your own risk, and unplug it if it gets hot. The C2MIDI Pro and a WIDI Master both got very hot on one. The WIDI Uhost with a CME U2MIDI Pro runs on USB power only, and stays cool.'
   const units = 'Bluetooth is offered on an AM4, FM3, FM9, Axe-Fx III or VP4 (on a VP4, presets and scenes only)'
   const edits = editing === true
-    ? `${units}. You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, with no saving (save on the unit itself).`
+    ? `${units}. You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, and save the preset from the app.`
     : `${units}, with no editing or saving.`
   const secondWay = `You’ll need a Bluetooth MIDI adapter plugged into your unit’s MIDI jacks. Update the app, then open Settings → My rig → Bluetooth: it says what to buy and how to plug it in. Then pick your unit and tap Connect. ${edits} ${FM3_HEAT}`
   /* Somebody who got going since the account server last heard (a phone that has not had the update that tells it): no harm done. */

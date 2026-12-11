@@ -31,6 +31,7 @@ those must still pass the other.
 | Patch | What it does | Moves |
 |---|---|---|
 | `midi-on-main.patch` | On an iPhone or iPad the app's own code makes its MIDI connection on the main thread whoever asks first, so a refresh of the app can no longer leave Bluetooth unable to see an adapter; and the adapter it connects by itself is handed to iOS's Bluetooth MIDI driver | ios |
+| `purpose-strings.patch` | The two sentences the phone shows when it first asks for the photos and for Bluetooth: the photos one names the profile photo as well as a bug report's screenshot, and the Bluetooth one says this device (an iPad as well as an iPhone) and that it controls and edits the unit | android, ios |
 
 **midi-on-main.patch, and why it waits** (11 December 2026, for the 3.0
 build pair). "Yes, I want to do a new build" (Justin, told that every new
@@ -66,6 +67,35 @@ on it, NOT SEEN ON A PHONE. What only a phone can show: that a copy which
 "began with a restart from inside the app" lists an adapter that was not
 connected at the restart; that the port is listed after the Rejoiner's
 connect; and how long the first client takes on the main thread.
+
+**purpose-strings.patch, and why it waits** (11 December 2026, for the 3.0
+build pair; the 3.0.0 review, REVIEW.md 2.6, Apple's 5.1.1(ii)). The words
+the system shows when the app first asks for the photos and for Bluetooth
+are built into the app, so they change only with a build. Two things in
+them were no longer the whole truth:
+
+- Photos (`photosPermission`, the expo-image-picker plugin's own setting in
+  mobile/app.json): the same picker chooses the account's profile photo
+  (lib/accountPhoto) as well as a bug report's screenshots (lib/shots), and
+  the sentence named only the screenshots. Now: "…only when you choose a
+  screenshot for a bug report or a profile photo, and sends only the ones
+  you pick."
+- Bluetooth (`NSBluetoothAlwaysUsageDescription`, ios.infoPlist): it said
+  "change presets and scenes from your phone". Over Bluetooth the app also
+  edits and saves the unit, and it asks on an iPad too. Now: "…so you can
+  control and edit it from this device without a computer."
+
+It moves BOTH lines, though both sentences are the iPhone's: the
+fingerprint hashes the app's whole config (mobile/fingerprint.config.js
+leaves out only the version numbers), so any word of mobile/app.json moves
+android as well as ios (measured: with it in, each line moves on its own
+from what the tree gives without it). So it goes in only with a build pair,
+never in an ordinary update. The patch itself changes no code or tests.
+The two sentences are pinned in test/bluetooth.mjs, beside each other in
+"Android asks only for what a Bluetooth MIDI adapter needs": each holds the
+new wording when `PENDING_APPLIED` is set and the old one otherwise, so on
+release day both keep the new wording only. test/reports.mjs only checks
+that the photos sentence names no device.
 
 Before it, nothing was waiting. rejoin-adapter (22 November 2026: on an iPhone or
 iPad the app connects the Bluetooth adapter itself, and makes its view of

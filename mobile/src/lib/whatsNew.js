@@ -12,7 +12,7 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-11",
     "day": "11 December 2026",
-    "version": "2.7.17",
+    "version": "2.7.19",
     "lines": [
       {
         "text": "The AM4 has a volume button now: the speaker on the top bar moves the preset’s level, and This scene moves the level of the scene you’re on. Through a computer it needs computer app 2.7.2 or later.",
@@ -24,6 +24,10 @@ export const WHATS_NEW = [
       },
       {
         "text": "After the phone has been asleep for a long while, it reconnects to your computer on the first try. And tapping the computer you’re already on in Which unit no longer makes you wait.",
+        "only": null
+      },
+      {
+        "text": "In the demo, or with no unit that plays captures connected, TONE3000’s Preview and Get now say what they need instead of failing.",
         "only": null
       }
     ]

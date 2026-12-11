@@ -594,6 +594,54 @@ moves to that number first.
 If only one store has 1.90.0 that day, leave it off until the other has it
 too: the emails go to iPhone and Android buyers alike.
 
+### Words changed in three emails on 11 December 2026, NOT deployed
+
+The 3.0.0 review (its 2.10) found three emails saying things that are no
+longer so. Their words are changed **in the repository only**. What goes
+out today is still the old words, and stays so until Justin has read the new
+ones and said yes, and each function is redeployed. Nothing deploys a
+function on a merge.
+
+- **setup-reminder**: the Bluetooth paragraph said you can edit over it
+  "with no saving (save on the unit itself)". Saving from the app over
+  Bluetooth or a USB cable has been open to everybody since 2.0.1 (17
+  November 2026). It now says "…knobs, models and blocks on and off, and
+  save the preset from the app." Still no version number.
+- **grant-access** (the "You have full access" email): it said "you also
+  need the free computer app, which holds the USB cable", which breaks the
+  9 December rule that a computer is never said to be required. It now says
+  Bluetooth or a USB cable into the phone first (Settings → My rig →
+  Bluetooth), and the computer app as optional, for less lag and a steadier
+  connection, with its download link. And a reply now comes to Justin
+  (`reply_to`, `SETUP_REPLY_TO` or the setup email's own fallback); it went
+  from noreply with nowhere for a reply to go.
+- **download-link**: a reply now comes to Justin the same way, and the
+  email says why it came: "You got this because this address was entered
+  in the Fractal Remote app to send the download link. If that wasn’t you,
+  you can ignore this email." (The phone app is its only caller, never the
+  website; test/server.mjs holds that.)
+
+Putting them live, in this order:
+
+1. **Read the words first.** setup-reminder: Developer → Paid but no
+   computer yet → Send me a sample of both emails, ONLY AFTER step 3 (the
+   sample is sent by the deployed function, so before the redeploy it shows
+   the old words). Before that, read the before and after kept for him with
+   this change. grant-access and download-link have no sample button: read
+   the before and after.
+2. **His yes**, in words, for each of the three.
+3. **setup-reminder**: Turn the setup emails off (if they are on), then
+   `supabase functions deploy setup-reminder --no-verify-jwt`, then Send me
+   a sample of both emails, read it, and only then turn them on again (the
+   order of *Editing in the emails*, above).
+4. **grant-access**: `supabase functions deploy grant-access`. To see the
+   email, give access to an address of his own that does not have it yet.
+5. **download-link**: `supabase functions deploy download-link`, with the
+   same settings it is deployed with now (the phone calls it without a
+   sign-in). To see the email, tap Send link in the app (the walkthrough's
+   computer step, or Connect) with his own address (once in ten minutes per
+   address).
+
 ## Sales at a glance: Handled
 
 "I've already handled this paid twice thing ... I wanna [be able to] mark as
