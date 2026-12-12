@@ -36,6 +36,9 @@ const throwaway = () => {
 const keyFile = (email = ROBOT) =>
   JSON.stringify({ type: 'service_account', project_id: 'fractal-remote', private_key_id: 'kid-1', private_key: throwaway(), client_email: email })
 
+/* Google's own answer to ERROR_IF_IN_REVIEW, as its reference for edits.commit gives it (read 12 December 2026). */
+const IN_REVIEW = { error: { code: 400, message: 'You already have changes in review. Cancel this review or wait for it to complete before you try again.', status: 'FAILED_PRECONDITION', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'CHANGES_ALREADY_IN_REVIEW', domain: 'androidpublisher.googleapis.com', metadata: { method: 'edits.commit' } }] } }
+
 const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) })
 
 /**
@@ -43,8 +46,9 @@ const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, t
  * is what wear:qa holds (null: Play has no such track); `refuse` answers one
  * step itself, by its name (upload, track, commit, read, edit).
  */
-function pretendGoogle({ track = { track: 'wear:qa', releases: [] }, tracks = ['production', 'internal', 'wear:qa'], refuse = {}, hold = false } = {}) {
+function pretendGoogle({ track = { track: 'wear:qa', releases: [] }, tracks = ['production', 'internal', 'wear:qa'], refuse = {}, hold = false, reviewing = false } = {}) {
   const calls = []
+  const cancelled = []
   let commits = 0
   const fetch = async (url, init = {}) => {
     const u = new URL(url)
@@ -68,12 +72,15 @@ function pretendGoogle({ track = { track: 'wear:qa', releases: [] }, tracks = ['
     if (step === 'commit') {
       commits++
       if (hold && !call.query.changesNotSentForReview) return answer(400, { error: { message: 'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.' } })
+      /* Google with something of the app's in its review: it says no only when asked to (its default is to cancel that review). */
+      if (reviewing && call.query.changesInReviewBehavior === 'ERROR_IF_IN_REVIEW') return answer(400, IN_REVIEW)
+      if (reviewing) cancelled.push(call.query.changesInReviewBehavior ?? 'Google’s default')
       return answer(200, { id: 'edit-1' })
     }
     if (step === 'delete') return answer(204, '')
     return answer(500, 'not pretended')
   }
-  return { fetch, calls, steps: () => calls.filter((c) => !c.url.includes('oauth2')).map((c) => `${c.method} ${decodeURIComponent(c.path.replace(APP, '').replace(/^\/upload/, ''))}`), commits: () => commits }
+  return { fetch, calls, cancelled, steps: () => calls.filter((c) => !c.url.includes('oauth2')).map((c) => `${c.method} ${decodeURIComponent(c.path.replace(APP, '').replace(/^\/upload/, ''))}`), commits: () => commits }
 }
 
 const lines = () => {
@@ -154,6 +161,7 @@ export function run(test) {
       releases: [{ name: '3.0.0 (350300000)', versionCodes: ['350300000'], status: 'completed', releaseNotes: [{ language: 'en-US', text: 'Watch release one.' }] }]
     })
     assert.equal(done.held, false)
+    assert.deepEqual(g.calls.at(-1).query, { changesInReviewBehavior: 'ERROR_IF_IN_REVIEW' }, 'a commit could cancel a review in progress (Google’s default does)')
     assert.deepEqual(records, [done])
     assert.equal(done.track, 'wear:qa')
     assert.ok(masked.includes('ya29.pretend-token'), 'the token is not masked')
@@ -220,10 +228,11 @@ export function run(test) {
     for (const step of ['upload', 'track', 'commit', 'edit']) {
       const g = pretendGoogle({ refuse: { [step]: denied } })
       const said = await refusal(() => go({ fetch: g.fetch }))
-      assert.match(said, /needs "Release to testing tracks" on Fractal Remote/, `${step}: ${said}`)
+      assert.match(said, /needs "Release apps to testing tracks" on Fractal Remote/, `${step}: ${said}`)
       assert.match(said, /Play Console → Users and permissions → fractal-remote-listing@fractal-remote\.iam\.gserviceaccount\.com → App permissions/)
       assert.match(said, /wear-release-bundle/)
-      assert.match(said, /Internal testing, choose Wear OS/)
+      assert.match(said, /Internal testing, choose Wear OS only in the list at the top right/)
+      assert.ok(!/reviewing something else/.test(said), `${step}: a missing permission is taken for a review in progress`)
       assert.ok(!g.steps().includes('POST /edits/edit-1:commit') || step === 'commit')
       if (step !== 'edit') assert.equal(g.steps().at(-1), 'DELETE /edits/edit-1', `${step}: the draft was left open`)
     }
@@ -246,8 +255,97 @@ export function run(test) {
     assert.equal(done.held, true)
     assert.equal(g.commits(), 2)
     assert.equal(g.calls.at(-1).query.changesNotSentForReview, 'true')
+    assert.equal(g.calls.at(-1).query.changesInReviewBehavior, 'ERROR_IF_IN_REVIEW', 'the held commit could cancel a review in progress')
     assert.ok(log.out.some((l) => /Publishing overview → Send changes for review/.test(l)))
     assert.ok(!g.steps().includes('DELETE /edits/edit-1'), 'a committed draft was thrown away')
+  })
+
+  test('wear release: while Google reviews something else, the watch is not sent and that review is not cancelled', async () => {
+    /*
+     * 12 December 2026: the Data safety form had just been sent to Google's
+     * review, and the watch's first send was next. Google's default for a
+     * commit while something is in review is to CANCEL that review and send
+     * everything again (edits.commit, changesInReviewBehavior). On a
+     * release day that would send an Android build back to the start of
+     * Google's queue for the sake of a watch on a testers' track. So the
+     * send asks Google to say no instead, says so in words, and has one
+     * box for sending anyway.
+     */
+    const { reviewBehavior, inReview, explain, GoogleSaid } = await import(RELEASE)
+    assert.equal(reviewBehavior(false), 'ERROR_IF_IN_REVIEW')
+    assert.equal(reviewBehavior(undefined), 'ERROR_IF_IN_REVIEW')
+    assert.equal(reviewBehavior(true), 'CANCEL_IN_REVIEW_AND_SUBMIT')
+
+    const g = pretendGoogle({ reviewing: true })
+    const said = await refusal(() => go({ fetch: g.fetch }))
+    assert.match(said, /Google is reviewing something else for Fractal Remote right now/)
+    assert.match(said, /The watch was not sent, and that review goes on as it was\. Run this again once it is over\./)
+    assert.match(said, /"Send it even while Google is reviewing something else" ticked/)
+    assert.ok(!/Release apps to testing tracks|upload by hand/.test(said), 'a review in progress is said as a missing tick, or sends him to upload by hand over it')
+    assert.equal(g.commits(), 1, 'it tried the commit again another way')
+    assert.deepEqual(g.cancelled, [], 'a review in progress was cancelled')
+    assert.equal(g.steps().at(-1), 'DELETE /edits/edit-1', 'the draft Google would not take is left open')
+
+    /* The box: asked for in so many words, and only then. Anything but true is no. */
+    for (const not of [false, undefined, 'true', 1, 'yes']) {
+      const g2 = pretendGoogle({ reviewing: true })
+      assert.match(await refusal(() => go({ fetch: g2.fetch, overReview: not })), /reviewing something else/, `overReview ${JSON.stringify(not)} sent over a review`)
+      assert.deepEqual(g2.cancelled, [])
+    }
+    const g3 = pretendGoogle({ reviewing: true })
+    const log = lines()
+    const done = await go({ fetch: g3.fetch, overReview: true, log })
+    assert.equal(done.held, false)
+    assert.deepEqual(g3.cancelled, ['CANCEL_IN_REVIEW_AND_SUBMIT'], 'the box did not say so to Google in so many words')
+    assert.ok(log.out.some((l) => /Google cancels that review and sends it again with the watch/.test(l)), 'a send over a review says nothing of what it costs')
+    assert.ok(!log.out.some((l) => /only on that click/.test(l)), 'a send that went by itself is said as one waiting for a click')
+    /*
+     * The held way keeps the same word, and says what it means there: with
+     * the commit held nothing goes back to Google by itself, the cancelled
+     * review included, until Send changes for review is pressed.
+     */
+    const g4 = pretendGoogle({ hold: true, reviewing: true })
+    const log4 = lines()
+    const held = await go({ fetch: g4.fetch, overReview: true, log: log4 })
+    assert.equal(held.held, true)
+    assert.deepEqual(g4.calls.at(-1).query, { changesInReviewBehavior: 'CANCEL_IN_REVIEW_AND_SUBMIT', changesNotSentForReview: 'true' })
+    assert.ok(log4.out.some((l) => /Send changes for review\. If Google was reviewing something else, this send cancelled that review, and it goes back to Google with the watch only on that click\./.test(l)), 'held over a review, and nothing says the cancelled review waits for the click too')
+    const g5 = pretendGoogle({ hold: true })
+    const log5 = lines()
+    await go({ fetch: g5.fetch, log: log5 })
+    assert.ok(!log5.out.some((l) => /cancelled that review/.test(l)), 'a held send that cancelled nothing says it cancelled a review')
+
+    /* What is and is not that answer: never the hold answer, never a missing permission, never another step's. */
+    const at = (step, status, text) => new GoogleSaid({ method: 'POST', path: '/edits/e:commit', status, text, step })
+    assert.equal(inReview(at('commit', 400, JSON.stringify(IN_REVIEW))), true)
+    assert.equal(inReview(at('commit', 400, 'You already have changes in review.')), true, 'Google’s sentence alone, with no reason beside it')
+    assert.equal(inReview(at('commit', 400, '{"error":{"status":"FAILED_PRECONDITION","details":[{"reason":"CHANGES_ALREADY_IN_REVIEW"}]}}')), true, 'Google’s reason alone')
+    /* A refusal that only NAMES a review is another matter: waiting does not cure it, and neither does the box. */
+    for (const other of [
+      'The Data safety form must be completed before changes can be sent for review.',
+      'Your app has issues that must be fixed before it can be sent for review.',
+      'This release cannot be reviewed: the bundle targets an API level that is too low.'
+    ]) {
+      assert.equal(inReview(at('commit', 400, other)), false, `taken for a review in progress: ${other}`)
+      const words = explain(at('commit', 400, other), { robot: ROBOT })
+      assert.ok(!/reviewing something else|Send it even while/.test(words), `he is sent to wait, or to the box, for: ${other}`)
+      assert.match(words, /Nothing was sent\./)
+    }
+    assert.equal(inReview(at('commit', 400, 'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.')), false)
+    assert.equal(inReview(at('commit', 403, 'The caller does not have permission to send changes for review')), false)
+    assert.equal(inReview(at('upload', 400, 'This bundle is in review')), false)
+    assert.equal(inReview(new Error('review')), false)
+    assert.match(explain(at('commit', 403, 'The caller does not have permission to send changes for review'), { robot: ROBOT }), /needs "Release apps to testing tracks"/)
+
+    /* main() hands the box over from the workflow's own word for it, and from nothing else. */
+    const src = read('scripts/wear-release.mjs')
+    assert.match(src, /overReview: process\.env\.WEAR_OVER_REVIEW === 'true',/)
+    assert.equal(src.split('changesInReviewBehavior').length - 1 >= 2, true)
+    assert.ok(!/:commit'\), \{ step: 'commit' \}/.test(src), 'a commit goes with no word on a review in progress')
+    const yml = read('.github/workflows/wear.yml')
+    assert.match(yml, /\n {6}over_review:\n {8}description: Send it even while Google is reviewing something else[^\n]+\n {8}type: boolean\n {8}default: false\n/)
+    assert.match(yml, /\n {10}WEAR_OVER_REVIEW: \$\{\{ inputs\.over_review \}\}\n/)
+    assert.equal(yml.split('inputs.over_review').length - 1, 1, 'the box is read somewhere else too')
   })
 
   test('wear release: the notes testers read', async () => {

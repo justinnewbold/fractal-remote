@@ -48,7 +48,12 @@
 #                  sent to Play's Wear OS internal track (wear:qa) by
 #                  scripts/wear-release.mjs. NEVER PRODUCTION: that script
 #                  cannot name another track, and the watch reaches everyone
-#                  only by Justin pressing Promote in Play Console.
+#                  only by Justin pressing Promote in Play Console. AND NEVER
+#                  OVER A REVIEW IN PROGRESS: while Google is reviewing
+#                  something else for the app the send is refused and that
+#                  review goes on, unless "over_review" is ticked, which
+#                  tells Google to cancel that review and start it again
+#                  with the watch (Google's own default, made a choice).
 #
 # THE KEY, with nothing for Justin to handle: scripts/wear-keystore.mjs takes
 # the phone's Android upload key from Expo with the EXPO_SECRET token the
@@ -56,10 +61,10 @@
 # under RUNNER_TEMP for this run, and the last step removes it whatever
 # happened. The four WEAR_KEYSTORE secrets, when set, are used instead.
 # THE GOOGLE ROBOT: WEAR_PLAY_KEY, a robot of the watch's own given only
-# "Release to testing tracks", when it is set: the narrower way. Else
-# GOOGLE_PLAY_KEY, the listing robot, once "Release to testing tracks" is
-# ticked for it in Play Console (the run says so in words when it is
-# missing). That tick is for the whole app: it also lets the listing robot
+# "Release apps to testing tracks", when it is set: the narrower way. Else
+# GOOGLE_PLAY_KEY, the listing robot, once "Release apps to testing tracks"
+# is ticked for it in Play Console (ticked on 12 December 2026; the run says
+# so in words when it is missing). That tick is for the whole app: it also lets the listing robot
 # release to the phone's internal, closed and open testing tracks, never to
 # production. Every secret is handed to the one step that needs it, by its
 # environment, and never printed.
@@ -101,6 +106,10 @@ on:
         description: What testers read about this watch release (left empty, a sentence about what the watch does)
         type: string
         default: ''
+      over_review:
+        description: Send it even while Google is reviewing something else for the app (Google cancels that review and starts it again with the watch)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -533,6 +542,7 @@ jobs:
           WEAR_PLAY_KEY: ${{ secrets.WEAR_PLAY_KEY }}
           GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
           WEAR_NOTES: ${{ inputs.notes }}
+          WEAR_OVER_REVIEW: ${{ inputs.over_review }}
         run: node scripts/wear-release.mjs --aab wear/app/build/outputs/bundle/release/app-release.aab --code "$WEAR_CODE" --record "$RUNNER_TEMP/released.json"
 
       - uses: actions/upload-artifact@v4

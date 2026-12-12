@@ -1,3 +1,5 @@
+[NOTE FOR WHOEVER OPENS THIS FILE: this sheet was run on 12 December 2026 and is kept as it was given. Do not run it again. Play Console differed from it in two places: Job 4 had no "Manage" button and no track to choose (adding Wear OS applies at once), and in Job 5 the Wear OS internal testing page was already there (no "Create track"). What the assistant reported is in docs/app-store.md, "What sheet 1 found".]
+
 INSTRUCTIONS FOR THE BROWSER ASSISTANT
 Google Play Console, app "Fractal Remote". Sheet 1: set-up. Nothing in this sheet releases anything to anyone.
 
