@@ -3972,10 +3972,13 @@ mark is taken out when its answer is in:
    emails from the developer about its trial, and one of them can add 7
    days (never to a trial started on an iPhone or iPad). Nothing changes in
    the app."
-3. Build day [CHECK AT THE FINAL REVIEW]: the build number in
-   store/app-store/3.0.0.json (`[build number]`) and its Tested on line
-   (`testedOn`), both placeholders until the build is up. The store job
-   refuses to write a text with a bracketed placeholder left in it.
+3. Build day: the build number in store/app-store/3.0.0.json is 35 since
+   12 December 2026 (Expo build 1647094b…, the 3.0.0 pair's iPhone half;
+   docs/expo-builds.md). Its Tested on line (`testedOn`) is still a
+   placeholder until he has run build 35 from TestFlight and said on
+   which iPhone and watch. The store job refuses to write a text with a
+   bracketed placeholder left in it, so nothing goes to Apple before
+   then; an unticked run only shows.
 
 **Settled at the final review:**
 
