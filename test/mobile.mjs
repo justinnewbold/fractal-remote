@@ -6517,7 +6517,7 @@ export function run(test) {
     assert.match(src, /import \{ jumpsFor \} from '\.\.\/lib\/presetJumps'/, 'the phone has its own rule for where the jumps land')
     assert.match(src, /const jumps = jumpsFor\(slots, device\)/, 'the phone’s jumps are not sized to the unit, or not asked with it')
     assert.match(src, /const device = useRig\(ofSlug\)/, 'the unit the jumps are asked with is not the rig’s')
-    assert.match(src, /\{jumps\.length && !hunting \? <JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\}/, 'the jumps stay up over search results they cannot jump through, or are not the sliding row')
+    assert.match(src, /\{jumps\.length && !hunting \? <JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\} lit=/, 'the jumps stay up over search results they cannot jump through, or are not the sliding row')
     /* The song picker asks the same way, with the same row. */
     const picker = read('mobile/src/components/SongPicker.js').replace(/\s+/g, ' ')
     assert.match(picker, /const device = useRig\(ofSlug\)/, 'the song picker does not know the unit')
@@ -6545,6 +6545,10 @@ export function run(test) {
     assert.ok(!/\bfit\b|\bgrow\b|fitWith/.test(button), 'a jump’s number is shrunk or cut again, or its button can be narrower than it')
     assert.match(button, /accessibilityLabel=\{`Jump to preset \$\{n\}`\}/, 'a jump is read aloud as a bare number')
     assert.match(button, /onPress=\{\(\) => onJump\(n\)\}/)
+    assert.match(button, /height=\{44\}/, 'a jump is under the touch floor')
+    assert.ok(!/maxWidth|width:/.test(button.replace(/minWidth/g, '')), 'a jump’s width is capped, so its number can be cut')
+    assert.match(row, /keyboardShouldPersistTaps="handled"/, 'the first tap on a jump is swallowed while the search keyboard is up')
+    assert.ok(!/scrollEnabled|horizontal=\{false\}/.test(row), 'the jump row no longer slides')
     assert.match(row, /accessibilityRole="toolbar" accessibilityLabel="Jump to a range"/)
     assert.match(src, /<JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\} lit=\{\{ boxShadow: color\.glassTop \}\} style=\{\{ marginBottom: space\.sm \}\} \/>/, 'the preset list’s jumps are not lit along the top only')
     /* They scroll, never load: a tap on 300 mid-set must not change the sound. */

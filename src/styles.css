@@ -4605,30 +4605,38 @@ button.preset-jump:active {
 }
 
 /*
- * On a phone the ranges take the line under the title.
+ * The ranges take the line under the title, on every screen.
  *
- * Wrapping alone was not enough. The refresh button is last in the row, so
- * when the jumps pushed it off the first line it landed alone on the left of
- * the second — further from the title it belongs to than before, and reading
- * as a stray control rather than the panel's own button.
+ * Wrapping alone was not enough on a phone. The refresh button is last in the
+ * row, so when the jumps pushed it off the first line it landed alone on the
+ * left of the second — further from the title it belongs to than before, and
+ * reading as a stray control rather than the panel's own button. Giving the
+ * jumps the whole width puts the refresh back beside the title.
  *
- * Giving the jumps the whole width instead puts the refresh back beside the
- * title where it started and hands the buttons the room they were short of:
- * five equal targets across the panel rather than five 44px boxes crushed
- * against a heading. The desktop layout, which has width to spare and fits
- * them inline, is untouched.
+ * Since 12 December 2026 the computer's own window too: an FM3's, an FM9's
+ * or a 1,024-preset Axe-Fx III's eight stops did not fit beside the title in
+ * the 420px preset menu, so they took a line of their own, scrolled by two
+ * pixels under a scrollbar, and left the refresh button alone on a third
+ * line (an independent read, measured in a browser).
+ *
+ * Equal shares where there is room (a nought basis), and never narrower than
+ * the number (min-width: max-content), so where there is not, the line slides
+ * sideways. The 44px floor is the button's own, above.
  */
-@media (max-width: 620px) {
-  .panel-head .preset-jumps {
-    order: 3;
-    flex-basis: 100%;
-  }
+.panel-head .preset-jumps {
+  order: 3;
+  flex-basis: 100%;
+}
 
-  /* Sharing the line where there is room, and never narrower than their
-     numbers where there is not: then the line slides sideways. */
-  .panel-head button.preset-jump {
-    flex: 1 0 auto;
-  }
+.panel-head button.preset-jump {
+  flex: 1 0 0;
+  min-width: max-content;
+}
+
+/* The focus ring drawn inside the button: the row scrolls, and a scroller
+   cuts off whatever is drawn outside it. */
+button.preset-jump:focus-visible {
+  outline-offset: -3px;
 }
 
 .preset-scroll {
