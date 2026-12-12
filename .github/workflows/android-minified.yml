@@ -344,7 +344,8 @@ jobs:
           PY
           echo "- every name in the keep files is in the APK (shrinking pictures and layouts: ${SHRINK:-no})" >> "$GITHUB_STEP_SUMMARY"
 
-      # The Wear OS watch's half on the phone (docs/pending/wear-link.patch).
+      # The Wear OS watch's half on the phone (mobile/modules/fractal-wear, in
+      # main since release day for 3.0.0; it waited as a patch until then).
       # A watch finds the phone only by the list of capabilities Play
       # services reads from the app's resources by its name, and the phone
       # hears the watch only through the listener service the merged

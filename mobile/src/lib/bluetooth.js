@@ -726,7 +726,14 @@ export function midiReady() {
     if (!midiMade) {
       midiMade = true
       midiOnMain = ok === true
-      logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
+      /* A build whose module makes its client on the main thread whoever asks (`mainFirst`, the 3.0 builds on): a first asking that failed here is no first touch off it. */
+      let itself = false
+      try {
+        itself = mod?.mainFirst?.() === true
+      } catch {
+        itself = false
+      }
+      logDebug('ble', ok ? 'MIDI made on the main thread, before anything else asked for it' : itself ? 'MIDI was not made by the app’s first asking; this build makes it on the main thread itself' : 'MIDI was not made on the main thread first', `${what}; ${Date.now() - asked} ms`)
       listNow()
     } else if (ran && gaveUp) {
       ranLate(what, Date.now() - asked)

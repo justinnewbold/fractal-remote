@@ -4053,7 +4053,8 @@ What the pass found, one line each, and where it stands on main at 2.7.20
   works on the FM9 and AM4 too, and from Settings. On main since 2.7.19
   (#1017).
 - **The two permission sentences** (photos, Bluetooth) understated what the
-  app does. Waiting in docs/pending/purpose-strings.patch, for this build.
+  app does. In the 3.0.0 build, and on main since release day (12 December
+  2026); it waited as docs/pending/purpose-strings.patch.
 - **The store-text job reported a deletion swap as done** without cutting
   anything. On main since 2.7.19 (#1017), tested in test/limits.mjs; none
   of 3.0.0's swaps is a deletion.
@@ -4180,7 +4181,8 @@ NAM. If he wants it brought up to date, these two pairs go into
 
 ### Google Play release notes, 3.0.0
 
-Play Console → the release being promoted → Release notes (en-US): 334 of
+Play Console → Production → the new release (made from the library,
+version code 18) → Release notes (en-US): 334 of
 Play's 500 characters. No Apple device named. Android owners have had
 nearly all of this by update.
 
@@ -4207,7 +4209,8 @@ information", in place of the whole of what is there now. The card step,
 the Bluetooth paragraph ("does not move or remove a block … change
 modifiers or names, or pick cabs") and TONE3000 "on an Axe-Fx III only"
 are not true of the 3.0 build. IT GOES IN ON RELEASE DAY, WITH THE
-PROMOTE, NOT BEFORE. This section said "any day, before the build", because
+PRODUCTION RELEASE (Create new release → Add from library, version code
+18; "the promote" in older words here), NOT BEFORE. This section said "any day, before the build", because
 the card left main with 2.4.5; but a fresh install of Android's live 2.0.0
 build runs the copy built into it on its first launch
 (`fallbackToCacheTimeout` 0), card and all, so until 3.0 is what a reviewer
@@ -4302,7 +4305,11 @@ them for testers first*):
    no phone before release day** (no testing track for the phone app, his
    word of 12 December 2026: step 6). Every merge publishes twice until
    release day.
-4. **Release day, on his word**: the pull request that applies docs/pending
+4. **Release day, on his word. IT WAS 12 DECEMBER 2026**: "Yes, release
+   3.0 now on both Android and Apple" (Justin, the day of the build, with
+   the iPhone build run on his iPhone 17 Pro Max, iPhone Duo and Apple
+   Watch Ultra 2). Done in one pull request, as written here: the pull
+   request that applies docs/pending
    to main, deletes the patches and next-store.json, moves the app's number
    to 3.0.0 and records the fingerprint, which has to be next-store.json's
    own; What's new's 2.3.5 line to "From version 3.0.0 of the app (2.3.5 on
@@ -4312,7 +4319,8 @@ them for testers first*):
    "nothing is kept"); the README's table emptied with the patch files;
    and test/bluetooth.mjs keeping only the new permission sentences.
    `WEAR_WATCH_FOR_EVERYONE` is already true by then (step 0). When to
-   merge it is his: on the day he submits, as at 2.0.0, which freezes
+   merge it WAS his, and he chose the first, 12 December 2026 ("release
+   3.0 now"): on the day he submits, as at 2.0.0, which freezes
    every Android 2.0.0 copy on its last update for as long as the review
    takes; or once both stores have approved, which keeps those copies on
    fixes until then (the testers' second update reaches the 3.0 builds,
@@ -4343,28 +4351,38 @@ them for testers first*):
    Tested on line is his since the same day (item 3, above). THE UNTICKED
    RUN FROM MAIN AFTER THAT (run 48945200733, main at 2.7.26) said every
    note change "changed", build 35 VALID, 2,445 bytes of 4,000 and no
-   placeholder left. What is left is the same run with Write it. Then the age rating's two
+   placeholder left. WRITTEN THE SAME DAY, on his go-ahead for that one
+   run (run 48946243773): "renumbered: version 2.3.5
+   (PREPARE_FOR_SUBMISSION) to 3.0.0, keeping the notes on it", "attached:
+   build 35", "written: en-US whatsNew", "the notes are written and read
+   back the same"; a Show run after it (48946305595) has 3.0.0 in
+   preparation with What's New at 1,034 characters, the New since 2.0.0
+   block and his Tested on line. So Apple took the renumbering. Left, his: the age rating's two
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
-6. **Play Console, his.** App access as above (with the promote, not
-   before). Data safety's two changes are in: his assistant made them and
+6. **Play Console, his.** App access as above (with the production
+   release, not before). Data safety's two changes are in: his assistant made them and
    sent them for review on 12 December 2026 (sheet 1, below). NO INTERNAL
    TESTING TRACK FOR THE PHONE: "I don't want to do an internal testing
    track. Why are we doing that?" (Justin, 12 December 2026, after being
    told to start the paused track again.) So the phone's internal track
    stays paused, he joins no tester link, and Android 3.0.0 (version code
-   18) goes straight to production on release day, his word. HOW depends
-   on something only Play Console shows: whether Expo's upload of 12
-   December landed on the paused track. If it did not, mobile.yml sends
+   18) goes straight to production on release day, his word. HOW depended
+   on whether Expo's upload of 12 December landed on the paused track, AND
+   IT DID: Expo's own record of the build (its GraphQL API, read on release
+   day with the session's Expo token: the build's `submissions`) has one
+   submission, FINISHED, no error, track internal, release status
+   COMPLETED. So version code 18 is in Play's library and the second way
+   below is the one (sheet 2). If it had not, mobile.yml sends
    the same build with platform android, profile production and Skip
    building ticked, the testing box UNTICKED, after release day's merge
    (the job refuses it while docs/pending/next-store.json is there). If
    it did, Play will not take the same version code twice, so the release
    is made inside Play Console: Production → Create new release → Add
    from library, choosing version code 18, with the release notes above
-   (Google's documented way to reuse an uploaded bundle; Promote release
-   from the paused internal track may also be offered, but Google's help
-   does not say a paused track can be promoted from). No second build
+   (Google's documented way to reuse an uploaded bundle; NEVER Promote
+   release from the paused internal track, which Google's help does not
+   say can be promoted from, and which sheet 2 forbids). No second build
    either way.
 7. **The watch**: opted in only after the phone's 3.0.0 is live on Google
    Play (docs/wear/README.md, step 12), promoted from its internal testing
@@ -4383,7 +4401,7 @@ is: a user's permissions, form factors and their tracks, tester lists, App
 access, Data safety, Send for review, a promote to production, and the
 Wear OS opt-in.
 
-Three sheets, one written:
+Three sheets, two written:
 
 1. **Set-up, any day** (docs/play-console/sheet-1-setup.txt, given to him
    12 December 2026, AND DONE THAT DAY: *What sheet 1 found*, below): the
@@ -4391,12 +4409,13 @@ Three sheets, one written:
    two changes, sent for review alone; the Wear OS form factor added, NOT
    opted in; the phone's tester list ticked on the Wear OS internal
    testing track. Nothing in it releases anything.
-2. **Release day for Android 3.0.0** (not written; with step 6 above): App
-   access replaced with the 3.0.0 note, then the 3.0.0 release in
-   production with its release notes (Production → Create new release →
-   Add from library where the upload landed on the paused track; nothing
-   to do in the console for it where GitHub sent it to production), then
-   Send for review. No testing track is started or joined for the phone.
+2. **Release day for Android 3.0.0** (docs/play-console/sheet-2-release.txt,
+   written on release day, 12 December 2026; with step 6 above): the 3.0.0
+   release saved in production from Play's library (Production → Create
+   new release → Add from library, version code 18), then App access
+   replaced with the 3.0.0 note, then one Send for review of exactly those
+   two. The release first, so one that fails leaves the old note in
+   place. No testing track is started or joined for the phone.
 3. **The watch, after Android 3.0.0 is live** (not written;
    docs/wear/README.md steps 9 and 12): the Wear OS pictures, the watch's
    paragraph in App access, the opt-in, the promote. Google's own page
@@ -4499,6 +4518,9 @@ which is how the next sheets and docs/wear/README.md are worded now:
   likely there and called Resume track, and that is not certain). Whether an upload to a
   paused track is taken at all is NOT KNOWN; a submission that fails needs
   no second build (mobile.yml's Skip building box, with the testing box).
+  KNOWN SINCE RELEASE DAY: it was taken (Expo's record of the build:
+  FINISHED, track internal; step 6), so production is made from the
+  library.
   SINCE THE SAME DAY HE DOES NOT WANT THE TRACK ("I don't want to do an
   internal testing track"): it stays paused, nobody is told to start it
   again, and Android 3.0.0 goes to production on release day, with Skip

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nothing in the app's code names the list above: Play services finds it by
+  its name. So the resource shrinker would take it away, and every watch would
+  then think the phone has no Fractal Remote (seen on the watch's own build,
+  where the list was gone from the release APK without its keep file).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+  tools:keep="@array/android_wear_capabilities" />

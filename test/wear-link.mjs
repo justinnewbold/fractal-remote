@@ -242,10 +242,11 @@ export async function watchKotlinProblems(root = ROOT) {
 }
 
 /*
- * THE PHONE'S ANDROID MODULE, HELD TO THE SAME NAMES. Read from the tree
- * where it is (the 3.0 build pull request on, and web.yml's run with every
- * patch in), else from the lines docs/pending/wear-link.patch adds, else
- * nothing to hold yet. Its JavaScript name is the iOS module's, it is built
+ * THE PHONE'S ANDROID MODULE, HELD TO THE SAME NAMES. Read from the tree,
+ * where it is since release day for 3.0.0 (12 December 2026). The two
+ * other ways in are from while it waited as docs/pending/wear-link.patch
+ * (read from the lines the patch adds; with neither, nothing to hold yet),
+ * and are kept for the tests that hand this a tree of their own. Its JavaScript name is the iOS module's, it is built
  * for Android alone, it advertises the phone's capability and looks for the
  * watch's, and it names every path, listening under the shared prefix.
  */
@@ -432,8 +433,11 @@ export function run(test) {
     assert.deepEqual(problems, [], problems.join('\n      '))
   })
 
-  test('wear link: the phone’s Android module is held to the same names (binds once it is in the tree or waiting in docs/pending)', async () => {
+  test('wear link: the phone’s Android module is held to the same names (in the tree since release day for 3.0.0)', async () => {
     const problems = await phoneModuleProblems()
     assert.deepEqual(problems, [], problems.join('\n      '))
+    /* With the module gone the check above finds nothing to hold and passes: it has to be there. */
+    const N = await names()
+    assert.ok(there(N.WEAR_PHONE_MODULE_DIR), `${N.WEAR_PHONE_MODULE_DIR} is gone, so nothing holds the phone’s half of the watch link`)
   })
 }

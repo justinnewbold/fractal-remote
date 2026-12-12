@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What a Wear OS watch looks for to know this phone has Fractal Remote on it.
+  Play services reads this list from the app's resources by its name, and the
+  watch app (wear/) asks for "fractal_remote_phone": a phone with an older
+  copy, or none, has no such name, and the watch then says to install or
+  update Fractal Remote on the phone instead of waiting for ever. The watch
+  advertises its own name in its own wear.xml, which this end looks for
+  (WearLink.kt). Both names are shared/wear-link.mjs's, and
+  test/wear-link.mjs holds them; the watch's is never written here.
+-->
+<resources>
+  <string-array name="android_wear_capabilities" translatable="false">
+    <item>fractal_remote_phone</item>
+  </string-array>
+</resources>

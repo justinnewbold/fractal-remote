@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-12",
     "day": "12 December 2026",
-    "version": "2.7.23",
+    "version": "3.0.0",
     "lines": [
+      {
+        "text": "From version 3.0.0 of the app, on an iPhone or iPad: the fix for Bluetooth not finding your adapter after the app refreshes itself is built into the app, so it is there from the first time you open it.",
+        "only": "ios"
+      },
       {
         "text": "From version 3.0.0 of the app: Fractal Remote works with a Wear OS watch paired with your phone. Scenes, pedals, presets, tempo and the tuner are on your wrist, through the app on your phone. The watch app is a separate download for the watch, and comes out after 3.0.0 does.",
         "only": "android"
@@ -239,7 +243,7 @@ export const WHATS_NEW = [
         "only": null
       },
       {
-        "text": "From version 2.3.5 of the app, on an iPhone or iPad: the app connects your Bluetooth adapter by itself, and connects it again whenever it drops and comes back, with no trip to Apple’s Bluetooth screen. You still choose the adapter there the first time.",
+        "text": "From version 3.0.0 of the app (2.3.5 on TestFlight), on an iPhone or iPad: the app connects your Bluetooth adapter by itself, and connects it again whenever it drops and comes back, with no trip to Apple’s Bluetooth screen. You still choose the adapter there the first time.",
         "only": "ios"
       },
       {

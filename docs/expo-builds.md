@@ -177,5 +177,27 @@ android build and 14 iOS build left in December" (Justin, 12 December
 |---|---|---|---|---|
 | 12 Dec | 3.0.0 | 1 | 1 | The next store version, for testers first, as 2.0.0 was: the iPhone's Bluetooth fix built into the app, the two sentences the phone shows when it asks for the photos and for Bluetooth, and the Android phone's half of the Wear OS watch. "Yes switch the watch on for all users. I have 14 android build and 14 iOS build left in December. So good to go with the expo builds as soon as your ready." (Justin, 12 December 2026.) Main is left as it is (2.7.23, its fingerprint the store copies' own: android e44134a7…, ios f368eee1…, watch 34149f04…), so Google Play's 2.0.0 copies and the iPhone's 2.3.5 copies keep taking every update. The three waiting patches were put into the build's checkout on the runner, in the README's order (midi-on-main, purpose-strings, wear-link), and its version set to 3.0.0 there; nothing of it is committed. With them in, the fingerprint is ios 51fc6f1b…, android d0ced8b5…, and the watch's hash 34149f04… (docs/pending/next-store.json), so from this row on every merge also publishes for these testers. The same tree was compiled free on GitHub first, all green: the iPhone app with the patches in (duo.yml run 48933483689), the Android app shrunk with the patches in (android-minified, on #1021), and the Wear OS watch (wear.yml). Started 05:44 UTC from main 7d130d4 (#1021), mobile.yml run 48937835410 (platform all, profile production, Send, keep_packages, Build the next store version and Send Android to Google Play's internal testing track ticked, store version 3.0.0). iOS Expo build 1647094b-d6e2-4daf-bd49-444fe76ab42e (build 35, runtime 51fc6f1b…, by Expo's own record) to TestFlight; Android Expo build 4c28950e-8cab-43f8-8c68-c7e35b85a64a (version code 18, runtime d0ced8b5…) to Google Play's internal testing track, testers only. Those two runtime versions are the first measure of the patched tree by GitHub: the figures written down before the build (ios 6976f477…, android 14143ee7…) were measured in a working copy here, where the fingerprint does not come out as GitHub's, and are not the build's. That track read "This track is paused" in Play Console the same day (docs/app-store.md, *What sheet 1 found*): a paused track sends its testers no updates, so the Android build reaches his phone once he has started the track again, and if Play refuses the upload it is sent again with Skip building and the testing box, with no second build. Release day is Justin's word (CLAUDE.md, "Or build them for testers first"): the patches go into main then, and these same builds are the ones sent for review |
 
+Release day for 3.0.0 was 12 December 2026, the day of the build ("Yes,
+release 3.0 now on both Android and Apple"): midi-on-main, purpose-strings
+and wear-link went into main in the README's order, the app's own number
+went to 3.0.0, and the recorded fingerprint is the build's own (ios
+51fc6f1b…, android d0ced8b5…, the watch 34149f04… as it was), written from
+Expo's record of the two builds and held by the check job on GitHub, never
+from a measure made here. The patch files and next-store.json went in the
+same change. No new build. The iPhone: build 35 is on version 3.0.0 in App
+Store Connect with its What's New and review notes (the store-text job,
+run 48946243773, read back the same), and Add for Review is his. Android:
+Expo's own record of the build (read that day) says its upload FINISHED
+with no error, to the internal track, so version code 18 is in Google
+Play's library, on the paused internal testing track, which he does not
+use ("I don't want to do an internal testing track"). Play will not take
+that version code a second time, so the production release is made inside
+Play Console from the library (docs/play-console, sheet 2), with no second
+upload and no second build. From that merge main's updates reach 3.0.0
+copies only: Google Play's 2.0.0 copies keep update 2.7.27 until their
+owners take 3.0.0, and the iPhone's 2.3.5 TestFlight copies the same (the
+App Store's own 2.0.0 iPhone copies have been on update 2.4.6 since 25
+November).
+
 **Left this month: 13 iOS, 13 Android**, his count of 12 December less the
 3.0.0 pair.

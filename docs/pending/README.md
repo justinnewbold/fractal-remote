@@ -30,11 +30,28 @@ those must still pass the other.
 
 | Patch | What it does | Moves |
 |---|---|---|
-| `midi-on-main.patch` | On an iPhone or iPad the app's own code makes its MIDI connection on the main thread whoever asks first, so a refresh of the app can no longer leave Bluetooth unable to see an adapter; and the adapter it connects by itself is handed to iOS's Bluetooth MIDI driver | ios |
-| `purpose-strings.patch` | The two sentences the phone shows when it first asks for the photos and for Bluetooth: the photos one names the profile photo as well as a bug report's screenshot, and the Bluetooth one says this device (an iPad as well as an iPhone) and that it controls and edits the unit | android, ios |
-| `wear-link.patch` | The Android phone's half of the Wear OS watch: the phone sends the watch the Play screen's picture and hears what the watch asks, as an iPhone does with an Apple Watch | android |
 
-**midi-on-main.patch, and why it waits** (11 December 2026, for the 3.0
+Nothing is waiting now. midi-on-main, purpose-strings and wear-link (11
+December 2026) were applied on 12 December 2026, in that order, in the
+release-day pull request for store version 3.0.0, and their files and
+next-store.json deleted in the same change. That build pair (12 December
+2026: TestFlight build 35, and Android version code 18, which Expo uploaded
+to Google Play's internal testing track, paused that day and not used: the
+phone app has no testing track since) was built from main with these three
+put in in the build's own checkout, so main and its updates stayed as they
+were. On release day main took the same three, and the fingerprint recorded
+in mobile/fingerprint.json is the build's own, the three values
+next-store.json had held (ios 51fc6f1b, android d0ced8b5, watch 34149f04),
+written from Expo's record of the build and never from a measure made here
+(a fingerprint measured in a working copy is not GitHub's): web.yml's
+`testers` job said "the 3.0.0 build's own" for all three on the pull
+request before this one, and mobile.yml's check job holds main to the
+recorded file. So updates made on main from that merge on reach only 3.0.0
+copies, and the 2.0.0 Android copies and the iPhone's 2.3.5 TestFlight
+copies keep the last update made before it. The three sections follow, as
+they were written while they waited.
+
+**midi-on-main, and why it waited** (11 December 2026, for the 3.0
 build pair). "Yes, I want to do a new build" (Justin, told that every new
 App Store customer could meet the Bluetooth-stuck-after-a-refresh problem
 in their first session). The cause and the fix by update are in CLAUDE.md
@@ -71,7 +88,7 @@ and watch), and the patch has not changed since. NOT SEEN ON A PHONE. What only 
 connected at the restart; that the port is listed after the Rejoiner's
 connect; and how long the first client takes on the main thread.
 
-**purpose-strings.patch, and why it waits** (11 December 2026, for the 3.0
+**purpose-strings, and why it waited** (11 December 2026, for the 3.0
 build pair; the 3.0.0 review, REVIEW.md 2.6, Apple's 5.1.1(ii)). The words
 the system shows when the app first asks for the photos and for Bluetooth
 are built into the app, so they change only with a build. Two things in

@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'cloud.newbold.fractalremote'
+version = '1.0.0'
+
+android {
+  namespace "cloud.newbold.fractalremote.wearlink"
+  // Expo's module plugin reads these and refuses to configure the module
+  // without them ("'android.defaultConfig.versionName' is not defined").
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Google's Data Layer, the only road between an Android phone and a Wear
+  // OS watch. The watch app (wear/) is built against the same version, so
+  // the two ends speak one library. Its own minSdk is 23, under the app's 24.
+  implementation 'com.google.android.gms:play-services-wearable:20.0.1'
+}

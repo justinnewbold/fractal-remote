@@ -157,4 +157,71 @@ export function run(test) {
     if (marks > 0) assert.ok(section.indexOf(MARK) < section.indexOf('### '), 'the section does not open on the list of its marks')
     assert.doesNotMatch(read('store/app-store/3.0.0.json'), /\[CHECK/)
   })
+
+  test('sheet 2 for Play Console carries Google’s two 3.0.0 texts word for word, and never a button that sends a release out by itself', () => {
+    /*
+     * docs/play-console/sheet-2-release.txt is handed to a browser
+     * assistant, which pastes what is between its rows of equals signs
+     * into Play Console. The record of those two texts is docs/app-store.md.
+     * A sheet that drifts from the record puts words nobody reviewed in
+     * front of Google, so the two are held to each other here.
+     */
+    const doc = read('docs/app-store.md')
+    const sheet = read('docs/play-console/sheet-2-release.txt')
+    const at = doc.indexOf('## 3.0.0:')
+    const between = (name) => {
+      const open = `==================== ${name}: COPY FROM THE NEXT LINE ====================\n`
+      const close = `\n==================== ${name}: STOP AT THE LINE ABOVE ====================`
+      assert.equal(sheet.split(open).length, 2, `the sheet has ${name} opened once`)
+      const start = sheet.indexOf(open) + open.length
+      const end = sheet.indexOf(close, start)
+      assert.ok(end > start, `the sheet never closes ${name}`)
+      return sheet.slice(start, end)
+    }
+    const notes = between('RELEASE NOTES')
+    assert.equal(notes, fenced(doc, '### Google Play release notes, 3.0.0', at))
+    assert.ok([...notes].length <= 500, 'the release notes are over Play’s 500 characters')
+    const access = between('APP ACCESS NOTE')
+    assert.equal(access, fenced(doc, '### Google Play App access, 3.0.0', at))
+    /* The one thing the assistant fills in is the link, taken from what is there now. */
+    assert.equal(access.split('[Bluetooth video link]').length, 2, 'the note has one place for the video link')
+    assert.doesNotMatch(access, /https?:\/\//, 'a link is written into the sheet')
+    /*
+     * Managed publishing stays off, so a release that is rolled out or
+     * published goes to Google at once: the sheet saves, and sends once,
+     * from Publishing overview. Each of these has to be named as a button
+     * NOT to click.
+     */
+    const never = sheet.split('\n').find((line) => line.startsWith('3. Do NOT click any of these, anywhere:'))
+    assert.ok(never, 'the sheet has lost its list of buttons never to click')
+    /*
+     * Every one of them, not a sample: a second read found the first cut of
+     * this check held seven of the twenty, so the rule could have lost
+     * "Remove changes from review" or "Discard release" unseen, and those
+     * change what is already with Google.
+     */
+    const NEVER = [
+      'Publish', 'Save and publish', 'Start rollout', 'Start rollout to Production', 'Save as draft', 'Save for later',
+      'Promote release', 'Upload', 'Remove changes from review', 'Halt rollout', 'Pause track', 'Resume track',
+      'Create track', 'Create closed testing track', 'Opt in', 'Opt out', 'Unpublish', 'Delete', 'Discard release'
+    ]
+    const list = never.slice(never.indexOf(':') + 1, never.indexOf(', or anything about'))
+    assert.deepEqual([...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]), NEVER, 'the list of buttons never to click has changed')
+    assert.match(never, /or anything about Wear OS, a form factor or a testing track\./)
+    /*
+     * And it starts nothing while something else is waiting to be sent:
+     * Play sends that whole list together, so the release and the note
+     * would sit saved and unsendable beside it (the same read).
+     */
+    const job1 = sheet.slice(sheet.indexOf('JOB 1.'), sheet.indexOf('JOB 2.'))
+    assert.match(job1, /If Managed publishing is ON: STOP THE WHOLE SHEET here/)
+    assert.match(job1, /If "Changes not yet sent for review" is NOT empty: STOP THE WHOLE SHEET here/)
+    /* No report quotes a word out of the private note. */
+    assert.doesNotMatch(sheet, /cut off after the word/)
+    /* And the one button a job does press on a release is the plain Save. */
+    assert.match(sheet, /Click the button that reads exactly "Save" \(or "Save changes"\)\. Never "Save as draft"/)
+    /* Nothing private is in it: no address to sign in with, and the phone's paused testing track is left alone. */
+    assert.doesNotMatch(sheet, /@[a-z0-9-]+\.[a-z]{2,}/i, 'an email address is in the sheet')
+    assert.match(sheet, /the internal testing track is paused: leave it exactly as it is/)
+  })
 }
