@@ -4286,11 +4286,14 @@ them for testers first*):
    Android" line from his own count), and docs/pending/next-store.json:
    the two phones' values from the build's runtime version on expo.dev,
    checked against `npm run fingerprint` with the patches in, and the Apple
-   Watch's hash, which no waiting patch moves. Measured on main at 2.7.20
-   with the three patches in (they hold only while nothing native, no patch
-   and no package moves before the build): ios 6976f477…, android
-   14143ee7…, watch 34149f04…. `node scripts/next-store.mjs --strict`
-   before it merges.
+   Watch's hash, which no waiting patch moves. THE BUILD WAS STARTED ON 12
+   DECEMBER 2026 (docs/expo-builds.md), and its runtime versions are ios
+   51fc6f1b…, android d0ced8b5…, with the watch 34149f04…: those are what
+   next-store.json holds. The figures measured here at 2.7.20 (ios
+   6976f477…, android 14143ee7…) were NOT the build's: a fingerprint
+   measured in a working copy here is not GitHub's, even in a real copy,
+   so only the build's own record and web.yml's `testers` job are believed.
+   `node scripts/next-store.mjs --strict` (that job) before it merges.
 3. **Testers try it.** Every merge publishes twice until release day.
 4. **Release day, on his word**: the pull request that applies docs/pending
    to main, deletes the patches and next-store.json, moves the app's number
@@ -4323,8 +4326,13 @@ them for testers first*):
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
 6. **Play Console, his.** App access as above (with the promote, not
-   before). Data safety's two checks (in the set-up sheet of 12 December
-   2026, docs/play-console/sheet-1-setup.txt, which can be run any day).
+   before). Data safety's two changes are in: his assistant made them and
+   sent them for review on 12 December 2026 (sheet 1, below). BEFORE THE
+   3.0 BUILD CAN REACH HIS PHONE: the phone's internal testing track read
+   "This track is paused" that day, and a paused track sends its testers
+   no updates, so it has to be started again (his click: the button where
+   Pause track was, likely called Resume track; docs/wear/README.md, over
+   step 1).
    Test and release → Internal testing → the 3.0.0 release → Promote
    release → Production, with the release notes above.
 7. **The watch**: opted in only after the phone's 3.0.0 is live on Google
@@ -4347,11 +4355,11 @@ Wear OS opt-in.
 Three sheets, one written:
 
 1. **Set-up, any day** (docs/play-console/sheet-1-setup.txt, given to him
-   12 December 2026): the listing robot's "Release apps to testing tracks"
-   tick; Data safety's two changes, sent for review alone; the Wear OS form
-   factor with its dedicated track, NOT opted in; the Wear OS internal
-   testing track made, with the phone's tester lists ticked. Nothing in it
-   releases anything. What he reports back says whether it took.
+   12 December 2026, AND DONE THAT DAY: *What sheet 1 found*, below): the
+   listing robot's "Release apps to testing tracks" tick; Data safety's
+   two changes, sent for review alone; the Wear OS form factor added, NOT
+   opted in; the phone's tester list ticked on the Wear OS internal
+   testing track. Nothing in it releases anything.
 2. **Release day for Android 3.0.0** (not written; with step 6 above): App
    access replaced with the 3.0.0 note, then the internal 3.0.0 release
    promoted to production with its release notes, then Send for review.
@@ -4359,8 +4367,10 @@ Three sheets, one written:
    docs/wear/README.md steps 9 and 12): the Wear OS pictures, the watch's
    paragraph in App access, the opt-in, the promote. Google's own page
    (developer.android.com, *distribute-wear*) says a release has to be in
-   a CLOSED testing track before the opt-in is offered, so expect his yes
-   to be needed for a closed Wear OS track with just his own account
+   a CLOSED testing track before the opt-in is offered; Play Console's
+   own list under Wear OS, as his assistant read it, asks only for "a
+   testing track". NOT SETTLED until the opt-in is tried: his yes may
+   still be needed for a closed Wear OS track with just his own account
    (docs/wear/README.md step 13).
 
 Two skeptics went through the first draft before he had it (one against
@@ -4388,23 +4398,93 @@ and what they found is how the next sheet is written:
   hold the phone's listing changes: docs/wear/README.md step 14). An empty
   list is reported, not explained away: with Managed publishing off,
   nothing is SENT by itself, only published once approved.
-- **Data safety ends on "Submit"**, never "Save as draft".
-- **The Wear OS internal track has to be made** ("Create track" on the
-  Internal testing page with "Wear OS only" chosen) before wear.yml's send
-  finds `wear:qa`; the assistant is told it may press that one button and
-  no "Create new release".
+- **Data safety ends on the form's own last button**, never "Save as
+  draft". The draft said "Submit"; on 12 December 2026 it read "Save".
+- **The Wear OS internal track needed no making**: the draft allowed a
+  "Create track" press, and with "Wear OS only" chosen the page was
+  already there. Still no "Create new release", ever, from a sheet.
 - **The assistant types no email address** (but the robot's, into the
   user search) and uploads nothing. A demand for a Wear OS screenshot at
   the form factor step is a STOP: the pictures are in wear.yml's
   wear-play-screens artifact, and adding them from GitHub is not built
   yet (the Publisher API takes them as `wearScreenshots`).
 
-NOT KNOWN, because nobody here can open his console: whether adding the
-form factor asks for a screenshot or makes a review item by itself;
-whether the dedicated Wear OS track can be undone (Google says it cannot
-for Android TV and Automotive, and nothing for Wear OS); whether the
-tester link shows before the track has a release; and the exact words on
-the user's permission page. His assistant's report settles each.
+#### What sheet 1 found (his assistant's report, 12 December 2026)
+
+It did every job but two small things: Job 4 had no track to choose, and
+it could not read the testers' link. Play Console as it was that day,
+which is how the next sheets and docs/wear/README.md are worded now:
+
+- **The robot.** fractal-remote-listing has, on Fractal Remote: View app
+  information (read-only), View app quality information (read-only, locked
+  on), **Release apps to testing tracks** (new), Manage store presence,
+  Manage policy declarations (locked on). The way in was tick, Apply, Save
+  changes, Yes ("User details updated"). Release to production is
+  unticked, and Play ticked nothing by itself. One stray click on "Set
+  access expiry date" on the robot's page: the switch stayed off and
+  nothing was saved (worth a look that it is still off if the robot is
+  ever refused). fractal-remote-play was not touched. (Not from the
+  report, and Google's general caution: a new permission can take up to a
+  day to reach its interface.)
+- **Data safety.** Under Device or other IDs, "Fraud prevention, security,
+  and compliance" was NOT ticked, and is now. In-app search history was
+  added: collected, not shared, not ephemeral, optional, App functionality
+  only. The last button read "Save", not "Submit". Publishing overview had
+  one item, "App content › Data safety", under a heading the assistant
+  read as "Changes not yet submitted for review" (Google's help calls it
+  "Changes not yet sent for review"); it was sent with "Send changes for
+  review" ("1 change sent for review") and then stood alone under
+  "Changes in review".
+- **Wear OS.** Add form factor → Wear OS applied at once: no Save, no
+  question about tracks, no picture asked for, no review item made. The
+  row has Remove, and no Manage and no Releases choice. It lists three
+  things: "Upload Wear OS
+  screenshots for all store listings", "Release a Wear OS app bundle or
+  APK to a testing track", and "Opt-in to Wear OS and agree to the review
+  policy", locked until the first two are done. Google's help page
+  (answer 13295490) still describes a "Use a dedicated release track"
+  choice; the console no longer has one, and Wear OS gets its own tracks
+  by itself, as "Wear OS only" in the list at the top right of each
+  testing page. Android XR read "Active" on that page before and after:
+  not ours, left alone. A hidden "Accept the Terms of Service to start
+  using inline installs" dialog on the same page was left alone too.
+- **Testers.** The phone's internal testing track has the list "Testers"
+  (1 tester) ticked and "Closed testers" (19) unticked. With "Wear OS
+  only" chosen the internal testing page was already there (no Create
+  track); "Testers" is ticked on it and saved. The link was copied ("Web
+  link copied") and could not be read by the assistant: Copy link on the
+  Wear OS Testers tab is his. Google says the link shows only once the
+  app is published (it is), and that it can take some hours after a
+  track's first release.
+- **THE PHONE'S INTERNAL TESTING TRACK IS PAUSED** ("This track is
+  paused", Inactive, 2.0.0 on it). Google: after a test is ended "testers
+  do not receive updates". So the 3.0 Android build, which is sent there,
+  reaches nobody until the track is started again (his click, and not in
+  any sheet's allowed list: Google's help describes only pausing, Manage
+  track and then Pause track near the top right, so the button is most
+  likely there and called Resume track, and that is not certain). Whether an upload to a
+  paused track is taken at all is NOT KNOWN; a submission that fails needs
+  no second build (mobile.yml's Skip building box, with the testing box).
+- **App access was not opened**, as the sheet said.
+
+What it changes here: the watch's send (scripts/wear-release.mjs) now
+refuses while Google is reviewing something else for the app, because
+Google's default for a commit is to CANCEL a review in progress and send
+everything again, and Data safety was in review the day the watch was
+ready to go. Its "over_review" box sends anyway (right for a form, wrong
+while an Android build is in review). EXPO'S OWN SUBMIT IS NOT OURS TO
+SET: whether the 3.0 Android upload to internal testing cancels and
+resends a review in progress is not known (the repository has no copy of
+eas-cli's submit to read). For Data safety that costs its place in the
+queue and nothing more; ON ANDROID'S RELEASE DAY, NOTHING IS UPLOADED OR
+SENT BY GITHUB WHILE 3.0 IS IN GOOGLE'S REVIEW without thinking of this
+first.
+
+STILL NOT KNOWN: whether a Wear OS release on the internal track needs
+its pictures first (the console lists them as two separate things to do,
+which suggests not); whether the internal track is enough for the opt-in;
+whether one join link covers both tracks (each has its own Testers tab,
+so take both).
 
 ### Live day for 3.0.0 (each store's own day, not before)
 

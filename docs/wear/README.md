@@ -116,14 +116,30 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
 
 (These three are Jobs 1, 4 and 5 of docs/play-console/sheet-1-setup.txt,
 the sheet of clicks written for his browser assistant on 12 December 2026.
-In step 3 the page may first want **Create track** pressed, with "Wear OS
-only" chosen at the top, before there is a Testers tab: the send looks for
-that track and stops without it.)
+**ALL THREE WERE DONE THAT DAY**, by the assistant, and what it found is
+written into the steps: the tick is called "Release apps to testing
+tracks"; adding Wear OS applies at once, with no Manage button and no
+choice of track (Wear OS gets its own tracks by itself now); and with
+"Wear OS only" chosen, the internal testing page was already there, with
+no Create track to press. His list "Testers" (one tester) is ticked on
+the phone's internal track and on the watch's. Still his: the join link
+in step 3, which the assistant could not read.)
+
+**Before the Android 3.0 build is sent: start the phone's internal
+testing track again.** It read "This track is paused" (Inactive, with
+2.0.0 on it) on 12 December 2026, and a paused track sends its testers no
+updates, so the 3.0 build would not reach his phone; whether Play even
+takes an upload to a paused track is not known. Play Console → Fractal
+Remote → Test and release → Testing → Internal testing (the phone's own,
+not Wear OS only) → **Manage track** if it is shown, then the button near
+the top right that starts the track again, where Pause track was (likely
+called **Resume track**; Google's help only describes pausing). If none
+is there, tell Claude what the page shows.
 
 1. **Give the listing robot one more tick.** Play Console → Users and
    permissions → fractal-remote-listing@fractal-remote.iam.gserviceaccount.com
-   → App permissions → Fractal Remote → tick **Release to testing tracks**
-   → Apply. That lets GitHub put the watch on a test track. Know what the
+   → App permissions → Fractal Remote → tick **Release apps to testing tracks**
+   → Apply → Save changes. That lets GitHub put the watch on a test track. Know what the
    tick covers: it is for the whole app, so the listing robot could then
    also put a release on the PHONE's internal, closed and open testing
    tracks, not only the watch's. It still cannot put anything into
@@ -134,17 +150,26 @@ that track and stops without it.)
    step 5.)
 2. **Add Wear OS to the app.** Play Console → Fractal Remote → Test and
    release → Advanced settings → **Form factors** → Add form factor →
-   **Wear OS**. Then **Manage** beside Wear OS → tick **Use a dedicated
-   release track for Wear OS** → Save. Do not agree to the Wear OS review
-   yet if Play offers it (step 12 says when).
+   **Wear OS**. It applies at once, and Wear OS gets testing tracks of
+   its own by itself (the "Wear OS only" choice on each testing page;
+   Play no longer offers a choice of track, though one of Google's help
+   pages still describes one). The Wear OS row then lists three things to
+   do: pictures (step 9), a release on a testing track (step 4), and the
+   opt-in, which is locked until the first two are done. Do not opt in to
+   the Wear OS review when it unlocks (step 12 says when).
 3. **Put himself on the watch's testers.** Test and release → Testing →
-   Internal testing → choose **Wear OS** at the top → Testers → tick his
-   testers list (or make one with the Google account his watch uses) →
-   Save. Copy the **join link** on that page.
+   Internal testing → choose **Wear OS only** in the list at the top
+   right → Testers → tick his testers list (or make one with the Google
+   account his watch uses) → Save. Copy the **join link** on that page
+   (Copy link). Google says the link shows only once the app is
+   published (it is), and that it can take some hours after a track's
+   first release, so it may not work before the first send.
 
 ### Each time the watch goes to testers
 
-4. **Send it.** GitHub → the fractal-remote repository → Actions → **wear**
+4. **Send it**, once Android 3.0 is on the phone's internal testing (a
+   watch with no 3.0 phone beside it only says to update the phone).
+   GitHub → the fractal-remote repository → Actions → **wear**
    → Run workflow → Branch: **main** → tick **send** → (What testers read,
    optional) → Run workflow. It takes about a quarter of an hour. Green
    means it is on Wear OS internal testing; testers get it once Google has
@@ -154,9 +179,21 @@ that track and stops without it.)
    - *A tick is missing*: do step 1, then step 4 again. Or upload it by
      hand: open the run, scroll to **Artifacts**, download
      **wear-release-bundle**, unzip it, then Play Console → Test and release
-     → Testing → Internal testing → choose **Wear OS** at the top → Create
-     new release → drop the .aab in → Next → Save → Start rollout.
-   - *Play has no Wear OS track*: step 2 is not done yet.
+     → Testing → Internal testing → choose **Wear OS only** at the top
+     right → Create new release → drop the .aab in → Next → Save → Start
+     rollout.
+   - *Play has no Wear OS track*: Wear OS is not among the form factors
+     (step 2), or Google has named the track otherwise; the run lists the
+     names Play has.
+   - *Google is reviewing something else*: the watch was not sent, and
+     that review goes on. Run step 4 again once it is over (Play Console →
+     Publishing overview, under Changes in review). Or tick **Send it
+     even while Google is reviewing something else** with **send**:
+     Google then cancels that review and sends it again together with
+     the watch (if the run then says the watch is waiting to be sent,
+     both go only once Send changes for review is pressed). Fine for a
+     form (Data safety); not while an Android build is in review, which
+     would go back to the start of the queue.
    - *Waiting to be sent*: Play Console → Publishing overview → **Send
      changes for review**.
    - *Expo would not hand over the signing key*: tell Claude. It is fixed
@@ -166,9 +203,12 @@ that track and stops without it.)
 
 6. **The phone needs 3.0 too**, from Play's internal testing (the 3.0
    tester build), signed in with his own account. A phone app from an APK
-   file will not talk to a watch app from Play.
-7. **Join and install.** On the phone, open the join link from step 3
-   (signed in to Play with the same Google account as the watch) → Accept.
+   file will not talk to a watch app from Play. The phone's internal
+   testing track has to be running for that (the note over step 1).
+7. **Join and install.** On the phone, open both join links, each
+   signed in to Play with the same Google account as the watch, and
+   Accept on each: the phone's (Internal testing, the phone's own →
+   Testers → Copy link) and the watch's (step 3).
    Then on the watch: Play Store → search Fractal Remote → Install. Or on
    the phone: Google Play → Fractal Remote → the arrow beside Install →
    choose the watch.
@@ -219,7 +259,9 @@ that track and stops without it.)
        reviews it; the result shows under the Wear OS form factor, with an
        email if it is refused.
 13. **If Play insists on a closed test first** (one of Google's pages says
-    so, another does not), that is his to decide: it would be the one
+    so, another does not; Play Console's own list under Wear OS, read on
+    12 December 2026, asks only for "a testing track", which the internal
+    one may be), that is his to decide: it would be the one
     exception to "no closed testing", for the watch only. On his yes, make
     a closed Wear OS track with just his email, upload the same bundle
     there by hand (step 5's way), and promote from it. Claude's send only
@@ -284,7 +326,7 @@ Android phone, both from Play's internal testing:
   Never ask Justin for them while Expo's way works.
 - **The robot's override, and the narrower way**: a WEAR_PLAY_KEY secret
   wins over GOOGLE_PLAY_KEY when set. A robot of the watch's own, given
-  only "Release to testing tracks" on Fractal Remote, keeps the listing
+  only "Release apps to testing tracks" on Fractal Remote, keeps the listing
   robot from ever being able to release to the phone's testing tracks. It
   is a robot to make and a key to put in a secret, so it is not in his
   steps; set it up only if he asks for it.

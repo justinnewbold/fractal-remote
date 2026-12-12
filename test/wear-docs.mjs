@@ -62,9 +62,27 @@ export function run(test) {
     assert.ok(g.includes('Wear OS internal testing'), 'the guide does not say where a send lands')
 
     /* The by-hand way is the one the run itself prints. */
-    for (const step of ['Test and release → Testing → Internal testing', 'Create new release', 'Use a dedicated release track for Wear OS', 'Form factors']) {
+    for (const step of ['Test and release → Testing → Internal testing', 'Create new release', 'Wear OS only', 'Form factors']) {
       assert.ok(g.includes(step), `the guide does not say "${step}"`)
     }
+    /*
+     * PLAY CONSOLE AS IT WAS FOUND ON 12 DECEMBER 2026 (his browser
+     * assistant's report of sheet 1): adding Wear OS applies at once, with
+     * no Manage button and no choice of track, and the page's list at the
+     * top right says "Wear OS only". A step that sends him to click
+     * something that is not there is a step he cannot do.
+     */
+    const steps = flat(guide.slice(guide.indexOf('### Once, before the first send'), guide.indexOf('### Trying it on the wrist')))
+    assert.ok(!/\*\*Manage\*\*|tick \*\*Use a dedicated/.test(steps), 'the guide still sends him to a Manage button or a dedicated-track tick that Play no longer has')
+    assert.ok(!/choose \*\*Wear OS\*\* at the top/.test(g), 'the guide names the list’s choice "Wear OS", and Play’s says "Wear OS only"')
+    const run = read('scripts/wear-release.mjs')
+    assert.ok(!/Use a dedicated release track|then Manage/.test(run), 'the run still tells him to choose a dedicated track')
+    assert.ok(run.includes('choose Wear OS only'), 'the run’s by-hand way names another choice than the guide’s')
+    /* The box that sends over a review in progress, by the words Run workflow shows for it, in the guide and in the run's own refusal. */
+    const box = yml.match(/\n {6}over_review:\n {8}description: ([^\n(]+?)(?: for the app)? \(/)?.[1]
+    assert.ok(box, 'wear.yml has no over_review box')
+    assert.ok(g.includes(`**${box}**`), `the guide does not name the "${box}" box`)
+    assert.ok(run.includes(`"${box}"`), 'the run’s refusal names the box by other words than Run workflow shows')
     assert.ok(read('scripts/wear-release.mjs').includes('Test and release → Testing → Internal testing'), 'the run and the guide give two ways to upload by hand')
 
     /* The switch, by its name, and it is still shut while the guide says his account first. */
