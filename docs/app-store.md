@@ -3974,11 +3974,12 @@ mark is taken out when its answer is in:
    the app."
 3. Build day: the build number in store/app-store/3.0.0.json is 35 since
    12 December 2026 (Expo build 1647094b…, the 3.0.0 pair's iPhone half;
-   docs/expo-builds.md). Its Tested on line (`testedOn`) is still a
-   placeholder until he has run build 35 from TestFlight and said on
-   which iPhone and watch. The store job refuses to write a text with a
-   bracketed placeholder left in it, so nothing goes to Apple before
-   then; an unticked run only shows.
+   docs/expo-builds.md). Its Tested on line (`testedOn`) is his since
+   12 December 2026: "I tested on an iPhone 17 pro max, iPhone Duo and
+   watch ultra 2 all on 27.2.1" (the watch's 27.2.1 is read as watchOS
+   27.2.1). No placeholder is left in the file. The store job refuses to
+   write a text with a bracketed placeholder left in it; an unticked run
+   only shows.
 
 **Settled at the final review:**
 
@@ -4096,11 +4097,11 @@ Written to App Store Connect by the store-text workflow's "A new version's
 texts" box from store/app-store/3.0.0.json, on his word, never by hand
 here. It changes the notes already there in place: the card step out, the
 demo sentence shortened, the developer-only sentence, and 2.3.5's "New in"
-block replaced whole by "New since 2.0.0". **They are 2,419 characters
-(2,433 bytes)**, measured by running the script's own steps over 1.90.0's
+block replaced whole by "New since 2.0.0". **They are 2,431 characters
+(2,445 bytes)**, measured by running the script's own steps over 1.90.0's
 notes as submitted, then 2.0.0's file, 2.3.5's and 3.0.0's, with four
 links of the usual Google Drive length (what he changed by hand in App
-Store Connect since then is not counted). That is 69 over the 2,350 he
+Store Connect since then is not counted). That is 81 over the 2,350 he
 liked; to come under it, the brackets after Play's views go. No VP4,
 nothing about Android or a watch other than Apple's.
 
@@ -4127,7 +4128,7 @@ Hardware: video 1, a real FM3 through a computer; video 4, Bluetooth on a real A
 
 Apple Watch: open its app with the demo's Play on the iPhone.
 
-Tested on: [iPhone model], iOS [version]; Apple Watch [model], watchOS [version].
+Tested on: iPhone 17 Pro Max and iPhone Duo, iOS 27.2.1; Apple Watch Ultra 2, watchOS 27.2.1.
 
 Services: Supabase (accounts), RevenueCat with Apple in-app purchase, Resend (email), Expo (updates), TONE3000 (captures, only when opened). Bluetooth and USB use no server.
 
@@ -4335,8 +4336,10 @@ them for testers first*):
    form, ending "checked by the server.", with no word of the two
    layouts: the sentence added to store/app-store/2.3.5.json on 3
    December is not in App Store Connect. So the third swap's left side is
-   the short sentence since 2.7.26, and its right side is unchanged. Then
-   with Write it, once the Tested on line is his. Then the age rating's two
+   the short sentence since 2.7.26, and its right side is unchanged. The
+   Tested on line is his since the same day (item 3, above), so the next
+   step is one more unticked run from main, which has to say every note
+   change "changed" and no placeholder left, and then Write it. Then the age rating's two
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
 6. **Play Console, his.** App access as above (with the promote, not
