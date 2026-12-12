@@ -6515,8 +6515,37 @@ export function run(test) {
     assert.deepEqual(jumpsFor(104), [0, 20, 40, 60, 80, 100], 'an AM4 or VP4 does not get twenties')
     const src = read('mobile/src/screens/Presets.js').replace(/\s+/g, ' ')
     assert.match(src, /import \{ jumpsFor \} from '\.\.\/lib\/presetJumps'/, 'the phone has its own rule for where the jumps land')
-    assert.match(src, /const jumps = jumpsFor\(slots\)/, 'the phone’s jumps are not sized to the unit')
-    assert.match(src, /\{jumps\.length && !hunting \?/, 'the jumps stay up over search results they cannot jump through')
+    assert.match(src, /const jumps = jumpsFor\(slots, device\)/, 'the phone’s jumps are not sized to the unit, or not asked with it')
+    assert.match(src, /const device = useRig\(ofSlug\)/, 'the unit the jumps are asked with is not the rig’s')
+    assert.match(src, /\{jumps\.length && !hunting \? <JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\}/, 'the jumps stay up over search results they cannot jump through, or are not the sliding row')
+    /* The song picker asks the same way, with the same row. */
+    const picker = read('mobile/src/components/SongPicker.js').replace(/\s+/g, ' ')
+    assert.match(picker, /const device = useRig\(ofSlug\)/, 'the song picker does not know the unit')
+    assert.match(picker, /const ofSlug = \(s\) => s\.deviceSlug/)
+    assert.match(picker, /const jumps = jumpsFor\(slots, device\)/, 'the song picker’s jumps are not the unit’s own')
+    assert.match(picker, /\{jumps\.length && !hunting \? <JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\} pull \/> : null\}/, 'the song picker’s jumps are not the sliding row')
+    /*
+     * The row itself (components/JumpRow): "Make them scrollable horizontally
+     * if needed to fit on the screen" (12 December 2026). One sideways
+     * ScrollView, held to its buttons' height (React Native gives a ScrollView
+     * flexGrow 1, which down a page takes the list's room); its buttons share
+     * the row where there is room (the content grows to the row) and are
+     * never narrower than their numbers or JUMP_LEAST where there is not. No
+     * `fit`: a number is drawn whole, never shrunk or cut, and no `grow`,
+     * whose nought basis would let a button be narrower than its number.
+     */
+    const row = read('mobile/src/components/JumpRow.js').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
+    assert.match(row, /<ScrollView horizontal /, 'the jumps do not slide sideways')
+    assert.match(row, /style=\{\[\{ flexGrow: 0, flexShrink: 0, marginHorizontal: pull \? -edge : 0 \}, style\]\}/, 'the sideways row grows down the page, or does not reach the edges when asked')
+    assert.match(row, /contentContainerStyle=\{\{ flexGrow: 1, gap: space\.xs, paddingHorizontal: edge \}\}/, 'the buttons no longer share a row that has room')
+    assert.match(row, /style=\{\{ flexGrow: 1, minWidth: JUMP_LEAST, /, 'a jump can be narrower than a thumb, or does not share the row')
+    assert.match(row, /export const JUMP_LEAST = (\d+)/)
+    assert.ok(Number(/export const JUMP_LEAST = (\d+)/.exec(row)[1]) >= 44, 'a jump is narrower than the touch floor')
+    const button = row.slice(row.indexOf('<Press'), row.indexOf('/>', row.indexOf('<Press')))
+    assert.ok(!/\bfit\b|\bgrow\b|fitWith/.test(button), 'a jump’s number is shrunk or cut again, or its button can be narrower than it')
+    assert.match(button, /accessibilityLabel=\{`Jump to preset \$\{n\}`\}/, 'a jump is read aloud as a bare number')
+    assert.match(button, /onPress=\{\(\) => onJump\(n\)\}/)
+    assert.match(row, /accessibilityRole="toolbar" accessibilityLabel="Jump to a range"/)
     /* They scroll, never load: a tap on 300 mid-set must not change the sound. */
     /* Up to the row, which is drawn after it and is what does load a preset. */
     const jump = src.slice(src.indexOf('const jumpTo = (n) =>'), src.indexOf('const rowOf = (n) =>'))

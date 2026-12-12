@@ -4571,13 +4571,23 @@ button.preset-star.on {
      either side rather than one shoulder against the title and none by the
      button it sits next to. */
   padding: 0;
-  /* And they wrap among themselves rather than as one block, so a unit with
-     more ranges than fit takes a second short line instead of a wide one. */
-  flex-wrap: wrap;
+  /* ONE LINE THAT SLIDES SIDEWAYS, never two. "Make them scrollable
+     horizontally if needed to fit on the screen" (Justin, 12 December 2026,
+     when an FM3 and an Axe-Fx III went to eight stops each, as their editors
+     have them: lib/presetJumps). They used to wrap among themselves onto a
+     second short line. `min-width: 0` lets the row be narrower than its
+     buttons, so the row scrolls and the panel does not grow sideways (the
+     sheet never slides: .sheet-body). */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   min-width: 0;
 }
 
 button.preset-jump {
+  /* As wide as its number, never squeezed: the row scrolls instead. */
+  flex: 0 0 auto;
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--s-1);
@@ -4614,8 +4624,10 @@ button.preset-jump:active {
     flex-basis: 100%;
   }
 
+  /* Sharing the line where there is room, and never narrower than their
+     numbers where there is not: then the line slides sideways. */
   .panel-head button.preset-jump {
-    flex: 1 1 0;
+    flex: 1 0 auto;
   }
 }
 

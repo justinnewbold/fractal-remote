@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-12",
     "day": "12 December 2026",
-    "version": "3.0.1",
+    "version": "3.0.2",
     "lines": [
+      {
+        "text": "The quick preset numbers over the preset list now go the way each unit’s own editor has them: every 16 on an AM4, every 64 on an FM3 or FM9, every 128 on an Axe-Fx III. Where they don’t all fit on the screen, slide the row sideways.",
+        "only": null
+      },
       {
         "text": "Over Bluetooth on an FM3, FM9 or Axe-Fx III: when the unit stops answering after it had been working, the app says so within seconds, and offers Fix it step by step when nothing at all is coming back. It used to say the unit was still answering for up to a minute.",
         "only": null

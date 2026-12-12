@@ -4526,9 +4526,15 @@ export function run(test) {
     // twenties rather than one lonely hundred. The step lives in presetJumps.
     assert.match(
       list,
-      /const jumps = jumpsFor\(total\)/,
-      'the jumps are a fixed list rather than what this unit actually holds'
+      /const jumps = jumpsFor\(total, unit\)/,
+      'the jumps are a fixed list rather than what this unit actually holds, or not asked with the unit'
     )
+    // The unit is the slug, never the stage key (which is 'fm3:demo' in the
+    // demo): handed in at both places the list is drawn.
+    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+    const lists = app.split('<PresetList').slice(1).map((s) => s.slice(0, s.indexOf('/>')))
+    assert.equal(lists.length, 2, 'the browser draws its preset list somewhere new')
+    for (const one of lists) assert.match(one, /\bunit=\{slugOfUnit\(device\)\}/, 'a preset list is not told its unit, so it jumps by the round numbers')
 
     // They sit in the heading beside the word Presets, which is where he asked
     // for them and a row closer to the thumb than under the filter box.

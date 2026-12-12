@@ -979,6 +979,22 @@ export function run(test) {
     const jumpAt = code.indexOf('button.preset-jump {')
     const jump = code.slice(jumpAt, code.indexOf('}', jumpAt))
     assert.match(jump, /min-height: 44px/, 'a range button dropped under the touch floor')
+
+    /* ONE LINE THAT SLIDES SIDEWAYS: "Make them scrollable horizontally if
+       needed to fit on the screen" (12 December 2026). The row scrolls inside
+       itself and never wraps; a button is never squeezed under its number;
+       and the row can be narrower than its buttons, so the panel never grows
+       sideways (the sheet's own overflow-x, above, stays hidden). */
+    const rowAt = code.indexOf('.preset-jumps {')
+    const row = code.slice(rowAt, code.indexOf('}', rowAt))
+    assert.match(row, /flex-wrap: nowrap/, 'the ranges wrap onto a second line again')
+    assert.match(row, /overflow-x: auto/, 'the ranges do not slide sideways where they do not fit')
+    assert.match(row, /min-width: 0/, 'the range row can push the panel wider than the screen')
+    assert.match(jump, /flex: 0 0 auto/, 'a range button is squeezed under its number')
+    assert.match(jumps, /flex-basis: 100%/)
+    const phoneAt = code.indexOf('.panel-head button.preset-jump {')
+    const phoneJump = code.slice(phoneAt, code.indexOf('}', phoneAt))
+    assert.match(phoneJump, /flex: 1 0 auto/, 'on a phone a range button shrinks under its number, or no longer shares the line')
   })
 
   test('at Smallest a tile is a fixed box, so a long scene name cannot push the blocks off the screen', () => {

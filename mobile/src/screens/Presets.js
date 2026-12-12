@@ -19,6 +19,7 @@ import { thud, tick } from '../lib/feedback'
 import { TAG_HOLD, presetTag, presetTarget } from '../lib/colourPage'
 import Note from '../components/Note'
 import Press from '../components/Press'
+import JumpRow from '../components/JumpRow'
 import ColourSheet from '../components/ColourSheet'
 import Sheet from '../components/Sheet'
 import Toast, { useStillNews } from '../components/Toast'
@@ -306,24 +307,19 @@ export default function Presets({ onBack, stay = false }) {
    * as well? And obviously on the AM4/VP4 since they have less slots, maybe
    * just make those like 20 40 60 80 100?"
    *
-   * The browser's rule, the same file (lib/presetJumps.js): about five stops
-   * on round numbers, from the unit's own size — a 512-slot unit gets
-   * hundreds, a 104-slot AM4 or VP4 gets twenties, a 384-slot unit fifties.
+   * The browser's rule, the same file (lib/presetJumps.js). Since 12 December
+   * 2026 the AM4, FM3, FM9 and Axe-Fx III step as their own editors do (16,
+   * 64, 64 and 128), so it is asked with the unit; any other unit keeps about
+   * five stops on round numbers from its own size.
    *
    * They SCROLL, they do not load: tapping 300 mid-set must not change what
    * comes out of the amp. Every slot is a row here, so row n is slot n, and
    * the row lands at the top of the screen with the run after it below.
+   *
+   * Drawn whole, and sliding sideways where eight of them do not fit
+   * (components/JumpRow).
    */
-  const jumps = jumpsFor(slots)
-  /*
-   * DRAWN WHOLE. On an FM3's 0 to 500, six buttons on a 375-wide iPhone read
-   * "0, 1…, 2…, 3…" (Justin, 29 October 2026): each is about fifty points,
-   * and "100" did not fit between a button's side padding. So the row's gaps
-   * are the narrow ones, and each number is fitted to its button (Press
-   * `fit`), every one at the size the widest needs, so 0 never sits big
-   * beside 500 small.
-   */
-  const jumpLabels = jumps.map(String)
+  const jumps = jumpsFor(slots, device)
   const jumpTo = (n) => {
     try {
       list.current?.scrollToIndex({ index: Math.min(n, (slots || 1) - 1), viewPosition: 0, animated: true })
@@ -480,18 +476,7 @@ export default function Presets({ onBack, stay = false }) {
         </View>
       )}
 
-      {jumps.length && !hunting ? (
-        <View
-          accessibilityRole="toolbar"
-          accessibilityLabel="Jump to a range"
-          style={{ flexDirection: 'row', gap: space.xs, paddingHorizontal: space.lg, paddingBottom: space.sm }}
-        >
-          {jumps.map((n, i) => (
-            /* The light along the top only: a drop shadow here would sit over the first row of the list. */
-            <Press key={n} grow fit fitWith={jumpLabels.filter((_, j) => j !== i)} label={jumpLabels[i]} height={44} onPress={() => jumpTo(n)} style={{ boxShadow: color.glassTop }} />
-          ))}
-        </View>
-      ) : null}
+      {jumps.length && !hunting ? <JumpRow jumps={jumps} onJump={jumpTo} edge={space.lg} style={{ marginBottom: space.sm }} /> : null}
 
       {/* A VP4 cannot say which preset it is on, so nothing here can warn
           at the one it is on: tapping that one loads it again. Said once,
