@@ -1438,7 +1438,9 @@ export function run(test) {
     assert.match(presets, /style=\{tagEdge\(tag\)\}\s*\/>\s*<Star/, 'something sits between the phone’s row and its star again')
     /* One last line under the list. */
     assert.match(presets, /const lastLine =\s*shown\.length && \(addOpen \|\| presetTarget\(shown\[0\]\)\) \? \([\s\S]{0,200}\{addOpen \? ADD_WORDS\.hold : TAG_HOLD\.phone\}/, 'the phone’s list does not say how a preset gets its colour')
-    assert.match(presets, /ListFooterComponent=\{lastLine\}/, 'the phone’s list does not say how a preset gets its colour')
+    /* Under the list with, on an Axe-Fx III offered 512, where a Mark II's other 512 are switched on (lib/slots MARK_TWO_LIST_LINE). */
+    assert.match(presets, /const listFoot =\s*lastLine \|\| upperLine \? \(\s*<>\s*\{lastLine\}\s*\{upperLine\}\s*<\/>\s*\) : null/, 'the phone’s list does not say how a preset gets its colour')
+    assert.match(presets, /ListFooterComponent=\{listFoot\}/, 'the phone’s list does not say how a preset gets its colour')
     assert.match(presets, /<ColourSheet target=\{painting\} onClose=\{\(\) => setPainting\(null\)\} \/>/)
     /* The Press a hold is wired through keeps a hold from loading. */
     assert.match(read('mobile/src/components/Press.js'), /onLongPress=\{\s+onLongPress\s+\? \(\) => \{/)

@@ -185,6 +185,8 @@ export const BLE_UNITS = [
  * III's own manual says so, in its table of "MIDI Bank Select (CC#0) Value,
  * Midi Program Change = Axe-Fx III Preset Number".
  */
+/* What every FM3, FM9 and Axe-Fx III holds: presets 0 to 511. Only an Axe-Fx III Mark II has more (maxPreset below; lib/slots). */
+const EVERY_GEN3_HOLDS = 512
 const SPEC = {
   fm3: { name: 'FM3', short: 'FM3', maxPreset: 511 },
   fm9: { name: 'FM9', short: 'FM9', maxPreset: 511 },
@@ -537,6 +539,8 @@ const failure = (message, status, extra = {}) => Object.assign(new Error(message
 const unsupported = () => failure('unsupported', 501, { unsupported: true })
 const notHere = () => failure('Not over Bluetooth.', 404)
 const timedOut = () => failure('The unit did not answer in time.', 504)
+/* A preset this unit does not hold (one from 512 up, asked of an original Axe-Fx III): that one preset's failure, never "unsupported". */
+const noSuchPreset = (n) => failure(`This unit has no preset ${n}.`, 404)
 const badInput = (what) => failure(what, 400)
 const notConnected = () => failure('The Bluetooth adapter is not connected.', 503)
 /* A tap still waiting for the line at its deadline: never sent (device.js says it in the words every dropped tap is said in). */
@@ -2789,7 +2793,11 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
      * drivers/gen3.ts presetLocations). An Axe-Fx III Mark II holds 1024, and
      * the wire lets a number up to 1023 through to one (SPEC maxPreset), but
      * the original III holds 512 and nothing here can tell the two apart, so
-     * the list stays at what both agree on until the computer app says more.
+     * the wire says what both agree on. WHERE THE DEVICE KNOWS ITS AXE-FX III
+     * IS A MARK II (the player said so, or the unit said it was on a preset
+     * from 512 up), lib/device detect makes it 1,024 for the screens, for
+     * this wire and for the computer alike (lib/slots withMarkTwo). The wire
+     * itself goes on answering 512 here.
      */
     /*
      * THE GRID: 12×4 on the FM3, 14×6 on the FM9 and Axe-Fx III, in Fractal's
@@ -2799,7 +2807,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
      * lib/editWords noChainLine), so this is for the day it is not.
      */
     const grid = unit === 'fm3' ? { rows: 4, cols: 12 } : { rows: 6, cols: 14 }
-    return { ...common, slotModel: 'grid', grid, sceneCount: 8, presets: { count: 512, addressing: 'numeric', canScanNames: false } }
+    return { ...common, slotModel: 'grid', grid, sceneCount: 8, presets: { count: EVERY_GEN3_HOLDS, addressing: 'numeric', canScanNames: false } }
   }
 
   const detectAnswer = (connected) => ({
@@ -2832,6 +2840,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   /* ================================================================ */
 
   let numberedOff = false
+  /* And that it would not name a preset from 512 up, which only a Mark II has (gen3StoredName): those are not asked about again, the rest are. */
+  let upperOff = false
   let sceneNamesOff = false
   let sceneCache = null
 
@@ -3343,8 +3353,30 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   async function gen3StoredName(n) {
     presetNumber(n)
     if (numberedOff) throw unsupported()
+    /*
+     * A PRESET FROM 512 UP IS ONLY ON AN AXE-FX III MARK II (the one unit
+     * whose range here goes past 511: SPEC maxPreset). The screens offer
+     * those only where the device was told, or saw, that the unit is one
+     * (lib/slots). Told wrongly, an original Axe-Fx III is asked for a name
+     * it does not have, and what it answers then is NOT KNOWN: a refusal, or
+     * another preset's name. Either is that preset not being there, said
+     * once, and no more of them are asked about on this connection. It is
+     * never taken for "this unit cannot say another preset's name", which
+     * would stop the names of the 512 it does have (numberedOff), and the
+     * failure is not the kind the phone remembers for every preset
+     * (shared/unsupported isUnsupported).
+     */
+    const upper = n >= EVERY_GEN3_HOLDS
+    if (upper && upperOff) throw noSuchPreset(n)
     const got = await ask(buildGetPresetName(model, n), (f) => parsePresetName(f, model), WAIT.preset, `preset ${n}’s name`)
     if (got === null) throw timedOut()
+    if (upper && (rejected(got) || got.number !== n)) {
+      upperOff = true
+      say(
+        `the ${spec.name} ${rejected(got) ? 'refused' : `answered for preset ${got.number}`} when asked for preset ${n}’s name: it may be an original ${spec.name}, which holds ${EVERY_GEN3_HOLDS}. Presets from ${EVERY_GEN3_HOLDS} up are not asked about again on this connection`
+      )
+      throw noSuchPreset(n)
+    }
     if (rejected(got) || got.number !== n) {
       numberedOff = true
       say(`the ${spec.name} answered for another preset when asked for ${n}’s name: stored names are not read on this connection`)
@@ -7145,7 +7177,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     'stored-name': async (row) => {
       const now = await row('Preset number and name', () => presetNow(), (v) => said(v, (p) => `preset ${p.number}`))
       if (!now || rejected(now)) return
-      const n = now.number >= spec.maxPreset ? now.number - 1 : now.number + 1
+      /* The next preset, or the one before at the top of what the unit holds: never from 511 up to 512, which an original Axe-Fx III does not have. */
+      const n = now.number >= spec.maxPreset || now.number === EVERY_GEN3_HOLDS - 1 ? now.number - 1 : now.number + 1
       await row(`Preset ${n}’s name`, () => ask(buildGetPresetName(model, n), (f) => parsePresetName(f, model), WAIT.preset, `preset ${n}’s name`), (v) => {
         if (v === null) return 'nothing came back'
         if (rejected(v)) return `refused: ${rejectedWords(v.rejected)}`

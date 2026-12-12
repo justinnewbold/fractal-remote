@@ -14,6 +14,7 @@ import { onConfigDoc, savedToSlot, useRig } from '../lib/rig'
 import Note from './Note'
 import Press from './Press'
 import { deviceNoun } from '../lib/device-word'
+import { markTwoSaveSaid } from '../lib/slots'
 
 /*
  * How long "Saved to slot 12." stays up. It stayed until tapped, so a save
@@ -175,6 +176,8 @@ export function useSaveToSlot() {
     setPicked(false)
     logDebug('write', `save to slot ${preset?.number}`, res.ok ? 'saved' : `failed — ${res.error}`)
     if (res.ok) savedToSlot(res.slot)
+    /* A computer app from before it knew of a Mark II's upper presets refuses in its old words: what to do is said after them (lib/slots markTwoSaveSaid). */
+    if (!res.ok && !res.cancelled) res.error = markTwoSaveSaid(res.error, preset?.number, caps)
     setSaid(
       res.ok
         ? { tone: 'hint', text: savedWords(res.slot, res.kept), done: true }

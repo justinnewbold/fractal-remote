@@ -330,6 +330,18 @@ function fakeGen3(sx, o) {
         const n = sx.decode14(p[0], p[1])
         /* `state.mutePreset`, set by a test: it stops saying which preset it is on. */
         if (state.mutePreset && n === 0x3fff) return
+        /*
+         * `opt.holds`: an ORIGINAL Axe-Fx III, which holds this many presets
+         * (512). What a real one does when asked for one from there up is NOT
+         * KNOWN, so `opt.upper` tries each: 'current' answers for the preset
+         * it is on, 'refuse' refuses, and anything else says nothing.
+         */
+        if (n !== 0x3fff && Number.isInteger(opt.holds) && n >= opt.holds) {
+          state.upperAsked = (state.upperAsked || 0) + 1
+          if (opt.upper === 'current') return reply(0x0d, [...sx.encode14(state.preset), ...nameBytes(state.names.get(state.preset) || '')])
+          if (opt.upper === 'refuse') return reply(0x64, [0x0d, 0x04])
+          return
+        }
         const which = n === 0x3fff ? state.preset : opt.numbered === 'yes' ? n : opt.numbered === 'current' ? state.preset : null
         if (which === null) return
         return reply(0x0d, [...sx.encode14(which), ...nameBytes(state.names.get(which) || '')])
@@ -7082,9 +7094,11 @@ export function run(test) {
       'demo.js': 'export const stand = { on: null }\nexport const demoDevice = () => stand.on\n',
       'demoWire.js': "export const demoRequest = () => { throw new Error('no demo on this bench') }\n",
       'debugLog.js': 'export const logDebug = () => {}\n',
+      /* The device's own storage, empty: lib/markTwo asks it whether this device knows its Axe-Fx III is a Mark II. */
+      'store.js': 'const kept = new Map()\nexport const sync = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)) } }\nexport const hydrate = async () => {}\n',
       'lineage.js': 'export const withLineage = (slug, x) => x\n'
     }
-    for (const f of ['bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js', 'bleVp4.js', 'fractal-sysex.mjs']) {
+    for (const f of ['device-slug.js', 'markTwo.js', 'bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js', 'bleVp4.js', 'fractal-sysex.mjs']) {
       files[f] = esm(lib(f))
     }
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -12559,6 +12573,62 @@ export function run(test) {
       assert.equal(tr.ok, true, tr.error)
       assert.ok(tn.frames().some((f) => sameFrame(f, tn.sx.buildTunerPage(model, true))), `${unit}: the forced tuner check did not open the tuner page`)
       assert.ok(tn.frames().some((f) => sameFrame(f, tn.sx.buildTunerPoll(model))), `${unit}: the forced tuner check did not poll`)
+    }
+  })
+
+  /*
+   * A PRESET FROM 512 UP IS A MARK II'S (12 December 2026: "the app only
+   * displays presets from 0 to 511"). The screens offer those only where the
+   * device was told, or saw, that the Axe-Fx III is one (lib/slots), and the
+   * wire carries them as it always could. Told wrongly, an ORIGINAL is asked
+   * for a name it does not have: whatever it answers, that preset is not
+   * there, no more of them are asked about on that connection, and the
+   * names of the 512 it does have go on being read.
+   */
+  test('a stored name from 512 up: a Mark II names it; an original that refuses, answers for another preset or says nothing loses only those, never the names of its 512', async () => {
+    /* A Mark II: the name asked for, as for any other. */
+    {
+      const t = await onTheLine('axefx3')
+      t.unit.state.names.set(600, 'UPPER 600')
+      assert.deepEqual(await t.get('/presets/600'), { number: 600, name: 'UPPER 600' })
+      assert.deepEqual(await t.get('/presets/1023'), { number: 1023, name: '' })
+      assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' })
+      await assert.rejects(t.get('/presets/1024'), (e) => e.status === 400, 'a preset past a Mark II’s last was asked about')
+    }
+    /* An original, each way it might answer. */
+    for (const upper of ['current', 'refuse']) {
+      const t = await onTheLine('axefx3', { holds: 512, upper })
+      await assert.rejects(t.get('/presets/600'), (e) => e.status === 404 && e.unsupported !== true && !/^unsupported$/i.test(e.message), `${upper}: not said as that one preset missing`)
+      assert.ok(t.logs.some((l) => /when asked for preset 600’s name: it may be an original Axe-Fx III, which holds 512\. Presets from 512 up are not asked about again on this connection$/.test(l)), `${upper}: ${t.logs.slice(-3).join(' | ')}`)
+      /* No more of them are asked about. */
+      const asked = t.unit.state.upperAsked
+      const sentAt = t.sent.length
+      await assert.rejects(t.get('/presets/601'), (e) => e.status === 404)
+      await assert.rejects(t.get('/presets/1023'), (e) => e.status === 404)
+      assert.equal(t.unit.state.upperAsked, asked, `${upper}: asked about another preset it does not have`)
+      assert.equal(t.sent.length, sentAt, `${upper}: something was sent for it`)
+      /* And the 512 it has are named as ever: this was never "the unit cannot say another preset's name". */
+      assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' }, `${upper}: the names of the presets it has were switched off`)
+      assert.deepEqual(await t.get('/presets/511'), { number: 511, name: '' }, upper)
+    }
+    /* One that says nothing: a read that timed out, which is one preset's failure and is asked again another time. */
+    {
+      const t = await onTheLine('axefx3', { holds: 512 })
+      await assert.rejects(t.get('/presets/600'), (e) => e.status === 504)
+      assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' })
+    }
+    /* An FM3 and an FM9 have no such preset to ask about, as before. */
+    for (const unit of ['fm3', 'fm9']) {
+      const t = await onTheLine(unit)
+      const sentAt = t.sent.length
+      await assert.rejects(t.get('/presets/512'), (e) => e.status === 400, `${unit}: asked for preset 512`)
+      assert.equal(t.sent.length, sentAt)
+    }
+    /* And a unit that answers for another preset when asked for one of its 512 is still "cannot say", for all of them, as it was. */
+    {
+      const t = await onTheLine('axefx3', { numbered: 'current' })
+      await assert.rejects(t.get('/presets/13'), (e) => e.status === 501)
+      await assert.rejects(t.get('/presets/600'), (e) => e.status === 501)
     }
   })
 

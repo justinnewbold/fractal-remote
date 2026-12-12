@@ -45,6 +45,121 @@ export function slotCount(capabilities) {
   return Number.isInteger(count) && count > 0 ? count : null
 }
 
+/*
+ * AN AXE-FX III MARK II (AND THE TURBO) HOLDS 1,024 PRESETS; THE ORIGINAL
+ * AXE-FX III HOLDS 512.
+ *
+ * "The app only displays presets from 0 to 511. The Axe-Fx III Mark II
+ * supports 1,024 presets, and many of my custom presets are stored above slot
+ * 511." (a customer on a Mark II, firmware 34.00 beta, 12 December 2026.)
+ *
+ * Both say they are an Axe-Fx III in the same words: one model byte, one
+ * firmware file, and nothing Fractal publishes lets an app ask which it is.
+ * So every Axe-Fx III was given the 512 both are sure to have, and a Mark
+ * II's upper half could not be listed, stepped to, starred or put in a
+ * setlist; on one of those presets Previous and Next went dead.
+ *
+ * THE ONE SIGN THAT CANNOT BE WRONG is the unit itself saying which preset it
+ * is on: an original can never be on one from 512 up. So a unit that says so
+ * is a Mark II from then on, and the device remembers it (provesMarkTwo). And
+ * the player can simply say so in Settings, for a unit that has not been on
+ * one of those presets with the app watching.
+ *
+ * Nothing here asks a unit anything. What an original answers when asked
+ * about a preset it does not have is NOT KNOWN, which is why this is not
+ * found out by asking.
+ */
+export const MARK_TWO_FROM = 512
+export const MARK_TWO_COUNT = 1024
+/* The unit's slug, as shared/device-slug makes it from "Axe-Fx III". Never an Axe-Fx II, whose slug is another. */
+export const MARK_TWO_SLUG = 'axefxiii'
+/* Where each end keeps "this is a Mark II": the phone's own storage, the browser's. */
+export const MARK_TWO_KEY = 'fractal.axefx3.markTwo'
+/* The Settings row, at both ends, and what it says of how the unit is being read. */
+export const MARK_TWO_ROW = 'Axe-Fx III presets'
+export const markTwoRowStatus = (on) => (on ? '1,024 presets · Mark II or Turbo' : '512 presets · tap if yours is a Mark II or Turbo')
+export const MARK_TWO_LABEL = 'My Axe-Fx III is a Mark II or Turbo'
+/* At the foot of the phone's preset list, under preset 511, on an Axe-Fx III offered 512: where the customer who wrote in looked. It names the section, since Settings' sections start shut. */
+export const MARK_TWO_LIST_LINE = 'Mark II or Turbo? Presets 512 to 1023 are switched on in Settings → My rig → Axe-Fx III presets.'
+export const MARK_TWO_SUB =
+  'A Mark II or Turbo holds 1,024 presets, and the original Axe-Fx III holds 512. The unit can’t tell the app which it is. Switch this on to reach presets 512 to 1023. It switches itself on when the unit says it is on one of them.'
+
+/*
+ * A SAVE FROM A PHONE, CARRIED OUT BY THE COMPUTER'S WINDOW. Each end keeps
+ * its own word on the unit being a Mark II, and the window lets a save to a
+ * preset from 512 up through only where the unit itself says it is on one
+ * (so an original Axe-Fx III is never written past what it has). Where it
+ * does not say so, this is the refusal, in place of "it holds 512".
+ */
+export const markTwoNotShown = (slot) =>
+  `Preset ${slot} is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is on it. Nothing was saved. Load that preset on the unit, then save again.`
+/*
+ * AND A COMPUTER APP FROM BEFORE IT KNEW ANY OF THIS refuses every such save
+ * in its old words ("Slot 600 isn't on this unit — it holds 512, numbered 0
+ * to 511. Nothing was saved."), which to a Mark II's owner reads as the app
+ * being wrong about the unit. The device that asked says what to do, after
+ * those words and only for them: the new window never says "it holds 512"
+ * of a preset from 512 up on an Axe-Fx III (markTwoNotShown, above).
+ */
+export const MARK_TWO_OLD_COMPUTER = 'Update the computer app to save to a Mark II’s presets from 512 up.'
+export function markTwoSaveSaid(error, number, capabilities) {
+  const said = String(error || '')
+  if (!offersMarkTwo(capabilities) || !Number.isInteger(number) || number < MARK_TWO_FROM) return error
+  if (!/isn['’]t on this unit — it holds 512\b/.test(said)) return error
+  return `${said} ${MARK_TWO_OLD_COMPUTER}`
+}
+
+/** Whether this is an Axe-Fx III offered the 512 presets every one of them has: the only unit that could be a Mark II. */
+export function couldBeMarkTwo(capabilities, slug) {
+  return slug === MARK_TWO_SLUG && capabilities?.presets?.count === MARK_TWO_FROM && !isBanked(capabilities?.presets?.addressing)
+}
+
+/** Whether these capabilities are an Axe-Fx III's being offered a Mark II's 1,024 (withMarkTwo). */
+export const offersMarkTwo = (capabilities) => capabilities?.presets?.markTwo === true
+
+/**
+ * Whether the unit has just proved it is a Mark II: it said it is ON this
+ * preset, and an original Axe-Fx III has none from 512 up. `number` has to be
+ * the unit's own answer to "which preset are you on?", never a preset the app
+ * asked for and never a Program Change heard on the line, which a controller
+ * can send to any unit.
+ */
+export function provesMarkTwo(number, capabilities, slug) {
+  return Number.isInteger(number) && number >= MARK_TWO_FROM && number < MARK_TWO_COUNT && couldBeMarkTwo(capabilities, slug)
+}
+
+/** The capabilities with a Mark II's 1,024 presets, where the unit is an Axe-Fx III known to be one; anything else as it came. */
+export function withMarkTwo(capabilities, slug, known) {
+  if (!known || !couldBeMarkTwo(capabilities, slug)) return capabilities
+  return { ...capabilities, presets: { ...capabilities.presets, count: MARK_TWO_COUNT, markTwo: true } }
+}
+
+/** And back to the 512 every Axe-Fx III has; anything else as it came. */
+export function withoutMarkTwo(capabilities) {
+  if (!offersMarkTwo(capabilities)) return capabilities
+  const presets = { ...capabilities.presets, count: MARK_TWO_FROM }
+  delete presets.markTwo
+  return { ...capabilities, presets }
+}
+
+/** Whether this device has been told, or has seen, that its Axe-Fx III is a Mark II. Off until it has. */
+export function loadMarkTwo(storage) {
+  try {
+    return storage?.getItem(MARK_TWO_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveMarkTwo(on, storage) {
+  try {
+    storage?.setItem(MARK_TWO_KEY, on ? '1' : '0')
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * The next slot in a direction, or null when there isn't one.
  *

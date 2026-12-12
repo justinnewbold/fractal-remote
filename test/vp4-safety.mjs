@@ -76,9 +76,11 @@ async function phoneOnABench() {
     'demo.js': 'export const demoDevice = () => null\n',
     'demoWire.js': "export const demoRequest = () => { throw new Error('no demo on this bench') }\n",
     'debugLog.js': 'export const logDebug = () => {}\n',
+    /* The device's own storage, empty: lib/markTwo asks it whether this device knows its Axe-Fx III is a Mark II. */
+    'store.js': 'const kept = new Map()\nexport const sync = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)) } }\nexport const hydrate = async () => {}\n',
     'lineage.js': 'export const withLineage = (slug, x) => x\n'
   }
-  for (const f of ['bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js']) {
+  for (const f of ['device-slug.js', 'markTwo.js', 'bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js']) {
     files[f] = esm(lib(f))
   }
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -168,7 +170,8 @@ async function phoneSaveOnABench({ slug = 'vp4', demo = false } = {}) {
     `,
     /* The save's words and the automatic backup's switch (lib/backups, lib/useBackups): off here, so the request is the one it always was. */
     'backups.mjs': 'export const savedWords = (slot) => `Saved to slot ${slot}.`\nexport const useAutoBackup = () => false\n',
-    'rest.mjs': 'export const font = {}\nexport const logDebug = () => {}\nexport default function Stub() { return null }\n'
+    'rest.mjs': 'export const font = {}\nexport const logDebug = () => {}\nexport default function Stub() { return null }\n',
+    'slots.mjs': read('src/lib/slots.js')
   }
   let src = transformSync(read('mobile/src/components/SaveToSlot.js'), { loader: 'jsx', jsx: 'transform', jsxFactory: 'h', jsxFragment: 'Frag', format: 'esm' }).code
   const swaps = [
@@ -184,6 +187,8 @@ async function phoneSaveOnABench({ slug = 'vp4', demo = false } = {}) {
     ['from "../lib/bleSave"', "from './bleSave.mjs'"],
     ['from "../lib/save-wait"', `from '${repoUrl('shared/save-wait.mjs')}'`],
     ['from "../lib/device-word"', `from '${repoUrl('shared/device-word.mjs')}'`],
+    /* How a slot is counted, and what an older computer app's refusal of a Mark II's upper presets is said as: the real file, which imports nothing. */
+    ['from "../lib/slots"', "from './slots.mjs'"],
     ['from "../lib/rig"', "from './rig.mjs'"],
     ['from "./Note"', "from './rest.mjs'"],
     ['from "./Press"', "from './rest.mjs'"]
@@ -358,9 +363,11 @@ async function phoneMidiBench() {
     'demo.js': 'export const demoDevice = () => null\n',
     'demoWire.js': "export const demoRequest = () => { throw new Error('no demo on this bench') }\n",
     'debugLog.js': 'export const logDebug = () => {}\n',
+    /* The device's own storage, empty: lib/markTwo asks it whether this device knows its Axe-Fx III is a Mark II. */
+    'store.js': 'const kept = new Map()\nexport const sync = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)) } }\nexport const hydrate = async () => {}\n',
     'lineage.js': 'export const withLineage = (slug, x) => x\n'
   }
-  for (const f of ['bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js']) {
+  for (const f of ['device-slug.js', 'markTwo.js', 'bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js']) {
     files[f] = esm(lib(f))
   }
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)

@@ -28,6 +28,9 @@ import { notSentError } from './relay-rules'
 import { logDebug } from './debugLog'
 import { tapTime } from './tapTimes'
 import { chainFromZero, withGridEdit } from './chainShape'
+import { deviceSlug } from './device-slug'
+import { withMarkTwo } from './slots'
+import { markTwoSettled } from './markTwo'
 import { AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
 
 /**
@@ -343,6 +346,14 @@ export const detect = async () => {
    * chain read's columns (`presetBlocks`).
    */
   if (res?.capabilities) res = { ...res, capabilities: withGridEdit(res.capabilities, { demo: !!demoDevice(), vp4: isVp4(res) }) }
+  /*
+   * AND A MARK II'S 1,024 PRESETS, where this device knows its Axe-Fx III is
+   * one (lib/slots: the computer and the Bluetooth wire both say 512, which
+   * is all an Axe-Fx III can be asked to be sure of). By either road, never
+   * the demo's unit, and anything that is not an Axe-Fx III saying 512 is
+   * left exactly as it came.
+   */
+  if (res?.capabilities && !demoDevice()) res = { ...res, capabilities: withMarkTwo(res.capabilities, deviceSlug(res), await markTwoSettled()) }
   chainCaps = res?.capabilities ?? null
   /* A unit detected afresh has had none of its levels read through this computer (am4LevelsRead, below). */
   am4LevelsRead = null

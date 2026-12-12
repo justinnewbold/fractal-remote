@@ -34,7 +34,7 @@ import { EXCLUDED_BLOCKS, safeParams } from './guardrails.js'
 import { paletteFor } from './palette.js'
 import { withRetry } from './retry.js'
 import { cleanPresetName, isEmptySlotName } from './presetName.js'
-import { zeroBasedChain, wrongSlot } from './slots.js'
+import { MARK_TWO_COUNT, couldBeMarkTwo, loadMarkTwo, provesMarkTwo, saveMarkTwo, withMarkTwo, zeroBasedChain, wrongSlot } from './slots.js'
 import { cableColumns, toWireCable, toWireCell } from '../../shared/grid-plan.mjs'
 import { DEFAULT_SLUG, deviceSlug } from '../../shared/device-slug.mjs'
 import { FC_CURRENT_PATH, FC_NAMES_PATH } from '../../shared/footswitches.mjs'
@@ -614,6 +614,36 @@ export const vp4SceneWalk = () => (!mock && unitIsVp4 ? new ForgeError(VP4_CANT_
  * question, or a relay that drops it, must cost a line of text and never a
  * connection — so the failure is swallowed and the unit still detects.
  */
+/*
+ * AN AXE-FX III MARK II'S 1,024 PRESETS (lib/slots has the rule and why the
+ * unit cannot be asked). The computer says 512 for every Axe-Fx III, which
+ * is all it can be sure of. Where this browser knows the unit is a Mark II,
+ * because somebody said so in Settings or the unit itself said it was on a
+ * preset from 512 up, the capabilities the screens are built from say 1,024
+ * (detect, below). Kept in this browser's own storage; never for the demo.
+ * `lastCaps` stays what the computer said.
+ */
+const browserStore = () => (typeof localStorage === 'undefined' ? null : localStorage)
+const markTwoWatchers = new Set()
+/** Be told when this browser learns, or is told, whether its Axe-Fx III is a Mark II. Returns the unsubscribe. */
+export const onMarkTwo = (fn) => {
+  markTwoWatchers.add(fn)
+  return () => markTwoWatchers.delete(fn)
+}
+export const markTwoKnown = () => !mock && loadMarkTwo(browserStore())
+/** Settings' own box: kept, and everything watching is told. Nothing is sent to the unit. */
+export function setMarkTwo(on) {
+  saveMarkTwo(!!on, browserStore())
+  for (const fn of [...markTwoWatchers]) fn(!!on)
+}
+/* The unit said which preset it is on: one from 512 up is a Mark II's, and is remembered (lib/slots provesMarkTwo). Only ever the answer to GET /preset. */
+function seenOnPreset(number) {
+  if (mock || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return
+  setMarkTwo(true)
+}
+/** The last slot a whole-unit backup reaches: 511, or a Mark II's 1023 where this browser knows it is one. */
+const lastSlotToBackUp = () => (markTwoKnown() && couldBeMarkTwo(lastCaps, unitSlug) ? MARK_TWO_COUNT - 1 : 511)
+
 export const detect = async () => {
   /* A unit detected afresh is asked everything afresh: see shared/unsupported.mjs. */
   refused.forget()
@@ -634,6 +664,8 @@ export const detect = async () => {
   /* A VP4's screens offer no channels: nothing can switch one from the app (shared/vp4-safety.mjs vp4ScreenCaps). What the computer said stays in lastCaps. */
   if (unitIsVp4) res = vp4ScreenUnit(res)
   if (mock) return res
+  /* A Mark II's 1,024, where this browser knows its Axe-Fx III is one (above). Anything else is left exactly as the computer said it. */
+  if (res?.capabilities) res = { ...res, capabilities: withMarkTwo(res.capabilities, label ? unitSlug : DEFAULT_SLUG, markTwoKnown()) }
   try {
     const whole = await request('/device')
     /* The detect payload wins on anything both answer: it is the one every
@@ -804,6 +836,8 @@ export const readRestoreProgress = () => readHostDoc(restoreProgressKey())
 export const currentPreset = async () => {
   /* A VP4 cannot say which preset it is on (`quiet`, shared/vp4-safety.mjs): no answer, as a read that came back empty — every caller already reads that as "not known", and none raises it. */
   const res = mock ? (await tick(), mock.preset()) : await request('/preset').catch((err) => (err?.quiet ? null : Promise.reject(err)))
+  /* Where the unit says it is: on a preset from 512 up, an Axe-Fx III is a Mark II (seenOnPreset). */
+  seenOnPreset(res?.number)
   if (res && typeof res.name === 'string') {
     // The fact travels with the cleaning: past here nobody can tell an empty
     // slot from a preset somebody made and never named, and those read
@@ -2118,7 +2152,7 @@ export const listBackups = () =>
  * Per-preset .syx covers the preset you are working on. This covers the case
  * where something went wrong and you don't yet know which slot it touched.
  */
-export const backupDevice = (label, from = 0, to = 511) =>
+export const backupDevice = (label, from = 0, to = lastSlotToBackUp()) =>
   mock
     ? tick().then(() => ({ ok: true, label }))
     : request('/backup/device', {

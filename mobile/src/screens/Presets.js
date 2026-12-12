@@ -15,6 +15,7 @@ import { ADDED_MS, ADD_WORDS, COLOUR_AFTER_MS, addChoices, addedSays, landedIn }
 import { useAddToSetlist } from '../lib/useAddToSetlist'
 import { useStored } from '../lib/store'
 import { loadPreset, useRig } from '../lib/rig'
+import { MARK_TWO_LIST_LINE, couldBeMarkTwo } from '../lib/slots'
 import { thud, tick } from '../lib/feedback'
 import { TAG_HOLD, presetTag, presetTarget } from '../lib/colourPage'
 import Note from '../components/Note'
@@ -30,6 +31,7 @@ const face = Platform.select(mono)
 const ofPreset = (s) => s.preset
 const ofCaps = (s) => s.capabilities
 const ofSlug = (s) => s.deviceSlug
+const ofSimulated = (s) => s.simulated
 
 /**
  * How tall one row is, and the space under it.
@@ -106,6 +108,8 @@ export default function Presets({ onBack, stay = false }) {
   const caps = useRig(ofCaps)
   const device = useRig(ofSlug)
   const slots = slotCount(caps)
+  /* The demo's unit, which is nobody's Mark II (upperLine, below). */
+  const simulated = useRig(ofSimulated)
   const addressing = caps?.presets?.addressing
   /* A real VP4: no name of its stored presets can be read (lib/vp4-safety VP4_NO_NAMES). */
   const noNames = vp4Here()
@@ -409,6 +413,25 @@ export default function Presets({ onBack, stay = false }) {
         {addOpen ? ADD_WORDS.hold : TAG_HOLD.phone}
       </Text>
     ) : null
+  /*
+   * AND, ON AN AXE-FX III OFFERED 512, WHERE THE OTHER 512 ARE (lib/slots):
+   * "the app only displays presets from 0 to 511" (a customer on a Mark II,
+   * 12 December 2026). A Mark II and the original look the same to the app,
+   * so the list ends at 511 until the player says which it is, and this is
+   * the line under its last row. Never for the demo's unit, nor once the
+   * 1,024 are offered.
+   */
+  const upperLine =
+    shown.length && !simulated && couldBeMarkTwo(caps, device) ? (
+      <Text style={{ color: color.silkFaint, fontSize: font.small, textAlign: 'center', paddingTop: space.sm }}>{MARK_TWO_LIST_LINE}</Text>
+    ) : null
+  const listFoot =
+    lastLine || upperLine ? (
+      <>
+        {lastLine}
+        {upperLine}
+      </>
+    ) : null
 
   return (
     <View style={{ flex: 1 }}>
@@ -537,7 +560,7 @@ export default function Presets({ onBack, stay = false }) {
         }}
         renderItem={({ item: n }) => rowOf(n)}
         ListEmptyComponent={emptyRows}
-        ListFooterComponent={lastLine}
+        ListFooterComponent={listFoot}
       />
 
       {/* The colour sheet every colour is chosen on, here for a preset's tag. */}

@@ -36,7 +36,8 @@ import { askUnknownUnits, chooseHost, forgetMissing } from '../lib/link'
 import MissingPick from '../components/MissingPick'
 import { playingOf } from '../lib/relay-rules'
 import { NotUsingOne } from '../components/UnitCard'
-import { useRig } from '../lib/rig'
+import { setMarkTwo, useRig } from '../lib/rig'
+import { MARK_TWO_LABEL, MARK_TWO_ROW, MARK_TWO_SUB, couldBeMarkTwo, markTwoRowStatus, offersMarkTwo } from '../lib/slots'
 import { setEdgeFlash, setFlashTiming, setMetronome, setMetronomeSound, useEdgeFlash, useFlashTiming, useInStep, useMetronome, useUnitHeardOn } from '../lib/metronome'
 import { EDGE_WORDS, SOUND_OFF, SOUND_WORDS, apartOrInStep, deviceSounds, placeNote, soundLine } from '../lib/edgeFlash'
 import { FLASH_NUDGE, clicks, flashTimingNote, metronomeNote, nudgeFloor, placeLit, placesFor, unitClick } from '../lib/metronome-rules'
@@ -909,6 +910,19 @@ export default function Settings({
             {onRealVp4 ? (
               <SetupRow title={MIDI_SETUP_TITLE} status={vp4SetupStatus(readVp4Setup(sync), caps)} onPress={() => setPage('vp4')} />
             ) : null}
+            {/*
+              AN AXE-FX III MARK II'S 1,024 PRESETS (lib/slots): "the app only
+              displays presets from 0 to 511 ... many of my custom presets are
+              stored above slot 511" (a customer on a Mark II, 12 December
+              2026). A Mark II and the original both answer as an Axe-Fx III,
+              so the player says which here; and the row says so by itself
+              once the unit has said it is on a preset from 512 up (lib/rig
+              seenOnPreset). Only while an Axe-Fx III is the unit linked, and
+              never for the demo's.
+            */}
+            {!demo && (couldBeMarkTwo(caps, rigSlug) || offersMarkTwo(caps)) ? (
+              <SetupRow title={MARK_TWO_ROW} status={markTwoRowStatus(offersMarkTwo(caps))} onPress={() => setPage('mark-two')} />
+            ) : null}
             {/* The chains Quick build offers on an empty preset, kept for this unit (components/StarterChains). */}
             {startersOpen ? <SetupRow title={STARTERS_TITLE} status={startersStatus(starterChains)} onPress={() => setPage('starters')} /> : null}
             {/* A preset kept on the computer, and put back from it (components/Backups). */}
@@ -1467,6 +1481,16 @@ export default function Settings({
         every account's since 9 December 2026 (it was his account's alone). The card says TONE3000's name itself, so the
         page's head is the only other place it is written.
       */}
+      {/* Settings → My rig → Axe-Fx III presets: the one box, with why it has to be asked (lib/slots MARK_TWO_SUB). Nothing is sent to the unit for it. */}
+      {page === 'mark-two' ? (
+        <>
+          {head(MARK_TWO_ROW, 'back')}
+          <GlassCard>
+            <Choice on={offersMarkTwo(caps)} label={MARK_TWO_LABEL} sub={MARK_TWO_SUB} onPress={() => setMarkTwo(!offersMarkTwo(caps))} />
+          </GlassCard>
+        </>
+      ) : null}
+
       {/* Settings → Starter chains (mock-up 4): the chains an empty preset is offered, made, named, ordered and removed here. */}
       {page === 'starters' && startersOpen ? (
         <>
