@@ -20,7 +20,7 @@
     "If the change is wanted, `npm run fingerprint` rewrites this file and the",
     "diff records which change spent the build."
   ],
-  "android": "e44134a75beb5338a193710d335aebbb2db450bd",
-  "ios": "f368eee1637e4b725ade8864e6ae9b3388fe690e",
+  "android": "d0ced8b502f76355cfd0259f580916939f907907",
+  "ios": "51fc6f1baf65d5a5a3402298158c2fa4b4d55daa",
   "watch": "34149f047fb13102c37a1ab690c8a43303dc8cf5"
 }

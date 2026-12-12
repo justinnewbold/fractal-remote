@@ -57,6 +57,89 @@ export function run(test) {
     assert.doesNotMatch(page, /kept on that device or on your own computer/, 'the backups sentence names "that device" with no device before it')
   })
 
+  test('privacy page: a watch is said for both watches, by what the phone really sends it, and never as nothing kept', async () => {
+    /*
+     * Release day for store version 3.0.0 (12 December 2026): the page had
+     * never named a watch, the Apple Watch included. What it says is held to
+     * the one function that builds everything a watch is sent
+     * (shared/watch-link.mjs watchState), so a field added there later
+     * fails here until somebody has read the page's sentence again.
+     */
+    const page = words('public/privacy.html')
+    const at = page.indexOf('Nothing from a watch.')
+    assert.ok(at > 0, 'the privacy page says nothing of a watch')
+    const li = page.slice(at, page.indexOf('Nothing is sold or shared with anyone', at))
+    assert.ok(li.length > 300 && li.length < 1400, 'the watch paragraph moved; this check reads it')
+    assert.match(li, /an Apple Watch or a Wear OS watch/, 'both watches are not named')
+    assert.match(li, /Nothing about your account or your sign-in goes to the watch/)
+    assert.match(li, /None of it goes to this app’s servers/)
+    assert.match(li, /through Apple’s or Google’s own service for watches/, 'the road between a phone and a watch that are apart is not said')
+    /* Each keeps the last picture (the Apple Watch's application context, Wear OS's data item): never "nothing is kept". */
+    assert.match(li, /The phone and the watch each keep the last picture/)
+    assert.doesNotMatch(li, /nothing is kept|keeps nothing|not kept|is not stored|encrypted/i, 'the page promises what nobody has checked')
+
+    const { watchState } = await import('../shared/watch-link.mjs')
+    const pic = watchState({
+      preset: { number: 3, name: 'Lead' },
+      label: '004',
+      scene: 0,
+      sceneNames: ['Clean'],
+      sceneCount: 1,
+      pedals: [{ id: 1, name: 'Amp', short: 'AMP', on: true, channel: 'A', channels: ['A', 'B'] }],
+      tunerOn: true,
+      tuning: { note: 'A', octave: 2, cents: 1 },
+      linked: true,
+      metronome: { on: true, bpm: 120 },
+      pages: ['scenes', 'pedals', 'presets', 'tempo', 'tuner'],
+      hidden: [],
+      tempo: { bpm: 120, canTap: true },
+      tunerStays: false,
+      quickEdit: true,
+      quick: { id: 1, knobs: [{ key: 'gain', name: 'Gain', text: '5.0', at: 0.5, min: 0, max: 10 }] },
+      beat: { at: 1, bpm: 120, nudge: 0 },
+      at: 5
+    })
+    const keys = (o, pre = '') =>
+      Object.entries(o).flatMap(([k, v]) =>
+        v && typeof v === 'object' && !Array.isArray(v)
+          ? keys(v, `${pre}${k}.`)
+          : Array.isArray(v) && v[0] && typeof v[0] === 'object'
+            ? keys(v[0], `${pre}${k}[].`)
+            : [`${pre}${k}`]
+      )
+    /* Everything a watch is sent, field by field. A new field here is a new thing on a watch: read the privacy page's sentence before adding it to this list. */
+    assert.deepEqual(keys(pic).sort(), [
+      'at', 'canNext', 'canPrevious', 'hidden', 'linked',
+      'metronome.beat.at', 'metronome.beat.bpm', 'metronome.beat.nudge', 'metronome.bpm', 'metronome.on',
+      'pages',
+      'pedals[].channel', 'pedals[].channels', 'pedals[].fill', 'pedals[].id', 'pedals[].ink', 'pedals[].name', 'pedals[].on', 'pedals[].short', 'pedals[].word',
+      'preset.label', 'preset.name', 'preset.number',
+      'quick.id', 'quick.knobs[].at', 'quick.knobs[].key', 'quick.knobs[].log', 'quick.knobs[].max', 'quick.knobs[].min', 'quick.knobs[].name', 'quick.knobs[].text', 'quick.knobs[].unit',
+      'quickEdit', 'scene', 'scenes',
+      'tempo.bpm', 'tempo.running', 'tempo.tap', 'tempo.why', 'tempo.wrist',
+      'tuner.cents', 'tuner.inTune', 'tuner.note', 'tuner.octave', 'tuner.on',
+      'tunerStays', 'v'
+    ], 'what a watch is sent has changed: the privacy page lists it')
+    /* And what the page names is in it: preset, scenes, pedals, tempo, tuner, a held pedal's knobs. */
+    for (const [said, field] of [
+      [/the preset’s number and name/, 'preset.name'],
+      [/the scene names and which scene is on/, 'scenes'],
+      [/the pedals and whether each is on/, 'pedals[].on'],
+      [/the tempo/, 'tempo.bpm'],
+      [/the tuner’s note while the tuner is open/, 'tuner.note'],
+      [/the knobs of a pedal you hold for quick edit/, 'quick.knobs[].name']
+    ]) {
+      assert.match(li, said, `the page does not say ${said}`)
+      assert.ok(keys(pic).includes(field), `${field} is no longer sent, and the page says it is`)
+    }
+    /* Nothing of the account rides in it, by name. */
+    assert.doesNotMatch(JSON.stringify(keys(pic)), /account|email|user|token|session|password|purchase/i)
+    /* The tuner's note only while the tuner is open, as the page says. */
+    assert.equal(watchState({ tunerOn: false, tuning: { note: 'A', octave: 2, cents: 1 } }).tuner.note, '')
+    const when = page.match(/last updated (\d{1,2} \w+ 2026)/)?.[1]
+    assert.ok(when && Date.parse(`${when} UTC`) >= Date.parse('12 December 2026 UTC'), `the privacy page says it was last updated ${when}`)
+  })
+
   test('walkthrough: a phone’s browser is not told the app works with a computer by USB', () => {
     const src = read('src/components/PhoneWalkthrough.jsx').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\{\s*\}/g, ' ').replace(/\s+/g, ' ')
     const at = src.indexOf("at === 'connected'")

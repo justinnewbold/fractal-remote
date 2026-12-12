@@ -10786,27 +10786,22 @@ export function run(test) {
      * outcome the data makes possible", and give "a concrete example".
      */
     /*
-     * docs/pending/purpose-strings.patch (the 3.0 build pair) says this
-     * device, since it asks on an iPad too, and that the app edits the unit
-     * as well: web.yml's second run, with every waiting patch in
-     * (PENDING_APPLIED), holds the new sentence; the tree keeps the old one
-     * until the patch goes into main.
+     * Since store version 3.0.0 (the purpose-strings patch, in main since
+     * release day, 12 December 2026) it says this device, since it asks on
+     * an iPad too, and that the app edits the unit as well. The words are
+     * built into the app: a change here is a build pair, never an update.
      */
     assert.equal(
       app.expo.ios.infoPlist.NSBluetoothAlwaysUsageDescription,
-      process.env.PENDING_APPLIED
-        ? 'Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can control and edit it from this device without a computer.'
-        : 'Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can change presets and scenes from your phone without a computer.',
+      'Fractal Remote uses Bluetooth to connect to the Bluetooth MIDI adapter on your Fractal unit, so you can control and edit it from this device without a computer.',
       'the Bluetooth permission no longer says what it is for and what the player gets'
     )
-    /* The same patch names the profile photo in the photos sentence (both lib/accountPhoto and lib/shots open the library). */
+    /* The same store version names the profile photo and a video in the photos sentence (both lib/accountPhoto and lib/shots open the library). */
     const picker = (app.expo.plugins || []).find((p) => Array.isArray(p) && p[0] === 'expo-image-picker')
     assert.ok(picker, 'expo-image-picker is no longer listed with its settings in mobile/app.json')
     assert.equal(
       picker[1].photosPermission,
-      process.env.PENDING_APPLIED
-        ? 'Fractal Remote opens your photos only when you choose a screenshot or video for a bug report, or a profile photo, and sends only the ones you pick.'
-        : 'Fractal Remote opens your photos only when you choose a screenshot to add to a bug report, and sends only the ones you pick.',
+      'Fractal Remote opens your photos only when you choose a screenshot or video for a bug report, or a profile photo, and sends only the ones you pick.',
       'the photos permission no longer says what it is for'
     )
 
@@ -21462,9 +21457,18 @@ export function run(test) {
       main: /\}\.runOnQueue\(\.main\)/.test(text),
       reaches: /self\.(listDevices|connect|ensure|renew|pair|rejoin)\(/.test(text)
     }))
-    assert.deepEqual(fns.map((f) => f.name), ['supported', 'requestPermissions', 'authorization', 'pairsOnIOS27', 'pairHasDone', 'pair', 'scan', 'stopScan', 'devices', 'connect', 'disconnect', 'send', 'rejoins', 'rejoin', 'stopRejoin', 'renews', 'renew'], 'the module has a function this test has not weighed: say whether it reaches CoreMIDI off the main queue')
-    assert.deepEqual(fns.filter((f) => f.reaches && !f.main).map((f) => f.name), ['scan', 'devices', 'connect'], 'another function reaches CoreMIDI off the main queue: it has to wait for midiReady in lib/bluetooth too')
-    assert.deepEqual(fns.filter((f) => f.reaches && f.main).map((f) => f.name), ['pair', 'rejoin', 'renew'])
+    assert.deepEqual(fns.map((f) => f.name), ['supported', 'requestPermissions', 'authorization', 'pairsOnIOS27', 'pairHasDone', 'pair', 'scan', 'stopScan', 'devices', 'connect', 'disconnect', 'send', 'rejoins', 'rejoin', 'stopRejoin', 'renews', 'renew', 'mainFirst'], 'the module has a function this test has not weighed: say whether it reaches CoreMIDI off the main queue')
+    /* Since the 3.0 builds only `devices` is left off the main queue (a synchronous function runs on the JavaScript thread), and ensure() makes no client there. */
+    assert.deepEqual(fns.filter((f) => f.reaches && !f.main).map((f) => f.name), ['devices'], 'another function reaches CoreMIDI off the main queue: it has to wait for midiReady in lib/bluetooth too')
+    assert.deepEqual(fns.filter((f) => f.reaches && f.main).map((f) => f.name), ['pair', 'scan', 'connect', 'rejoin', 'renew'])
+    /* THE MODULE ITSELF NEVER MAKES THE CLIENT OFF THE MAIN THREAD: asked there with none yet, it answers no, has the main thread make it, and sends the list round. The guard is inside the lock, straight before the one place a client is made. */
+    const ensure = swift.slice(swift.indexOf('private func ensure() -> Bool {'), swift.indexOf('/* Main queue. One adapter at a time'))
+    assert.match(ensure, /lock\.lock\(\)\s+defer \{ lock\.unlock\(\) \}\s+if client == 0 \{\s+guard Thread\.isMainThread else \{\s+DispatchQueue\.main\.async \{ \[weak self\] in\s+guard let self = self else \{ return \}\s+if self\.ensure\(\) \{ self\.refreshSoon\(\) \}\s+\}\s+return false\s+\}\s+var made = MIDIClientRef\(\)\s+let status = MIDIClientCreateWithBlock\(/, 'the module makes its MIDI client off the main thread again')
+    assert.match(swift, /Function\("mainFirst"\) \{ \(\) -> Bool in\s+true\s+\}/)
+    /* And a connection the module makes itself (Rejoiner) is handed to the Bluetooth MIDI driver, which is what lists its port. */
+    const rejoiner = swift.slice(swift.indexOf('final class Rejoiner'))
+    assert.equal(rejoiner.split('Self.activate()').length, 3, 'the Rejoiner hands its connection to MIDI at both places it finds the adapter connected')
+    assert.match(rejoiner, /if #available\(iOS 16\.0, \*\) \{\s+return ", MIDI asked to take it \(\\\(MIDIBluetoothDriverActivateAllConnections\(\)\)\)"/)
     /* renew ends by making the client, on the queue it was run on; and ensure is where the client is made, nowhere else. */
     const renew = swift.slice(swift.indexOf('private func renew(_ hard: Bool) -> String {'), swift.indexOf('// MARK: - Pairing'))
     assert.match(renew, /let made = ensure\(\)/)

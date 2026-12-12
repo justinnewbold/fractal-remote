@@ -149,7 +149,7 @@ public class FractalBleMidiModule: Module {
        anything is listed, so the page reads the same on both phones. */
     AsyncFunction("scan") { (seconds: Int) -> Bool in
       !self.listDevices().isEmpty
-    }
+    }.runOnQueue(.main)
 
     /* Nothing to stop: nothing here ever scans. */
     Function("stopScan") {}
@@ -160,7 +160,7 @@ public class FractalBleMidiModule: Module {
 
     AsyncFunction("connect") { (id: String) -> Bool in
       self.connect(id)
-    }
+    }.runOnQueue(.main)
 
     Function("disconnect") {
       self.disconnect()
@@ -214,18 +214,46 @@ public class FractalBleMidiModule: Module {
     AsyncFunction("renew") { (hard: Bool) -> String in
       self.renew(hard)
     }.runOnQueue(.main)
+
+    /* Whether this build makes its MIDI client on the main thread itself,
+       whoever asks first (ensure, below). Builds before it have no such
+       function, and made it on whichever thread asked. */
+    Function("mainFirst") { () -> Bool in
+      true
+    }
   }
 
   // MARK: - The client, made on first use
 
   /* The MIDI client and its two ports, made the first time something needs
      them and kept from then on. Apple advises against ever disposing of an
-     app's last client (MIDIServices.h, MIDIClientDispose), so it is not. */
+     app's last client (MIDIServices.h, MIDIClientDispose), so it is not.
+
+     THE CLIENT IS ONLY EVER MADE ON THE MAIN THREAD. CoreMIDI keeps a
+     process's list of devices up to date through the run loop of the thread
+     that FIRST made a client in that process (MIDIServices.h, of the call
+     that makes one: notifications come on the run loop which was current
+     when it was first called). `devices` is a synchronous
+     function, so it runs on React Native's JavaScript thread, and a restart
+     from inside the app (an update going in) ends that thread: from then on
+     the process never saw an adapter connect, a new client changed nothing,
+     and only closing the app mended it (Justin's iPhone, 19 and 22 November
+     and 9 December 2026; proven off the phone by mobile/midi-thread-check).
+     The main thread lives as long as the process. So asked off it with no
+     client yet, this makes none: it answers "not yet", has the main thread
+     make it, and the list is sent round when it has (onDevices). */
   @discardableResult
   private func ensure() -> Bool {
     lock.lock()
     defer { lock.unlock() }
     if client == 0 {
+      guard Thread.isMainThread else {
+        DispatchQueue.main.async { [weak self] in
+          guard let self = self else { return }
+          if self.ensure() { self.refreshSoon() }
+        }
+        return false
+      }
       var made = MIDIClientRef()
       let status = MIDIClientCreateWithBlock("Fractal Remote" as CFString, &made) { [weak self] _ in
         self?.setupChanged()
@@ -1003,7 +1031,7 @@ final class Rejoiner: NSObject, CBCentralManagerDelegate {
     kept[wanted] = p.identifier.uuidString
     UserDefaults.standard.set(kept, forKey: Self.KEPT)
     if p.state == .connected {
-      said("\(wanted) is connected (\(why))")
+      said("\(wanted) is connected (\(why))\(Self.activate())")
       changed()
       return
     }
@@ -1036,8 +1064,20 @@ final class Rejoiner: NSObject, CBCentralManagerDelegate {
   func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
     guard peripheral.identifier == held?.identifier else { return }
     central.stopScan()
-    said("\(wanted) connected with no screen")
+    said("\(wanted) connected with no screen\(Self.activate())")
     changed()
+  }
+
+  /* A CONNECTION MADE HERE IS BLUETOOTH'S, NOT YET MIDI'S. Apple's own
+     screen connects an adapter and has the Bluetooth MIDI driver make its
+     port; a connection made with CoreBluetooth alone is handed to that
+     driver by this call (MIDIBluetoothConnection.h, iOS 16). Without it the
+     port may never be listed. Its answer goes in the log. */
+  private static func activate() -> String {
+    if #available(iOS 16.0, *) {
+      return ", MIDI asked to take it (\(MIDIBluetoothDriverActivateAllConnections()))"
+    }
+    return ""
   }
 
   func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {

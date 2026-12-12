@@ -1,0 +1,30 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    Merged into the app's own manifest at build time.
+
+    The listener for the Wear OS watch. Play services starts it for a message
+    or a request from the watch whose path starts /fractal/, and for nothing
+    else: the watch's commands come as requests to /fractal/cmd
+    (MessageClient.sendRequest, so the watch knows the phone took it) and are
+    answered at once. It is started even when the app's process is not
+    running, so a command that comes then is held for a moment, as the
+    iPhone's module holds one, in case the app is opened.
+
+    Exported, as Play services' own binding requires; the data filter keeps it
+    to the Wear OS link, and Play services only delivers a message from a
+    watch app signed with the same key as this one.
+
+    No permission is asked for: the Data Layer needs none.
+  -->
+  <application>
+    <service
+      android:name="cloud.newbold.fractalremote.wearlink.WearListener"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+        <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+        <data android:scheme="wear" android:host="*" android:pathPrefix="/fractal/" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

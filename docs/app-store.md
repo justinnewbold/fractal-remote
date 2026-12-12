@@ -4302,7 +4302,11 @@ them for testers first*):
    no phone before release day** (no testing track for the phone app, his
    word of 12 December 2026: step 6). Every merge publishes twice until
    release day.
-4. **Release day, on his word**: the pull request that applies docs/pending
+4. **Release day, on his word. IT WAS 12 DECEMBER 2026**: "Yes, release
+   3.0 now on both Android and Apple" (Justin, the day of the build, with
+   the iPhone build run on his iPhone 17 Pro Max, iPhone Duo and Apple
+   Watch Ultra 2). Done in one pull request, as written here: the pull
+   request that applies docs/pending
    to main, deletes the patches and next-store.json, moves the app's number
    to 3.0.0 and records the fingerprint, which has to be next-store.json's
    own; What's new's 2.3.5 line to "From version 3.0.0 of the app (2.3.5 on
@@ -4343,7 +4347,13 @@ them for testers first*):
    Tested on line is his since the same day (item 3, above). THE UNTICKED
    RUN FROM MAIN AFTER THAT (run 48945200733, main at 2.7.26) said every
    note change "changed", build 35 VALID, 2,445 bytes of 4,000 and no
-   placeholder left. What is left is the same run with Write it. Then the age rating's two
+   placeholder left. WRITTEN THE SAME DAY, on his go-ahead for that one
+   run (run 48946243773): "renumbered: version 2.3.5
+   (PREPARE_FOR_SUBMISSION) to 3.0.0, keeping the notes on it", "attached:
+   build 35", "written: en-US whatsNew", "the notes are written and read
+   back the same"; a Show run after it (48946305595) has 3.0.0 in
+   preparation with What's New at 1,034 characters, the New since 2.0.0
+   block and his Tested on line. So Apple took the renumbering. Left, his: the age rating's two
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
 6. **Play Console, his.** App access as above (with the promote, not
@@ -4353,9 +4363,13 @@ them for testers first*):
    track. Why are we doing that?" (Justin, 12 December 2026, after being
    told to start the paused track again.) So the phone's internal track
    stays paused, he joins no tester link, and Android 3.0.0 (version code
-   18) goes straight to production on release day, his word. HOW depends
-   on something only Play Console shows: whether Expo's upload of 12
-   December landed on the paused track. If it did not, mobile.yml sends
+   18) goes straight to production on release day, his word. HOW depended
+   on whether Expo's upload of 12 December landed on the paused track, AND
+   IT DID: Expo's own record of the build (its GraphQL API, read on release
+   day with the session's Expo token: the build's `submissions`) has one
+   submission, FINISHED, no error, track internal, release status
+   COMPLETED. So version code 18 is in Play's library and the second way
+   below is the one (sheet 2). If it had not, mobile.yml sends
    the same build with platform android, profile production and Skip
    building ticked, the testing box UNTICKED, after release day's merge
    (the job refuses it while docs/pending/next-store.json is there). If
