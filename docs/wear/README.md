@@ -42,8 +42,10 @@ password, a file on his computer or a new Google robot.
   its own for a shut account yet; that would be a later watch release.
 - **No Expo build is spent on the watch.** The watch is built and sent by
   GitHub (.github/workflows/wear.yml), for free, from the wear/ folder. The
-  phone's half rides the 3.0 Android build pair, which happens anyway
-  (docs/pending/wear-link.patch: it moves the Android line only).
+  phone's half rode the 3.0 Android build pair, which happened anyway (it
+  waited as docs/pending/wear-link.patch, which moved the Android line
+  only, and is mobile/modules/fractal-wear in main since release day for
+  3.0.0, 12 December 2026).
 
 ## What it does, page by page
 
@@ -316,8 +318,8 @@ its Wear OS internal testing track:
 
 - The design is the 11 December 2026 Wear OS work; the code says the rest:
   wear/ (the watch, Kotlin and Compose for Wear OS), shared/wear-link.mjs
-  (the names both sides share), docs/pending/wear-link.patch (the phone's
-  native half), mobile/src/lib/wearHere.js (the phone's switch and words),
+  (the names both sides share), mobile/modules/fractal-wear (the phone's
+  native half, in main since release day for 3.0.0), mobile/src/lib/wearHere.js (the phone's switch and words),
   scripts/wear-keystore.mjs and scripts/wear-release.mjs (the key and the
   send).
 - **The signing key's override**: if Expo's way to hand over the key ever

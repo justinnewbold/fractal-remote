@@ -12,7 +12,7 @@ import { WEAR_WATCH_FOR_EVERYONE } from './features'
  * the Apple Watch module's own name, FractalWatch, and its own calls, so the
  * bridge (lib/watchBridge), the picture and the requests (shared/watch-link)
  * run on Android as they are. That module comes with the 3.0 Android build
- * (docs/pending/wear-link.patch). Every Android copy out today has none, so
+ * (mobile/modules/fractal-wear). Every Android copy before 3.0.0 has none, so
  * `requireOptionalNativeModule` answers null there and nothing below is ever
  * reached.
  *

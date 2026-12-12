@@ -1035,9 +1035,10 @@ export const AMP_ON_OFF_FOR_EVERYONE = true
  * A WEAR OS WATCH, on an Android phone (lib/wearHere, lib/watchBridge): the
  * Apple Watch's pages on an Android watch, through the same picture and the
  * same eleven requests (shared/watch-link.mjs). The watch app is its own
- * build on GitHub (wear/), and the phone's half of the link is native, a
- * waiting patch for the 3.0 Android build (docs/pending/wear-link.patch),
- * so no Android copy out today has it: there `FractalWatch` answers nothing
+ * build on GitHub (wear/), and the phone's half of the link is native
+ * (mobile/modules/fractal-wear, in main since release day for store
+ * version 3.0.0, 12 December 2026; it waited as a patch until then), so no
+ * Android copy before 3.0.0 has it: there `FractalWatch` answers nothing
  * and every line of this is asleep whatever this says.
  *
  * OPEN TO EVERY ACCOUNT SINCE 2.7.23 (12 December 2026): "Yes switch the

@@ -2,8 +2,8 @@
  * THE WEAR OS WATCH'S LINK: THE NAMES BOTH ENDS HAVE TO SPELL THE SAME.
  *
  * The Wear OS watch app (wear/, built on GitHub, never by Expo) talks to the
- * Android phone's half (mobile/modules/fractal-wear, a waiting patch until
- * the 3.0 build pair) over Google's Data Layer. That link has no handshake
+ * Android phone's half (mobile/modules/fractal-wear, in main since release
+ * day for store version 3.0.0) over Google's Data Layer. That link has no handshake
  * that says "you misspelt a path": a message sent to "/fractal/cmds" when the
  * other end listens on "/fractal/cmd" is simply never heard, and a watch that
  * advertises one capability while the phone looks for another is a watch the

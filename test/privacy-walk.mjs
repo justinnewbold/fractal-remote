@@ -62,18 +62,33 @@ export function run(test) {
      * Release day for store version 3.0.0 (12 December 2026): the page had
      * never named a watch, the Apple Watch included. What it says is held to
      * the one function that builds everything a watch is sent
-     * (shared/watch-link.mjs watchState), so a field added there later
-     * fails here until somebody has read the page's sentence again.
+     * (shared/watch-link.mjs watchState): every field it sends for a
+     * picture with everything in it, and the names of everything it can be
+     * handed, so a field added there later fails here until somebody has
+     * read the page's sentence again.
      */
     const page = words('public/privacy.html')
-    const at = page.indexOf('Nothing from a watch.')
+    const at = page.indexOf('A watch talks only to your phone.')
     assert.ok(at > 0, 'the privacy page says nothing of a watch')
     const li = page.slice(at, page.indexOf('Nothing is sold or shared with anyone', at))
-    assert.ok(li.length > 300 && li.length < 1400, 'the watch paragraph moved; this check reads it')
+    assert.ok(li.length > 300 && li.length < 1600, 'the watch paragraph moved; this check reads it')
     assert.match(li, /an Apple Watch or a Wear OS watch/, 'both watches are not named')
     assert.match(li, /Nothing about your account or your sign-in goes to the watch/)
-    assert.match(li, /None of it goes to this app’s servers/)
-    assert.match(li, /through Apple’s or Google’s own service for watches/, 'the road between a phone and a watch that are apart is not said')
+    assert.match(li, /None of it goes to this app’s servers\./)
+    /*
+     * But the app's own debug log writes down each thing a watch asks for
+     * (lib/watchBridge logDebug('watch', …)), and that log goes with a report
+     * the player sends: so never "the builder never sees it", which a first
+     * cut said (an independent read, before it went out).
+     */
+    assert.match(li, /If you send a report with its log, the log notes what the watch asked for/, 'the log that goes with a report is not said')
+    assert.doesNotMatch(li, /never sees it/)
+    assert.match(read('mobile/src/lib/watchBridge.js'), /logDebug\('watch', cmd\.do,/, 'the phone no longer logs what a watch asks for: the page says it does')
+    /* The road: Bluetooth, or Wi-Fi or cellular when apart. Google's own page says its servers carry it then; Apple's pages name no service, so none is named for Apple. */
+    assert.match(li, /over Bluetooth or, when they are apart, over Wi-Fi or a cellular connection \(on a Wear OS watch, through Google’s own servers\)/, 'the road between a phone and a watch is not said')
+    assert.doesNotMatch(li, /Apple’s (own )?(service|servers)/, 'an Apple service is named, and no page of Apple’s says one carries it')
+    /* What a watch sends by itself: its hello (what its version knows) and its check-in while it is open (shared/watch-link.mjs WATCH_KNOWS, WATCH_HERE_MS). */
+    assert.match(li, /The watch sends back what you tap and turn, and, by itself, a short note that it is open and which features its version has/)
     /* Each keeps the last picture (the Apple Watch's application context, Wear OS's data item): never "nothing is kept". */
     assert.match(li, /The phone and the watch each keep the last picture/)
     assert.doesNotMatch(li, /nothing is kept|keeps nothing|not kept|is not stored|encrypted/i, 'the page promises what nobody has checked')
@@ -120,6 +135,21 @@ export function run(test) {
       'tuner.cents', 'tuner.inTune', 'tuner.note', 'tuner.octave', 'tuner.on',
       'tunerStays', 'v'
     ], 'what a watch is sent has changed: the privacy page lists it')
+    /*
+     * And everything it can be handed, by name, read from its own source: an
+     * optional field is sent only when it is given, so one added later and
+     * left out of the picture above would pass the list of fields unseen
+     * (the same read).
+     */
+    const src = read('shared/watch-link.mjs')
+    const from = src.indexOf('export function watchState({')
+    const params = src
+      .slice(from + 'export function watchState({'.length, src.indexOf('} = {}) {', from))
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split(',')
+      .map((p) => p.trim().split('=')[0].trim())
+      .filter(Boolean)
+    assert.deepEqual(params, ['preset', 'label', 'scene', 'sceneNames', 'sceneCount', 'pedals', 'tunerOn', 'tuning', 'linked', 'canPrevious', 'canNext', 'metronome', 'pages', 'hidden', 'tempo', 'tunerStays', 'quickEdit', 'quick', 'beat', 'at'], 'watchState takes something new: the privacy page lists what a watch is sent')
     /* And what the page names is in it: preset, scenes, pedals, tempo, tuner, a held pedal's knobs. */
     for (const [said, field] of [
       [/the preset’s number and name/, 'preset.name'],

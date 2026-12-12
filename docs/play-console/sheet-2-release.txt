@@ -1,0 +1,126 @@
+INSTRUCTIONS FOR THE BROWSER ASSISTANT
+Google Play Console, app "Fractal Remote". Sheet 2: release Android 3.0.0 to production.
+
+You are working in Google Play Console (play.google.com/console) in Justin's browser, signed in as Justin. Do the four jobs below, in order, and nothing else. Then report back (the list is at the end).
+
+WHAT THIS SHEET DOES. The Android app version 3.0.0 (version code 18) is already uploaded to Play Console. This sheet puts it in a Production release, replaces one note Google's reviewers read, and sends both to Google for review. Once Google approves, it goes to every Android customer. Justin has asked for this.
+
+RULES. Read these first.
+1. If a page does not look like a step says, a button is missing or greyed out, or Play Console asks you something this sheet does not answer: STOP THAT JOB. Leave the page without saving (use "Cancel" or "Discard changes" on a form you were editing; never "Discard release" and never "Delete"). Write down what you see, word for word. Then follow the line at the end of that job that says which jobs to skip. Do not guess and do not try another way.
+   EXCEPT in Job 3: never write down, copy or report the text of the "Any other information" box (old or new), the username or the password. For a STOP in Job 3, report only which step stopped it and why, in your own words (for example: "two links found", "password box empty", "text cut off after the word ...").
+2. Menu names can differ a little from this sheet. Where two names are given, either one is fine.
+3. Do NOT click any of these, anywhere: "Publish", "Save and publish", "Start rollout", "Start rollout to Production", "Save as draft", "Save for later", "Promote release", "Upload", "Remove changes from review", "Halt rollout", "Pause track", "Resume track", "Create track", "Create closed testing track", "Opt in", "Opt out", "Unpublish", "Delete", "Discard release", or anything about Wear OS, a form factor or a testing track. "Create new release" only in Job 2, and only on the Production page. "Send for review" only in Job 4.
+4. Do NOT change any of these: the store listing (its words or pictures), prices, in-app products, countries or regions, the content rating, Data safety, Managed publishing, App integrity or App signing, API access or any key, users and permissions, or any testing track (the internal testing track is paused: leave it exactly as it is).
+5. Do not upload any file or picture.
+6. Do not type any email address or password anywhere. In Job 3 you will open a page that holds a private sign-in for Google's reviewers: do not change, clear, copy or report its username or password.
+7. Job 3 has one private web link. Keep it only in your own working notes for that job. Do not put it in your report.
+
+------------------------------------------------------------
+JOB 1. Look first, and click nothing
+------------------------------------------------------------
+Where: open the app "Fractal Remote" > left menu "Publishing overview".
+1. Write down, word for word, what is listed under "Changes not yet sent for review" (this heading may read "Changes ready to send for review" or "Changes not yet submitted for review"; it is the same list wherever this sheet names it) and under "Changes in review" (either list may be empty).
+2. Write down whether the page says Managed publishing is on or off.
+3. Click nothing on this page.
+If Managed publishing is ON: STOP THE WHOLE SHEET here and report it. (It should be off.)
+
+------------------------------------------------------------
+JOB 2. A Production release with version code 18, saved and not yet sent
+------------------------------------------------------------
+Where: the app "Fractal Remote" > left menu "Test and release" > "Production".
+1. Click "Create new release" (top right). If the button reads "Edit release" instead, a release is already being prepared there: STOP THIS JOB and report what that draft holds.
+2. Under "App bundles", click "Add from library". (Do NOT use "Upload".)
+3. In the list, find the row with version code 18 and version name 3.0.0. Tick that one row only. Click "Add to release".
+   If there is no row with version code 18: STOP THIS JOB.
+   If the release then lists any other app bundle as "included" besides 18 (3.0.0): STOP THIS JOB.
+4. "Release name": leave it as Play filled it in.
+5. "Release notes": the box has a line <en-US> and a line </en-US>. Replace whatever is between those two lines with exactly the six lines between the rows of equals signs below. Keep the <en-US> and </en-US> lines. If the box shows other languages too, leave them as they are.
+
+==================== RELEASE NOTES: COPY FROM THE NEXT LINE ====================
+• Over Bluetooth or USB: Edit chain, rename, the looper, modifiers, cab picker and the unit’s click.
+• NAM and TONE3000 on the AM4 and FM9 too. TONE3000 is in Settings.
+• Hold a pedal to swap it for another block.
+• Backups, and Restore preset after a save.
+• AM4 volume button.
+• Tapping a song in a setlist sets its scene and tempo.
+==================== RELEASE NOTES: STOP AT THE LINE ABOVE ====================
+
+6. Click "Next".
+7. The preview page may show errors and warnings.
+   - Any ERROR (red): STOP THIS JOB. Do not save. Write the error down word for word.
+   - WARNINGS (yellow): write each one down word for word, and carry on.
+8. If the page asks for a rollout percentage ("Roll-out percentage" or "Staged roll-out"): set it to 100. If it asks about countries or regions, change nothing.
+9. Click the button that reads exactly "Save" (or "Save changes"). Never "Save as draft", and never any button with the word "Publish" or "rollout" in it. If Play then shows a box that says to go to Publishing overview to send the change for review, close it or click "Go to Publishing overview", but do NOT send anything yet.
+   If there is no plain "Save" / "Save changes" button, and what is offered reads "Publish", "Save and publish", "Start rollout", "Start rollout to Production" or "Send for review": STOP THIS JOB, click nothing, and report the buttons' exact words.
+If this job stopped: skip Jobs 3 and 4, and go to the report.
+
+------------------------------------------------------------
+JOB 3. App access: replace the note for Google's reviewers
+------------------------------------------------------------
+Where: left menu "Monitor and improve" > "Policy and programs" > "App content" (in an older layout: "Policy" > "App content") > "App access" (it may be called "Sign-in details") > "Manage".
+The page should say that all or some functionality is restricted, with ONE set of sign-in instructions listed.
+1. If more than one set of instructions is listed, or none: STOP THIS JOB.
+2. Open that one set (the pencil, "Edit" or "Manage" on its row).
+3. Look, without changing anything: the "Username" box and the "Password" box must each have something in it (the password may show as dots). If either box is EMPTY: STOP THIS JOB and click "Cancel". Do not type in them.
+4. Find the box "Any other information" (it may be called "Any other instructions"; a longer text box). Wherever this sheet says "Any other information", it means that box. In the text that is there now, find the web link (it starts with https://). There should be exactly ONE. Copy it into your own working notes.
+   If there is no link, or more than one: STOP THIS JOB and click "Cancel".
+5. Replace the WHOLE text of "Any other information" with the text between the rows of equals signs below, with one change: where the new text says [Bluetooth video link], put the link from step 4 in its place (and remove the square brackets).
+
+==================== APP ACCESS NOTE: COPY FROM THE NEXT LINE ====================
+This account has the full version.
+
+No hardware? The app has a full demo that needs no account and no gear:
+  1. Tap "Get started"
+  2. Tap "Got it"
+  3. Tap "Start free demo"
+  4. Choose any unit, tap "Play with ...", then "Let’s go"
+The demo's Edit opens the editor on a simulated unit, the way it works through a computer.
+
+Delete account: Settings (the gear, top right) → the account card at the top → Delete account → "Delete my account". A new account without the full version opens on the purchase page instead, and Delete account is at the foot of that page. Please try it on a new account, not this one.
+
+Free 7-day trial: a NEW account (not this one) sees "Start 7-day free trial" on the purchase page. One per account and one per device. It ends by itself after 7 days and charges nothing.
+
+Bluetooth, part of the full version: the phone controls an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer (a VP4: presets and scenes), through a Bluetooth MIDI adapter on the unit's MIDI jacks, or a USB cable into the phone. Settings (the gear, top right) → My rig → Bluetooth. The row is there only on a device with both MIDI and Bluetooth LE, so an emulator without them does not show it. Tap a unit, then Connect. Only then does Android ask for Nearby devices (Location on Android 11 and older, which Android needs to find a Bluetooth device; the app never reads where the phone is).
+
+Edit over Bluetooth or a USB cable, on an AM4, FM3, FM9 or Axe-Fx III: once connected, Play → Edit turns knobs, changes models, switches blocks on and off, picks a block's channel and its list settings, and Saves over the preset the unit is on. Edit chain moves, adds and removes blocks, Clear this preset empties one, and Quick build fills an empty preset. Rename, Copy channel, modifiers, the cab picker, the looper's buttons, the unit's metronome click and an FM3's Footswitches page work there too. Not on a VP4. It talks only to the unit, through no server. A video of Bluetooth on a real AM4: [Bluetooth video link]
+
+NAM and TONE3000: on an Axe-Fx III, an AM4 with firmware 3.00 or an FM9 with firmware 13.00, holding a NAM block on Play, or Settings → TONE3000, opens TONE3000 (tone3000.com, a third-party library of NAM captures) to search, preview and get a capture onto the unit. Searching and TONE3000's own sign-in page work in the demo, with a free TONE3000 account (this review account is not one); Preview and Get need a real unit with a NAM block. Settings → My rig → TONE3000 signs out of it, and so does the app's own Sign out.
+
+Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's volume button need a real unit.
+
+Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has things still being finished (preset tiles, layouts for tablets and folding phones, and menus on a held scene or preset name). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
+==================== APP ACCESS NOTE: STOP AT THE LINE ABOVE ====================
+
+6. BEFORE saving, check the box, all four:
+   a. It begins with: This account has the full version.
+   b. It ends with: and the rest go by the account signed in.
+   c. There is no square bracket [ or ] anywhere in it.
+   d. The link from step 4 is in it once, right after the words "A video of Bluetooth on a real AM4:".
+   If any of the four is not so (for example the end of the text is missing because the box cut it off, or Play shows a "too long" message): STOP THIS JOB and click "Cancel", so the old text stays.
+7. Look again at "Username" and "Password": both must still have something in them. If either is now empty: click "Cancel" and STOP THIS JOB.
+8. Click "Apply" (or "Save" / "Update") on that set, then "Save" on the App access page if it has one.
+If this job stopped: do Job 4 as a look only (steps 1 and 2), send nothing, and go to the report.
+
+------------------------------------------------------------
+JOB 4. Send the release and the note to Google
+------------------------------------------------------------
+Where: left menu "Publishing overview".
+1. Write down, word for word, what is now listed under "Changes not yet sent for review" and under "Changes in review".
+2. Check the list under "Changes not yet sent for review". It should hold exactly these, and nothing else:
+   - the Production release 3.0.0 (it may be worded "Production: 18 (3.0.0)" or "Release ... to Production"), and
+   - App access (it may be worded "App content › App access" or "Sign-in details").
+3. Only if Jobs 2 and 3 both finished, AND the list holds those two items and nothing else: click "Send changes for review" (it may read "Send 2 changes for review" or "Send for review"). If Play shows a box saying the app may go to the back of the review queue because other changes are in review, that is expected: confirm. If a box says anything else (for example that the changes already in review will be cancelled, withdrawn or sent again), click Cancel, send nothing, and report its exact words.
+4. If the list holds ANYTHING else (the store listing, Data safety, Wear OS, a form factor, a testing track, anything at all), or only one of the two items, or it is empty: do NOT send. Report the list.
+5. If Play says that the changes already in review must finish first, or offers "Remove changes from review": click nothing, and report its exact words.
+6. If Publishing overview shows an error or a "fix before sending" message: click nothing, and report it.
+7. After sending, write down what is listed under "Changes in review".
+Do not turn Managed publishing on or off.
+
+------------------------------------------------------------
+REPORT BACK TO JUSTIN (he will pass it on)
+------------------------------------------------------------
+1. Job 1: the two lists, word for word, and whether Managed publishing is on or off.
+2. Job 2: whether version code 18 (3.0.0) was in the library; the release name Play gave it; every warning on the preview, word for word; the rollout percentage if one was shown; and the exact words of the button you pressed to save.
+3. Job 3: how many sets of sign-in instructions were listed; whether the username and password boxes had something in them before and after (yes or no only, never what they hold); whether the four checks passed; and whether you saved. Do NOT include the link.
+4. Job 4: the lists before sending, whether you sent, the exact words of the button you pressed, and what is under "Changes in review" afterwards.
+5. Any job you stopped, and exactly what you saw (for Job 3, never the box's text, the link, the username or the password). Anything at all that did not look the way this sheet said.
