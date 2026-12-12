@@ -4325,7 +4325,18 @@ them for testers first*):
    and the by-hand way is the fallback. Put the build number in store/app-store/3.0.0.json and
    fill in its Tested on line. Run store-text's "A new version's texts"
    UNTICKED first: a "missing" means that swap's left side has to be copied
-   from what is really there. Then with Write it. Then the age rating's two
+   from what is really there. THE UNTICKED RUN OF 12 DECEMBER 2026 (run
+   48942144977, with build 35 in the file) said: version 2.3.5
+   (PREPARE_FOR_SUBMISSION) would be renumbered to 3.0.0 keeping its
+   notes; "build 3.0.0 (35) is VALID", so the iPhone build reached App
+   Store Connect; What's New would change; the first two note swaps
+   match; and the third was MISSING. The notes Apple holds on 2.3.5 (Show
+   the texts, the same morning) have the developer sentence in its short
+   form, ending "checked by the server.", with no word of the two
+   layouts: the sentence added to store/app-store/2.3.5.json on 3
+   December is not in App Store Connect. So the third swap's left side is
+   the short sentence since 2.7.26, and its right side is unchanged. Then
+   with Write it, once the Tested on line is his. Then the age rating's two
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
 6. **Play Console, his.** App access as above (with the promote, not
