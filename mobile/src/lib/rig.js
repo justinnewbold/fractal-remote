@@ -740,6 +740,34 @@ export function handleEvent(event) {
     return
   }
 
+  /*
+   * THE BLUETOOTH WIRE'S OWN WORD THAT THE UNIT HAS GONE QUIET, AND THAT IT
+   * ANSWERS AGAIN (bleWire missedPoll, heardAgain; 12 December 2026). Three
+   * of the wire's watch questions in a row went unanswered, on a connection
+   * the unit had answered on. The timed check below would say the same after
+   * its own two misses, up to a minute later, and until then every screen
+   * went on saying the unit was answering (a customer's FM9, report
+   * 7031138a). So the word is 'silent' now, on the wire's three, and the
+   * timed check goes to a silent unit's pace, counted from here: nothing
+   * more is asked for it, and a unit that was only slow is back at that
+   * check, or the moment it says anything ('answers': the check is made
+   * then, and its answer is what reads the unit again). Only from
+   * 'present': a word already 'silent' or 'missing' is the check's own, and
+   * one still 'unknown' is a new connection being asked.
+   */
+  if (event.type === 'quiet') {
+    if (state.unit === 'present') {
+      logDebug('unit', 'the unit stopped answering the adapter', event.since === 0 ? 'three questions in a row, and nothing at all has come in since it last answered' : 'three questions in a row; what came in since was no answer')
+      set({ unit: 'silent' })
+      watchHand?.soon()
+    }
+    return
+  }
+  if (event.type === 'answers') {
+    if (state.unit === 'silent') watchHand?.now()
+    return
+  }
+
   if (event.type === 'config' && typeof event.id === 'string') {
     for (const fn of [...configWatchers]) {
       try {
@@ -1231,6 +1259,15 @@ let watchRun = 0
  * out is a watch.
  */
 let checkingRun = 0
+/*
+ * WHAT THE WIRE'S NEWS MAY ASK OF THE WATCH THAT IS RUNNING (handleEvent
+ * 'quiet' and 'answers'), or null with none. `soon` puts the check that is
+ * waiting at the pace of the unit's word as it is now, counted from now;
+ * `now` makes it at once. Neither does anything for a watch that was
+ * stopped, or while a check is out: that check arms the next one itself, at
+ * the pace of the word by then, and two checks at once are never made.
+ */
+let watchHand = null
 
 /** Ask about the unit from now on. Safe to call repeatedly. */
 export function watchUnit() {
@@ -1327,6 +1364,21 @@ export function watchUnit() {
       await check()
     } finally {
       if (checkingRun === run) checkingRun = 0
+    }
+  }
+  /* Waiting on its timer: a stopped watch has none, and nor has one whose check is out (each tick clears it first). */
+  const waiting = () => run === watchRun && Boolean(watchTimer)
+  watchHand = {
+    soon() {
+      if (!waiting()) return
+      clearTimeout(watchTimer)
+      watchTimer = setTimeout(tick, nextWatch())
+    },
+    now() {
+      if (!waiting()) return
+      clearTimeout(watchTimer)
+      watchTimer = null
+      tick()
     }
   }
   watchTimer = setTimeout(tick, nextWatch())

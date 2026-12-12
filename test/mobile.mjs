@@ -22456,6 +22456,110 @@ export function run(test) {
     }
   })
 
+  /*
+   * THE BLUETOOTH WIRE SAYS THE UNIT HAS GONE QUIET (12 December 2026, report
+   * 7031138a: an FM9 that answered and then went dead was still "answering"
+   * on every screen until the timed check's own two misses, up to a minute
+   * later). The wire's three unanswered watch questions are the word now,
+   * with nothing more asked for it; the timed check goes to a silent unit's
+   * pace from there, and a unit that says anything again is checked, and
+   * read, at once.
+   */
+  test('the wire saying the unit has gone quiet is "silent" at once with nothing asked for it, the next check comes at a silent unit’s pace, and a unit that answers again is read at once', async () => {
+    const { rig, clock, unit, asked, wire, log } = await rigOnTheBench()
+    rig.watchUnit()
+    try {
+      await clock.advance(5000)
+      assert.equal(rig.getState().unit, 'present')
+      /* The unit stops answering, 25 s before the half-minute check is due. */
+      unit.which = () => ({ number: -1, name: '' })
+      const sentAt = wire.length
+      rig.handleEvent({ type: 'quiet', since: 0 })
+      assert.equal(rig.getState().unit, 'silent', 'the wire’s word was not taken: the screens still say the unit is answering')
+      assert.ok(log.some((l) => l.source === 'unit' && l.message === 'the unit stopped answering the adapter' && /nothing at all has come in/.test(l.detail)), 'the log does not say why')
+      /* Nothing is asked for it, and nothing for the ten seconds after: the wire has just asked three times. */
+      await clock.advance(9500)
+      assert.equal(wire.length, sentAt, `asked of a unit that had just gone quiet: ${wire.slice(sentAt).join(', ')}`)
+      /* Then the check, at a silent unit's pace and not the half-minute's. */
+      await clock.advance(1000)
+      assert.equal(wire.length, sentAt + 1, 'the check did not come ten seconds on')
+      assert.equal(wire[sentAt], 'GET /preset')
+      assert.equal(rig.getState().unit, 'silent')
+      /* The unit says something again: checked there and then, and read whole. */
+      unit.which = null
+      const reads = asked('GET /preset/blocks')
+      rig.handleEvent({ type: 'answers' })
+      await clock.advance(200)
+      assert.equal(rig.getState().unit, 'present', 'a unit that answers again waited for the next timed check')
+      assert.ok(log.some((l) => l.message === 'the unit is answering again'))
+      assert.ok(asked('GET /preset/blocks') > reads, 'the unit was not read again')
+    } finally {
+      rig.stopWatching()
+    }
+    /* Only from 'present': a word that is the check's own, or a new connection still being asked, is left as it is, and nothing is asked. */
+    for (const word of ['missing', 'unknown']) {
+      const b = await rigOnTheBench()
+      b.rig.watchUnit()
+      try {
+        b.rig.set({ unit: word })
+        const sentAt = b.wire.length
+        b.rig.handleEvent({ type: 'quiet', since: 0 })
+        assert.equal(b.rig.getState().unit, word)
+        assert.ok(!b.log.some((l) => l.message === 'the unit stopped answering the adapter'))
+        b.rig.handleEvent({ type: 'answers' })
+        await b.clock.advance(100)
+        assert.equal(b.wire.length, sentAt, `${word}: something was asked`)
+      } finally {
+        b.rig.stopWatching()
+      }
+    }
+    /* A unit that is answering saying so asks nothing. */
+    {
+      const b = await rigOnTheBench()
+      b.rig.watchUnit()
+      try {
+        const sentAt = b.wire.length
+        b.rig.handleEvent({ type: 'answers' })
+        await b.clock.advance(100)
+        assert.equal(b.wire.length, sentAt)
+        assert.equal(b.rig.getState().unit, 'present')
+      } finally {
+        b.rig.stopWatching()
+      }
+    }
+    /* One check at a time: the wire's news while a check is out starts no second one beside it. */
+    {
+      const b = await rigOnTheBench()
+      b.rig.watchUnit()
+      try {
+        b.unit.which = () => ({ number: -1, name: '' })
+        b.rig.handleEvent({ type: 'quiet', since: 0 })
+        b.unit.lag = (line) => (line === 'GET /preset' ? 3000 : 0)
+        await b.clock.advance(10100)
+        assert.equal(b.asked('GET /preset'), 1, 'the check is not out')
+        b.rig.handleEvent({ type: 'answers' })
+        b.rig.handleEvent({ type: 'quiet', since: 0 })
+        await b.clock.advance(1000)
+        assert.equal(b.asked('GET /preset'), 1, 'a second check was made beside the one that was out')
+      } finally {
+        b.rig.stopWatching()
+      }
+    }
+    /* With no watch running (the screen off), the word is still taken and nothing is asked. */
+    {
+      const b = await rigOnTheBench()
+      b.rig.watchUnit()
+      b.rig.stopWatching()
+      const sentAt = b.wire.length
+      b.rig.handleEvent({ type: 'quiet', since: 4 })
+      assert.equal(b.rig.getState().unit, 'silent')
+      assert.ok(b.log.some((l) => l.message === 'the unit stopped answering the adapter' && /what came in since was no answer/.test(l.detail)))
+      b.rig.handleEvent({ type: 'answers' })
+      await b.clock.advance(60000)
+      assert.equal(b.wire.length, sentAt, 'a stopped watch asked')
+    }
+  })
+
   test('another client choosing a preset is followed with one chain read', async () => {
     const { rig, clock, unit, asked, nameOf } = await rigOnTheBench()
     unit.number = 60

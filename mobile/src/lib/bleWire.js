@@ -1327,6 +1327,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    * afresh, once (bleLink connected()).
    */
   let bytesIn = 0
+  /* What bytesIn read when the unit last said anything (heardAgain): the bytes since are what came in with no word of the unit's in them. */
+  let bytesAtHeard = 0
 
   /*
    * A QUESTION THAT WENT UNANSWERED MAY STILL BE ANSWERED, late, and that
@@ -2137,21 +2139,40 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     }
   }
 
-  /* A watch question the unit did not answer; the third in a row puts the wire quiet (QUIET_AFTER). */
+  /*
+   * A watch question the unit did not answer; the third in a row puts the
+   * wire quiet (QUIET_AFTER).
+   *
+   * AND WHOEVER LISTENS IS TOLD, since 12 December 2026 (a customer's FM9
+   * through a Yamaha MD-BT01, report 7031138a: the FM9 answered three
+   * questions on a new connection and then nothing at all came back; Play
+   * said "The unit did not answer in time." and the Bluetooth page went on
+   * saying "answering" until the rig's own two half-minute checks had
+   * failed, up to a minute later, with no way forward offered). The watch
+   * runs only on a connection the unit has answered on, so this is a unit
+   * that WAS answering: `since` is how many bytes of any kind came in after
+   * its last word, nought being a line gone dead and anything else bytes
+   * that were no answer (an echo, other gear, a damaged frame). Nothing is
+   * sent for it. `answers` is the other end of it (heardAgain).
+   */
   function missedPoll() {
     if (am4) return
     misses++
     if (misses >= QUIET_AFTER && quietSince === null) {
       quietSince = time.now()
-      say(`the ${spec.name} has not answered ${misses} questions in a row: it may be switched off or starting up, so nothing is sent for ${QUIET_MS / 1000} s, then one question at each check until it answers`)
+      const since = bytesIn - bytesAtHeard
+      say(`the ${spec.name} has not answered ${misses} questions in a row: it may be switched off or starting up, so nothing is sent for ${QUIET_MS / 1000} s, then one question at each check until it answers (${since === 0 ? 'nothing at all' : `${since} byte${since === 1 ? '' : 's'} that were no answer`} came in since it last answered)`)
+      emit({ type: 'quiet', since })
     }
   }
   /* Anything the unit said: the line is not quiet any more. */
   function heardAgain() {
     misses = 0
+    bytesAtHeard = bytesIn
     if (quietSince === null) return
     quietSince = null
     say(`the ${spec.name} answers again: the watch starts again`)
+    emit({ type: 'answers' })
   }
   const quiet = () => quietSince !== null
 
