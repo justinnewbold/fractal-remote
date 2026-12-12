@@ -91,8 +91,16 @@ function wearHashIn(root) {
 }
 
 export function run(test) {
-  test('wear phone: the switch is off, so a Wear OS watch is his account’s first', () => {
-    assert.match(read('mobile/src/lib/features.js'), /^export const WEAR_WATCH_FOR_EVERYONE = false$/m, 'the Wear OS watch was opened to everybody: that is on his word, before the Android 3.0 build is started, with its What’s new line')
+  test('wear phone: the switch is on since 2.7.23, on his word, before the Android 3.0 build was started', () => {
+    /* "Yes switch the watch on for all users" (Justin, 12 December 2026). It has to be true in the build's own copy: Google's reviewer is not on his account. Back to false is the emergency off, and his to be told of first. */
+    assert.match(read('mobile/src/lib/features.js'), /^export const WEAR_WATCH_FOR_EVERYONE = true$/m, 'the Wear OS watch was shut again: tell him first, and say so in the notes')
+    /* Opened with its line in What's new, shown on Android alone and never telling a player to update from a store that has no 3.0.0 yet. */
+    const news = JSON.parse(read('shared/whats-new.json'))
+    const lines = news.days.flatMap((d) => d.lines).filter((l) => typeof l === 'object' && /Wear OS/.test(l.text))
+    assert.ok(lines.length >= 1, 'the Wear OS watch opened with no line in What’s new')
+    for (const l of lines) assert.equal(l.only, 'android', `an iPhone would show a line that names Wear OS: ${l.text}`)
+    assert.ok(lines.some((l) => /^From version 3\.0\.0 of the app/.test(l.text)), 'the Wear OS line does not say which version it is from')
+    for (const l of lines) assert.ok(!/update (the app )?from|Google Play store|Play Store now/i.test(l.text), `the Wear OS line sends a player to a store that has no 3.0.0 yet: ${l.text}`)
   })
 
   test('wear phone: the rule is an Android phone, and his account or the switch; never an iPhone', async () => {

@@ -113,8 +113,9 @@ module's calls (`sendState(json, urgent)`, `isPaired()`, `wakes()`) and
 event (`onCommand { json, at }`). So src/lib/watchBridge.js, watch-link,
 the watch's pages and quick edit run on Android as they are; the
 JavaScript half (lib/wearHere, the Settings rows, Play's tip) is merged
-and inert, and waits for this module and for his account or
-`WEAR_WATCH_FOR_EVERYONE` (mobile/src/lib/features.js, false).
+and inert, and waits for this module. It is open to every account since
+2.7.23 (`WEAR_WATCH_FOR_EVERYONE` in mobile/src/lib/features.js, true
+since 12 December 2026, on his word, before the build was started).
 
 What it does (WearLink.kt, the rules in WearRules.kt):
 

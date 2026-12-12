@@ -3,6 +3,16 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-12",
+      "version": "2.7.23",
+      "lines": [
+        {
+          "text": "From version 3.0.0 of the app: Fractal Remote works with a Wear OS watch paired with your phone. Scenes, pedals, presets, tempo and the tuner are on your wrist, through the app on your phone. The watch app is a separate download for the watch, and comes out after 3.0.0 does.",
+          "only": "android"
+        }
+      ]
+    },
+    {
       "date": "2026-12-11",
       "version": "2.7.21",
       "lines": [

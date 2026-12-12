@@ -1040,18 +1040,21 @@ export const AMP_ON_OFF_FOR_EVERYONE = true
  * so no Android copy out today has it: there `FractalWatch` answers nothing
  * and every line of this is asleep whatever this says.
  *
- * HIS ACCOUNT ONLY until he says, by the sign-in kept on the phone, as every
- * new thing is: on a copy that carries the link, every other account's phone
- * draws no Wear OS row, shows no tip and sends its watch nothing. It opens
- * on his word, in a pull request merged BEFORE THE ANDROID 3.0 BUILD IS
- * STARTED, with its What's new line (only: 'android', worded "From version
- * 3.0.0 of the app") then. Before the build, because the build's own copy is
- * what a fresh install runs first, and Google's reviewer is not on his
- * account: with this false in the build the reviewer's phone sends the watch
- * nothing; turned on by update after the review it is a feature switched on
- * behind Google's back. Off again, it is his account only that day.
+ * OPEN TO EVERY ACCOUNT SINCE 2.7.23 (12 December 2026): "Yes switch the
+ * watch on for all users" (Justin), in the pull request merged BEFORE THE
+ * ANDROID 3.0 BUILD WAS STARTED, with its What's new line (only: 'android',
+ * worded "From version 3.0.0 of the app"). Before the build, because the
+ * build's own copy is what a fresh install runs first, and Google's
+ * reviewer is not on his account: with this false in the build the
+ * reviewer's phone sends the watch nothing; turned on by update after the
+ * review it is a feature switched on behind Google's back. Not seen on a
+ * real watch when it opened. It changed nothing on any copy out that day:
+ * none has the phone's half. Until then it was his account only, by the
+ * sign-in kept on the phone. Off again in an update, it is his account's
+ * only that day: on a copy that carries the link, every other account's
+ * phone draws no Wear OS row, shows no tip and sends its watch nothing.
  */
-export const WEAR_WATCH_FOR_EVERYONE = false
+export const WEAR_WATCH_FOR_EVERYONE = true
 
 /**
  * HOLD A SCENE, AND HOLD THE PRESET'S NAME, ON PLAY (lib/playHolds,

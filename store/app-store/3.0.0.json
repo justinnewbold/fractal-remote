@@ -14,7 +14,7 @@
     ],
     [
       "Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. So do two screen layouts still being finished: preset tiles on Play, and extras for an opened iPhone Duo.",
-      "Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Layouts still being finished show only there too: Play's views (preset tiles, iPad and iPhone Duo layouts) and the iPhone Duo's extras."
+      "Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Still being finished, and shown only there too: Play's views (preset tiles, iPad and iPhone Duo layouts), menus on a held scene or preset name, and the iPhone Duo's extras."
     ]
   ],
   "notesNew": "New since 2.0.0:\n• Bluetooth: the app reconnects an adapter picked once in Apple's Bluetooth MIDI screen (CoreBluetooth, foreground only).\n• With a unit over Bluetooth or USB: Edit chain, Rename, Copy channel, looper, modifiers, cab picker, the unit's click.\n• NAM on the AM4 and FM9 too. Settings, TONE3000: in the demo it signs in and searches (a free TONE3000 account); Preview and Get need a unit with a NAM block.\n• Hold a pedal on Play: Swap for another pedal or a NAM block; on an AM4's amp, Amp on / Amp off.\n• Edit chain: Clear this preset (asks first, saves nothing).\n• Settings, My rig, Backups, Restore preset in Edit and the AM4's volume button need a unit.",

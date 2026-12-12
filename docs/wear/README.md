@@ -29,17 +29,17 @@ password, a file on his computer or a new Google robot.
   Google's watch link, and the watch says so. And phones, not tablets: a
   Wear OS watch pairs with a phone, so an Android tablet shows none of the
   watch's rows.
-- **His account first.** On the phone the watch's rows, its tip on Play and
-  the link itself open only for his account (the sign-in kept on the
-  phone), until the switch `WEAR_WATCH_FOR_EVERYONE` in
-  mobile/src/lib/features.js goes to true. It is false. It goes to true on
-  his word, in a pull request merged BEFORE the 3.0 build is started
-  (step 11), so the build carries it switched on. That switch going back to
-  false in an update is also the way to shut it again in a hurry. What the
-  wrist shows then, for every account but his: "Open Fractal Remote on your
-  phone, on the Play screen", even while the phone is on Play. The watch
-  has no sentence of its own for a shut account yet; that would be a later
-  watch release.
+- **Every account, since 2.7.23 (12 December 2026).** "Yes switch the watch
+  on for all users" (Justin). The switch `WEAR_WATCH_FOR_EVERYONE` in
+  mobile/src/lib/features.js is true, merged BEFORE the 3.0 build was
+  started (step 11), so the build carries it switched on. Until then the
+  watch's rows on the phone, its tip on Play and the link itself opened
+  only for his account (the sign-in kept on the phone). That switch going
+  back to false in an update is the way to shut it again in a hurry, and
+  it is his account's only that day. What the wrist shows then, for every
+  account but his: "Open Fractal Remote on your phone, on the Play
+  screen", even while the phone is on Play. The watch has no sentence of
+  its own for a shut account yet; that would be a later watch release.
 - **No Expo build is spent on the watch.** The watch is built and sent by
   GitHub (.github/workflows/wear.yml), for free, from the wear/ folder. The
   phone's half rides the 3.0 Android build pair, which happens anyway
@@ -192,9 +192,10 @@ that track and stops without it.)
 
 ### Before the 3.0 build is started
 
-11. **Say the word, and the watch is switched on for every account.** Claude
-    turns `WEAR_WATCH_FOR_EVERYONE` to true, with its What's new line, in a
-    pull request merged before the 3.0 build pair is started. It has to be
+11. **Say the word, and the watch is switched on for every account.** DONE
+    12 December 2026 (2.7.23): "Yes switch the watch on for all users".
+    Claude turned `WEAR_WATCH_FOR_EVERYONE` to true, with its What's new
+    line, in a pull request merged before the 3.0 build pair was started. It has to be
     in the build: Google's reviewer is not on his account, and a freshly
     installed app runs the copy built into it on its first launch, so with
     the switch off in the build the reviewer's phone sends the watch nothing
