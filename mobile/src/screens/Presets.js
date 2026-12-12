@@ -317,7 +317,8 @@ export default function Presets({ onBack, stay = false }) {
    * the row lands at the top of the screen with the run after it below.
    *
    * Drawn whole, and sliding sideways where eight of them do not fit
-   * (components/JumpRow).
+   * (components/JumpRow), with the light along the top only: a drop shadow
+   * would sit over the first row of the list.
    */
   const jumps = jumpsFor(slots, device)
   const jumpTo = (n) => {
@@ -476,7 +477,7 @@ export default function Presets({ onBack, stay = false }) {
         </View>
       )}
 
-      {jumps.length && !hunting ? <JumpRow jumps={jumps} onJump={jumpTo} edge={space.lg} style={{ marginBottom: space.sm }} /> : null}
+      {jumps.length && !hunting ? <JumpRow jumps={jumps} onJump={jumpTo} edge={space.lg} lit={{ boxShadow: color.glassTop }} style={{ marginBottom: space.sm }} /> : null}
 
       {/* A VP4 cannot say which preset it is on, so nothing here can warn
           at the one it is on: tapping that one loads it again. Said once,

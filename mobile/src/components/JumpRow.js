@@ -1,7 +1,6 @@
-import { ScrollView } from 'react-native'
-
-import { color, space } from '../lib/theme'
+import { space } from '../lib/theme'
 import Press from './Press'
+import SideScroll from './SideScroll'
 
 /**
  * The row of quick preset numbers over a preset list: 0, 128, 256, … on an
@@ -17,6 +16,13 @@ import Press from './Press'
  * the row has room they share it; where it has not, the row scrolls, and the
  * button cut off at the edge shows there is more.
  *
+ * A SideScroll, as every sideways row is, so a drag back to its start is
+ * never taken for the back gesture.
+ *
+ * `lit` is laid over each button: the preset list hands it the light along
+ * the top only (a drop shadow there would sit over the first row of the list
+ * under it), and the song picker nothing, as each drew them before.
+ *
  * `edge` is the side padding of the page it sits in. With `pull` the row
  * reaches past that padding to the screen's edges, so a button slides out of
  * sight at the edge of the glass, not part-way across the page, and the first
@@ -24,10 +30,9 @@ import Press from './Press'
  */
 export const JUMP_LEAST = 48
 
-export default function JumpRow({ jumps, onJump, edge = 0, pull = false, style }) {
+export default function JumpRow({ jumps, onJump, edge = 0, pull = false, lit, style }) {
   return (
-    <ScrollView
-      horizontal
+    <SideScroll
       accessibilityRole="toolbar"
       accessibilityLabel="Jump to a range"
       keyboardShouldPersistTaps="handled"
@@ -37,16 +42,15 @@ export default function JumpRow({ jumps, onJump, edge = 0, pull = false, style }
       contentContainerStyle={{ flexGrow: 1, gap: space.xs, paddingHorizontal: edge }}
     >
       {jumps.map((n) => (
-        /* The light along the top only: a drop shadow here would sit over the first row of the list under it. */
         <Press
           key={n}
           label={String(n)}
           accessibilityLabel={`Jump to preset ${n}`}
           height={44}
           onPress={() => onJump(n)}
-          style={{ flexGrow: 1, minWidth: JUMP_LEAST, paddingHorizontal: space.sm, boxShadow: color.glassTop }}
+          style={[{ flexGrow: 1, minWidth: JUMP_LEAST, paddingHorizontal: space.sm }, lit]}
         />
       ))}
-    </ScrollView>
+    </SideScroll>
   )
 }

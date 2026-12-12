@@ -6535,10 +6535,10 @@ export function run(test) {
      * whose nought basis would let a button be narrower than its number.
      */
     const row = read('mobile/src/components/JumpRow.js').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
-    assert.match(row, /<ScrollView horizontal /, 'the jumps do not slide sideways')
+    assert.match(row, /<SideScroll accessibilityRole="toolbar"/, 'the jumps do not slide sideways, or a drag back along them is taken for the back gesture')
     assert.match(row, /style=\{\[\{ flexGrow: 0, flexShrink: 0, marginHorizontal: pull \? -edge : 0 \}, style\]\}/, 'the sideways row grows down the page, or does not reach the edges when asked')
     assert.match(row, /contentContainerStyle=\{\{ flexGrow: 1, gap: space\.xs, paddingHorizontal: edge \}\}/, 'the buttons no longer share a row that has room')
-    assert.match(row, /style=\{\{ flexGrow: 1, minWidth: JUMP_LEAST, /, 'a jump can be narrower than a thumb, or does not share the row')
+    assert.match(row, /style=\{\[\{ flexGrow: 1, minWidth: JUMP_LEAST, paddingHorizontal: space\.sm \}, lit\]\}/, 'a jump can be narrower than a thumb, or does not share the row')
     assert.match(row, /export const JUMP_LEAST = (\d+)/)
     assert.ok(Number(/export const JUMP_LEAST = (\d+)/.exec(row)[1]) >= 44, 'a jump is narrower than the touch floor')
     const button = row.slice(row.indexOf('<Press'), row.indexOf('/>', row.indexOf('<Press')))
@@ -6546,6 +6546,7 @@ export function run(test) {
     assert.match(button, /accessibilityLabel=\{`Jump to preset \$\{n\}`\}/, 'a jump is read aloud as a bare number')
     assert.match(button, /onPress=\{\(\) => onJump\(n\)\}/)
     assert.match(row, /accessibilityRole="toolbar" accessibilityLabel="Jump to a range"/)
+    assert.match(src, /<JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\} lit=\{\{ boxShadow: color\.glassTop \}\} style=\{\{ marginBottom: space\.sm \}\} \/>/, 'the preset list’s jumps are not lit along the top only')
     /* They scroll, never load: a tap on 300 mid-set must not change the sound. */
     /* Up to the row, which is drawn after it and is what does load a preset. */
     const jump = src.slice(src.indexOf('const jumpTo = (n) =>'), src.indexOf('const rowOf = (n) =>'))
