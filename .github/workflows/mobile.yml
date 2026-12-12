@@ -279,8 +279,16 @@ jobs:
       # build, which is the testers' one while docs/pending/next-store.json
       # is there, to the same place (an independent read, before the 2.0.0
       # pair). The iPhone's only way is TestFlight, which is testers, so an
-      # iPhone run is left alone. On release day there is no new build to
-      # send: Promote release in Play Console.
+      # iPhone run is left alone.
+      #
+      # SINCE 12 DECEMBER 2026 THE PHONE APP USES NO TESTING TRACK: "I don't
+      # want to do an internal testing track" (Justin). So the answer to this
+      # refusal is to untick Send, never to tick the testing box: the Android
+      # half waits on Expo's servers and goes to production on release day,
+      # with Skip building and profile production, once release day's merge
+      # has deleted docs/pending/next-store.json (which is what lets it past
+      # this step). One sent to the internal track before that day (2.0.0,
+      # and 3.0.0's own upload) is put in production inside Play Console.
       - name: A next store version goes to testers, never to everyone
         if: >-
           ${{ inputs.platform != 'ios' && !inputs.android_testing && (
@@ -288,7 +296,7 @@ jobs:
           (inputs.submit_only && hashFiles('docs/pending/next-store.json') != '')
           ) }}
         run: |
-          echo "::error::A next store version goes to Google Play's internal testing track until it is released: tick Send Android to Google Play's internal testing track (or untick Send)."
+          echo "::error::A next store version is not sent to everyone before release day: untick Send. The Android build waits on Expo's servers and goes to production with Skip building and profile production, after release day's merge has deleted docs/pending/next-store.json. (The internal testing box is not used for the phone app since 12 December 2026.)"
           exit 1
 
       - name: The next store version's native work, for this build only
@@ -425,8 +433,12 @@ jobs:
       # above) in place of `production`: the iPhone the same
       # (TestFlight, never the App Store without Justin's own submission),
       # Android to Play's internal testing track, so nothing is public. A
-      # build there is put in production later with Promote release in Play
-      # Console, no new build.
+      # build there is put in production later inside Play Console, no new
+      # build. NOT TICKED for the phone app since 12 December 2026 (the note
+      # over "A next store version goes to testers, never to everyone"): on
+      # release day this step sends Android with profile production, which
+      # has to be chosen, since the profile box starts on preview and there
+      # is no preview submit profile.
       - name: Send the last build
         if: ${{ inputs.submit_only }}
         working-directory: mobile

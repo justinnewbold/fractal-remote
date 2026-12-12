@@ -4298,7 +4298,10 @@ them for testers first*):
    measured in a working copy here is not GitHub's, even in a real copy,
    so only the build's own record and web.yml's `testers` job are believed.
    `node scripts/next-store.mjs --strict` (that job) before it merges.
-3. **Testers try it.** Every merge publishes twice until release day.
+3. **The iPhone's testers try it on TestFlight; the Android build is on
+   no phone before release day** (no testing track for the phone app, his
+   word of 12 December 2026: step 6). Every merge publishes twice until
+   release day.
 4. **Release day, on his word**: the pull request that applies docs/pending
    to main, deletes the patches and next-store.json, moves the app's number
    to 3.0.0 and records the fingerprint, which has to be next-store.json's
@@ -4337,21 +4340,32 @@ them for testers first*):
    layouts: the sentence added to store/app-store/2.3.5.json on 3
    December is not in App Store Connect. So the third swap's left side is
    the short sentence since 2.7.26, and its right side is unchanged. The
-   Tested on line is his since the same day (item 3, above), so the next
-   step is one more unticked run from main, which has to say every note
-   change "changed" and no placeholder left, and then Write it. Then the age rating's two
+   Tested on line is his since the same day (item 3, above). THE UNTICKED
+   RUN FROM MAIN AFTER THAT (run 48945200733, main at 2.7.26) said every
+   note change "changed", build 35 VALID, 2,445 bytes of 4,000 and no
+   placeholder left. What is left is the same run with Write it. Then the age rating's two
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
 6. **Play Console, his.** App access as above (with the promote, not
    before). Data safety's two changes are in: his assistant made them and
-   sent them for review on 12 December 2026 (sheet 1, below). BEFORE THE
-   3.0 BUILD CAN REACH HIS PHONE: the phone's internal testing track read
-   "This track is paused" that day, and a paused track sends its testers
-   no updates, so it has to be started again (his click: the button where
-   Pause track was, likely called Resume track; docs/wear/README.md, over
-   step 1).
-   Test and release → Internal testing → the 3.0.0 release → Promote
-   release → Production, with the release notes above.
+   sent them for review on 12 December 2026 (sheet 1, below). NO INTERNAL
+   TESTING TRACK FOR THE PHONE: "I don't want to do an internal testing
+   track. Why are we doing that?" (Justin, 12 December 2026, after being
+   told to start the paused track again.) So the phone's internal track
+   stays paused, he joins no tester link, and Android 3.0.0 (version code
+   18) goes straight to production on release day, his word. HOW depends
+   on something only Play Console shows: whether Expo's upload of 12
+   December landed on the paused track. If it did not, mobile.yml sends
+   the same build with platform android, profile production and Skip
+   building ticked, the testing box UNTICKED, after release day's merge
+   (the job refuses it while docs/pending/next-store.json is there). If
+   it did, Play will not take the same version code twice, so the release
+   is made inside Play Console: Production → Create new release → Add
+   from library, choosing version code 18, with the release notes above
+   (Google's documented way to reuse an uploaded bundle; Promote release
+   from the paused internal track may also be offered, but Google's help
+   does not say a paused track can be promoted from). No second build
+   either way.
 7. **The watch**: opted in only after the phone's 3.0.0 is live on Google
    Play (docs/wear/README.md, step 12), promoted from its internal testing
    track (a closed Wear track only if Play insists, on his yes), on its
@@ -4363,7 +4377,7 @@ them for testers first*):
 bot to submit whatever you can't yourself" (Justin, 12 December 2026). He
 hands a sheet of clicks to an assistant that drives his browser. What
 GitHub can do is not in a sheet (the watch to its test track with wear.yml,
-Android 3.0 to internal testing with the build, the listing's words and the
+Android 3.0 to Google Play with the build, the listing's words and the
 phone's pictures with play-text, on his word). What only Play Console does
 is: a user's permissions, form factors and their tracks, tester lists, App
 access, Data safety, Send for review, a promote to production, and the
@@ -4378,8 +4392,11 @@ Three sheets, one written:
    opted in; the phone's tester list ticked on the Wear OS internal
    testing track. Nothing in it releases anything.
 2. **Release day for Android 3.0.0** (not written; with step 6 above): App
-   access replaced with the 3.0.0 note, then the internal 3.0.0 release
-   promoted to production with its release notes, then Send for review.
+   access replaced with the 3.0.0 note, then the 3.0.0 release in
+   production with its release notes (Production → Create new release →
+   Add from library where the upload landed on the paused track; nothing
+   to do in the console for it where GitHub sent it to production), then
+   Send for review. No testing track is started or joined for the phone.
 3. **The watch, after Android 3.0.0 is live** (not written;
    docs/wear/README.md steps 9 and 12): the Wear OS pictures, the watch's
    paragraph in App access, the opt-in, the promote. Google's own page
@@ -4482,6 +4499,11 @@ which is how the next sheets and docs/wear/README.md are worded now:
   likely there and called Resume track, and that is not certain). Whether an upload to a
   paused track is taken at all is NOT KNOWN; a submission that fails needs
   no second build (mobile.yml's Skip building box, with the testing box).
+  SINCE THE SAME DAY HE DOES NOT WANT THE TRACK ("I don't want to do an
+  internal testing track"): it stays paused, nobody is told to start it
+  again, and Android 3.0.0 goes to production on release day, with Skip
+  building, profile production and the testing box UNTICKED, or from
+  Play's library where the upload landed (step 6, above).
 - **App access was not opened**, as the sheet said.
 
 What it changes here: the watch's send (scripts/wear-release.mjs) now
