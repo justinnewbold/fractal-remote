@@ -1,6 +1,7 @@
 import { View } from 'react-native'
 import { font, space } from '../lib/theme'
-import { usePlayHead } from '../lib/playHead'
+import { usePlayHead, usePlayHeadHold } from '../lib/playHead'
+import { PRESET_HOLD } from '../lib/playHolds'
 import Press from './Press'
 
 /*
@@ -9,9 +10,12 @@ import Press from './Press'
  * lib/playHead says why the words come from there). The same two buttons
  * Play draws in its own page everywhere else, doing the same two things:
  * the preset opens All presets, Setlists opens your setlists. Nothing at
- * all while Play has them in its page.
+ * all while Play has them in its page. A hold on the preset is the hold
+ * Play's own button has (the preset's menu, lib/playHolds), by the opener
+ * Play leaves in lib/playHead: none where Play offers none.
  */
 export default function PlayHead({ onOpenPresets = null, onOpenSetlists = null }) {
+  const hold = usePlayHeadHold()
   const head = usePlayHead()
   if (!head) return null
   return (
@@ -24,6 +28,8 @@ export default function PlayHead({ onOpenPresets = null, onOpenSetlists = null }
         labelSize={font.body}
         disabled={!onOpenPresets}
         onPress={onOpenPresets}
+        onLongPress={hold || undefined}
+        accessibilityHint={hold ? PRESET_HOLD.hint : undefined}
         style={[PRESET, head.edge || null]}
       />
       <Press
