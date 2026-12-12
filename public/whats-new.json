@@ -6,7 +6,7 @@
       "version": "3.0.1",
       "lines": [
         {
-          "text": "Over Bluetooth on an FM3, FM9 or Axe-Fx III: when the unit stops answering after it had been working, the app says so within seconds and offers Fix it step by step. It used to say the unit was still answering for up to a minute.",
+          "text": "Over Bluetooth on an FM3, FM9 or Axe-Fx III: when the unit stops answering after it had been working, the app says so within seconds, and offers Fix it step by step when nothing at all is coming back. It used to say the unit was still answering for up to a minute.",
           "only": null
         },
         {

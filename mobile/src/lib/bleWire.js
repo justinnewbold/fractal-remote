@@ -1327,8 +1327,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    * afresh, once (bleLink connected()).
    */
   let bytesIn = 0
-  /* What bytesIn read when the unit last said anything (heardAgain): the bytes since are what came in with no word of the unit's in them. */
-  let bytesAtHeard = 0
+  /* What bytesIn read as the first of a run of unanswered watch questions was asked (missedPoll): the bytes since are what came in while the unit answered nothing. */
+  let missedFrom = 0
 
   /*
    * A QUESTION THAT WENT UNANSWERED MAY STILL BE ANSWERED, late, and that
@@ -2150,25 +2150,30 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    * saying "answering" until the rig's own two half-minute checks had
    * failed, up to a minute later, with no way forward offered). The watch
    * runs only on a connection the unit has answered on, so this is a unit
-   * that WAS answering: `since` is how many bytes of any kind came in after
-   * its last word, nought being a line gone dead and anything else bytes
-   * that were no answer (an echo, other gear, a damaged frame). Nothing is
-   * sent for it. `answers` is the other end of it (heardAgain).
+   * that WAS answering. `since` is how many bytes of any kind came in from
+   * the moment the first of those unanswered questions was asked (`from`,
+   * bytesIn as it went): nought is a line gone dead, a timing clock's bytes
+   * too; anything else is bytes still coming with no answer among them (the
+   * phone's own messages back through a THRU plug, other gear, a unit that
+   * sends but cannot hear, a damaged frame), which is the plugs' case, not
+   * a dead line. `ms` is how long nothing is sent from here (QUIET_MS), for
+   * whoever keeps a check of its own. Nothing is sent for it. `answers` is
+   * the other end of it (heardAgain).
    */
-  function missedPoll() {
+  function missedPoll(from) {
     if (am4) return
+    if (misses === 0) missedFrom = from
     misses++
     if (misses >= QUIET_AFTER && quietSince === null) {
       quietSince = time.now()
-      const since = bytesIn - bytesAtHeard
-      say(`the ${spec.name} has not answered ${misses} questions in a row: it may be switched off or starting up, so nothing is sent for ${QUIET_MS / 1000} s, then one question at each check until it answers (${since === 0 ? 'nothing at all' : `${since} byte${since === 1 ? '' : 's'} that were no answer`} came in since it last answered)`)
-      emit({ type: 'quiet', since })
+      const since = bytesIn - missedFrom
+      say(`the ${spec.name} has not answered ${misses} questions in a row: it may be switched off or starting up, so nothing is sent for ${QUIET_MS / 1000} s, then one question at each check until it answers (${since === 0 ? 'nothing at all' : `${since} byte${since === 1 ? '' : 's'} that were no answer`} came in while they went unanswered)`)
+      emit({ type: 'quiet', since, ms: QUIET_MS })
     }
   }
   /* Anything the unit said: the line is not quiet any more. */
   function heardAgain() {
     misses = 0
-    bytesAtHeard = bytesIn
     if (quietSince === null) return
     quietSince = null
     say(`the ${spec.name} answers again: the watch starts again`)
@@ -7014,10 +7019,12 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   let checking = false
 
   async function gen3Poll(n) {
+    /* What had come in as this question was asked: a run of unanswered ones is judged by what came in from its first (missedPoll). */
+    const from = bytesIn
     const s = await sceneNow('poll')
     if (s === SKIPPED) return
     /* Unanswered: the next question waits for the next tick, and three in a row put the wire quiet. */
-    if (s === null) return missedPoll()
+    if (s === null) return missedPoll(from)
     if (Number.isInteger(s)) noteScene(s, true)
     if (n % (POLL_MS.preset / POLL_MS.scene) === 0) {
       const p = await presetNow('poll')

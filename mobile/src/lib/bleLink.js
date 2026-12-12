@@ -286,10 +286,11 @@ function tellNothingBack(line) {
  * Bluetooth page said "answering" for up to a minute more, and the resets
  * that have cured a dead line were never offered. The wire says when its own
  * watch has gone unanswered three times running, and how many bytes of any
- * kind came in since the unit's last word (bleWire missedPoll): nought, on a
- * connection the unit has answered on, is the same dead line, and the page
- * is told the same way. Bytes that were no answer (an echo, other gear, a
- * damaged frame) are not "nothing": the plugs line stays for those. Never
+ * kind came in while it did (bleWire missedPoll): nought, on a connection
+ * the unit has answered on, is the same dead line, and the page is told the
+ * same way. Bytes still coming with no answer among them (an echo through
+ * THRU, other gear, a unit that sends and cannot hear) are not "nothing":
+ * the plugs line stays for those. Never
  * for a VP4, a unit on a USB cable or a footswitch picked as the adapter,
  * as above. It comes down when the unit answers again on this connection
  * (rigMoved), on the next one (heardTheUnit) or at a new round.

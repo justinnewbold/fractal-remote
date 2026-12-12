@@ -747,23 +747,31 @@ export function handleEvent(event) {
    * the unit had answered on. The timed check below would say the same after
    * its own two misses, up to a minute later, and until then every screen
    * went on saying the unit was answering (a customer's FM9, report
-   * 7031138a). So the word is 'silent' now, on the wire's three, and the
-   * timed check goes to a silent unit's pace, counted from here: nothing
-   * more is asked for it, and a unit that was only slow is back at that
-   * check, or the moment it says anything ('answers': the check is made
-   * then, and its answer is what reads the unit again). Only from
+   * 7031138a). So the word is 'silent' now, on the wire's three. Only from
    * 'present': a word already 'silent' or 'missing' is the check's own, and
    * one still 'unknown' is a new connection being asked.
+   *
+   * AND THE UNIT IS LEFT IN PEACE AS BEFORE. The wire sends nothing for
+   * `ms` from here, since a unit switched off and on must not have MIDI at
+   * its jack while it starts (bleWire QUIET_MS), and the timed check's own
+   * question is not the wire's to hold. It used to fall once in that time,
+   * wherever the half-minute put it. It is asked once still: ten seconds
+   * on (watchHand.soon), so a unit that was only slow is back then; and if
+   * that goes unanswered, not again until the wire's time is up (quietHold,
+   * nextWatch). A unit that says anything meanwhile ('answers') is checked
+   * there and then, and that check's answer is what reads it again.
    */
   if (event.type === 'quiet') {
     if (state.unit === 'present') {
-      logDebug('unit', 'the unit stopped answering the adapter', event.since === 0 ? 'three questions in a row, and nothing at all has come in since it last answered' : 'three questions in a row; what came in since was no answer')
+      logDebug('unit', 'the unit stopped answering the adapter', event.since === 0 ? 'three questions in a row, and nothing at all came in meanwhile' : 'three questions in a row; what came in meanwhile was no answer')
+      quietHold = Date.now() + (Number(event.ms) > 0 ? Number(event.ms) : 0)
       set({ unit: 'silent' })
       watchHand?.soon()
     }
     return
   }
   if (event.type === 'answers') {
+    quietHold = 0
     if (state.unit === 'silent') watchHand?.now()
     return
   }
@@ -1268,6 +1276,8 @@ let checkingRun = 0
  * the pace of the word by then, and two checks at once are never made.
  */
 let watchHand = null
+/* Until when the wire that said the unit had gone quiet sends nothing itself (handleEvent 'quiet'): after the one check ten seconds on, a silent unit is not asked again before it (nextWatch). */
+let quietHold = 0
 
 /** Ask about the unit from now on. Safe to call repeatedly. */
 export function watchUnit() {
@@ -1372,7 +1382,7 @@ export function watchUnit() {
     soon() {
       if (!waiting()) return
       clearTimeout(watchTimer)
-      watchTimer = setTimeout(tick, nextWatch())
+      watchTimer = setTimeout(tick, MISSING_WATCH_MS)
     },
     now() {
       if (!waiting()) return
@@ -1392,8 +1402,11 @@ export function watchUnit() {
  * browser's "every few seconds".
  */
 const MISSING_WATCH_MS = 10000
-const nextWatch = () =>
-  !unitSettled || state.unit === 'missing' || state.unit === 'silent' ? MISSING_WATCH_MS : watchEvery(true)
+const nextWatch = () => {
+  const pace = !unitSettled || state.unit === 'missing' || state.unit === 'silent' ? MISSING_WATCH_MS : watchEvery(true)
+  /* A unit the wire has just called quiet is not asked again before the wire's own quiet is over (quietHold). */
+  return state.unit === 'silent' ? Math.max(pace, quietHold - Date.now()) : pace
+}
 
 export function stopWatching() {
   watchRun += 1
