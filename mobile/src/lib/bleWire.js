@@ -2152,11 +2152,11 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
    * runs only on a connection the unit has answered on, so this is a unit
    * that WAS answering. `since` is how many bytes of any kind came in from
    * the moment the first of those unanswered questions was asked (`from`,
-   * bytesIn as it went): nought is a line gone dead, a timing clock's bytes
-   * too; anything else is bytes still coming with no answer among them (the
-   * phone's own messages back through a THRU plug, other gear, a unit that
-   * sends but cannot hear, a damaged frame), which is the plugs' case, not
-   * a dead line. `ms` is how long nothing is sent from here (QUIET_MS), for
+   * bytesIn as it went): nought is a line gone dead; anything else, a
+   * timing clock's bytes among them, is bytes still coming with no answer
+   * among them (the phone's own messages back through a THRU plug, other
+   * gear, a unit that sends its clock but cannot hear, a damaged frame),
+   * which is the plugs' case, not a dead line. `ms` is how long nothing is sent from here (QUIET_MS), for
    * whoever keeps a check of its own. Nothing is sent for it. `answers` is
    * the other end of it (heardAgain).
    */
@@ -7079,6 +7079,14 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   function startPolls() {
     if (polls.on || closed || wrongUnit) return
     polls.on = true
+    /*
+     * A run of unanswered questions is three in a row in ONE spell of
+     * watching. Two missed just before the screen went off, and one more
+     * minutes later as it came back, were counted as three: the wire went
+     * quiet, and whoever listens was told the unit had stopped answering
+     * (missedPoll), on one slow answer.
+     */
+    misses = 0
     const run = ++polls.run
     polls.timer = time.setTimeout(() => pollTick(run), 0)
   }

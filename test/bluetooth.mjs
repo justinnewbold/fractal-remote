@@ -12895,8 +12895,8 @@ export function run(test) {
    * through a Yamaha MD-BT01 answered three questions on a new connection and
    * then not one byte came back; the Bluetooth page said "answering" for up
    * to a minute more). The wire says it once as it goes quiet, with how many
-   * bytes of any kind came in after the unit's last word, and once when the
-   * unit says anything again. Nothing is sent for either.
+   * bytes of any kind came in from the first of the unanswered questions on,
+   * and once when the unit says anything again. Nothing is sent for either.
    */
   test('the wire says when a unit that was answering goes quiet, with what came in while its questions went unanswered, and when it answers again; never for an AM4', async () => {
     const { QUIET_MS } = await import(WIRE)
@@ -12950,6 +12950,60 @@ export function run(test) {
       t.wire.heardBytes([0xf8, 0xf8, 0x41])
       await advance(t.clock, 9000)
       assert.deepEqual(quiets(t), [{ type: 'quiet', since: 0, ms: QUIET_MS }])
+      t.wire.stopPolls()
+    }
+    /*
+     * AND WHAT COMES IN WHILE THE FIRST UNANSWERED QUESTION IS STILL OUT is
+     * counted too: the count starts as that question goes, not when it is
+     * given up, so its own bytes back through a THRU plug are not lost (an
+     * independent read: taken after the wait, every test still passed).
+     */
+    {
+      const t = await onTheLine('fm9')
+      t.wire.startPolls()
+      await advance(t.clock, 2500)
+      t.unit.opt.silent = true
+      const sentAt = t.sent.length
+      for (let i = 0; i < 100 && t.sent.length === sentAt; i++) await advance(t.clock, 50)
+      assert.ok(t.sent.length > sentAt, 'no watch question went to the silent unit: this case would prove nothing')
+      assert.deepEqual(quiets(t), [], 'quiet before the first question was given up')
+      t.wire.heardBytes([0xf8])
+      await advance(t.clock, 9000)
+      assert.deepEqual(quiets(t), [{ type: 'quiet', since: 1, ms: QUIET_MS }], 'a byte that came in while the first unanswered question was out was not counted')
+      t.wire.stopPolls()
+    }
+    /*
+     * THREE IN A ROW IS THREE IN ONE SPELL OF WATCHING. Two missed just
+     * before the screen went off, and one more as it came back minutes
+     * later, were three: the wire went quiet and said the unit had stopped
+     * answering, on one slow answer (the same read).
+     */
+    {
+      const t = await onTheLine('fm9')
+      t.wire.startPolls()
+      await advance(t.clock, 2500)
+      t.unit.opt.silent = true
+      const sentAt = t.sent.length
+      for (let i = 0; i < 200 && t.sent.length < sentAt + 2; i++) await advance(t.clock, 50)
+      assert.equal(t.sent.length, sentAt + 2, 'two watch questions did not go: this case would prove nothing')
+      await advance(t.clock, 800)
+      assert.deepEqual(quiets(t), [], 'quiet on two')
+      t.wire.stopPolls()
+      await advance(t.clock, 120000)
+      /* Back on screen: one more goes unanswered, and then the unit answers. */
+      const backAt = t.sent.length
+      t.wire.startPolls()
+      for (let i = 0; i < 100 && t.sent.length === backAt; i++) await advance(t.clock, 50)
+      assert.ok(t.sent.length > backAt, 'no watch question went as the screen came back')
+      await advance(t.clock, 800)
+      assert.deepEqual(quiets(t), [], 'two misses from before the screen went off and one after it were counted as three in a row')
+      t.unit.opt.silent = false
+      await advance(t.clock, 5000)
+      assert.deepEqual(quiets(t), [])
+      /* And three in THIS spell are still three. */
+      t.unit.opt.silent = true
+      await advance(t.clock, 8000)
+      assert.equal(quiets(t).length, 1, 'three in a row in one spell of watching no longer put the wire quiet')
       t.wire.stopPolls()
     }
     /* An AM4 is never quiet (its watch asks one question every two seconds, and it froze once on what it did not expect: nothing about it changes). */
@@ -25623,6 +25677,8 @@ export function run(test) {
         assert.equal(downs(b), 0)
         t.unit.opt.silent = false
         assert.equal((await t.get('/device/detect')).connected, true)
+        /* Everything else the wire says is handed on to the rig as it was: its answering again here, as its scenes, beats and knobs are. */
+        assert.ok(b.bench.rigHeard.some((e) => e.type === 'answers'), 'what the wire says besides its going quiet no longer reaches the rig')
         await advance(t.clock, 2500)
         t.unit.opt.silent = true
         await advance(t.clock, 9000)
