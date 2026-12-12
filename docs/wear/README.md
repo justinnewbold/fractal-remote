@@ -125,16 +125,15 @@ no Create track to press. His list "Testers" (one tester) is ticked on
 the phone's internal track and on the watch's. Still his: the join link
 in step 3, which the assistant could not read.)
 
-**Before the Android 3.0 build is sent: start the phone's internal
-testing track again.** It read "This track is paused" (Inactive, with
-2.0.0 on it) on 12 December 2026, and a paused track sends its testers no
-updates, so the 3.0 build would not reach his phone; whether Play even
-takes an upload to a paused track is not known. Play Console → Fractal
-Remote → Test and release → Testing → Internal testing (the phone's own,
-not Wear OS only) → **Manage track** if it is shown, then the button near
-the top right that starts the track again, where Pause track was (likely
-called **Resume track**; Google's help only describes pausing). If none
-is there, tell Claude what the page shows.
+**The PHONE app does not use a testing track.** "I don't want to do an
+internal testing track. Why are we doing that?" (Justin, 12 December
+2026.) The phone's own internal testing track read "This track is paused"
+(Inactive, with 2.0.0 on it) that day, and it stays as it is: he does not
+start it again, and he joins no tester link for the phone. Android 3.0
+goes to Google Play itself (production) on release day, and his phone
+takes it from there like any customer's. What follows is about the
+WATCH's track only, which Google's own list for Wear OS asks for (step 2),
+with only his own account on it.
 
 1. **Give the listing robot one more tick.** Play Console → Users and
    permissions → fractal-remote-listing@fractal-remote.iam.gserviceaccount.com
@@ -167,8 +166,9 @@ is there, tell Claude what the page shows.
 
 ### Each time the watch goes to testers
 
-4. **Send it**, once Android 3.0 is on the phone's internal testing (a
-   watch with no 3.0 phone beside it only says to update the phone).
+4. **Send it**, once Android 3.0 is live on Google Play (a watch with no
+   3.0 phone beside it only says to update the phone, and while Google is
+   reviewing the Android build the watch is not sent: step 5).
    GitHub → the fractal-remote repository → Actions → **wear**
    → Run workflow → Branch: **main** → tick **send** → (What testers read,
    optional) → Run workflow. It takes about a quarter of an hour. Green
@@ -201,14 +201,13 @@ is there, tell Claude what the page shows.
 
 ### Trying it on the wrist
 
-6. **The phone needs 3.0 too**, from Play's internal testing (the 3.0
-   tester build), signed in with his own account. A phone app from an APK
-   file will not talk to a watch app from Play. The phone's internal
-   testing track has to be running for that (the note over step 1).
-7. **Join and install.** On the phone, open both join links, each
-   signed in to Play with the same Google account as the watch, and
-   Accept on each: the phone's (Internal testing, the phone's own →
-   Testers → Copy link) and the watch's (step 3).
+6. **The phone needs 3.0 too**, from Google Play itself once Google has
+   approved it (no testing track for the phone: the note over step 1),
+   signed in with his own account. A phone app from an APK file will not
+   talk to a watch app from Play.
+7. **Join and install.** On the phone, open the watch's join link (step
+   3), signed in to Play with the same Google account as the watch, and
+   Accept. There is no link to join for the phone.
    Then on the watch: Play Store → search Fractal Remote → Install. Or on
    the phone: Google Play → Fractal Remote → the arrow beside Install →
    choose the watch.
@@ -286,7 +285,8 @@ swipe (0.7 s) and not on a quick one (0.2 s) sent by the test machine,
 where the pages took the quick one. The job says which closed each, every
 run. An emulator has no phone beside it
 and no wrist, so these are still checked on his watch, paired with his
-Android phone, both from Play's internal testing:
+Android phone: the phone's app from Google Play itself, the watch's from
+its Wear OS internal testing track:
 
 - The watch finds the phone, and "Install or update Fractal Remote on your
   phone" with Open on phone, on a phone without 3.0.
