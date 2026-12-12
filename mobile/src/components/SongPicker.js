@@ -14,8 +14,10 @@ import { useRig } from '../lib/rig'
 import { tick } from '../lib/feedback'
 import Note from './Note'
 import Press from './Press'
+import JumpRow from './JumpRow'
 
 const ofCaps = (s) => s.capabilities
+const ofSlug = (s) => s.deviceSlug
 
 /* Fixed rows, for the same reason as the Presets list: a list of five hundred
    slots is jumped around by arithmetic, not by measuring. */
@@ -42,6 +44,8 @@ const STRIDE = ROW + GAP
  */
 export default function SongPicker({ open, listName, already = [], onAdd, onClose }) {
   const caps = useRig(ofCaps)
+  /* Which unit, for its own quick preset numbers (lib/presetJumps). */
+  const device = useRig(ofSlug)
   const slots = slotCount(caps)
   const addressing = caps?.presets?.addressing
 
@@ -71,7 +75,7 @@ export default function SongPicker({ open, listName, already = [], onAdd, onClos
   const viewability = useRef({ itemVisiblePercentThreshold: 10 }).current
 
   const list = useRef(null)
-  const jumps = jumpsFor(slots)
+  const jumps = jumpsFor(slots, device)
   const jumpTo = (n) => {
     try {
       list.current?.scrollToIndex({ index: Math.min(n, (slots || 1) - 1), viewPosition: 0, animated: true })
@@ -121,13 +125,8 @@ export default function SongPicker({ open, listName, already = [], onAdd, onClos
               fontSize: font.body
             }}
           />
-          {jumps.length && !hunting ? (
-            <View accessibilityRole="toolbar" accessibilityLabel="Jump to a range" style={{ flexDirection: 'row', gap: space.sm }}>
-              {jumps.map((n) => (
-                <Press key={n} grow label={String(n)} height={44} onPress={() => jumpTo(n)} />
-              ))}
-            </View>
-          ) : null}
+          {/* Out to the page's edges, inside its side padding, and sliding sideways where they do not all fit (components/JumpRow). */}
+          {jumps.length && !hunting ? <JumpRow jumps={jumps} onJump={jumpTo} edge={space.lg} pull /> : null}
           {/* On a VP4 there is nothing more to fill in: no name of its stored presets can be read (lib/vp4-safety). Behind a computer app too old to change its presets, there is no list at all, and that is what is said (screens/Presets). */}
           {vp4Here() ? (
             <Text style={{ color: color.silkDim, fontSize: font.small }}>{vp4ComputerCan(caps) ? VP4_NO_NAMES : VP4_UPDATE_COMPUTER}</Text>

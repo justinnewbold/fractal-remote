@@ -4526,9 +4526,25 @@ export function run(test) {
     // twenties rather than one lonely hundred. The step lives in presetJumps.
     assert.match(
       list,
-      /const jumps = jumpsFor\(total\)/,
-      'the jumps are a fixed list rather than what this unit actually holds'
+      /const jumps = jumpsFor\(total, unit\)/,
+      'the jumps are a fixed list rather than what this unit actually holds, or not asked with the unit'
     )
+    // The unit is the slug, never the stage key (which is 'fm3:demo' in the
+    // demo): handed in at both places the list is drawn.
+    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+    const lists = app.split('<PresetList').slice(1).map((s) => s.slice(0, s.indexOf('/>')))
+    assert.equal(lists.length, 2, 'the browser draws its preset list somewhere new')
+    for (const one of lists) assert.match(one, /\bunit=\{slugOfUnit\(device\)\}/, 'a preset list is not told its unit, so it jumps by the round numbers')
+    // And the Save sheet's own "Or pick a slot" list, handed the unit by App.
+    const sheet = readFileSync(new URL('../src/components/SaveSheet.jsx', import.meta.url), 'utf8')
+    const sheetLists = sheet.split('<PresetList').slice(1).map((s) => s.slice(0, s.indexOf('/>')))
+    assert.equal(sheetLists.length, 1, 'the Save sheet draws its preset list somewhere new')
+    assert.match(sheetLists[0], /\bunit=\{unit\}/, 'the Save sheet’s slot list jumps by the round numbers')
+    const saveSheet = app.slice(app.indexOf('<SaveSheet'), app.indexOf('/>', app.indexOf('<SaveSheet')))
+    assert.match(saveSheet, /\bunit=\{slugOfUnit\(device\)\}/, 'the Save sheet is not told its unit')
+    // No other file draws a preset list without being looked at here.
+    const drawers = readdirSync(new URL('../src/components/', import.meta.url)).filter((f) => /\.jsx?$/.test(f) && readFileSync(new URL(`../src/components/${f}`, import.meta.url), 'utf8').includes('<PresetList'))
+    assert.deepEqual(drawers.sort(), ['SaveSheet.jsx'], 'a new component draws a preset list without its unit being checked')
 
     // They sit in the heading beside the word Presets, which is where he asked
     // for them and a row closer to the thumb than under the filter box.

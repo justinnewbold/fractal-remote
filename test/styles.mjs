@@ -979,6 +979,35 @@ export function run(test) {
     const jumpAt = code.indexOf('button.preset-jump {')
     const jump = code.slice(jumpAt, code.indexOf('}', jumpAt))
     assert.match(jump, /min-height: 44px/, 'a range button dropped under the touch floor')
+
+    /* ONE LINE THAT SLIDES SIDEWAYS: "Make them scrollable horizontally if
+       needed to fit on the screen" (12 December 2026). The row scrolls inside
+       itself and never wraps; a button is never squeezed under its number;
+       and the row can be narrower than its buttons, so the panel never grows
+       sideways (the sheet's own overflow-x, above, stays hidden). */
+    const rowAt = code.indexOf('.preset-jumps {')
+    const row = code.slice(rowAt, code.indexOf('}', rowAt))
+    assert.match(row, /flex-wrap: nowrap/, 'the ranges wrap onto a second line again')
+    assert.match(row, /overflow-x: auto/, 'the ranges do not slide sideways where they do not fit')
+    assert.match(row, /min-width: 0/, 'the range row can push the panel wider than the screen')
+    assert.match(jump, /flex: 0 0 auto/, 'a range button is squeezed under its number')
+    assert.match(jumps, /flex-basis: 100%/)
+    const phoneAt = code.indexOf('.panel-head button.preset-jump {')
+    const phoneJump = code.slice(phoneAt, code.indexOf('}', phoneAt))
+    assert.match(phoneJump, /flex: 1 0 0/, 'the range buttons no longer share their line equally')
+    assert.match(phoneJump, /min-width: max-content/, 'a range button can be squeezed under its number')
+    /* Their own line on every screen, the computer's 420px menu too, not only a phone's. */
+    assert.ok(!/@media/.test(code.slice(code.lastIndexOf('}', at), at)), 'the ranges take their own line on a phone only again')
+    /* Nothing caps them or hides the overflow, and no later rule wraps them again. */
+    for (const [what, block] of [['the range row', row], ['a range button', jump], ['a shared range button', phoneJump]]) {
+      assert.ok(!/max-width|overflow:\s*hidden|overflow-x:\s*hidden/.test(block), `${what} is capped or cut off`)
+    }
+    const rules = [...code.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => /preset-jump/.test(m[1]))
+    for (const m of rules) assert.ok(!/flex-wrap:\s*wrap/.test(m[2]), `a rule wraps the ranges again: ${m[1].trim()}`)
+    /* The focus ring is drawn inside the button, where the scroller does not cut it off. */
+    const focusAt = code.indexOf('button.preset-jump:focus-visible {')
+    assert.notEqual(focusAt, -1, 'a range button’s focus ring is cut off by the row that scrolls')
+    assert.match(code.slice(focusAt, code.indexOf('}', focusAt)), /outline-offset: -\d/)
   })
 
   test('at Smallest a tile is a fixed box, so a long scene name cannot push the blocks off the screen', () => {

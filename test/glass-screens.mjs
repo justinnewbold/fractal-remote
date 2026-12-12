@@ -150,9 +150,11 @@ export function run(test) {
     /* The jumps: the light along the top only. */
     assert.match(
       all,
-      /<Press key=\{n\} grow fit fitWith=\{jumpLabels\.filter\(\(_, j\) => j !== i\)\} label=\{jumpLabels\[i\]\} height=\{44\} onPress=\{\(\) => jumpTo\(n\)\} style=\{\{ boxShadow: color\.glassTop \}\} \/>/,
+      /<JumpRow jumps=\{jumps\} onJump=\{jumpTo\} edge=\{space\.lg\} lit=\{\{ boxShadow: color\.glassTop \}\} /,
       'the jump buttons are not the light along the top only, or they changed'
     )
+    /* And the row lays that light over every button (components/JumpRow). */
+    assert.match(flat(read('mobile/src/components/JumpRow.js')), /style=\{\[\{ flexGrow: 1, minWidth: JUMP_LEAST, paddingHorizontal: space\.sm \}, lit\]\}/, 'the row does not lay the light it is handed over its buttons')
     /* The star: its TAP square at the small corner, glass with the light along its top, amber when starred, no drop. */
     const star = flat(named(PRESETS, 'Star'))
     assert.match(star, /width: TAP, minHeight: TAP, alignItems: 'center', justifyContent: 'center', borderRadius: radius\.md, borderWidth: 1, borderColor: on \? color\.signal : color\.glassRim, backgroundColor: color\.glassFill, boxShadow: color\.glassTop, opacity: pressed \? 0\.7 : 1/, 'the star is not the glass the design gives it')

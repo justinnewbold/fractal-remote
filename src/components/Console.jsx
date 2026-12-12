@@ -466,7 +466,8 @@ export function PresetList({
   deviceSlots,
   addressing,
   slowNames,
-  device
+  device,
+  unit
 }) {
   const [filter, setFilter] = useState('')
   /*
@@ -571,10 +572,15 @@ export function PresetList({
    *
    * The step comes from the unit's own size rather than a list of hundreds
    * written down here — an AM4 holds 104 presets, so hundreds would give it a
-   * single button and twenties give it five. See presetJumps.js.
+   * single button and twenties give it five. See presetJumps.js. Except where
+   * the unit's own editor has steps of its own (since 12 December 2026: an
+   * AM4 in sixteens, an FM3 and FM9 in sixty-fours, an Axe-Fx III in
+   * hundred-and-twenty-eights), which is why it is asked with `unit`, the
+   * unit's slug, and not the stage key `device`, which is 'fm3:demo' in the
+   * demo. They slide sideways where they do not all fit (.preset-jumps).
    */
   const total = deviceSlots || slots.length
-  const jumps = jumpsFor(total)
+  const jumps = jumpsFor(total, unit)
 
   const jumpTo = (n) => {
     const box = rows.current

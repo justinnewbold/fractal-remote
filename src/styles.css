@@ -4571,13 +4571,23 @@ button.preset-star.on {
      either side rather than one shoulder against the title and none by the
      button it sits next to. */
   padding: 0;
-  /* And they wrap among themselves rather than as one block, so a unit with
-     more ranges than fit takes a second short line instead of a wide one. */
-  flex-wrap: wrap;
+  /* ONE LINE THAT SLIDES SIDEWAYS, never two. "Make them scrollable
+     horizontally if needed to fit on the screen" (Justin, 12 December 2026,
+     when an FM3 and an Axe-Fx III went to eight stops each, as their editors
+     have them: lib/presetJumps). They used to wrap among themselves onto a
+     second short line. `min-width: 0` lets the row be narrower than its
+     buttons, so the row scrolls and the panel does not grow sideways (the
+     sheet never slides: .sheet-body). */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   min-width: 0;
 }
 
 button.preset-jump {
+  /* As wide as its number, never squeezed: the row scrolls instead. */
+  flex: 0 0 auto;
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--s-1);
@@ -4595,28 +4605,38 @@ button.preset-jump:active {
 }
 
 /*
- * On a phone the ranges take the line under the title.
+ * The ranges take the line under the title, on every screen.
  *
- * Wrapping alone was not enough. The refresh button is last in the row, so
- * when the jumps pushed it off the first line it landed alone on the left of
- * the second — further from the title it belongs to than before, and reading
- * as a stray control rather than the panel's own button.
+ * Wrapping alone was not enough on a phone. The refresh button is last in the
+ * row, so when the jumps pushed it off the first line it landed alone on the
+ * left of the second — further from the title it belongs to than before, and
+ * reading as a stray control rather than the panel's own button. Giving the
+ * jumps the whole width puts the refresh back beside the title.
  *
- * Giving the jumps the whole width instead puts the refresh back beside the
- * title where it started and hands the buttons the room they were short of:
- * five equal targets across the panel rather than five 44px boxes crushed
- * against a heading. The desktop layout, which has width to spare and fits
- * them inline, is untouched.
+ * Since 12 December 2026 the computer's own window too: an FM3's, an FM9's
+ * or a 1,024-preset Axe-Fx III's eight stops did not fit beside the title in
+ * the 420px preset menu, so they took a line of their own, scrolled by two
+ * pixels under a scrollbar, and left the refresh button alone on a third
+ * line (an independent read, measured in a browser).
+ *
+ * Equal shares where there is room (a nought basis), and never narrower than
+ * the number (min-width: max-content), so where there is not, the line slides
+ * sideways. The 44px floor is the button's own, above.
  */
-@media (max-width: 620px) {
-  .panel-head .preset-jumps {
-    order: 3;
-    flex-basis: 100%;
-  }
+.panel-head .preset-jumps {
+  order: 3;
+  flex-basis: 100%;
+}
 
-  .panel-head button.preset-jump {
-    flex: 1 1 0;
-  }
+.panel-head button.preset-jump {
+  flex: 1 0 0;
+  min-width: max-content;
+}
+
+/* The focus ring drawn inside the button: the row scrolls, and a scroller
+   cuts off whatever is drawn outside it. */
+button.preset-jump:focus-visible {
+  outline-offset: -3px;
 }
 
 .preset-scroll {

@@ -4524,6 +4524,7 @@ export default function App() {
         slots={allSlots}
         slowNames={namesCostADump()}
         device={stageNow()}
+        unit={slugOfUnit(device)}
         current={preset?.number}
         deviceSlots={device?.capabilities?.presets?.count}
         addressing={device?.capabilities?.presets?.addressing}
@@ -5799,6 +5800,7 @@ export default function App() {
           onScan={scanPresets}
           onStopScan={stopNames}
           device={stageNow()}
+          unit={slugOfUnit(device)}
         />
       </Sheet>
 
@@ -5812,6 +5814,7 @@ export default function App() {
           slots={allSlots}
           slowNames={namesCostADump()}
           device={stageNow()}
+          unit={slugOfUnit(device)}
           current={preset?.number}
           deviceSlots={device?.capabilities?.presets?.count}
           addressing={device?.capabilities?.presets?.addressing}
