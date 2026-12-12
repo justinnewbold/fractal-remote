@@ -144,7 +144,9 @@ export default function SaveSheet({
   onStopScan,
   check,
   late,
-  device
+  device,
+  /* The unit's slug, for its own quick preset numbers (lib/presetJumps); `device` is the stage key, 'fm3:demo' in the demo. */
+  unit
 }) {
   const problem = slotProblem(slot, deviceSlots)
   const target = problem ? NaN : slot === '' ? preset?.number : Number(slot)
@@ -257,6 +259,7 @@ export default function SaveSheet({
       <PresetList
         slots={slots}
         device={device}
+        unit={unit}
         current={target}
         deviceSlots={deviceSlots}
         addressing={addressing}

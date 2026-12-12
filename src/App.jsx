@@ -5800,6 +5800,7 @@ export default function App() {
           onScan={scanPresets}
           onStopScan={stopNames}
           device={stageNow()}
+          unit={slugOfUnit(device)}
         />
       </Sheet>
 
