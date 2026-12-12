@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-12",
+      "day": "12 December 2026",
+      "version": "2.7.23",
+      "lines": [
+        {
+          "text": "From version 3.0.0 of the app: Fractal Remote works with a Wear OS watch paired with your phone. Scenes, pedals, presets, tempo and the tuner are on your wrist, through the app on your phone. The watch app is a separate download for the watch, and comes out after 3.0.0 does.",
+          "only": "android"
+        }
+      ]
+    },
+    {
       "date": "2026-12-11",
       "day": "11 December 2026",
       "version": "2.7.21",
@@ -167,21 +178,6 @@
         },
         {
           "text": "On a big or folding screen, holding a pedal for its knobs no longer hides the scenes. The scenes and the pedals now sit together beside the knobs, scenes on top, so you can still change scene while you tweak.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-11-28",
-      "day": "28 November 2026",
-      "version": "2.5.7",
-      "lines": [
-        {
-          "text": "Which unit is shorter: each computer’s app version is on its own card now, and the line about its update is gone from under it. Updates are still on Settings, Phone & computer.",
-          "only": null
-        },
-        {
-          "text": "On a folding phone opened up and held sideways, Play now puts the scenes on one screen and the pedals on the other, with the fold in the gap between them. Before, the fold could run down a column of pedals.",
           "only": null
         }
       ]

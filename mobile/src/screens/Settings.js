@@ -974,8 +974,9 @@ export default function Settings({
             {/* And on an Android phone, a Wear OS watch (lib/wearHere): the
                 same page, in a Wear OS watch's words, only on a build that
                 carries the Android half of the link and for an account it is
-                open to (his, until features WEAR_WATCH_FOR_EVERYONE). One
-                page for both watches, so its rows are drawn once. */}
+                open to (every account since features WEAR_WATCH_FOR_EVERYONE
+                went to true, 2.7.23). One page for both watches, so its rows
+                are drawn once. */}
             {Platform.OS === 'android' && wearOpen() ? (
               <SetupRow title={WEAR_TITLE} status={watchPaired() ? WEAR_ROW_ON : WEAR_ROW_OFF} onPress={() => setPage('watch')} />
             ) : null}

@@ -1120,7 +1120,7 @@ export function run(test) {
     const ONE_END = {
       /* WEAR_TITLE: "Wear OS watch", the Android phone's own (lib/wearHere), beside the Apple Watch's row. */
       WEAR_TITLE:
-        'Android phone only — a Wear OS watch pairs with an Android phone and works through its app; a browser has no watch. Only on a build with the Android half of the link, his account first (features WEAR_WATCH_FOR_EVERYONE)',
+        'Android phone only — a Wear OS watch pairs with an Android phone and works through its app; a browser has no watch. Only on a build with the Android half of the link (3.0.0 on), for every account since 2.7.23 (features WEAR_WATCH_FOR_EVERYONE)',
       'Apple Watch':
         'iPhone only — the watch app comes with the iPhone app and works through it; a browser has no watch; an Android phone has its own Wear OS watch row (WEAR_TITLE)',
       'Bluetooth':

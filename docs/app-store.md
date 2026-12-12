@@ -3959,12 +3959,13 @@ Description are still as they were (the two bullets below).
 December 2026, against main at 2.7.20) could not settle by itself. Each
 mark is taken out when its answer is in:
 
-1. The Wear OS watch's switch [CHECK AT THE FINAL REVIEW]:
-   `WEAR_WATCH_FOR_EVERYONE` goes to true on his word, in a pull request
-   merged before the build is started (docs/wear/README.md, step 11), so
-   the Android build carries it switched on. With it false in the build,
-   Google's reviewer (not his account, and on the copy built into a fresh
-   install) gets a watch that only waits.
+1. The Wear OS watch's switch: SETTLED 12 December 2026. "Yes switch the
+   watch on for all users" (Justin). `WEAR_WATCH_FOR_EVERYONE` is true
+   since 2.7.23, in a pull request merged before the build was started
+   (docs/wear/README.md, step 11), so the Android build carries it
+   switched on. With it false in the build, Google's reviewer (not his
+   account, and on the copy built into a fresh install) would have got a
+   watch that only waits.
 2. The trial email [CHECK AT THE FINAL REVIEW]: App access says nothing of
    it while its switch is off. If it is on when Android goes for review,
    App access gains: "Trial emails: a trial account may get up to two
@@ -3978,11 +3979,21 @@ mark is taken out when its answer is in:
 
 **Settled at the final review:**
 
-- The developer-only sentence in the notes stands as written: Play's views
+- The developer-only sentence in the notes: Play's views
   (`PLAY_VIEWS_FOR_EVERYONE`, false) and the iPhone Duo's extras
   (`sidesAdmin`, `duoMine`) are his account's alone. If he opens either
   before the build, the third swap in store/app-store/3.0.0.json and App
-  access's last paragraph change in that pull request.
+  access's last paragraph change in that pull request. AND THE HOLD MENUS
+  ON PLAY (`PLAY_HOLDS_FOR_EVERYONE`, false, 2.7.22, the day after the
+  final review) are in both sentences since 12 December 2026: the read
+  before the build found a his-account feature in the build that no
+  review text named. The build's own copy has them shut either way. If he
+  wants customers to have them during 3.0's life, they are opened by
+  update BEFORE he sends 3.0 for review (the testers-first line allows
+  it, as 2.0.1 did for 2.0.0), and that pull request takes them out of
+  both sentences and adds a What's new line, a What's New line for Apple
+  and a `notesNew` bullet. Opened after the review, with notes that call
+  them the developer's, is what both stores forbid.
 - The guideline pass's findings that were code are on main since 2.7.19
   (#1017); what is left is listed below, each with whose it is.
 - TONE3000 in the demo: merged in 2.7.19 (Preview and Get say what they
@@ -4082,11 +4093,11 @@ Written to App Store Connect by the store-text workflow's "A new version's
 texts" box from store/app-store/3.0.0.json, on his word, never by hand
 here. It changes the notes already there in place: the card step out, the
 demo sentence shortened, the developer-only sentence, and 2.3.5's "New in"
-block replaced whole by "New since 2.0.0". **They are 2,382 characters
-(2,396 bytes)**, measured by running the script's own steps over 1.90.0's
+block replaced whole by "New since 2.0.0". **They are 2,419 characters
+(2,433 bytes)**, measured by running the script's own steps over 1.90.0's
 notes as submitted, then 2.0.0's file, 2.3.5's and 3.0.0's, with four
 links of the usual Google Drive length (what he changed by hand in App
-Store Connect since then is not counted). That is 32 over the 2,350 he
+Store Connect since then is not counted). That is 69 over the 2,350 he
 liked; to come under it, the brackets after Play's views go. No VP4,
 nothing about Android or a watch other than Apple's.
 
@@ -4105,7 +4116,7 @@ New since 2.0.0:
 • Edit chain: Clear this preset (asks first, saves nothing).
 • Settings, My rig, Backups, Restore preset in Edit and the AM4's volume button need a unit.
 
-Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Layouts still being finished show only there too: Play's views (preset tiles, iPad and iPhone Duo layouts) and the iPhone Duo's extras.
+Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Still being finished, and shown only there too: Play's views (preset tiles, iPad and iPhone Duo layouts), menus on a held scene or preset name, and the iPhone Duo's extras.
 
 Delete account: Settings, the account card, Delete account, "Delete my account" (video 3). Without the full version, it is at the foot of the purchase page.
 
@@ -4224,7 +4235,7 @@ NAM and TONE3000: on an Axe-Fx III, an AM4 with firmware 3.00 or an FM9 with fir
 
 Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's volume button need a real unit.
 
-Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has views still being finished (preset tiles, and layouts for tablets and folding phones). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
+Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has things still being finished (preset tiles, layouts for tablets and folding phones, and menus on a held scene or preset name). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
 ```
 
 The watch's paragraph for App access is store/google-play/wear-drafts.md's
