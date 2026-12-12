@@ -10,7 +10,8 @@ import { presetTarget } from '../lib/colourPage'
 import { useStored } from '../lib/store'
 import { logDebug } from '../lib/debugLog'
 import { sheetsUp } from '../lib/sheetsUp'
-import { PRESET_HOLD, holdKey, presetTitle } from '../lib/playHolds'
+import { PRESET_HOLD, presetTitle } from '../lib/playHolds'
+import { holdKeyHere } from '../lib/playHoldsHere'
 import ColourSheet from './ColourSheet'
 import Note from './Note'
 import Press from './Press'
@@ -22,7 +23,6 @@ import { useHoldSave } from './HoldSave'
 const ofPreset = (s) => s.preset
 const ofCaps = (s) => s.capabilities
 const ofSlug = (s) => s.deviceSlug
-const ofReloads = (s) => s.bufferRev
 
 /**
  * THE HELD PRESET NAME'S MENU, ON PLAY (lib/playHolds; "like scene names
@@ -61,10 +61,6 @@ export default function PresetHold({ open, rename = false, onClose }) {
   const preset = useRig(ofPreset)
   const caps = useRig(ofCaps)
   const device = useRig(ofSlug)
-  const reloads = useRig(ofReloads)
-  /* Which edit buffer is loaded, read where an answer comes in and never from the draw it was asked in (lib/playHolds holdKey). */
-  const where = useRef('')
-  where.current = holdKey({ slug: device, number: preset?.number, reloads })
   /* Drawn again when a star or a setlist is written, here or anywhere else. */
   useStored()
   const n = Number.isInteger(preset?.number) ? preset.number : null
@@ -127,12 +123,13 @@ export default function PresetHold({ open, rename = false, onClose }) {
   }
 
   const renameIt = async (wanted) => {
-    const at = where.current
+    /* Which edit buffer is loaded, from the rig's store now and again when the answer is in (lib/playHoldsHere). */
+    const at = holdKeyHere()
     const res = await setPresetName(wanted)
     /* Through a computer a name the unit would not take can come back as an answer, not a failure: it is not believed. */
     if (res && res.ok === false) throw new Error(res.error || PRESET_HOLD.renameFailed)
     /* The unit went to another preset (or loaded this one again) while the name was on its way: the rig would note it on the preset it is on NOW, which is not the one that was named. */
-    if (where.current !== at) {
+    if (holdKeyHere() !== at) {
       logDebug('play', 'the preset’s new name', 'not noted: the preset changed while it was sent')
       return
     }

@@ -1,0 +1,101 @@
+INSTRUCTIONS FOR THE BROWSER ASSISTANT
+Google Play Console, app "Fractal Remote". Sheet 1: set-up. Nothing in this sheet releases anything to anyone.
+
+You are working in Google Play Console (play.google.com/console) in Justin's browser, signed in as Justin. Do the six jobs below, in order, and nothing else. Then report back (the list is at the end).
+
+RULES. Read these first.
+1. If a page does not look like a step says, a button is missing or greyed out, or Play Console asks you something this sheet does not answer: STOP THAT JOB. Leave the page without saving. Write down what you see, word for word, and go on to the next job. (One exception: if Job 4 stops, skip Job 5 too.) Do not guess and do not try another way.
+2. Menu names can differ a little from this sheet. Where two names are given, either one is fine.
+3. Do NOT click any of these, anywhere: "Create new release", "Edit release", "Review release", "Promote release", "Start rollout", "Start rollout to Production", "Publish changes", "Review and publish", "Upload", "Opt in", "Opt in to Wear OS and agree to the review policy", or anything that opts in to, or agrees to, a Wear OS review. No "Send for review" except in Job 3. No "Create track" except the one Job 5 allows. No "Create closed testing track". No "Pause track", "Halt rollout", "Remove", "Delete", "Unpublish" or "Opt out".
+4. Do NOT change any of these: the store listing (its words or pictures), prices, in-app products, countries, the content rating, App access (Sign-in details), Managed publishing, App integrity or App signing, API access or any key, Pre-launch report settings, the phone app's own internal testing release or its testers, or any user other than the one named in Job 1.
+5. Do not upload any file or picture.
+6. Do not open the App access (Sign-in details) page at all. It holds a private sign-in for Google's reviewers.
+7. Do not type any email address anywhere, except the robot's address from Job 1 into the search box on the "Users and permissions" page.
+
+------------------------------------------------------------
+JOB 1. One more permission for one robot user
+------------------------------------------------------------
+Where: the main Play Console menu (the account, not inside the app) > "Users and permissions".
+1. Find this user and click its row:
+   fractal-remote-listing@fractal-remote.iam.gserviceaccount.com
+2. Open "App permissions". Find the app "Fractal Remote" in the list and open its permissions.
+3. Tick the box "Release apps to testing tracks" (it may be worded "Release to testing tracks").
+4. Tick nothing else. Untick nothing that was already ticked. In particular do NOT tick "Release to production, exclude devices, and use Play App Signing". If Play ticks another box by itself when you tick this one, leave it and report it.
+5. Click "Apply", then "Save changes" (confirm if asked).
+Do not touch "Account permissions". Do not touch any other user (there is another robot whose name starts with fractal-remote-play: leave it alone).
+If that user is not in the list, or "Fractal Remote" is not under its App permissions: STOP THIS JOB.
+
+------------------------------------------------------------
+JOB 2. Data safety: check one tick, add one row
+------------------------------------------------------------
+Where: open the app "Fractal Remote" > left menu "Monitor and improve" > "Policy and programs" > "App content" (in an older layout: "Policy" > "App content") > "Data safety" > "Manage".
+Go through the form with "Next". Change NOTHING except the two things below. Every other answer stays exactly as it is.
+
+2a. "Device or other IDs" (it is already declared).
+    In "Data usage and handling", open "Device or other IDs".
+    It should read: Collected: yes. Shared: no. Collection is required (users cannot turn it off). Its purposes include "App functionality" and "Analytics", and may already include "Fraud prevention, security, and compliance".
+    Make sure the purpose "Fraud prevention, security, and compliance" is ticked. If it is not, tick it. Untick nothing.
+    If anything else in that row is not as written here (for example it says Shared, or Optional): change nothing in the row, and report what it shows.
+
+2b. "In-app search history" (new).
+    In "Data types", under "App activity", tick "In-app search history" if it is not ticked already.
+    Then in "Data usage and handling", open "In-app search history" and answer:
+    - Is this data collected, shared, or both: Collected only. (Not shared.)
+    - Is this data processed ephemerally: No.
+    - Required or optional: "Users can choose whether this data is collected" (optional).
+    - Why is this data collected: tick "App functionality" only.
+
+Then go on to the preview at the end and finish with "Submit" (it may read "Save"). Never click "Save as draft", "Discard changes" or "Start over".
+If the form asks a question that the answers already there do not settle: STOP THIS JOB without submitting, and report the question.
+
+------------------------------------------------------------
+JOB 3. Send the Data safety change to Google
+------------------------------------------------------------
+Where: left menu "Publishing overview".
+1. Read what is listed under "Changes not yet sent for review". Write the list down for Justin.
+2. If EVERY item in that list is about Data safety: click "Send for review" (it may read "Send changes for review" or "Send 1 change for review").
+3. If ANY item is about something else (a release, the store listing, App access, Wear OS, a form factor, a testing track, anything at all): do NOT send. Report the list.
+4. If nothing is listed, click nothing. Report that the list was empty (the Data safety change may not have saved).
+5. If Publishing overview shows an error or a "fix before sending" message: click nothing, and report it.
+Do not turn Managed publishing on or off.
+
+------------------------------------------------------------
+JOB 4. Add Wear OS to the app, with its own track. Do NOT opt in.
+------------------------------------------------------------
+Where: the app "Fractal Remote" > left menu "Test and release" > "Advanced settings" > the "Form factors" tab.
+1. Click "Add form factor" and choose "Wear OS".
+2. Next to "Wear OS" click "Manage".
+3. Next to "Releases", choose "Use a dedicated release track for Wear OS". Click "Save". If Play asks you to confirm that this choice cannot be changed later, confirm it. If it asks anything else: STOP THIS JOB.
+Play may now show things still to do for Wear OS, such as: upload a Wear OS app bundle, add Wear OS screenshots, opt in to Wear OS. LEAVE ALL OF THEM. Upload nothing. Do not opt in.
+If Play will not let you add Wear OS, or will not let you choose the dedicated track, unless you upload a screenshot or opt in first: STOP THIS JOB and report exactly what it asks for.
+If Wear OS is already in the list, skip step 1 and do steps 2 and 3. If the dedicated track is already chosen, change nothing.
+
+------------------------------------------------------------
+JOB 5. The watch's internal testing track, and its testers
+------------------------------------------------------------
+(Skip this job if Job 4 stopped.)
+Where: "Test and release" > "Testing" > "Internal testing".
+1. First, WITHOUT changing anything: with the drop-down at the top right of the page on its usual setting (the phone app, not "Wear OS only"), open the "Testers" tab. Note the NAME of each email list that is ticked, and how many testers each has. Do not copy the addresses.
+2. Now, in the drop-down at the top right of the page, choose "Wear OS only". If the page shows "Create track", click it to create the Wear OS internal testing track. If Play then opens a page to create a release, leave that page without creating anything. Do NOT click "Create new release".
+3. Open the "Testers" tab. Tick the same email list or lists you noted in step 1. Click "Save changes" (or "Save").
+4. On that same Testers tab, copy the link for testers ("Copy link" or "Copy the shareable link") for your report. If no link is shown yet, write "no link shown" and go on. Do not create a release to get one.
+If no list was ticked in step 1, or there are no lists at all: STOP THIS JOB. Do not create a list and do not type an email address.
+If there is no "Wear OS only" choice in the drop-down, or after step 2 there is still no Wear OS internal testing page with a Testers tab: STOP THIS JOB.
+
+------------------------------------------------------------
+JOB 6. Look once more, and send nothing
+------------------------------------------------------------
+Where: left menu "Publishing overview".
+1. Read what is listed under "Changes not yet sent for review" and under "Changes in review". Write both lists down for Justin, word for word.
+2. Click nothing on this page. Do NOT click "Send for review" here, whatever is listed.
+
+------------------------------------------------------------
+REPORT BACK TO JUSTIN (he will pass it on)
+------------------------------------------------------------
+1. Job 1: every permission now ticked for that user on Fractal Remote, and any box Play ticked by itself.
+2. Job 2: whether "Fraud prevention, security, and compliance" was already ticked; the full list of data types with their purposes as the preview shows it; and whether you pressed "Submit".
+3. Job 3: what was listed under "Changes not yet sent for review", and whether you sent it.
+4. Job 4: what the Wear OS row on the Form factors tab says now, word for word, and anything Play says is still to do for Wear OS.
+5. Job 5: the names of the email lists ticked on the phone's internal testing track and how many testers each has; the names ticked on the Wear OS one; whether you had to click "Create track"; and the testers' link, or "no link shown".
+6. Job 6: the two lists, word for word.
+7. Any job you stopped, and exactly what you saw. Anything at all that did not look the way this sheet said.

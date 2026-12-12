@@ -156,7 +156,14 @@ export async function run(test) {
      * and a name of nothing but those is an empty one, said in the box.
      */
     assert.match(read('mobile/src/lib/bleNames.js'), /export const cleanName = \(name\) =>\n\s*String\(name \?\? ''\)\n\s*\.replace\(\/\[\^\\x20-\\x7e\]\/g, ''\)\n\s*\.slice\(0, NAME_PLACES\)\n/, 'the wire cleans a name another way now: lib/playHolds nameCleaned has to follow it')
-    assert.deepEqual(h.nameAsked('\u{1F3B8}\u{1F3B8}', 'Lead'), { empty: true }, 'a name of nothing a unit keeps was sent, as a blank one')
+    assert.deepEqual(h.nameAsked('\u{1F3B8}\u{1F3B8}', 'Lead'), { empty: true, dropped: true }, 'a name of nothing a unit keeps was sent, as a blank one')
+    /* Nothing typed and nothing kept are two different things to be told. */
+    assert.deepEqual(h.nameAsked('   ', 'Lead'), { empty: true })
+    assert.equal(h.RENAME_BOX.empty, 'Type a name first.')
+    assert.equal(h.RENAME_BOX.dropped, 'A unit can’t keep any of that. Names are plain letters, numbers and signs only.')
+    /* Signs alone are a name a unit keeps: the words never say a letter or a number is needed. */
+    assert.deepEqual(h.nameAsked('--', 'Lead'), { send: '--' })
+    assert.ok(!/at least one letter/.test(JSON.stringify(h.RENAME_BOX)))
     assert.deepEqual(h.nameAsked('Caf\u00e9 Lead', 'Lead'), { send: 'Caf Lead' })
     assert.deepEqual(h.nameAsked('Lead \u{1F3B8}', 'Lead'), { same: true }, 'a name that is the old one once cleaned was sent again')
     /* A phone's keyboard types curly quotes: they become the straight ones a unit keeps, not nothing. */
@@ -165,6 +172,8 @@ export async function run(test) {
     /* Cut to the unit's 32 after the cleaning, and never left ending in a space. */
     assert.equal(h.nameCleaned(`${'x'.repeat(31)} y`), 'x'.repeat(31))
     assert.equal(h.nameCleaned(`\u00e9${'x'.repeat(32)}`), 'x'.repeat(32))
+    /* Spaces in front do not use up the unit's 32 places. */
+    assert.equal(h.nameCleaned(`   ${'x'.repeat(32)}`), 'x'.repeat(32))
     for (const typed of ['Lead', 'Bob\u2019s', 'Caf\u00e9', '\u{1F3B8}', 'x'.repeat(50), '  a  b  ']) {
       const cleaned = h.nameCleaned(typed)
       assert.ok(/^[\x20-\x7e]*$/.test(cleaned) && cleaned.length <= 32 && cleaned === cleaned.trim(), JSON.stringify(typed))
@@ -194,12 +203,36 @@ export async function run(test) {
     assert.equal(h.SCENE_HOLD.copyNotStarted, 'The preset changed, so nothing was copied.')
     assert.equal(h.SCENE_HOLD.copyOtherPreset, 'The unit is on another preset now, so nothing was copied.')
     assert.equal(h.SCENE_HOLD.copyQuiet, 'The unit didn’t say which preset it’s on, so nothing was copied. Try again.')
-    assert.equal(`Copying stopped: ${h.SCENE_HOLD.copyMoved}`, 'Copying stopped: the preset changed, so nothing more was sent.')
+    assert.equal(h.SCENE_HOLD.copyStopped(h.SCENE_HOLD.copyMoved), 'Copying stopped: the preset changed, so nothing more was sent.')
+    assert.equal(h.SCENE_HOLD.copyStopped(h.SCENE_HOLD.copyWentQuiet), 'Copying stopped: the unit didn’t say which preset it’s on, so nothing more was sent.')
+
+    /*
+     * WHAT THE MENU SAYS AFTER A COPY, for every answer lib/sceneCopyHeld
+     * gives. Nothing where the menu has gone; never "Tap Save" where there is
+     * no Save to tap (nothing differed, or the preset does not count as
+     * changed); the scene the unit is on after a copy that stopped for its
+     * own reasons, and never after one a preset change stopped.
+     */
+    const at = { source: 0, to: 2, on: 0, unsaved: true }
+    assert.equal(h.heldCopySaid({ started: false, why: 'gone' }, at), null)
+    assert.deepEqual(h.heldCopySaid({ started: false, why: 'moved' }, at), { bad: true, text: 'The preset changed, so nothing was copied.' })
+    assert.deepEqual(h.heldCopySaid({ started: false, why: 'other' }, at), { bad: true, text: 'The unit is on another preset now, so nothing was copied.' })
+    assert.deepEqual(h.heldCopySaid({ started: false, why: 'quiet' }, at), { bad: true, text: 'The unit didn’t say which preset it’s on, so nothing was copied. Try again.' })
+    assert.deepEqual(h.heldCopySaid(null, at), { bad: true, text: h.SCENE_HOLD.copyQuiet }, 'no answer at all read as a copy that ran')
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: true, changed: 2 }, at), { bad: false, text: 'Scene 1 copied onto scene 3 — 2 changes. Tap Save, at the top, to keep it.' })
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: true, changed: 1 }, at), { bad: false, text: 'Scene 1 copied onto scene 3 — 1 change. Tap Save, at the top, to keep it.' })
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: true, changed: 1 }, { ...at, unsaved: false }), { bad: false, text: 'Scene 1 copied onto scene 3 — 1 change.' }, 'Save was named where the preset does not count as changed')
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: true, changed: 0 }, at), { bad: false, text: 'Scene 3 already matches scene 1, so nothing was changed. The unit is on scene 3 now.' }, 'a copy that changed nothing told the player to save')
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: false, changed: 0, error: 'Scene 1 could not be read.', stopped: null }, at), { bad: true, text: 'Copying stopped: Scene 1 could not be read. The unit is on scene 1 now.' })
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: false, changed: 0, error: 'Scene 1 could not be read.', stopped: null }, { ...at, on: null }), { bad: true, text: 'Copying stopped: Scene 1 could not be read.' })
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: false, changed: 1, error: h.SCENE_HOLD.copyMoved, stopped: 'moved' }, at), { bad: true, text: 'Copying stopped: the preset changed, so nothing more was sent.' }, 'the scene of ANOTHER preset was said after a copy a preset change stopped')
+    assert.deepEqual(h.heldCopySaid({ started: true, ok: false, changed: 1, error: h.SCENE_HOLD.copyWentQuiet, stopped: 'quiet' }, at), { bad: true, text: 'Copying stopped: the unit didn’t say which preset it’s on, so nothing more was sent. The unit is on scene 1 now.' })
+    assert.equal(h.heldCopySaid({ started: true, ok: false, changed: 1, error: h.SCENE_HOLD.copyMenuGone, stopped: 'gone' }, at), null)
     assert.equal(h.SCENE_HOLD.missed(2, '+3.0 dB', '+1.0 dB'), 'Scene 3’s level didn’t take. You asked for +3.0 dB; the unit says +1.0 dB.')
     assert.equal(h.SCENE_HOLD.missed(2, '+3.0 dB', null), 'Scene 3’s level didn’t take. You asked for +3.0 dB.')
     /* No sentence names the device in hand as a phone, and none says a thing was tried. */
     const words = JSON.stringify([
-      ...Object.values(h.SCENE_HOLD).map((w) => (typeof w === 'function' ? w(0, 'A', 'B') : w)),
+      ...Object.values(h.SCENE_HOLD).map((w) => (typeof w === 'function' ? w(0, 1, 2, true) : w)),
       ...Object.values(h.PRESET_HOLD).map((w) => (typeof w === 'function' ? w('A') : w)),
       ...Object.values(h.RENAME_BOX)
     ])
@@ -618,17 +651,20 @@ export async function run(test) {
     /* And a name the unit took for ONE preset is never noted on the next: what is loaded is taken before the name goes and asked again when the answer is in. */
     assert.match(
       sheet,
-      /const rename = async \(wanted\) => \{ const at = where\.current const res = await setSceneName\(i, wanted\) if \(res && res\.ok === false\) throw new Error\(res\.error \|\| SCENE_HOLD\.renameFailed\) if \(where\.current !== at\) \{ logDebug\('play', `scene \$\{i \+ 1\}’s new name`, 'not noted: the preset changed while it was sent'\) return \} noteSceneName\(i, wanted\) setRenamed\(SCENE_HOLD\.renamed\(i, wanted\)\) \}/
+      /const rename = async \(wanted\) => \{ const at = holdKeyHere\(\) const res = await setSceneName\(i, wanted\) if \(res && res\.ok === false\) throw new Error\(res\.error \|\| SCENE_HOLD\.renameFailed\) if \(holdKeyHere\(\) !== at\) \{ logDebug\('play', `scene \$\{i \+ 1\}’s new name`, 'not noted: the preset changed while it was sent'\) return \} noteSceneName\(i, wanted\) setRenamed\(SCENE_HOLD\.renamed\(i, wanted\)\) \}/
     )
     /* Whatever one opening left behind (a name box up, a line said, a copy counted as going) is not the next one's. */
     assert.match(sheet, /useEffect\(\(\) => \{ setTyping\(false\) setRenamed\(null\) setCopying\(false\) \}, \[open, index\]\)/)
     assert.match(sheet, /<RenameBox open=\{open && typing\} heading=\{SCENE_HOLD\.box\(i\)\} value=\{name\} onSave=\{rename\} onClose=\{\(\) => setTyping\(false\)\} \/>/)
     /* The level: the Output block the volume moves, read and written by the calls Edit's Output block uses, one press at a time. */
     assert.match(sheet, /const levelsOpen = useOutputAndSceneLevels\(\) const eid = idOf\(volumeOutput\(allBlocks, levelsOpen\)\) const hasOutput = levelsOpen === true && Number\.isInteger\(eid\)/)
-    assert.match(sheet, /const where = useRef\(''\) where\.current = holdKey\(\{ slug, number: preset\?\.number, reloads \}\)/)
+    /* WHAT IS LOADED IS READ FROM THE RIG'S STORE WHEN IT IS ASKED, never from this menu's own draw, which is a frame behind at exactly the moment the guards are for (a second read, 12 December 2026). */
+    assert.ok(!/where\.current|\bholdKey\(/.test(code(raw)), 'a held scene’s menu keeps its own copy of what is loaded again')
+    /* The scene last held is kept while the menu slides away, and only a scene that IS held is taken. */
+    assert.match(sheet, /const last = useRef\(0\) if \(open\) last\.current = index const i = last\.current/)
     assert.match(
       sheet,
-      /steps\.current = sceneLevelHold\(\{ read: \(id\) => blockParams\(id\), write: \(id, paramId, value, param, opts\) => setParamConfirmed\(id, paramId, value, param, opts\), where: \(\) => where\.current, edited: noteEdited, tell: setLevel, log: \(what, how\) => logDebug\('play', what, how\) \}\)/
+      /steps\.current = sceneLevelHold\(\{ read: \(id\) => blockParams\(id\), write: \(id, paramId, value, param, opts\) => setParamConfirmed\(id, paramId, value, param, opts\), where: holdKeyHere, edited: noteEdited, tell: setLevel, log: \(what, how\) => logDebug\('play', what, how\) \}\)/
     )
     assert.match(sheet, /useEffect\(\(\) => \{ if \(!open \|\| !hasOutput\) \{ steps\.current\.close\(\) return undefined \} steps\.current\.open\(index, eid\) return undefined \}, \[open, index, eid, hasOutput, reloads\]\)/)
     assert.match(sheet, /const levelRow = hasOutput && level\?\.status === 'ready' && level\.index === i/)
@@ -639,7 +675,7 @@ export async function run(test) {
     assert.match(sheet, /: !hasOutput && isAm4\(slug\) && !isDemo\(\) \? \( <Note>\{SCENE_HOLD\.am4\}<\/Note> \) : null\}/)
     /* The copy: Edit's own, onto this scene. */
     /* The copy: Edit's own, onto this scene, held to the edit buffer it was asked on. */
-    assert.match(sheet, /\{count > 1 \? <SceneCopy count=\{count\} onto=\{i\} onBusy=\{setCopying\} where=\{\(\) => where\.current\} \/> : null\}/)
+    assert.match(sheet, /\{count > 1 \? <SceneCopy count=\{count\} onto=\{i\} onBusy=\{setCopying\} where=\{holdKeyHere\} \/> : null\}/)
     /* Save beside the title, and a save that lands goes back to Play unless something is still going. */
     assert.match(sheet, /const keep = useHoldSave\(\{ open, busy: \(\) => typing \|\| copying \|\| level\?\.busy === true \|\| sheetsUp\(\) > 1, onClose, what: 'a held scene’s menu' \}\)/)
     /* Not closed by hand under a copy that is going; Play's own closing (another preset) does not go through here. */
@@ -664,10 +700,10 @@ export async function run(test) {
     const sheet = flat(raw)
     assert.match(sheet, /export default function PresetHold\(\{ open, rename = false, onClose \}\)/)
     /* The rig notes a preset's name on whichever preset it is on WHEN IT IS TOLD: so what is loaded is taken before the name goes, and a name whose answer comes after a footswitch is not noted at all. */
-    assert.match(sheet, /const where = useRef\(''\) where\.current = holdKey\(\{ slug: device, number: preset\?\.number, reloads \}\)/)
+    assert.ok(!/where\.current|\bholdKey\(/.test(code(raw)), 'the held preset’s menu keeps its own copy of what is loaded again')
     assert.match(
       sheet,
-      /const renameIt = async \(wanted\) => \{ const at = where\.current const res = await setPresetName\(wanted\) if \(res && res\.ok === false\) throw new Error\(res\.error \|\| PRESET_HOLD\.renameFailed\) if \(where\.current !== at\) \{ logDebug\('play', 'the preset’s new name', 'not noted: the preset changed while it was sent'\) return \} notePresetName\(wanted\) setRenamed\(PRESET_HOLD\.renamed\(wanted\)\) \}/
+      /const renameIt = async \(wanted\) => \{ const at = holdKeyHere\(\) const res = await setPresetName\(wanted\) if \(res && res\.ok === false\) throw new Error\(res\.error \|\| PRESET_HOLD\.renameFailed\) if \(holdKeyHere\(\) !== at\) \{ logDebug\('play', 'the preset’s new name', 'not noted: the preset changed while it was sent'\) return \} notePresetName\(wanted\) setRenamed\(PRESET_HOLD\.renamed\(wanted\)\) \}/
     )
     assert.match(flat(read('mobile/src/lib/rig.js')), /export function notePresetName\(name\) \{[^}]*state\.preset/, 'the rig no longer notes a name on the preset it is on: the guard above may be more than is needed')
     /* Whatever one opening left behind is not the next one's. */
@@ -725,7 +761,7 @@ export async function run(test) {
       box,
       /const \[turn, setTurn\] = useState\(0\) const \[wasOpen, setWasOpen\] = useState\(false\) if \(!!open !== wasOpen\) \{ setWasOpen\(!!open\) if \(open\) \{ setTurn\(turn \+ 1\) setField\(openedOn\(value, Date\.now\(\)\)\) setBusy\(false\) setError\(null\) \} \}/
     )
-    assert.ok(!/useEffect/.test(code(raw)), 'the name is put into the field by an effect again, after the field has been drawn')
+    assert.ok(!/\buseEffect\b/.test(code(raw)), 'the name is put into the field by an effect again, after the field has been drawn')
     assert.match(box, /const openedOn = \(value, now\) => \{ const text = String\(value \|\| ''\) return \{ typed: text, from: text, held: true, seen: false, at: now \} \}/)
     /* A new field at each opening, the whole name selected in it and held until the player takes over (Edit's number box's rule). */
     assert.match(
@@ -734,11 +770,18 @@ export async function run(test) {
     )
     assert.ok(raw.includes("import { fieldSelection, fieldSelectionMoved, fieldTyped } from '../lib/value-field'\n"))
     /* The same name closes it and sends nothing; an empty one says so; a failure stays in the box with the typing. And an answer that comes back to a box closed under it (and maybe open again on another name) touches nothing. */
-    assert.match(box, /const opening = useRef\(0\) opening\.current = open \? turn : -1/)
-    assert.match(
-      box,
-      /const commit = async \(\) => \{ if \(busy\) return const asked = nameAsked\(field\.typed, value\) if \(asked\.empty\) \{ setError\(RENAME_BOX\.empty\) return \} if \(asked\.same\) \{ onClose\(\) return \} const mine = opening\.current setBusy\(true\) setError\(null\) try \{ await onSave\(asked\.send\) if \(opening\.current === mine\) onClose\(\) \} catch \(err\) \{ if \(opening\.current === mine\) setError\(err\?\.message \|\| String\(err\)\) \} finally \{ if \(opening\.current === mine\) setBusy\(false\) \} \}/
-    )
+    /*
+     * GONE IS SAID BY A CLEANUP TOO. The box is drawn inside the menu's sheet,
+     * and a sheet that closes takes its children away without drawing them
+     * shut first, so "-1 while shut" was never written for a box Play closed
+     * under a rename, and its late answer closed the box opened since (a
+     * second read, 12 December 2026). The one effect in the file is that
+     * cleanup.
+     */
+    assert.match(box, /const opening = useRef\(0\) opening\.current = open \? turn : -1 useLayoutEffect\( \(\) => \(\) => \{ opening\.current = -1 \}, \[\] \)/)
+    assert.equal((code(raw).match(/useLayoutEffect\(/g) || []).length, 1)
+    /* What a typed name does is lib/playHolds nameCommitted (run below), handed this opening. */
+    assert.match(box, /const commit = \(\) => \{ if \(busy\) return undefined return nameCommitted\(\{ typed: field\.typed, was: value, opening: \(\) => opening\.current, onSave, onClose, setBusy, setError \}\) \}/)
     assert.match(box, /maxLength=\{NAME_MOST\}/)
     assert.match(box, /returnKeyType="done" onSubmitEditing=\{commit\}/)
     assert.match(box, /\{error \? <Note tone="fault">\{error\}<\/Note> : null\}/)
@@ -773,19 +816,44 @@ export async function run(test) {
     /* Edit's confirm runs Edit's copy; a held menu's (one handed `where`) runs the copy held to what was loaded when the question was put. */
     assert.match(copy, /const asked = typeof where === 'function' \? \{ at: where\(\), number: getState\(\)\.preset\?\.number \} : null Alert\.alert\(/)
     assert.match(copy, /\{ text: 'Copy it', onPress: \(\) => \(asked \? runHeld\(to, source, asked\) : run\(to, source\)\) \}/)
-    assert.match(
-      copy,
-      /const res = await heldSceneCopy\(\{ from: source, to, at: asked\.at, where, alive: \(\) => alive\.current, unitOn: \(\) => unitOnPreset\(asked\.number\), wire: \{ setScene: orStop\(writeScene\), sceneState, setBypass: orStop\(writeBlockBypass\), setChannel: orStop\(writeChannel\) \}, movedSays: SCENE_HOLD\.copyMoved \}\)/
+    /*
+     * THE HELD MENU'S COPY, WHOLE, from its first line to its last: a VP4 is
+     * sent nothing; the copy is lib/sceneCopyHeld's (run below) over Edit's
+     * own wire; the scenes are read again unless a preset change stopped it
+     * or it never began; what is said is lib/playHolds heldCopySaid (run
+     * above); and "Copying…" comes down however it ends. (A second read's
+     * mutants lived here: this was pinned a line at a time.)
+     */
+    const from = copy.indexOf('const runHeld = async (to, source, asked) => {')
+    const upTo = copy.indexOf('const run = async (to, source = picked) => {')
+    assert.ok(from > 0 && upTo > from)
+    const runHeld = copy.slice(from, upTo).trim()
+    const logLine =
+      "log( !res.started ? `nothing sent: ${res.why === 'gone' ? 'the menu had closed' : res.why === 'moved' ? 'the preset changed after it was asked' : res.why === 'other' ? 'the unit is on another preset' : 'the unit did not say which preset it is on'}` : res.ok ? `copied, ${res.changed} change${res.changed === 1 ? '' : 's'}` : `stopped after ${res.changed} change${res.changed === 1 ? '' : 's'}: ${res.error}` )"
+    assert.equal(
+      runHeld,
+      [
+        'const runHeld = async (to, source, asked) => {',
+        "const log = (how) => logDebug('play', `copy scene ${source + 1} onto scene ${to + 1}, from a held scene’s menu`, how)",
+        'if (vp4Here()) { setSaid({ bad: true, text: VP4_CANT_YET }) return }',
+        'setWorking(true) setSaid(null)',
+        'try {',
+        'const res = await heldSceneCopy({ from: source, to, at: asked.at, where, alive: () => alive.current, unitOn: () => unitOnPreset(asked.number), wire: { setScene: orStop(writeScene), sceneState, setBypass: orStop(writeBlockBypass), setChannel: orStop(writeChannel) }, says: { moved: SCENE_HOLD.copyMoved, quiet: SCENE_HOLD.copyWentQuiet, gone: SCENE_HOLD.copyMenuGone } })',
+        "if (res.started && res.stopped !== 'moved') await refreshSceneState()",
+        logLine,
+        'setSaid(heldCopySaid(res, { source, to, on: getState().sceneIndex, unsaved: unsavedHere() }))',
+        '} catch (err) {',
+        'log(`failed: ${err?.message || err}`) setSaid({ bad: true, text: err?.message || String(err) })',
+        '} finally { setWorking(false) } }'
+      ].join(' ')
     )
     assert.match(copy, /const alive = useRef\(true\) useEffect\( \(\) => \(\) => \{ alive\.current = false \}, \[\] \)/)
-    /* Nothing sent: said in its own words, and nothing at all where the menu had gone. A copy that stopped says where it left the unit. */
-    assert.match(
-      copy,
-      /setSaid\(res\.why === 'gone' \? null : \{ bad: true, text: res\.why === 'moved' \? SCENE_HOLD\.copyNotStarted : res\.why === 'other' \? SCENE_HOLD\.copyOtherPreset : SCENE_HOLD\.copyQuiet \}\)/
-    )
-    assert.match(copy, /if \(!res\.moved\) await refreshSceneState\(\)/)
-    assert.match(copy, /const on = getState\(\)\.sceneIndex/)
-    assert.match(copy, /setSaid\(\{ bad: true, text: `Copying stopped: \$\{res\.error\}\$\{!res\.moved && Number\.isInteger\(on\) \? ` \$\{SCENE_HOLD\.copyLeftOn\(on\)\}` : ''\}` \}\)/)
+    /* And as the component goes away, whoever asked is told no copy is going: a menu left believing one is cannot be closed by hand. */
+    assert.match(copy, /useEffect\(\(\) => \(\) => heard\.current\?\.\(false\), \[\]\)/)
+    /* What is loaded, and whether it counts as changed, are read from the rig's store at the moment they are asked. */
+    const hereLib = flat(read('mobile/src/lib/playHoldsHere.js'))
+    assert.match(hereLib, /export const holdKeyHere = \(\) => \{ const s = getState\(\) return holdKey\(\{ slug: s\.deviceSlug, number: s\.preset\?\.number, reloads: s\.bufferRev \}\) \}/)
+    assert.match(hereLib, /export const unsavedHere = \(\) => \{ const s = getState\(\) return !!s\.unsaved && Number\.isInteger\(s\.preset\?\.number\) && s\.unsaved\.number === s\.preset\.number \}/)
     /* Only a held menu hands `where`: Edit's Copy a scene is handed nothing, and runs as it always did. */
     const handers = phoneFiles().filter((f) => /<SceneCopy[^>]*\bwhere=/.test(flat(read(`mobile/src/${f}`))))
     assert.deepEqual(handers, ['components/SceneHold.js'])
@@ -802,18 +870,91 @@ export async function run(test) {
     assert.match(copy, /const heard = useRef\(onBusy\) heard\.current = onBusy useEffect\(\(\) => \{ heard\.current\?\.\(working\) \}, \[working\]\)/)
   })
 
+  test('play holds: what a typed name does, and an answer to a box that has gone touches nothing', async () => {
+    /* lib/playHolds nameCommitted, which is all the box's Rename button does (components/RenameBox `commit`). */
+    const mk = (typed = 'Lead', was = 'Rhythm') => {
+      const b = { opening: 1, calls: [], saved: [], fails: null, during: null }
+      b.args = {
+        typed,
+        was,
+        opening: () => b.opening,
+        onSave: async (name) => {
+          b.saved.push(name)
+          b.during?.()
+          if (b.fails) throw new Error(b.fails)
+        },
+        onClose: () => b.calls.push('close'),
+        setBusy: (v) => b.calls.push(`busy ${v}`),
+        setError: (e) => b.calls.push(`error ${e}`)
+      }
+      return b
+    }
+    /* A new name: sent once, as the unit will hold it, and the box closed when it lands. */
+    let b = mk(' Bob’s  Clean ')
+    assert.equal(await h.nameCommitted(b.args), 'sent')
+    assert.deepEqual(b.saved, ["Bob's  Clean"])
+    assert.deepEqual(b.calls, ['busy true', 'error null', 'close', 'busy false'])
+    /* The name it already has: the box closes and nothing is sent. */
+    b = mk(' Rhythm ')
+    assert.equal(await h.nameCommitted(b.args), 'same')
+    assert.deepEqual([b.saved, b.calls], [[], ['close']])
+    /* Nothing typed, and nothing a unit keeps: each its own sentence, nothing sent, the box left open. */
+    b = mk('   ')
+    assert.equal(await h.nameCommitted(b.args), 'empty')
+    assert.deepEqual([b.saved, b.calls], [[], [`error ${h.RENAME_BOX.empty}`]])
+    b = mk('\u{1F3B8}\u{1F3B8}')
+    assert.equal(await h.nameCommitted(b.args), 'empty')
+    assert.deepEqual([b.saved, b.calls], [[], [`error ${h.RENAME_BOX.dropped}`]])
+    /* A name the unit did not take: said in the box, which stays open with the typing. */
+    b = mk()
+    b.fails = 'The unit didn’t take that name. Try again.'
+    assert.equal(await h.nameCommitted(b.args), 'failed')
+    assert.deepEqual(b.calls, ['busy true', 'error null', 'error The unit didn’t take that name. Try again.', 'busy false'])
+    /*
+     * THE BOX WENT WHILE THE NAME WAS ON ITS WAY (Play closed the menu: -1),
+     * or went and was opened again on another name (another opening). The
+     * answer touches nothing: not the busy mark, not an error, and above all
+     * not "close", which is one switch for whichever box is up.
+     */
+    for (const now of [-1, 2]) {
+      b = mk()
+      b.during = () => {
+        b.opening = now
+      }
+      assert.equal(await h.nameCommitted(b.args), 'late', String(now))
+      assert.deepEqual(b.calls, ['busy true', 'error null'], `a late answer touched the box that is up now (${now})`)
+      b = mk()
+      b.fails = 'The unit didn’t take that name. Try again.'
+      b.during = () => {
+        b.opening = now
+      }
+      assert.equal(await h.nameCommitted(b.args), 'failed')
+      assert.deepEqual(b.calls, ['busy true', 'error null'], `a late failure was said in the box that is up now (${now})`)
+    }
+  })
+
   test('play holds: a copy confirmed from a held menu sends nothing on another preset, and stops if the preset changes under it', async () => {
     /*
      * The confirm is the phone's own alert, and it outlives the menu: a
      * footswitch to the next song closes the menu and leaves "Copy it" on the
      * screen. The plain copy then ran on the NEW preset, with nothing on
      * screen (an independent read, 12 December 2026). lib/sceneCopyHeld, run
-     * whole against a stand-in unit:
+     * whole against a stand-in unit.
+     *
+     * `on` is what the unit answers to "which preset are you on?": one answer
+     * for every asking, or a function of which asking it is (1, 2, 3 …).
+     * Channels are letters, as a unit's status read gives them: with numbers
+     * the copy never writes a channel, and a guard on that write was never
+     * run (a second read's finding).
      */
-    const bench = ({ on = 'same', states = null } = {}) => {
+    const says = { moved: h.SCENE_HOLD.copyMoved, quiet: h.SCENE_HOLD.copyWentQuiet, gone: h.SCENE_HOLD.copyMenuGone }
+    const bench = ({ on = 'same', states = null, words = says } = {}) => {
       const b = { at: 'fm3:12:0', alive: true, sent: [], asked: 0, scene: 0 }
-      /* Scene 1: drive on, delay off. Scene 3: both off. So the copy has one switch to make. */
-      const perScene = states || { 0: [{ effectId: 10, bypassed: false, channel: 0 }, { effectId: 11, bypassed: true, channel: 0 }], 2: [{ effectId: 10, bypassed: true, channel: 0 }, { effectId: 11, bypassed: true, channel: 0 }] }
+      /* Scene 1: drive on, on channel B; delay off. Scene 3: both off, on channel A. So the copy has a channel and a switch to write, in that order. */
+      const perScene = states || {
+        0: [{ effectId: 10, bypassed: false, channel: 'B' }, { effectId: 11, bypassed: true, channel: 'A' }],
+        2: [{ effectId: 10, bypassed: true, channel: 'A' }, { effectId: 11, bypassed: true, channel: 'A' }]
+      }
       b.wire = {
         setScene: async (i) => {
           b.sent.push(`scene ${i + 1}`)
@@ -828,6 +969,7 @@ export async function run(test) {
         },
         setChannel: async (eid, ch) => {
           b.sent.push(`block ${eid} channel ${ch}`)
+          b.afterChannel?.()
           return true
         }
       }
@@ -840,24 +982,26 @@ export async function run(test) {
           alive: () => b.alive,
           unitOn: async () => {
             b.asked += 1
-            b.whileAsked?.()
-            if (on instanceof Error) throw on
-            return on
+            b.whileAsked?.(b.asked)
+            const answer = typeof on === 'function' ? on(b.asked) : on
+            if (answer instanceof Error) throw answer
+            return answer
           },
           wire: b.wire,
-          movedSays: h.SCENE_HOLD.copyMoved
+          ...(words ? { says: words } : {})
         })
       return b
     }
+    const ALL = ['scene 1', 'scene 3', 'block 10 channel B', 'block 10 on']
 
-    /* The plain case: the unit says it is on that preset, and the copy is Edit's own, in Edit's order. */
+    /* The plain case: the copy is Edit's own, in Edit's order, and THE UNIT IS ASKED BEFORE EVERY WRITE (the answer given before the first write stands for it). */
     let b = bench()
     let res = await b.run()
-    assert.deepEqual(b.sent, ['scene 1', 'scene 3', 'block 10 on'])
-    assert.equal(b.asked, 1, 'the unit was not asked which preset it is on before the first write')
-    assert.deepEqual({ ok: res.ok, started: res.started, moved: res.moved, changed: res.changed }, { ok: true, started: true, moved: false, changed: 1 })
+    assert.deepEqual(b.sent, ALL)
+    assert.equal(b.asked, ALL.length, 'the unit was not asked which preset it is on before each write')
+    assert.deepEqual({ ok: res.ok, started: res.started, stopped: res.stopped, moved: res.moved, changed: res.changed }, { ok: true, started: true, stopped: null, moved: false, changed: 1 })
 
-    /* THE FINDING: the preset on screen changed between the question and the tap on Copy it. Nothing is sent, and the unit is not even asked. */
+    /* THE FIRST FINDING: the preset on screen changed between the question and the tap on Copy it. Nothing is sent, and the unit is not even asked. */
     b = bench()
     b.at = 'fm3:13:0'
     res = await b.run()
@@ -899,27 +1043,87 @@ export async function run(test) {
     res = await b.run()
     assert.deepEqual([b.sent, res.why], [[], 'gone'])
 
-    /* And a preset that changes PART-WAY stops the copy there: the rest is not sent into the next preset, and the copy says why. */
+    /* And a preset that changes ON SCREEN part-way stops the copy there: the rest is not sent into the next preset, and the copy says why. */
     b = bench()
     b.afterScene = (i) => {
       if (i === 0) b.at = 'fm3:13:0'
     }
     res = await b.run()
     assert.deepEqual(b.sent, ['scene 1'], 'the rest of a copy went into the preset the unit had moved to')
-    assert.deepEqual({ ok: res.ok, started: res.started, moved: res.moved, error: res.error }, { ok: false, started: true, moved: true, error: 'the preset changed, so nothing more was sent.' })
+    assert.deepEqual({ ok: res.ok, started: res.started, stopped: res.stopped, moved: res.moved, error: res.error }, { ok: false, started: true, stopped: 'moved', moved: true, error: 'the preset changed, so nothing more was sent.' })
+    assert.equal(b.asked, 1, 'a unit was asked about a preset the screen had already left')
     b = bench()
     b.afterScene = (i) => {
       if (i === 2) b.at = 'fm3:13:0'
     }
     res = await b.run()
-    assert.deepEqual(b.sent, ['scene 1', 'scene 3'], 'a block was switched in the preset the unit had moved to')
+    assert.deepEqual(b.sent, ['scene 1', 'scene 3'], 'a block was written in the preset the unit had moved to')
     assert.equal(res.moved, true)
+    /* Between a block's channel and its switch too. */
+    b = bench()
+    b.afterChannel = () => {
+      b.at = 'fm3:13:0'
+    }
+    res = await b.run()
+    assert.deepEqual(b.sent, ['scene 1', 'scene 3', 'block 10 channel B'])
+    assert.deepEqual([res.stopped, res.changed], ['moved', 0])
+
+    /*
+     * THE SECOND READ'S FINDING: THE SCREEN STANDS STILL AND ONLY THE UNIT
+     * MOVES. Over Bluetooth a footswitch says nothing, so the number on the
+     * screen is the old one for the whole of a copy; a unit asked once, before
+     * the first write, took the rest of the copy into the next preset. Asked
+     * before every write, it stops at the write after the footswitch,
+     * whichever kind of write that is.
+     */
+    for (const [movesAt, sent] of [
+      [2, ['scene 1']],
+      [3, ['scene 1', 'scene 3']],
+      [4, ['scene 1', 'scene 3', 'block 10 channel B']]
+    ]) {
+      b = bench({ on: (n) => (n >= movesAt ? 'moved' : 'same') })
+      res = await b.run()
+      assert.deepEqual(b.sent, sent, `the unit moved before write ${movesAt}, and the copy went on`)
+      assert.deepEqual({ ok: res.ok, started: res.started, stopped: res.stopped, moved: res.moved, error: res.error }, { ok: false, started: true, stopped: 'moved', moved: true, error: h.SCENE_HOLD.copyMoved })
+      assert.equal(b.asked, movesAt)
+      assert.equal(b.at, 'fm3:12:0')
+    }
+    /* A unit that stops saying part-way is not written to either, and that is not called a preset change. */
+    for (const quiet of ['unknown', null, new Error('The unit did not answer in time.')]) {
+      b = bench({ on: (n) => (n >= 3 ? quiet : 'same') })
+      res = await b.run()
+      assert.deepEqual(b.sent, ['scene 1', 'scene 3'], String(quiet))
+      assert.deepEqual({ ok: res.ok, stopped: res.stopped, moved: res.moved, error: res.error }, { ok: false, stopped: 'quiet', moved: false, error: 'the unit didn’t say which preset it’s on, so nothing more was sent.' })
+    }
+    /* The menu goes part-way (the component left the screen): nothing more is sent, and the unit is not asked for a menu that has gone. */
+    b = bench()
+    b.afterScene = (i) => {
+      if (i === 2) b.alive = false
+    }
+    res = await b.run()
+    assert.deepEqual(b.sent, ['scene 1', 'scene 3'])
+    assert.deepEqual({ ok: res.ok, stopped: res.stopped, moved: res.moved, error: res.error, asked: b.asked }, { ok: false, stopped: 'gone', moved: false, error: 'the menu was closed, so nothing more was sent.', asked: 2 })
+    /* And while the unit is being asked, part-way. */
+    b = bench()
+    b.whileAsked = (n) => {
+      if (n === 3) b.alive = false
+    }
+    res = await b.run()
+    assert.deepEqual([b.sent, res.stopped], [['scene 1', 'scene 3'], 'gone'])
 
     /* A copy that stops for its own reasons (a scene that could not be read) is not called a preset change. */
     b = bench({ states: { 0: [], 2: [] } })
     res = await b.run()
-    assert.deepEqual({ ok: res.ok, started: res.started, moved: res.moved }, { ok: false, started: true, moved: false })
+    assert.deepEqual({ ok: res.ok, started: res.started, stopped: res.stopped, moved: res.moved }, { ok: false, started: true, stopped: null, moved: false })
     assert.deepEqual(b.sent, ['scene 1'])
+    /* Handed no words, it still says why it stopped. */
+    b = bench({ on: (n) => (n >= 2 ? 'moved' : 'same'), words: null })
+    res = await b.run()
+    assert.deepEqual([b.sent, res.error], [['scene 1'], 'the preset changed'])
+    /* And handed words for one reason only, the others keep their own. */
+    b = bench({ on: (n) => (n >= 2 ? 'unknown' : 'same'), words: { moved: 'only this one' } })
+    res = await b.run()
+    assert.deepEqual([b.sent, res.stopped, res.error], [['scene 1'], 'quiet', 'the unit did not say which preset it is on'])
 
     /* The file reaches a unit by what it is handed and nothing else. */
     const lib = code(read('mobile/src/lib/sceneCopyHeld.js'))

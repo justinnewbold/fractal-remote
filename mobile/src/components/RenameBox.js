@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Modal, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { color, font, radius, space, TAP } from '../lib/theme'
 import { ANY_WAY_UP, clearSides } from '../lib/screenShape'
-import { NAME_MOST, RENAME_BOX, nameAsked } from '../lib/playHolds'
+import { NAME_MOST, RENAME_BOX, nameCommitted } from '../lib/playHolds'
 import { fieldSelection, fieldSelectionMoved, fieldTyped } from '../lib/value-field'
 import Note from './Note'
 import Press from './Press'
@@ -22,8 +22,8 @@ import Press from './Press'
  *
  * It writes nothing itself. `onSave(name)` is the menu's own rename, and
  * whatever it throws is said here, with the box left open and the typing
- * kept. A name left as it was closes the box and sends nothing; one with
- * nothing in it a unit keeps says a name needs a letter. What is sent is the
+ * kept. A name left as it was closes the box and sends nothing; nothing
+ * typed, or nothing a unit keeps, is said in the box. What is sent is the
  * name as the unit will hold it (lib/playHolds nameAsked): plain letters,
  * numbers and signs, no longer than the unit keeps (NAME_MOST).
  *
@@ -77,33 +77,28 @@ export default function RenameBox({ open, heading, value = '', onSave, onClose }
       setError(null)
     }
   }
-  /* Which opening this is, for an answer that comes back to an older one. */
+  /*
+   * Which opening this is, for an answer that comes back to an older one;
+   * -1 while the box is shut, and for good once it has gone. GONE IS SAID BY
+   * A CLEANUP, not by a last draw: the box is drawn inside the menu's sheet,
+   * and on Android a sheet that closes takes its children away without
+   * drawing them shut first, so a box closed that way (Play shut the menu
+   * under a rename) kept its number, and its late answer closed the box the
+   * player had opened since.
+   */
   const opening = useRef(0)
   opening.current = open ? turn : -1
+  useLayoutEffect(
+    () => () => {
+      opening.current = -1
+    },
+    []
+  )
 
-  const commit = async () => {
-    if (busy) return
-    const asked = nameAsked(field.typed, value)
-    if (asked.empty) {
-      setError(RENAME_BOX.empty)
-      return
-    }
-    if (asked.same) {
-      onClose()
-      return
-    }
-    const mine = opening.current
-    setBusy(true)
-    setError(null)
-    try {
-      await onSave(asked.send)
-      /* The box was closed under the rename (the menu went away) and may be open again on another name: that one is not closed for this answer. */
-      if (opening.current === mine) onClose()
-    } catch (err) {
-      if (opening.current === mine) setError(err?.message || String(err))
-    } finally {
-      if (opening.current === mine) setBusy(false)
-    }
+  /* What a typed name does is lib/playHolds nameCommitted, which the tests run. */
+  const commit = () => {
+    if (busy) return undefined
+    return nameCommitted({ typed: field.typed, was: value, opening: () => opening.current, onSave, onClose, setBusy, setError })
   }
 
   /* On Android a pop-up is its own window, and a field that asked for the keyboard before that window had focus can be focused with none up: ask again once it is shown (components/TempoBox). */

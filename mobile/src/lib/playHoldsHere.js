@@ -10,7 +10,26 @@
 import { overBluetooth } from './bleSwitch'
 import { demoUnit, isDemo } from './demo'
 import { vp4Here } from './device'
-import { renameOnPlay } from './playHolds'
+import { holdKey, renameOnPlay } from './playHolds'
+import { getState } from './rig'
 
 export const renameOnPlayHere = ({ opens = false, caps = null, elsewhere = false } = {}) =>
   renameOnPlay({ opens, vp4: vp4Here() || (isDemo() && demoUnit() === 'vp4'), viaBle: overBluetooth(caps), caps, elsewhere })
+
+/**
+ * WHICH EDIT BUFFER IS LOADED NOW (lib/playHolds `holdKey`), read from the
+ * rig's store at the moment it is asked. Never from a draw: a menu's own
+ * copy of the preset is a frame behind the store, and the guards that ask
+ * this (a name's answer, a level's check, every write of a copy) exist for
+ * exactly the moment a preset has just changed.
+ */
+export const holdKeyHere = () => {
+  const s = getState()
+  return holdKey({ slug: s.deviceSlug, number: s.preset?.number, reloads: s.bufferRev })
+}
+
+/** Whether the preset counts as changed now, which is when Save is beside a held menu's title. */
+export const unsavedHere = () => {
+  const s = getState()
+  return !!s.unsaved && Number.isInteger(s.preset?.number) && s.unsaved.number === s.preset.number
+}

@@ -121,9 +121,49 @@ export const nameCleaned = (typed) =>
  */
 export function nameAsked(typed, was) {
   const wanted = nameCleaned(typed)
-  if (!wanted) return { empty: true }
+  /* `dropped`: something was typed, and none of it is a letter a unit keeps. */
+  if (!wanted) return String(typed ?? '').trim() ? { empty: true, dropped: true } : { empty: true }
   if (wanted === nameCleaned(was)) return { same: true }
   return { send: wanted }
+}
+
+/**
+ * WHAT THE NAME BOX DOES WITH A TYPED NAME (components/RenameBox `commit`),
+ * as one function the tests run: nothing for an empty one but its words,
+ * the box closed and nothing sent for the same name, and otherwise the
+ * menu's own rename (`onSave`), with the box closed when it lands and the
+ * failure said in the box when it does not.
+ *
+ * `opening()` says which opening of the box this is, and -1 once the box
+ * has gone. AN ANSWER THAT COMES BACK TO A BOX THAT HAS GONE TOUCHES
+ * NOTHING: the menu's "close the box" is one switch for whichever box is
+ * up, so a late answer that closed "its" box closed the one the player had
+ * opened since, with what they had typed.
+ */
+export async function nameCommitted({ typed, was, opening = () => 0, onSave, onClose = () => {}, setBusy = () => {}, setError = () => {} } = {}) {
+  const asked = nameAsked(typed, was)
+  if (asked.empty) {
+    setError(asked.dropped ? RENAME_BOX.dropped : RENAME_BOX.empty)
+    return 'empty'
+  }
+  if (asked.same) {
+    onClose()
+    return 'same'
+  }
+  const mine = opening()
+  setBusy(true)
+  setError(null)
+  try {
+    await onSave(asked.send)
+    if (opening() !== mine) return 'late'
+    onClose()
+    return 'sent'
+  } catch (err) {
+    if (opening() === mine) setError(err?.message || String(err))
+    return 'failed'
+  } finally {
+    if (opening() === mine) setBusy(false)
+  }
 }
 
 /** The words of a held scene's menu. */
@@ -155,11 +195,43 @@ export const SCENE_HOLD = Object.freeze({
   copyNotStarted: 'The preset changed, so nothing was copied.',
   copyOtherPreset: 'The unit is on another preset now, so nothing was copied.',
   copyQuiet: 'The unit didn’t say which preset it’s on, so nothing was copied. Try again.',
-  /* The same, found part-way: the reason a copy gives for stopping (it follows "Copying stopped: "). */
+  /* The same, found part-way: the reason a copy gives for stopping (each follows "Copying stopped: "). */
   copyMoved: 'the preset changed, so nothing more was sent.',
+  copyWentQuiet: 'the unit didn’t say which preset it’s on, so nothing more was sent.',
+  copyMenuGone: 'the menu was closed, so nothing more was sent.',
+  copyStopped: (why) => `Copying stopped: ${why}`,
   /* After a copy that stopped: where that left the unit. */
-  copyLeftOn: (index) => `The unit is on scene ${index + 1} now.`
+  copyLeftOn: (index) => `The unit is on scene ${index + 1} now.`,
+  /* A copy that ran. "Tap Save" only where there is a Save to tap: the preset counts as changed. */
+  copied: (from, to, changed, save) => `Scene ${from + 1} copied onto scene ${to + 1} — ${changed} change${changed === 1 ? '' : 's'}.${save ? ' Tap Save, at the top, to keep it.' : ''}`,
+  /* And one that found nothing to change: nothing was written, so there is nothing to save. The unit did go to that scene. */
+  copySame: (from, to) => `Scene ${to + 1} already matches scene ${from + 1}, so nothing was changed. The unit is on scene ${to + 1} now.`
 })
+
+/**
+ * WHAT A HELD MENU SAYS AFTER A COPY (components/SceneCopy `runHeld`), from
+ * what lib/sceneCopyHeld answered: `{ bad, text }`, or null for nothing
+ * (the menu that asked has gone, so there is nowhere to say it).
+ *
+ * `on` is the scene the app has the unit on afterwards, said after a copy
+ * that stopped for its own reasons; never after one a preset change
+ * stopped, when the scenes on screen are another preset's. `unsaved` is
+ * whether the preset counts as changed now, which is when Save is beside
+ * the menu's title.
+ */
+export function heldCopySaid(res, { source, to, on = null, unsaved = false } = {}) {
+  if (!res || res.started !== true) {
+    if (res?.why === 'gone') return null
+    return { bad: true, text: res?.why === 'moved' ? SCENE_HOLD.copyNotStarted : res?.why === 'other' ? SCENE_HOLD.copyOtherPreset : SCENE_HOLD.copyQuiet }
+  }
+  if (res.ok === true) {
+    if (!(res.changed > 0)) return { bad: false, text: SCENE_HOLD.copySame(source, to) }
+    return { bad: false, text: SCENE_HOLD.copied(source, to, res.changed, unsaved === true) }
+  }
+  if (res.stopped === 'gone') return null
+  const left = res.stopped !== 'moved' && Number.isInteger(on) ? ` ${SCENE_HOLD.copyLeftOn(on)}` : ''
+  return { bad: true, text: `${SCENE_HOLD.copyStopped(res.error)}${left}` }
+}
 
 /** The words of the held preset's menu. */
 export const PRESET_HOLD = Object.freeze({
@@ -181,7 +253,10 @@ export const RENAME_BOX = Object.freeze({
   go: 'Rename',
   going: 'Renaming…',
   cancel: 'Cancel',
-  empty: 'A name needs at least one letter or number. A unit keeps plain letters, numbers and signs only.'
+  /* Nothing typed. */
+  empty: 'Type a name first.',
+  /* Something typed, and none of it a letter a unit keeps (lib/playHolds nameCleaned). */
+  dropped: 'A unit can’t keep any of that. Names are plain letters, numbers and signs only.'
 })
 
 /**

@@ -12,7 +12,8 @@ import { sceneLevelHold } from '../lib/sceneLevelHold'
 import { volumeLabel } from '../lib/volume'
 import { logDebug } from '../lib/debugLog'
 import { sheetsUp } from '../lib/sheetsUp'
-import { SCENE_HOLD, holdKey, sceneTitle } from '../lib/playHolds'
+import { SCENE_HOLD, sceneTitle } from '../lib/playHolds'
+import { holdKeyHere } from '../lib/playHoldsHere'
 import Note from './Note'
 import Press from './Press'
 import RenameBox from './RenameBox'
@@ -22,7 +23,6 @@ import { useHoldSave } from './HoldSave'
 
 const face = Platform.select(mono)
 
-const ofPreset = (s) => s.preset
 const ofScene = (s) => s.sceneIndex
 const ofSceneNames = (s) => s.sceneNames
 const ofCaps = (s) => s.capabilities
@@ -60,11 +60,11 @@ const ofReloads = (s) => s.bufferRev
  *
  * Play closes it when the unit goes to another preset (screens/Stage), so
  * a menu opened on scene 3 of one song never renames scene 3 of the next.
- * An answer already on its way when that happens is held to `where`, the
- * edit buffer that was loaded when it was asked for (lib/playHolds holdKey).
+ * An answer already on its way when that happens is held to the edit buffer
+ * that was loaded when it was asked for (lib/playHoldsHere holdKeyHere, read
+ * from the rig's store at that moment, never from this component's draw).
  */
 export default function SceneHold({ index, onClose }) {
-  const preset = useRig(ofPreset)
   const playing = useRig(ofScene)
   const names = useRig(ofSceneNames) || []
   const caps = useRig(ofCaps)
@@ -83,16 +83,13 @@ export default function SceneHold({ index, onClose }) {
   const levelsOpen = useOutputAndSceneLevels()
   const eid = idOf(volumeOutput(allBlocks, levelsOpen))
   const hasOutput = levelsOpen === true && Number.isInteger(eid)
-  /* Which edit buffer is loaded: the unit, the preset and the count of loads, read where it is asked and never from the draw a press was made in. */
-  const where = useRef('')
-  where.current = holdKey({ slug, number: preset?.number, reloads })
   const [level, setLevel] = useState(null)
   const steps = useRef(null)
   if (!steps.current) {
     steps.current = sceneLevelHold({
       read: (id) => blockParams(id),
       write: (id, paramId, value, param, opts) => setParamConfirmed(id, paramId, value, param, opts),
-      where: () => where.current,
+      where: holdKeyHere,
       edited: noteEdited,
       tell: setLevel,
       log: (what, how) => logDebug('play', what, how)
@@ -130,12 +127,12 @@ export default function SceneHold({ index, onClose }) {
     setCopying(false)
   }, [open, index])
   const rename = async (wanted) => {
-    const at = where.current
+    const at = holdKeyHere()
     const res = await setSceneName(i, wanted)
     /* Through a computer a name the unit would not take can come back as an answer, not a failure: it is not believed. */
     if (res && res.ok === false) throw new Error(res.error || SCENE_HOLD.renameFailed)
     /* The unit went to another preset (or loaded this one again) while the name was on its way: it is not this preset's name, and nothing here says it is. */
-    if (where.current !== at) {
+    if (holdKeyHere() !== at) {
       logDebug('play', `scene ${i + 1}’s new name`, 'not noted: the preset changed while it was sent')
       return
     }
@@ -201,7 +198,7 @@ export default function SceneHold({ index, onClose }) {
         ) : null}
         {levelSaid ? <Note tone="warn">{levelSaid}</Note> : null}
 
-        {count > 1 ? <SceneCopy count={count} onto={i} onBusy={setCopying} where={() => where.current} /> : null}
+        {count > 1 ? <SceneCopy count={count} onto={i} onBusy={setCopying} where={holdKeyHere} /> : null}
       </View>
     </Sheet>
   )

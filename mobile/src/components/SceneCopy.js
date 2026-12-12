@@ -7,7 +7,8 @@ import { VP4_CANT_YET } from '../lib/vp4-safety'
 import { copyScene } from '../lib/copy-tools'
 import { heldSceneCopy } from '../lib/sceneCopyHeld'
 import { logDebug } from '../lib/debugLog'
-import { SCENE_HOLD } from '../lib/playHolds'
+import { SCENE_HOLD, heldCopySaid } from '../lib/playHolds'
+import { unsavedHere } from '../lib/playHoldsHere'
 import Note from './Note'
 import Press from './Press'
 
@@ -32,8 +33,11 @@ import Press from './Press'
  * song closes the menu and leaves "Copy it" on the screen. So what is loaded
  * is taken when the confirm opens, and lib/sceneCopyHeld sends nothing
  * unless it is still that, the menu is still up, and the unit itself says
- * it is on that preset; and it stops part-way if the preset changes under
- * it. After a copy that stopped, the menu says which scene the unit is on.
+ * it is on that preset, asked again before every write; so it stops
+ * part-way if the preset changes under it, on the screen or only at the
+ * unit. What the menu says afterwards is lib/playHolds heldCopySaid: after a
+ * copy that stopped, which scene the unit is on; "Tap Save" only where the
+ * preset now counts as changed; nothing to save where nothing differed.
  *
  * With no `onto`, which is Edit's, every line below is what it was.
  */
@@ -53,6 +57,8 @@ export default function SceneCopy({ count = 8, onto = null, onBusy = null, where
   useEffect(() => {
     heard.current?.(working)
   }, [working])
+  /* And as it goes away: whoever asked is never left believing a copy is still going. */
+  useEffect(() => () => heard.current?.(false), [])
   /* Whether this copy of the component is still on screen: a confirm can be tapped after the menu it came from has gone. */
   const alive = useRef(true)
   useEffect(
@@ -80,23 +86,18 @@ export default function SceneCopy({ count = 8, onto = null, onBusy = null, where
         unitOn: () => unitOnPreset(asked.number),
         /* Edit's own wire, below: each write stops the copy if it did not go. */
         wire: { setScene: orStop(writeScene), sceneState, setBypass: orStop(writeBlockBypass), setChannel: orStop(writeChannel) },
-        movedSays: SCENE_HOLD.copyMoved
+        says: { moved: SCENE_HOLD.copyMoved, quiet: SCENE_HOLD.copyWentQuiet, gone: SCENE_HOLD.copyMenuGone }
       })
-      if (!res.started) {
-        log(`nothing sent: ${res.why === 'gone' ? 'the menu had closed' : res.why === 'moved' ? 'the preset changed after it was asked' : res.why === 'other' ? 'the unit is on another preset' : 'the unit did not say which preset it is on'}`)
-        setSaid(res.why === 'gone' ? null : { bad: true, text: res.why === 'moved' ? SCENE_HOLD.copyNotStarted : res.why === 'other' ? SCENE_HOLD.copyOtherPreset : SCENE_HOLD.copyQuiet })
-        return
-      }
-      /* Stopped by a preset change: the scenes on screen are the next preset's now, and the rig reads those itself. */
-      if (!res.moved) await refreshSceneState()
-      if (res.ok) {
-        log(`copied, ${res.changed} change${res.changed === 1 ? '' : 's'}`)
-        setSaid({ bad: false, text: `Scene ${source + 1} copied onto scene ${to + 1} — ${res.changed} change${res.changed === 1 ? '' : 's'}. Tap Save to keep it.` })
-        return
-      }
-      const on = getState().sceneIndex
-      log(`stopped after ${res.changed} change${res.changed === 1 ? '' : 's'}: ${res.error}`)
-      setSaid({ bad: true, text: `Copying stopped: ${res.error}${!res.moved && Number.isInteger(on) ? ` ${SCENE_HOLD.copyLeftOn(on)}` : ''}` })
+      /* The scenes are read again after a copy that ran or stopped for its own reasons. Not after one a preset change stopped (the scenes on screen are the next preset's, and the rig reads those itself), and not after one that never began. */
+      if (res.started && res.stopped !== 'moved') await refreshSceneState()
+      log(
+        !res.started
+          ? `nothing sent: ${res.why === 'gone' ? 'the menu had closed' : res.why === 'moved' ? 'the preset changed after it was asked' : res.why === 'other' ? 'the unit is on another preset' : 'the unit did not say which preset it is on'}`
+          : res.ok
+            ? `copied, ${res.changed} change${res.changed === 1 ? '' : 's'}`
+            : `stopped after ${res.changed} change${res.changed === 1 ? '' : 's'}: ${res.error}`
+      )
+      setSaid(heldCopySaid(res, { source, to, on: getState().sceneIndex, unsaved: unsavedHere() }))
     } catch (err) {
       log(`failed: ${err?.message || err}`)
       setSaid({ bad: true, text: err?.message || String(err) })
