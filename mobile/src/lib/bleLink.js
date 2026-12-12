@@ -267,9 +267,38 @@ function raiseIfQuiet(q) {
   if (quietCheck !== q || !q.asked || !q.waited || wire !== q.made || !running || held || answeredOn === q.made) return
   if (typeof q.made.bytesIn !== 'function' || q.made.bytesIn() !== 0) return
   quietCheck = null
+  tellNothingBack(`nothing at all has come back from ${q.name} on this connection: the Bluetooth page walks through the resets, watching for the unit`)
+}
+
+/* The one place the page is told nothing is coming back (raiseIfQuiet, wentQuiet). */
+function tellNothingBack(line) {
   nothingUp = true
-  say(`nothing at all has come back from ${q.name} on this connection: the Bluetooth page walks through the resets, watching for the unit`)
+  say(line)
   noteBluetooth({ nothingBack: true })
+}
+
+/*
+ * AND A UNIT THAT ANSWERED, THEN NOTHING AT ALL (12 December 2026). A
+ * customer's FM9 through a Yamaha MD-BT01 (report 7031138a) answered three
+ * questions on a new connection and then not one byte came back. The watch
+ * above is for a connection that never heard anything, so the page was never
+ * told: Play said "The unit did not answer in time." with Try again, the
+ * Bluetooth page said "answering" for up to a minute more, and the resets
+ * that have cured a dead line were never offered. The wire says when its own
+ * watch has gone unanswered three times running, and how many bytes of any
+ * kind came in while it did (bleWire missedPoll): nought, on a connection
+ * the unit has answered on, is the same dead line, and the page is told the
+ * same way. Bytes still coming with no answer among them (an echo through
+ * THRU, other gear, a unit that sends and cannot hear) are not "nothing":
+ * the plugs line stays for those. Never
+ * for a VP4, a unit on a USB cable or a footswitch picked as the adapter,
+ * as above. It comes down when the unit answers again on this connection
+ * (rigMoved), on the next one (heardTheUnit) or at a new round.
+ */
+function wentQuiet(made, name, event) {
+  if (wire !== made || !running || held || nothingUp || answeredOn !== made) return
+  if (event?.since !== 0 || made.unit === 'vp4' || onCable() || notAnAdapter(name)) return
+  tellNothingBack(`the ${unitName(made.unit)} answered on this connection and then nothing at all came back from ${name}: the Bluetooth page walks through the resets, watching for the unit`)
 }
 
 /*
@@ -293,7 +322,11 @@ function rigMoved() {
   const word = getState().unit
   const was = unitWord
   unitWord = word
-  if (word === 'present' && was !== 'present' && wire) heardTheUnit(wire)
+  if (word === 'present' && was !== 'present' && wire) {
+    /* What wentQuiet put up on a connection the unit had already answered on comes down here: the unit answering is said again for it, though it is said once a connection. */
+    if (nothingUp && answeredOn === wire) answeredOn = null
+    heardTheUnit(wire)
+  }
 }
 
 /*
@@ -449,9 +482,13 @@ async function connected(e) {
     made.oweGen3Tuner({ push: gen3TunerOwed.push, page: gen3TunerOwed.page })
     gen3TunerOwed = null
   }
-  unhear = made.subscribe(handleEvent)
-  setSwitch({ on: bluetoothOn(), wire: made })
   const name = adapterName(e) || adapterName(s.adapter) || fallbackName(s.adapter)
+  /* The wire's news goes to the rig, and its word that the unit has gone quiet to the page first (wentQuiet), so the page's line is the right one from the moment the rig's word changes. */
+  unhear = made.subscribe((event) => {
+    if (event?.type === 'quiet') wentQuiet(made, name, event)
+    handleEvent(event)
+  })
+  setSwitch({ on: bluetoothOn(), wire: made })
   missed = false
   /*
    * A NEW CONNECTION HAS NOT BEEN ASKED YET, so the last one's "not

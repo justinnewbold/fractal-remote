@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-12",
     "day": "12 December 2026",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "lines": [
+      {
+        "text": "Over Bluetooth on an FM3, FM9 or Axe-Fx III: when the unit stops answering after it had been working, the app says so within seconds, and offers Fix it step by step when nothing at all is coming back. It used to say the unit was still answering for up to a minute.",
+        "only": null
+      },
       {
         "text": "From version 3.0.0 of the app, on an iPhone or iPad: the fix for Bluetooth not finding your adapter after the app refreshes itself is built into the app, so it is there from the first time you open it.",
         "only": "ios"

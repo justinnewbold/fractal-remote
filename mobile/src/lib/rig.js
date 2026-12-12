@@ -740,6 +740,52 @@ export function handleEvent(event) {
     return
   }
 
+  /*
+   * THE BLUETOOTH WIRE'S OWN WORD THAT THE UNIT HAS GONE QUIET, AND THAT IT
+   * ANSWERS AGAIN (bleWire missedPoll, heardAgain; 12 December 2026). Three
+   * of the wire's watch questions in a row went unanswered, on a connection
+   * the unit had answered on. The timed check below would say the same after
+   * its own two misses, up to a minute later, and until then every screen
+   * went on saying the unit was answering (a customer's FM9, report
+   * 7031138a). So the word is 'silent' now, on the wire's three. Only from
+   * 'present': a word already 'silent' or 'missing' is the check's own, and
+   * one still 'unknown' is a new connection being asked.
+   *
+   * AND THE UNIT IS LEFT IN PEACE AS BEFORE. The wire sends nothing for
+   * `ms` from here, since a unit switched off and on must not have MIDI at
+   * its jack while it starts (bleWire QUIET_MS), and the timed check's own
+   * question is not the wire's to hold. It used to fall once in that time,
+   * wherever the half-minute put it. It is asked once still: ten seconds
+   * on (watchHand.soon), so a unit that was only slow is back then, or by
+   * the timed check that was already out when the wire spoke; and if that
+   * goes unanswered, not again until the wire's time is up (quietHold,
+   * nextWatch). Once, whatever the check's own count had reached: the
+   * wire's three are the evidence, so the count starts again and that one
+   * check is never the second miss that asks a second time (refreshPreset).
+   * A unit that says anything meanwhile ('answers') is checked there and
+   * then, and that check's answer is what reads it again. THE HOLD IS THIS
+   * WATCH'S ONLY: one started afresh (the screen back, a new connection,
+   * another link) asks at a silent unit's own pace (watchUnit), since the
+   * wire that asked for the quiet may be gone and nothing else would ask;
+   * and it is never longer than the wire said, whatever the device's clock
+   * does meanwhile (quietFor).
+   */
+  if (event.type === 'quiet') {
+    if (state.unit === 'present') {
+      logDebug('unit', 'the unit stopped answering the adapter', event.since === 0 ? 'three questions in a row, and nothing at all came in meanwhile' : 'three questions in a row; what came in meanwhile was no answer')
+      quietFor = Number(event.ms) > 0 ? Number(event.ms) : 0
+      quietHold = Date.now() + quietFor
+      set({ unit: 'silent' })
+      watchHand?.soon()
+    }
+    return
+  }
+  if (event.type === 'answers') {
+    quietHold = 0
+    if (state.unit === 'silent') watchHand?.now()
+    return
+  }
+
   if (event.type === 'config' && typeof event.id === 'string') {
     for (const fn of [...configWatchers]) {
       try {
@@ -1231,11 +1277,26 @@ let watchRun = 0
  * out is a watch.
  */
 let checkingRun = 0
+/*
+ * WHAT THE WIRE'S NEWS MAY ASK OF THE WATCH THAT IS RUNNING (handleEvent
+ * 'quiet' and 'answers'), or null with none. `soon` puts the check that is
+ * waiting at the pace of the unit's word as it is now, counted from now;
+ * `now` makes it at once. Neither does anything for a watch that was
+ * stopped, or while a check is out: that check arms the next one itself, at
+ * the pace of the word by then, and two checks at once are never made.
+ */
+let watchHand = null
+/* Until when the wire that said the unit had gone quiet sends nothing itself (handleEvent 'quiet'): after the one check ten seconds on, a silent unit is not asked again before it (nextWatch). */
+let quietHold = 0
+/* And for how long that wire said (the event's `ms`): no wait for it is longer, so a device clock set back meanwhile cannot park the watch. */
+let quietFor = 0
 
 /** Ask about the unit from now on. Safe to call repeatedly. */
 export function watchUnit() {
   if (watchTimer || (checkingRun !== 0 && checkingRun === watchRun)) return stopWatching
   const run = ++watchRun
+  /* A watch started afresh keeps nothing of a hold set under the last one (handleEvent 'quiet'). */
+  quietHold = 0
   let quiet = 0
   const check = async () => {
     watchTimer = null
@@ -1329,6 +1390,23 @@ export function watchUnit() {
       if (checkingRun === run) checkingRun = 0
     }
   }
+  /* Waiting on its timer: a stopped watch has none, and nor has one whose check is out (each tick clears it first). */
+  const waiting = () => run === watchRun && Boolean(watchTimer)
+  watchHand = {
+    soon() {
+      /* The count starts again, also for a check that is out: its miss is then the first, never the second that asks again. */
+      quiet = 0
+      if (!waiting()) return
+      clearTimeout(watchTimer)
+      watchTimer = setTimeout(tick, MISSING_WATCH_MS)
+    },
+    now() {
+      if (!waiting()) return
+      clearTimeout(watchTimer)
+      watchTimer = null
+      tick()
+    }
+  }
   watchTimer = setTimeout(tick, nextWatch())
   return stopWatching
 }
@@ -1340,8 +1418,11 @@ export function watchUnit() {
  * browser's "every few seconds".
  */
 const MISSING_WATCH_MS = 10000
-const nextWatch = () =>
-  !unitSettled || state.unit === 'missing' || state.unit === 'silent' ? MISSING_WATCH_MS : watchEvery(true)
+const nextWatch = () => {
+  const pace = !unitSettled || state.unit === 'missing' || state.unit === 'silent' ? MISSING_WATCH_MS : watchEvery(true)
+  /* A unit the wire has just called quiet is not asked again before the wire's own quiet is over (quietHold). */
+  return state.unit === 'silent' ? Math.max(pace, Math.min(quietFor, quietHold - Date.now())) : pace
+}
 
 export function stopWatching() {
   watchRun += 1
