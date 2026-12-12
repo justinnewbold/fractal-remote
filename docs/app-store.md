@@ -4053,7 +4053,8 @@ What the pass found, one line each, and where it stands on main at 2.7.20
   works on the FM9 and AM4 too, and from Settings. On main since 2.7.19
   (#1017).
 - **The two permission sentences** (photos, Bluetooth) understated what the
-  app does. Waiting in docs/pending/purpose-strings.patch, for this build.
+  app does. In the 3.0.0 build, and on main since release day (12 December
+  2026); it waited as docs/pending/purpose-strings.patch.
 - **The store-text job reported a deletion swap as done** without cutting
   anything. On main since 2.7.19 (#1017), tested in test/limits.mjs; none
   of 3.0.0's swaps is a deletion.
@@ -4379,9 +4380,9 @@ them for testers first*):
    it did, Play will not take the same version code twice, so the release
    is made inside Play Console: Production → Create new release → Add
    from library, choosing version code 18, with the release notes above
-   (Google's documented way to reuse an uploaded bundle; Promote release
-   from the paused internal track may also be offered, but Google's help
-   does not say a paused track can be promoted from). No second build
+   (Google's documented way to reuse an uploaded bundle; NEVER Promote
+   release from the paused internal track, which Google's help does not
+   say can be promoted from, and which sheet 2 forbids). No second build
    either way.
 7. **The watch**: opted in only after the phone's 3.0.0 is live on Google
    Play (docs/wear/README.md, step 12), promoted from its internal testing
@@ -4400,7 +4401,7 @@ is: a user's permissions, form factors and their tracks, tester lists, App
 access, Data safety, Send for review, a promote to production, and the
 Wear OS opt-in.
 
-Three sheets, one written:
+Three sheets, two written:
 
 1. **Set-up, any day** (docs/play-console/sheet-1-setup.txt, given to him
    12 December 2026, AND DONE THAT DAY: *What sheet 1 found*, below): the

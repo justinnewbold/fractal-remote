@@ -1,10 +1,10 @@
 /*
  * THE ANDROID PHONE'S HALF OF THE WEAR OS WATCH LINK, READ AS IT IS BUILT.
  *
- * mobile/modules/fractal-wear is a waiting patch (docs/pending/wear-link.patch)
- * until the 3.0 build pair, and this file comes with it: so it runs in
- * web.yml's second pass, with every waiting patch in, and from the day the
- * patch goes into main. test/wear-link.mjs already holds the module to the
+ * mobile/modules/fractal-wear is in main since release day for 3.0.0 (12
+ * December 2026). It waited as docs/pending/wear-link.patch until then, and
+ * this file came with it, so before that day it ran only in web.yml's
+ * second pass, with every waiting patch in. test/wear-link.mjs already holds the module to the
  * shared names (its JavaScript name, the paths, the capabilities); this holds
  * what that file does not, the rest of what the JavaScript and the watch
  * count on, as the Kotlin is written:

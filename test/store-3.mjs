@@ -194,9 +194,30 @@ export function run(test) {
      */
     const never = sheet.split('\n').find((line) => line.startsWith('3. Do NOT click any of these, anywhere:'))
     assert.ok(never, 'the sheet has lost its list of buttons never to click')
-    for (const word of ['Publish', 'Save and publish', 'Start rollout', 'Save as draft', 'Save for later', 'Promote release', 'Upload']) {
-      assert.ok(never.includes(`"${word}"`), `the sheet's rules do not forbid "${word}"`)
-    }
+    /*
+     * Every one of them, not a sample: a second read found the first cut of
+     * this check held seven of the twenty, so the rule could have lost
+     * "Remove changes from review" or "Discard release" unseen, and those
+     * change what is already with Google.
+     */
+    const NEVER = [
+      'Publish', 'Save and publish', 'Start rollout', 'Start rollout to Production', 'Save as draft', 'Save for later',
+      'Promote release', 'Upload', 'Remove changes from review', 'Halt rollout', 'Pause track', 'Resume track',
+      'Create track', 'Create closed testing track', 'Opt in', 'Opt out', 'Unpublish', 'Delete', 'Discard release'
+    ]
+    const list = never.slice(never.indexOf(':') + 1, never.indexOf(', or anything about'))
+    assert.deepEqual([...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]), NEVER, 'the list of buttons never to click has changed')
+    assert.match(never, /or anything about Wear OS, a form factor or a testing track\./)
+    /*
+     * And it starts nothing while something else is waiting to be sent:
+     * Play sends that whole list together, so the release and the note
+     * would sit saved and unsendable beside it (the same read).
+     */
+    const job1 = sheet.slice(sheet.indexOf('JOB 1.'), sheet.indexOf('JOB 2.'))
+    assert.match(job1, /If Managed publishing is ON: STOP THE WHOLE SHEET here/)
+    assert.match(job1, /If "Changes not yet sent for review" is NOT empty: STOP THE WHOLE SHEET here/)
+    /* No report quotes a word out of the private note. */
+    assert.doesNotMatch(sheet, /cut off after the word/)
     /* And the one button a job does press on a release is the plain Save. */
     assert.match(sheet, /Click the button that reads exactly "Save" \(or "Save changes"\)\. Never "Save as draft"/)
     /* Nothing private is in it: no address to sign in with, and the phone's paused testing track is left alone. */

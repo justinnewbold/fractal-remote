@@ -157,7 +157,13 @@ export function run(test) {
       [/the pedals and whether each is on/, 'pedals[].on'],
       [/the tempo/, 'tempo.bpm'],
       [/the tuner’s note while the tuner is open/, 'tuner.note'],
-      [/the knobs of a pedal you hold for quick edit/, 'quick.knobs[].name']
+      [/the knobs of a pedal you hold for quick edit/, 'quick.knobs[].name'],
+      /* And what is not on Play (a second read, release day): the pedals' own channels and colours, the metronome, the watch's settings. */
+      [/with each one’s channels and colors/, 'pedals[].channels'],
+      [/with each one’s channels and colors/, 'pedals[].fill'],
+      [/the metronome \(on or off, and where its beats fall\)/, 'metronome.beat.at'],
+      [/the watch settings you choose on the phone, such as which pages show and in what order/, 'pages'],
+      [/the watch settings you choose on the phone/, 'tunerStays']
     ]) {
       assert.match(li, said, `the page does not say ${said}`)
       assert.ok(keys(pic).includes(field), `${field} is no longer sent, and the page says it is`)
