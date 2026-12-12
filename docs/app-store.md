@@ -454,6 +454,10 @@ Tracking Transparency entirely.
 Do **not** declare location, contacts, audio, search history, browsing
 history or advertising data. None are collected — and the
 privacy page says so, so a wrong answer here contradicts a published document.
+(Search history since TONE3000: the privacy page does say what the app
+sends TONE3000, a search's words among it. Why Apple's label still has no
+row for it is under 2.0.0, *App Privacy label: no new row*; Google's form
+declares it from the 12 December 2026 set-up sheet on.)
 Photos are declared only for the screenshots somebody adds to a report and,
 from 7 November 2026, the one profile photo an account may add: the
 app reads nothing from the photo library itself (the phone's own picker hands
@@ -3782,7 +3786,11 @@ What the pass found, and what was done:
   it; nothing of it reaches our servers. If Apple reads it otherwise, the
   row is Search History (App Functionality, linked, not tracking). Google's
   Data safety: the same reading (a transfer the person starts and expects
-  is not "sharing").
+  is not "sharing"). (READ AGAIN ON 12 DECEMBER 2026, for Google only:
+  "not sharing" stands, but Google's "collected" is any transfer off the
+  device, "irrespective of whether data is transmitted to you or a
+  third-party server", so the set-up sheet for 3.0.0 declares In-app search
+  history as collected. Apple's label is as it was.)
 - **Content rights**: the answer now covers TONE3000's tones, pictures and
   names as well as Fractal's product names: third-party content, shown with
   TONE3000's permission (keep their written approval to hand: 5.2.2 says it
@@ -4045,7 +4053,12 @@ What the pass found, one line each, and where it stands on main at 2.7.20
   (supabase/README.md, *Words changed in three emails on 11 December 2026*).
 - **Play's Data safety**, his: TONE3000's search words (declare In-app
   search history, or write down why not), and whether Device or other IDs
-  has "Fraud prevention, security, and compliance" ticked.
+  has "Fraud prevention, security, and compliance" ticked. BOTH ARE IN THE
+  SET-UP SHEET of 12 December 2026 (docs/play-console/sheet-1-setup.txt,
+  Job 2): In-app search history declared as collected, not shared,
+  optional, for App functionality, and the Fraud purpose ticked. Whether
+  the sheet has been run is his to say; until he does, the form is as it
+  was.
 - **Trials lengthened by hand**: Give 7 more days on Developer → Trials
   also lengthens an iPhone or iPad trial. Apple asks only that the length
   be stated before a trial starts. His call.
@@ -4178,8 +4191,15 @@ App content → App access → the review account's instruction → "Any other
 information", in place of the whole of what is there now. The card step,
 the Bluetooth paragraph ("does not move or remove a block … change
 modifiers or names, or pick cabs") and TONE3000 "on an Axe-Fx III only"
-are no longer true; the card step is already untrue on every Android copy
-(the card left with 2.4.5), so this can go in any day, before the build.
+are not true of the 3.0 build. IT GOES IN ON RELEASE DAY, WITH THE
+PROMOTE, NOT BEFORE. This section said "any day, before the build", because
+the card left main with 2.4.5; but a fresh install of Android's live 2.0.0
+build runs the copy built into it on its first launch
+(`fallbackToCacheTimeout` 0), card and all, so until 3.0 is what a reviewer
+installs, the note that is in Play Console now (with its card step) is the
+true one. An independent read of the sheet written for his browser
+assistant found it (12 December 2026; *Google Play Console by a browser
+assistant*, below).
 The review login and the video link stay the placeholders they are here.
 
 ```
@@ -4291,13 +4311,89 @@ them for testers first*):
    from what is really there. Then with Write it. Then the age rating's two
    questions (both No), his answer on user-made content, Content Rights as
    before, and Add for Review, which is his.
-6. **Play Console, his.** App access as above (any day). Data safety's two
-   checks. Test and release → Internal testing → the 3.0.0 release →
-   Promote release → Production, with the release notes above.
+6. **Play Console, his.** App access as above (with the promote, not
+   before). Data safety's two checks (in the set-up sheet of 12 December
+   2026, docs/play-console/sheet-1-setup.txt, which can be run any day).
+   Test and release → Internal testing → the 3.0.0 release → Promote
+   release → Production, with the release notes above.
 7. **The watch**: opted in only after the phone's 3.0.0 is live on Google
    Play (docs/wear/README.md, step 12), promoted from its internal testing
    track (a closed Wear track only if Play insists, on his yes), on its
    own, with no listing change beside it.
+
+### Google Play Console by a browser assistant
+
+"Give me the instructions on what to do in Google play console for grok
+bot to submit whatever you can't yourself" (Justin, 12 December 2026). He
+hands a sheet of clicks to an assistant that drives his browser. What
+GitHub can do is not in a sheet (the watch to its test track with wear.yml,
+Android 3.0 to internal testing with the build, the listing's words and the
+phone's pictures with play-text, on his word). What only Play Console does
+is: a user's permissions, form factors and their tracks, tester lists, App
+access, Data safety, Send for review, a promote to production, and the
+Wear OS opt-in.
+
+Three sheets, one written:
+
+1. **Set-up, any day** (docs/play-console/sheet-1-setup.txt, given to him
+   12 December 2026): the listing robot's "Release apps to testing tracks"
+   tick; Data safety's two changes, sent for review alone; the Wear OS form
+   factor with its dedicated track, NOT opted in; the Wear OS internal
+   testing track made, with the phone's tester lists ticked. Nothing in it
+   releases anything. What he reports back says whether it took.
+2. **Release day for Android 3.0.0** (not written; with step 6 above): App
+   access replaced with the 3.0.0 note, then the internal 3.0.0 release
+   promoted to production with its release notes, then Send for review.
+3. **The watch, after Android 3.0.0 is live** (not written;
+   docs/wear/README.md steps 9 and 12): the Wear OS pictures, the watch's
+   paragraph in App access, the opt-in, the promote. Google's own page
+   (developer.android.com, *distribute-wear*) says a release has to be in
+   a CLOSED testing track before the opt-in is offered, so expect his yes
+   to be needed for a closed Wear OS track with just his own account
+   (docs/wear/README.md step 13).
+
+Two skeptics went through the first draft before he had it (one against
+this repository, one against Google's help pages as they were that day),
+and what they found is how the next sheet is written:
+
+- **A STOP ends one job, not the sheet**, and says to leave without
+  saving. The draft's STOP in a job did not say whether to save.
+- **Nothing private rides on the clipboard.** The draft copied the
+  private video link, then pasted the new note, which overwrites it, with
+  the old text already deleted. For sheet 2: the link is kept in the
+  assistant's own notes for that job, never reported back; the box is
+  checked (first words, last words, no square brackets, the link in its
+  place) BEFORE saving; on any doubt, Cancel, so the old text stays.
+- **The note has never been in at that length.** Google publishes no
+  limit; the longest known to have gone in was 1,780 characters, and the
+  3.0.0 note is about 3,100. A box that cuts text off says nothing. Sheet
+  2 has to stop, unsaved, if the end of the text is missing.
+- **More than one set of sign-in details, or an empty username or
+  password box when the set is opened, is a STOP**: saving could wipe the
+  reviewer's password.
+- **Send for review is by what is listed, never "everything".** Only
+  items the sheet's own jobs made; anything about Wear OS, a form factor
+  or a track is never sent by a set-up sheet (a refused Wear OS item can
+  hold the phone's listing changes: docs/wear/README.md step 14). An empty
+  list is reported, not explained away: with Managed publishing off,
+  nothing is SENT by itself, only published once approved.
+- **Data safety ends on "Submit"**, never "Save as draft".
+- **The Wear OS internal track has to be made** ("Create track" on the
+  Internal testing page with "Wear OS only" chosen) before wear.yml's send
+  finds `wear:qa`; the assistant is told it may press that one button and
+  no "Create new release".
+- **The assistant types no email address** (but the robot's, into the
+  user search) and uploads nothing. A demand for a Wear OS screenshot at
+  the form factor step is a STOP: the pictures are in wear.yml's
+  wear-play-screens artifact, and adding them from GitHub is not built
+  yet (the Publisher API takes them as `wearScreenshots`).
+
+NOT KNOWN, because nobody here can open his console: whether adding the
+form factor asks for a screenshot or makes a review item by itself;
+whether the dedicated Wear OS track can be undone (Google says it cannot
+for Android TV and Automotive, and nothing for Wear OS); whether the
+tester link shows before the track has a release; and the exact words on
+the user's permission page. His assistant's report settles each.
 
 ### Live day for 3.0.0 (each store's own day, not before)
 

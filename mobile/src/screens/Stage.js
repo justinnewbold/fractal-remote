@@ -40,7 +40,7 @@ import { linedName, linedOn, linedPlan, linedRowsTall, linedTile } from '../lib/
 import { bigTilesOn, gridWide, tilePlan } from '../lib/squarePlay'
 import { foldSeam } from '../lib/foldSeam'
 import { sidewaysPlan } from '../lib/sidewaysPlay'
-import { sayPlayHead } from '../lib/playHead'
+import { sayPlayHead, setPlayHeadHold } from '../lib/playHead'
 import { HOLD_FOR_KNOBS, panelLane } from '../lib/twoSides'
 import { HOLD_FOR_QUICK_EDIT, POP_CHANNEL_TALL, popKnobsFor } from '../lib/holdPop'
 import BlockSide from '../components/BlockSide'
@@ -124,6 +124,11 @@ import { fixById, fixFor } from '../lib/troubleshooting'
 import Press from '../components/Press'
 import { CHAIN_TAP_SLOP } from '../lib/chainTap'
 import { chainTapOnPlay } from '../lib/chainTapHere'
+import { PRESET_HOLD, heldSceneNow, presetHoldHere, sceneHoldHere } from '../lib/playHolds'
+import { renameOnPlayHere } from '../lib/playHoldsHere'
+import { usePlayHolds } from '../lib/usePlayHolds'
+import SceneHold from '../components/SceneHold'
+import PresetHold from '../components/PresetHold'
 import { MORE_ROWS } from '../lib/editMore'
 import { askQuickBuild, quickBuildHere } from '../lib/quickBuild'
 import { useQuickBuild } from '../lib/useQuickBuild'
@@ -1231,6 +1236,50 @@ export default function Stage({
   useEffect(() => setPicking(null), [chainNow.number])
   /* The looper's buttons, opened from the Looper pedal in the chain. */
   const [looping, setLooping] = useState(false)
+  /*
+   * HOLD A SCENE, HOLD THE PRESET'S NAME (lib/playHolds; "like scene names
+   * and the preset name", Justin, 12 December 2026), for an account they
+   * are open to (lib/usePlayHolds). `heldScene` is the scene whose menu is
+   * up, by its index, and `presetHeld` whether the preset's is. A hold only
+   * opens the menu: the scene is not switched and All presets is not
+   * opened (a press that becomes a hold never fires the tap). A scene's
+   * menu is offered where Edit would offer Rename (`renameHere`, Edit's own
+   * rule asked from Play); the preset's wherever the unit and its preset
+   * are known and the preset's button is live (it is shut while the link
+   * is down, and a shut button takes no hold). Never over Stage view,
+   * which has its own scene buttons.
+   * Both are closed, not only hidden, on any other preset, as the pop-up
+   * above is: a menu opened on scene 3 of one song is never the next
+   * song's, and one whose hold stopped being offered does not come back.
+   * What the rows do is in the two components; no name is written from
+   * this file.
+   */
+  const playHolds = usePlayHolds()
+  const renameHere = renameOnPlayHere({ opens: !!onEditChain, caps, elsewhere: chainNow.elsewhere || chainNow.known })
+  const sceneHolds = sceneHoldHere({ on: playHolds && !stageView, hasScenes: scenes.hasScenes, rename: renameHere })
+  const presetHolds = presetHoldHere({ on: playHolds && !stageView && !!onOpenPresets, device, preset })
+  const [heldScene, setHeldScene] = useState(null)
+  const [presetHeld, setPresetHeld] = useState(false)
+  useEffect(() => {
+    setHeldScene(null)
+    setPresetHeld(false)
+  }, [chainNow.number])
+  useEffect(() => {
+    if (!sceneHolds) setHeldScene(null)
+  }, [sceneHolds])
+  useEffect(() => {
+    if (!presetHolds) setPresetHeld(false)
+  }, [presetHolds])
+  const holdScene = (i) => {
+    logDebug('play', `scene ${i + 1} held`, 'its menu opened; the scene was not switched')
+    setHeldScene(i)
+  }
+  const holdPreset = () => setPresetHeld(true)
+  /* While the preset is up in the app's top bar (a phone on its side, `headUp`), the hold is that button's too: Play leaves its opener there (lib/playHead), and takes it back when the row comes down, the hold stops being offered, or Play goes. */
+  useEffect(() => {
+    setPlayHeadHold(headUp && presetHolds ? holdPreset : null)
+    return () => setPlayHeadHold(null)
+  }, [headUp, presetHolds])
 
   const channels = caps?.channelNames
   const slots = slotCount(caps)
@@ -1903,6 +1952,8 @@ export default function Stage({
                 height={LOW_HEAD}
                 disabled={!onOpenPresets}
                 onPress={onOpenPresets}
+                onLongPress={presetHolds ? holdPreset : undefined}
+                accessibilityHint={presetHolds ? PRESET_HOLD.hint : undefined}
                 bar
                 style={[LOW_PRESET, tagEdge(presetTag(preset?.number))]}
               />
@@ -1976,6 +2027,9 @@ export default function Stage({
             height={tight ? TAP : TAP + 12}
             disabled={!onOpenPresets}
             onPress={onOpenPresets}
+            /* Held, for an account it is open to: this preset's menu, and All presets is not opened (lib/playHolds). */
+            onLongPress={presetHolds ? holdPreset : undefined}
+            accessibilityHint={presetHolds ? PRESET_HOLD.hint : undefined}
             /* The preset's colour tag, as a bar down the left of its button —
                the bar its row in the list wears, by the same rule
                (lib/colourPage tagFill). None for a preset without one, so
@@ -2078,12 +2132,14 @@ export default function Stage({
                     height={sceneHigh}
                     haptic={thud}
                     onPress={() => writeScene(i)}
+                    /* Held, for an account it is open to: this scene's menu, and no switch (lib/playHolds). */
+                    onLongPress={sceneHolds ? () => holdScene(i) : undefined}
                     /* Amber round the live one, as in the browser: every scene
                        can be the same red now, and so can an AM4's drive. */
                     ring
                     /* Two lines, a size down, at every width: "Scene names
-                       cut short." Wrapping fixes it for everyone — a hold to
-                       show the name would be a footswitch that doesn't switch. */
+                       cut short." Wrapping fixes it for everyone, hold or no
+                       hold: a name is never something to hold a scene for. */
                     wrap
                     /* As big as its tile has room for: "the text is bigger on
                        screens that allow it, and if there's more scenes like on
@@ -2430,6 +2486,10 @@ export default function Stage({
         elsewhere={chainNow.elsewhere}
         held={picking}
       />
+
+      {/* A held scene's menu and the held preset name's (lib/playHolds), on Play's own frame as the pop-up above is. */}
+      <SceneHold index={heldSceneNow({ here: sceneHolds, held: heldScene, count: scenes.count })} onClose={() => setHeldScene(null)} />
+      <PresetHold open={presetHolds && presetHeld} rename={renameHere} onClose={() => setPresetHeld(false)} />
 
       <Sheet open={looping && !!looperHere && !chainNow.elsewhere} onClose={() => setLooping(false)} title="Looper">
         {looperHere ? <Looper block={looperHere} /> : null}

@@ -1052,3 +1052,19 @@ export const AMP_ON_OFF_FOR_EVERYONE = true
  * behind Google's back. Off again, it is his account only that day.
  */
 export const WEAR_WATCH_FOR_EVERYONE = false
+
+/**
+ * HOLD A SCENE, AND HOLD THE PRESET'S NAME, ON PLAY (lib/playHolds,
+ * components/SceneHold, components/PresetHold): "We still have a lot of
+ * buttons that don't really have a have to hold feature, like scene names
+ * and the preset name" (Justin, 12 December 2026), and "Yes" to these two.
+ * A held scene opens its own menu without switching to it (rename it, its
+ * level, copy another scene onto it, Save); the held preset name opens the
+ * preset's (rename, star, setlists, color, Save, Restore). Every row is a
+ * shortcut to something the app already does; nothing new is sent to a
+ * unit. HIS ACCOUNT ONLY until he says (lib/usePlayHolds), as every new
+ * thing is; it opens with a What's new line then. With it open, a finger
+ * resting on a scene for about half a second opens the menu and does NOT
+ * switch the scene, as a pedal held that long opens its quick edit.
+ */
+export const PLAY_HOLDS_FOR_EVERYONE = false

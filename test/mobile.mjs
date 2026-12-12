@@ -4212,6 +4212,14 @@ export function run(test) {
      * In Setup rather than on the stage screen, which is the browser's choice
      * and the right one: renaming is bench work and the stage screen is the one
      * a thumb crosses between songs.
+     *
+     * AND FROM A HELD MENU ON PLAY, since 12 December 2026, for an account
+     * lib/playHolds is open to (Justin: "like scene names and the preset
+     * name", and "Yes"): a scene or the preset's name held for half a second
+     * opens a menu with Rename in it. Still nothing a thumb crosses: no
+     * button on Play renames, and the names are written by the menus' own
+     * files, never by the stage screen's (the last line below, and
+     * test/play-holds.mjs for who may).
      */
     /* On the Edit screen now, beside the preset: "move rename presets and
        scenes out of settings onto the edit screen". */
@@ -4225,7 +4233,7 @@ export function run(test) {
 
     assert.match(settings, /await setPresetName\(wanted\)/, 'the preset cannot be renamed from the phone')
     assert.match(settings, /await setSceneName\(index, wanted\)/, 'a scene cannot be renamed from the phone')
-    assert.ok(!/setPresetName|setSceneName/.test(stage), 'renaming reached the stage screen, where a thumb crosses between songs')
+    assert.ok(!/setPresetName|setSceneName/.test(stage), 'renaming reached the stage screen’s own file, where a thumb crosses between songs')
 
     /* And it says the thing that is true about every write this app makes.
        Whitespace-flattened first: JSX wraps a sentence across lines, and a
@@ -24874,6 +24882,18 @@ export function run(test) {
      * under a button stopped at the button's edge. Two lines, a size down,
      * at every width — and no hold on a scene tile to show a name: on the
      * stage a scene tile is a footswitch.
+     *
+     * A HOLD ON A SCENE TILE SINCE 12 DECEMBER 2026, ON JUSTIN'S WORD: "We
+     * still have a lot of buttons that don't really have a have to hold
+     * feature, like scene names and the preset name", then "Yes" to a held
+     * scene's own menu. Until then this test refused any hold here. What is
+     * allowed is exactly one: the menu of lib/playHolds, for an account its
+     * switch opens, which switches nothing (test/play-holds.mjs holds what
+     * it opens and where). With it open a finger resting on a scene for
+     * about half a second opens that menu and the scene is NOT switched,
+     * as a pedal held that long opens its quick edit: he was told. A name
+     * is still never a thing to hold a scene for, and any other hold on a
+     * scene tile still fails here.
      */
     const bare = (t) => t.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ')
     const tile = bare(read('mobile/src/components/Tile.js'))
@@ -24886,7 +24906,11 @@ export function run(test) {
     const scene = stage.slice(stage.indexOf('caption={String(i + 1)}'), stage.indexOf('/>', stage.indexOf('caption={String(i + 1)}')))
     assert.ok(scene.length > 0, 'the scene tiles are not where this test reads them')
     assert.match(scene, /\n\s*wrap\n/, 'scene names are held to one line again, or only at four across')
-    assert.ok(!/onLongPress/.test(scene), 'a scene tile does something on a hold, which is a footswitch that does not switch')
+    assert.deepEqual(
+      scene.match(/onLongPress=\{[^\n]*/g) || [],
+      ['onLongPress={sceneHolds ? () => holdScene(i) : undefined}'],
+      'a scene tile does something on a hold but open its own menu for an account that has it, which is a footswitch that does not switch'
+    )
 
     const edit = bare(read('mobile/src/screens/Edit.js'))
     assert.match(edit, /<Text numberOfLines=\{2\} style=\{\{ color: color\.silkDim, fontSize: font\.small \}\}>\s*\{`Scene \$\{scene \+ 1\}/, 'the scene in the Edit header is cut to one line')

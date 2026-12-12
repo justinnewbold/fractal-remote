@@ -10,9 +10,16 @@ import { useSyncExternalStore } from 'react'
  * components/PlayHead draws it in the bar. Null whenever the row is in
  * Play's own page, which is everywhere else.
  *
- * Only words: what the buttons DO stays with App, which already owns both
- * ways out of Play (All presets, Setlists), so nothing here can open
- * anything by itself.
+ * Only words: what a TAP on the buttons does stays with App, which already
+ * owns both ways out of Play (All presets, Setlists), so nothing here can
+ * open either by itself.
+ *
+ * And one thing more since 12 December 2026: what a HOLD on the preset does
+ * (lib/playHolds: the preset's own menu). That menu is Play's, drawn by Play
+ * and opened by Play, so while the preset is up in the bar Play leaves its
+ * opener here (`setPlayHeadHold`) and the bar's button calls it. Null
+ * wherever the hold is not offered, which is every account but his until
+ * its switch, and then the button has no hold at all, as before.
  */
 let head = null
 let said = 'null'
@@ -35,3 +42,23 @@ const now = () => head
 
 /** What Play last said, for the bar: `{ preset, sub, edge, setlists, where, on }`, or null. */
 export const usePlayHead = () => useSyncExternalStore(listen, now, now)
+
+let hold = null
+const held = new Set()
+
+/** What a hold on the bar's preset does now: Play's own opener of the preset's menu, or null for no hold. */
+export function setPlayHeadHold(next) {
+  const fn = typeof next === 'function' ? next : null
+  if (fn === hold) return
+  hold = fn
+  for (const hear of held) hear()
+}
+
+const listenHold = (hear) => {
+  held.add(hear)
+  return () => held.delete(hear)
+}
+const holdNow = () => hold
+
+/** The opener Play left for a hold on the bar's preset, or null. */
+export const usePlayHeadHold = () => useSyncExternalStore(listenHold, holdNow, holdNow)

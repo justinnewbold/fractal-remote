@@ -48,6 +48,9 @@ export function useSaveAfterGet(came) {
     notes: (pending && saveTo.armed) || busy ? <SaveNotes s={saveTo} /> : null,
     /* The same notes, but only for a save that is going or has answered: for the captures' page, which has no Save button, so never the warning with no Confirm under it (a Save is never armed while one is going or has answered). */
     answer: busy ? <SaveNotes s={saveTo} /> : null,
+    /* For a menu that stays mounted while it is away (components/HoldSave): the answer of a save that FAILED, and a way to take back a warning nobody confirmed. */
+    failed: saveTo.said && !saveTo.said.done ? saveTo.said : null,
+    disarm: saveTo.disarm,
     /* For the pop-up, which goes back to Play once a save made in it has landed (lib/popSaved): whether one is going, the answer of one that landed (never of one that failed), and a way to put that answer away. */
     saving: saveTo.saving,
     landed: saveTo.said?.done ? saveTo.said : null,

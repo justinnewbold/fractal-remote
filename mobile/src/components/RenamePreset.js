@@ -38,8 +38,11 @@ import { deviceNoun } from '../lib/device-word'
  * "move the rename presets and scenes button to the settings menu" — and
  * then: "I think we should move rename presets and scenes out of settings
  * onto the edit screen." Settings is for how the app behaves; a preset's
- * name is part of the preset. Still not on the stage screen: renaming is
- * bench work, and the stage is the screen a thumb crosses between songs.
+ * name is part of the preset. Still not a button on the stage screen:
+ * renaming is bench work, and the stage is the screen a thumb crosses
+ * between songs. (Since 12 December 2026 a scene or the preset's name HELD
+ * on Play opens a menu with Rename in it, for an account lib/playHolds is
+ * open to: components/SceneHold and PresetHold, by these same two calls.)
  */
 export default function RenamePreset() {
   const preset = useRig((st) => st.preset)

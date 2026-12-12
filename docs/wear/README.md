@@ -114,6 +114,12 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
 
 ### Once, before the first send
 
+(These three are Jobs 1, 4 and 5 of docs/play-console/sheet-1-setup.txt,
+the sheet of clicks written for his browser assistant on 12 December 2026.
+In step 3 the page may first want **Create track** pressed, with "Wear OS
+only" chosen at the top, before there is a Testers tab: the send looks for
+that track and stops without it.)
+
 1. **Give the listing robot one more tick.** Play Console → Users and
    permissions → fractal-remote-listing@fractal-remote.iam.gserviceaccount.com
    → App permissions → Fractal Remote → tick **Release to testing tracks**
