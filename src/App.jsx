@@ -99,7 +99,25 @@ import StartAtBoot from './components/StartAtBoot'
 import AxiomSwitch from './components/AxiomSwitch'
 import Am4Check from './components/Am4Check'
 import RenamePreset from './components/RenamePreset'
-import { countFromRefusal, slotCount, slotLabel, slotOutside, slotProblem, slotsForChat, timeLeft } from './lib/slots'
+import {
+  MARK_TWO_LABEL,
+  MARK_TWO_ROW,
+  MARK_TWO_SUB,
+  couldBeMarkTwo,
+  countFromRefusal,
+  markTwoAsks,
+  markTwoRefusal,
+  markTwoRowStatus,
+  offersMarkTwo,
+  slotCount,
+  slotLabel,
+  slotOutside,
+  slotProblem,
+  slotsForChat,
+  timeLeft,
+  withMarkTwo,
+  withoutMarkTwo
+} from './lib/slots'
 import { checkRevert, noteEdit, revertSaid, revertTook, stuckLines } from './lib/revertCheck'
 import { inDesktopApp } from './lib/desktop'
 import { createNameScan } from './lib/nameScan'
@@ -217,6 +235,7 @@ import {
   placeableBlocks
 } from './lib/forgefx'
 import { isDemo, setDemo, demoUnit, setDemoUnit } from './lib/forgefx'
+import { markTwoProvedHere, onMarkTwo, setMarkTwo } from './lib/forgefx'
 import { UNITS as DEMO_UNITS, demoSentence, unitByKey } from './lib/demoUnits'
 import blockCatalog from './data/blocks.json' with { type: 'json' }
 import { askUntilUnlocked, buyOnWeb, checkUnlocked, startTrialOnWeb, webPrice } from './lib/webPurchase'
@@ -677,7 +696,9 @@ const SETUP_PAGES = {
   unlock: 'Unlock',
   /* Two rows the phone has on its front list, opening the same panels this end already had (3 November 2026). */
   feedback: 'Feedback',
-  footswitches: 'Footswitches'
+  footswitches: 'Footswitches',
+  /* An Axe-Fx III Mark II's 1,024 presets: lib/slots. */
+  marktwo: MARK_TWO_ROW
 }
 
 /**
@@ -752,6 +773,25 @@ export default function App() {
     if (walkthrough) markOnboarded()
   }, [walkthrough])
   const [device, setDevice] = useState(null)
+  /*
+   * AN AXE-FX III FOUND TO BE A MARK II, or said to be one (or not) in
+   * Settings: the unit on screen is given its 1,024 presets, or its 512 back,
+   * there and then, with nothing asked of it (lib/slots; lib/forgefx
+   * onMarkTwo, which the unit's own "I am on preset 600" sets off). "The app
+   * only displays presets from 0 to 511 ... many of my custom presets are
+   * stored above slot 511" (a customer on a Mark II, 12 December 2026).
+   * Never the demo's unit.
+   */
+  useEffect(
+    () =>
+      onMarkTwo((on) => {
+        if (isDemo()) return
+        setDevice((prev) =>
+          prev?.capabilities ? { ...prev, capabilities: on ? withMarkTwo(prev.capabilities, slugOfUnit(prev), true) : withoutMarkTwo(prev.capabilities) } : prev
+        )
+      }),
+    []
+  )
   /*
    * The unit's own state comes from the store, not from here.
    *
@@ -2968,8 +3008,28 @@ export default function App() {
          * got 500" in front of a guitarist, once every six seconds, because the
          * parked request keeps being retried.
          */
-        if (slotOutside(req.slot, device?.capabilities)) {
-          const has = slotCount(device?.capabilities)
+        /*
+         * EXCEPT A MARK II'S UPPER HALF, where this window has not yet learned
+         * what the phone knows. Each end keeps its own word on whether the
+         * Axe-Fx III is a Mark II (lib/slots), and the computer says 512 for
+         * every one. A phone saving over preset 600 is on a unit that is ON
+         * 600, so the unit is asked where it is: on a preset from 512 up it
+         * is a Mark II by its own word, this window remembers it (forgefx
+         * currentPreset), and the slot is there. An original Axe-Fx III can
+         * never say so, and is refused as before.
+         */
+        /* A preset from 512 up on an Axe-Fx III: asked every time, whatever this window's own flag says (lib/slots markTwoAsks). */
+        let holds = device?.capabilities
+        if (markTwoAsks(req.slot, holds, slugOfUnit(device))) {
+          /* The unit's own word this session (forgefx markTwoProvedHere), else asked now. */
+          if (!markTwoProvedHere()) {
+            const refused = markTwoRefusal(await currentPreset().catch(() => null), req.slot)
+            if (refused) throw new Error(refused)
+          }
+          holds = withMarkTwo(holds, slugOfUnit(device), true)
+        }
+        if (slotOutside(req.slot, holds)) {
+          const has = slotCount(holds)
           throw new Error(
             `Slot ${req.slot} isn't on this unit — it holds ${has}, numbered 0 to ${has - 1}. Nothing was saved.`
           )
@@ -3314,9 +3374,16 @@ export default function App() {
       reload: (n) => (deviceSnapshot().preset?.number === n ? selectPreset(n) : null),
       unitSlug: currentDeviceSlug,
       slotOutside: (n) => slotOutside(n, device?.capabilities),
+      /* A Put back from 512 up on an Axe-Fx III waits for the unit to say it is a Mark II, now (lib/slots markTwoAsks). */
+      /* A string refuses; true is the unit's own word that it is a Mark II, so the count the computer said (512) does not refuse it either; null is nothing to ask. */
+      upperRefused: async (n) => {
+        if (isDemo() || !markTwoAsks(n, device?.capabilities, slugOfUnit(device))) return null
+        if (markTwoProvedHere()) return true
+        return markTwoRefusal(await currentPreset().catch(() => null), n, true) || true
+      },
       demo: isDemo()
     }),
-    [device?.capabilities]
+    [device]
   )
   /*
    * What a finished restore leaves unsaved — see dirtyAfterRestore. The ref
@@ -3780,6 +3847,19 @@ export default function App() {
     if (isVp4(device) && !isDemo()) {
       setSaveError(VP4_NO_SAVE)
       return false
+    }
+    /*
+     * A preset from 512 up on an Axe-Fx III only on the unit's own word, asked
+     * now (lib/slots markTwoAsks): the box ticked by mistake on an original
+     * must never send a store past 511. Through the relay the computer asks
+     * again before it writes.
+     */
+    if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device)) && !markTwoProvedHere()) {
+      const refused = markTwoRefusal(await currentPreset().catch(() => null), number)
+      if (refused) {
+        setSaveError(refused)
+        return false
+      }
     }
     setBusy(true)
     setSaving(true)
@@ -6134,6 +6214,16 @@ export default function App() {
                     onClick={() => setSetupPage('vp4')}
                   />
                 ) : null}
+                {/* An Axe-Fx III Mark II's 1,024 presets, as on the phone (lib/slots): only
+                    while an Axe-Fx III is the unit, never the demo's. */}
+                {!isDemo() && (couldBeMarkTwo(device?.capabilities, slugOfUnit(device)) || offersMarkTwo(device?.capabilities)) ? (
+                  <SetupRow
+                    key="marktwo"
+                    title={MARK_TWO_ROW}
+                    status={markTwoRowStatus(offersMarkTwo(device?.capabilities))}
+                    onClick={() => setSetupPage('marktwo')}
+                  />
+                ) : null}
                 {/* The one row the phone has not got, and only at the computer
                     end: somebody with a rig on the desk who wants the remote in
                     their pocket. A phone in a browser is already holding one. */}
@@ -7036,6 +7126,22 @@ export default function App() {
           <div className="setup-page">
             <SetupHead back={upLabel('vp4')} onBack={() => setSetupPage(upFrom('vp4'))} onDone={leaveSettings} title={SETUP_PAGES.vp4} />
             <Vp4Setup caps={device?.capabilities} firmware={firmwareOf(device)} />
+          </div>
+        ) : null}
+
+        {/* Settings → My rig → Axe-Fx III presets: the one box, as on the phone. Nothing is sent to the unit for it. */}
+        {setupPage === 'marktwo' ? (
+          <div className="setup-page">
+            <SetupHead back={upLabel('marktwo')} onBack={() => setSetupPage(upFrom('marktwo'))} onDone={leaveSettings} title={SETUP_PAGES.marktwo} />
+            <div className="setup-rows">
+              <SetupRow
+                key="marktwo-on"
+                title={`${MARK_TWO_LABEL}${offersMarkTwo(device?.capabilities) ? ' ✓' : ''}`}
+                status={offersMarkTwo(device?.capabilities) ? 'Tap to turn it off' : 'Tap to turn it on'}
+                onClick={() => setMarkTwo(!offersMarkTwo(device?.capabilities))}
+              />
+            </div>
+            <p className="hint">{MARK_TWO_SUB}</p>
           </div>
         ) : null}
 

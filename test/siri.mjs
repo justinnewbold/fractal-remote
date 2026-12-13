@@ -344,6 +344,9 @@ async function demoOnTheBench(unit = 'fm3') {
     'factoryPresets.js': lib('factoryPresets.js').replace(/'\.\.\/data\//g, `'${DATA}`),
     'bleSwitch.js': "export const bluetoothWire = () => null\nexport const bluetoothOn = () => false\nexport const overBluetooth = (caps) => caps?.via === 'bluetooth'\n",
     'lineage.js': 'export const withLineage = (x) => x\n',
+    /* The device's own storage, empty: lib/markTwo asks it whether this device knows its Axe-Fx III is a Mark II (never the demo's unit). */
+    'store.js': 'const kept = new Map()\nexport const sync = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)) } }\nexport const hydrate = async () => {}\n',
+    'markTwo.js': esm(lib('markTwo.js')),
     'presetNames.js': 'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const nameOf = () => undefined\n',
     'paramIndex.js': 'export const forget = () => {}\n',
     'sceneNameCache.js':

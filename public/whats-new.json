@@ -3,8 +3,12 @@
     {
       "date": "2026-12-12",
       "day": "12 December 2026",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "lines": [
+        {
+          "text": "Axe-Fx III Mark II and Turbo: the app now reaches all 1,024 presets, not only 0 to 511. With the unit connected, switch it on in Settings → My rig → Axe-Fx III presets, or load any preset from 512 up on the unit and it switches on by itself. Update the computer app too if you use one.",
+          "only": null
+        },
         {
           "text": "The quick preset numbers over the preset list now go the way each unit’s own editor has them: every 16 on an AM4, every 64 on an FM3 or FM9, every 128 on an Axe-Fx III. Where they don’t all fit on the screen, slide the row sideways.",
           "only": null

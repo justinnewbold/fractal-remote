@@ -1664,6 +1664,8 @@ export function run(test) {
         /* On a real VP4 only: its Scene Select number and MIDI channel, the
            phone's row too (shared/vp4-safety.mjs MIDI_SETUP_TITLE). */
         'MIDI_SETUP_TITLE',
+        /* While an Axe-Fx III is the unit: whether it is a Mark II, with 1,024 presets, the phone's row too (src/lib/slots.js MARK_TWO_ROW). */
+        'MARK_TWO_ROW',
         /* The one row the phone has not got: "Somebody who has a rig
            connected and wants the remote in their pocket is the likeliest
            buyer there is." */
@@ -6751,7 +6753,7 @@ export function run(test) {
     const settings = app.slice(at, app.indexOf('</Sheet>', at))
     const pages = [...new Set([...settings.matchAll(/\{setupPage === '(\w+)'/g)].map((m) => m[1]))]
     const named = Object.keys(
-      Function(`return ${app.slice(app.indexOf('const SETUP_PAGES = {') + 'const SETUP_PAGES = '.length, app.indexOf('\n}\n', app.indexOf('const SETUP_PAGES = {')) + 2).replace(/UPDATE_STEPS\.title|MIDI_SETUP_TITLE|pairName\(\)/g, "''")}`)()
+      Function(`return ${app.slice(app.indexOf('const SETUP_PAGES = {') + 'const SETUP_PAGES = '.length, app.indexOf('\n}\n', app.indexOf('const SETUP_PAGES = {')) + 2).replace(/UPDATE_STEPS\.title|MIDI_SETUP_TITLE|MARK_TWO_ROW|pairName\(\)/g, "''")}`)()
     )
     assert.deepEqual([...pages].sort(), [...named].sort(), 'a page in SETUP_PAGES has no page in the sheet, or a page has no name')
     assert.ok(pages.length >= 22, `only ${pages.length} pages found; this check no longer reads them`)

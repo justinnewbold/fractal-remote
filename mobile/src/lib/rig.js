@@ -24,6 +24,8 @@ import { idOf, sameBlock } from './unit.mjs'
 import { TAP_REREAD_MS, heardTempo, keepTaps, tappedBpm, tempoRange, tempoSender } from './tempo'
 import { watchEvery, probeUnit, countQuiet, unitGone } from './unit-watch'
 import { DEFAULT_SLUG, deviceSlug, unitMoved } from './device-slug'
+import { MARK_TWO_COUNT, couldBeMarkTwo, offersMarkTwo, provesMarkTwo, withMarkTwo, withoutMarkTwo } from './slots'
+import { rememberMarkTwo } from './markTwo'
 import { setColourUnit } from './looks'
 import { adopt as adoptNames, forget as forgetNames, learn as learnName, nameOf } from './presetNames'
 import { forget as forgetControls } from './paramIndex'
@@ -2025,6 +2027,52 @@ function takePreset(fresh) {
   }
   if (answered && state.unit === 'silent') logDebug('unit', 'the unit is answering again')
   set({ preset: fresh, ...(fresh?.number === -1 ? { unit: 'silent' } : answered && state.unit !== 'missing' ? { unit: 'present' } : {}) })
+  if (answered) seenOnPreset(fresh.number)
+}
+
+/*
+ * THE UNIT SAYS IT IS ON A PRESET FROM 512 UP, WHICH ONLY AN AXE-FX III MARK
+ * II HAS (lib/slots provesMarkTwo). "The app only displays presets from 0 to
+ * 511 ... many of my custom presets are stored above slot 511" (a customer
+ * on a Mark II, 12 December 2026). An Axe-Fx III cannot be asked which it
+ * is, so every one was offered the 512 both have; on one of the upper
+ * presets the bar read "PRESET 700 OF 512" and Previous and Next went dead.
+ *
+ * `number` is only ever the unit's own answer to "which preset are you on?"
+ * (GET /preset: takePreset's callers hand it nothing else), which an
+ * original Axe-Fx III cannot give for a preset it does not have. So from
+ * here it is a Mark II: 1,024 on every screen now, and remembered on the
+ * device for every later read (lib/markTwo, lib/device detect). Never in
+ * the demo, whose unit is not anybody's.
+ */
+function seenOnPreset(number) {
+  /*
+   * Only while the unit on screen is the one being read (unitSettled): between
+   * a change of computer and the next whole read, the capabilities are the
+   * last unit's and the answer may be the next one's, which proves nothing
+   * about this one (an independent read, 12 December 2026).
+   */
+  if (!unitSettled || isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return
+  logDebug('unit', `the unit says it is on preset ${number}, which only an Axe-Fx III Mark II holds`, `${MARK_TWO_COUNT} presets from here, and remembered on this device`)
+  rememberMarkTwo(true)
+  set({ capabilities: withMarkTwo(state.capabilities, state.deviceSlug, true) })
+}
+
+/**
+ * The player's own word, from Settings → My rig: this Axe-Fx III is a Mark II
+ * (1,024 presets), or is not (512). Kept on the device, and the unit on
+ * screen is reshaped there and then, with nothing asked of it. Switched off
+ * on a unit that is ON one of the upper presets, the next read of where it
+ * is switches it on again (seenOnPreset): the unit's word outranks the box.
+ */
+export function setMarkTwo(on) {
+  rememberMarkTwo(!!on)
+  if (isDemo()) return
+  const caps = state.capabilities
+  if (on ? couldBeMarkTwo(caps, state.deviceSlug) : offersMarkTwo(caps)) {
+    logDebug('unit', on ? `Settings says this Axe-Fx III is a Mark II: ${MARK_TWO_COUNT} presets` : 'Settings says this Axe-Fx III is not a Mark II: 512 presets')
+    set({ capabilities: on ? withMarkTwo(caps, state.deviceSlug, true) : withoutMarkTwo(caps) })
+  }
 }
 
 export async function refreshScene() {

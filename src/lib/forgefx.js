@@ -34,7 +34,7 @@ import { EXCLUDED_BLOCKS, safeParams } from './guardrails.js'
 import { paletteFor } from './palette.js'
 import { withRetry } from './retry.js'
 import { cleanPresetName, isEmptySlotName } from './presetName.js'
-import { zeroBasedChain, wrongSlot } from './slots.js'
+import { MARK_TWO_COUNT, MARK_TWO_FROM, MARK_TWO_KEY, MARK_TWO_SLUG, couldBeMarkTwo, loadMarkTwo, provesMarkTwo, saveMarkTwo, withMarkTwo, zeroBasedChain, wrongSlot } from './slots.js'
 import { cableColumns, toWireCable, toWireCell } from '../../shared/grid-plan.mjs'
 import { DEFAULT_SLUG, deviceSlug } from '../../shared/device-slug.mjs'
 import { FC_CURRENT_PATH, FC_NAMES_PATH } from '../../shared/footswitches.mjs'
@@ -614,9 +614,79 @@ export const vp4SceneWalk = () => (!mock && unitIsVp4 ? new ForgeError(VP4_CANT_
  * question, or a relay that drops it, must cost a line of text and never a
  * connection — so the failure is swallowed and the unit still detects.
  */
+/*
+ * AN AXE-FX III MARK II'S 1,024 PRESETS (lib/slots has the rule and why the
+ * unit cannot be asked). The computer says 512 for every Axe-Fx III, which
+ * is all it can be sure of. Where this browser knows the unit is a Mark II,
+ * because somebody said so in Settings or the unit itself said it was on a
+ * preset from 512 up, the capabilities the screens are built from say 1,024
+ * (detect, below). Kept in this browser's own storage; never for the demo.
+ * `lastCaps` stays what the computer said.
+ */
+const browserStore = () => (typeof localStorage === 'undefined' ? null : localStorage)
+const markTwoWatchers = new Set()
+/** Be told when this browser learns, or is told, whether its Axe-Fx III is a Mark II. Returns the unsubscribe. */
+export const onMarkTwo = (fn) => {
+  markTwoWatchers.add(fn)
+  return () => markTwoWatchers.delete(fn)
+}
+export const markTwoKnown = () => !mock && loadMarkTwo(browserStore())
+/** Settings' own box: kept, and everything watching is told. Nothing is sent to the unit. */
+export function setMarkTwo(on) {
+  saveMarkTwo(!!on, browserStore())
+  for (const fn of [...markTwoWatchers]) fn(!!on)
+}
+/*
+ * ANOTHER TAB OF THIS BROWSER switching it, or learning it, is told here too:
+ * the flag is the browser's, and a tab that kept the old count would back up
+ * 1,024 slots while offering 512, or the other way round (an independent
+ * read, 12 December 2026).
+ */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (e?.key !== MARK_TWO_KEY) return
+    for (const fn of [...markTwoWatchers]) fn(e.newValue === '1')
+  })
+}
+/*
+ * The unit said which preset it is on: one from 512 up is a Mark II's, and is
+ * remembered (lib/slots provesMarkTwo). Only ever the answer to GET /preset,
+ * and only for the unit that answered the last detect: `gen` is the detect
+ * the question was asked under, and a detect since (another unit plugged in,
+ * another computer answering) means the answer may be that unit's, and
+ * proves nothing about this one (an independent read, 12 December 2026).
+ */
+let detectGen = 0
+/* An Axe-Fx III that would not name a preset from 512 up, since the last detect (storedName). */
+let upperNamesOff = false
+/* Upper names left blank, and whether one was ever named, since the last detect (storedName). */
+let upperSilent = 0
+let upperHeard = false
+/* The detect under which this unit was last seen on a preset from 512 up: its own word, this session (markTwoProvedHere). */
+let provedGen = -1
+function seenOnPreset(number, gen) {
+  if (mock || gen !== detectGen || !provesMarkTwo(number, lastCaps, unitSlug)) return
+  provedGen = gen
+  if (!loadMarkTwo(browserStore())) setMarkTwo(true)
+}
+/*
+ * Whether THIS unit has said, since the last detect, that it is on a preset
+ * from 512 up: its own word, never the stored flag. A save or a Put back from
+ * 512 up goes on that, so a Mark II on preset 100 can save to 700 (a second
+ * independent read, 13 December 2026); with no such word the unit is asked.
+ */
+export const markTwoProvedHere = () => !mock && provedGen === detectGen
+/** The last slot a whole-unit backup reaches: 511, or a Mark II's 1023 where this browser knows it is one. */
+const lastSlotToBackUp = () => (markTwoKnown() && couldBeMarkTwo(lastCaps, unitSlug) ? MARK_TWO_COUNT - 1 : 511)
+
 export const detect = async () => {
   /* A unit detected afresh is asked everything afresh: see shared/unsupported.mjs. */
   refused.forget()
+  /* And no preset read asked before it proves a Mark II (seenOnPreset), and the upper names are asked again of whatever unit this is (storedName). */
+  detectGen += 1
+  upperNamesOff = false
+  upperSilent = 0
+  upperHeard = false
   let res = mock ? (await tick(), mock.detect()) : await request('/device/detect')
   const label = res?.short || res?.name
   if (label) unitSlug = deviceSlug(label)
@@ -634,6 +704,8 @@ export const detect = async () => {
   /* A VP4's screens offer no channels: nothing can switch one from the app (shared/vp4-safety.mjs vp4ScreenCaps). What the computer said stays in lastCaps. */
   if (unitIsVp4) res = vp4ScreenUnit(res)
   if (mock) return res
+  /* A Mark II's 1,024, where this browser knows its Axe-Fx III is one (above). Anything else is left exactly as the computer said it. */
+  if (res?.capabilities) res = { ...res, capabilities: withMarkTwo(res.capabilities, label ? unitSlug : DEFAULT_SLUG, markTwoKnown()) }
   try {
     const whole = await request('/device')
     /* The detect payload wins on anything both answer: it is the one every
@@ -803,7 +875,10 @@ export const readRestoreProgress = () => readHostDoc(restoreProgressKey())
  */
 export const currentPreset = async () => {
   /* A VP4 cannot say which preset it is on (`quiet`, shared/vp4-safety.mjs): no answer, as a read that came back empty — every caller already reads that as "not known", and none raises it. */
+  const gen = detectGen
   const res = mock ? (await tick(), mock.preset()) : await request('/preset').catch((err) => (err?.quiet ? null : Promise.reject(err)))
+  /* Where the unit says it is: on a preset from 512 up, an Axe-Fx III is a Mark II (seenOnPreset), if no detect has come since it was asked. */
+  seenOnPreset(res?.number, gen)
   if (res && typeof res.name === 'string') {
     // The fact travels with the cleaning: past here nobody can tell an empty
     // slot from a preset somebody made and never named, and those read
@@ -2118,7 +2193,7 @@ export const listBackups = () =>
  * Per-preset .syx covers the preset you are working on. This covers the case
  * where something went wrong and you don't yet know which slot it touched.
  */
-export const backupDevice = (label, from = 0, to = 511) =>
+export const backupDevice = (label, from = 0, to = lastSlotToBackUp()) =>
   mock
     ? tick().then(() => ({ ok: true, label }))
     : request('/backup/device', {
@@ -2363,6 +2438,51 @@ export async function storedName(number) {
    * Refresh on a VP4 to clear them. Not known, and nothing asked.
    */
   if (unitIsVp4) return { name: '', known: false }
+  /*
+   * A PRESET FROM 512 UP ON AN AXE-FX III is a Mark II's, and this browser may
+   * have been told wrongly (lib/slots). An original asked about one answers
+   * NOT KNOWN what: so an answer for another preset, or none, stops the upper
+   * half for this unit (upperNamesOff, forgotten at the next detect), no
+   * preset is dumped to name one, and nothing is filed for it. Without this
+   * the computer's window walked 512 of them, a dump each, and kept whatever
+   * came back under the number asked (an independent read, 12 December 2026).
+   */
+  const upper = number >= MARK_TWO_FROM && unitSlug === MARK_TWO_SLUG
+  if (upper && upperNamesOff) return { name: '', known: false }
+  if (upper) {
+    /*
+     * THE ENGINE NEVER FAILS ON SILENCE: a unit that does not answer comes
+     * back as { number: n, name: '' } (ForgeFX gen3 storedPresetName and
+     * presetNameH), so a blank name is no answer, never an empty slot. Only
+     * the unit's own "<EMPTY>" is that (presetName isEmptySlotName). Two
+     * blanks with none from 512 up ever named, and the upper half stops, as
+     * over Bluetooth (a second independent read, 13 December 2026: a real
+     * Mark II's dropped answer was filed and published as Empty, and an
+     * original's silence walked all 512).
+     */
+    let res = null
+    try {
+      res = await presetName(number)
+    } catch {
+      res = null
+    }
+    if (res && Number.isInteger(res.number) && res.number !== number) {
+      upperNamesOff = true
+      return { name: '', known: false }
+    }
+    const raw = typeof res?.name === 'string' ? res.name : ''
+    if (raw && isEmptySlotName(raw)) {
+      upperHeard = true
+      return { name: '', known: true }
+    }
+    const named = cleanPresetName(raw)
+    if (named) {
+      upperHeard = true
+      return { name: named, known: true }
+    }
+    if (!upperHeard && ++upperSilent >= 2) upperNamesOff = true
+    return { name: '', known: false }
+  }
   let quick = null // null = the route didn't answer at all
   if (!nameRouteStubbed) {
     try {

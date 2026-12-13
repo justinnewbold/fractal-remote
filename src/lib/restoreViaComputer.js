@@ -206,7 +206,14 @@ export async function restoreNow(req, api) {
   const slot = v.location
   if (req.mode === 'put') {
     if (!Number.isInteger(slot) || slot < 0) throw new Error(RESTORE_NO_SLOT)
-    if (api.slotOutside?.(slot)) throw new Error(`Slot ${slot} isn’t on this unit. Nothing was changed.`)
+    /*
+     * A preset from 512 up on an Axe-Fx III only on the unit's own word (lib/slots
+     * markTwoAsks): never a store past 511 on an original. Asked first, so a
+     * Mark II that has said so is not refused by the 512 the computer states.
+     */
+    const upper = await api.upperRefused?.(slot)
+    if (typeof upper === 'string') throw new Error(upper)
+    if (upper !== true && api.slotOutside?.(slot)) throw new Error(`Slot ${slot} isn’t on this unit. Nothing was changed.`)
   }
 
   /* First — see the top of this file for why. */
