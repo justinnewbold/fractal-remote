@@ -34,7 +34,7 @@ import { EXCLUDED_BLOCKS, safeParams } from './guardrails.js'
 import { paletteFor } from './palette.js'
 import { withRetry } from './retry.js'
 import { cleanPresetName, isEmptySlotName } from './presetName.js'
-import { MARK_TWO_COUNT, couldBeMarkTwo, loadMarkTwo, provesMarkTwo, saveMarkTwo, withMarkTwo, zeroBasedChain, wrongSlot } from './slots.js'
+import { MARK_TWO_COUNT, MARK_TWO_FROM, MARK_TWO_KEY, MARK_TWO_SLUG, couldBeMarkTwo, loadMarkTwo, provesMarkTwo, saveMarkTwo, withMarkTwo, zeroBasedChain, wrongSlot } from './slots.js'
 import { cableColumns, toWireCable, toWireCell } from '../../shared/grid-plan.mjs'
 import { DEFAULT_SLUG, deviceSlug } from '../../shared/device-slug.mjs'
 import { FC_CURRENT_PATH, FC_NAMES_PATH } from '../../shared/footswitches.mjs'
@@ -636,9 +636,31 @@ export function setMarkTwo(on) {
   saveMarkTwo(!!on, browserStore())
   for (const fn of [...markTwoWatchers]) fn(!!on)
 }
-/* The unit said which preset it is on: one from 512 up is a Mark II's, and is remembered (lib/slots provesMarkTwo). Only ever the answer to GET /preset. */
-function seenOnPreset(number) {
-  if (mock || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return
+/*
+ * ANOTHER TAB OF THIS BROWSER switching it, or learning it, is told here too:
+ * the flag is the browser's, and a tab that kept the old count would back up
+ * 1,024 slots while offering 512, or the other way round (an independent
+ * read, 12 December 2026).
+ */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (e?.key !== MARK_TWO_KEY) return
+    for (const fn of [...markTwoWatchers]) fn(e.newValue === '1')
+  })
+}
+/*
+ * The unit said which preset it is on: one from 512 up is a Mark II's, and is
+ * remembered (lib/slots provesMarkTwo). Only ever the answer to GET /preset,
+ * and only for the unit that answered the last detect: `gen` is the detect
+ * the question was asked under, and a detect since (another unit plugged in,
+ * another computer answering) means the answer may be that unit's, and
+ * proves nothing about this one (an independent read, 12 December 2026).
+ */
+let detectGen = 0
+/* An Axe-Fx III that would not name a preset from 512 up, since the last detect (storedName). */
+let upperNamesOff = false
+function seenOnPreset(number, gen) {
+  if (mock || gen !== detectGen || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return
   setMarkTwo(true)
 }
 /** The last slot a whole-unit backup reaches: 511, or a Mark II's 1023 where this browser knows it is one. */
@@ -647,6 +669,9 @@ const lastSlotToBackUp = () => (markTwoKnown() && couldBeMarkTwo(lastCaps, unitS
 export const detect = async () => {
   /* A unit detected afresh is asked everything afresh: see shared/unsupported.mjs. */
   refused.forget()
+  /* And no preset read asked before it proves a Mark II (seenOnPreset), and the upper names are asked again of whatever unit this is (storedName). */
+  detectGen += 1
+  upperNamesOff = false
   let res = mock ? (await tick(), mock.detect()) : await request('/device/detect')
   const label = res?.short || res?.name
   if (label) unitSlug = deviceSlug(label)
@@ -835,9 +860,10 @@ export const readRestoreProgress = () => readHostDoc(restoreProgressKey())
  */
 export const currentPreset = async () => {
   /* A VP4 cannot say which preset it is on (`quiet`, shared/vp4-safety.mjs): no answer, as a read that came back empty — every caller already reads that as "not known", and none raises it. */
+  const gen = detectGen
   const res = mock ? (await tick(), mock.preset()) : await request('/preset').catch((err) => (err?.quiet ? null : Promise.reject(err)))
-  /* Where the unit says it is: on a preset from 512 up, an Axe-Fx III is a Mark II (seenOnPreset). */
-  seenOnPreset(res?.number)
+  /* Where the unit says it is: on a preset from 512 up, an Axe-Fx III is a Mark II (seenOnPreset), if no detect has come since it was asked. */
+  seenOnPreset(res?.number, gen)
   if (res && typeof res.name === 'string') {
     // The fact travels with the cleaning: past here nobody can tell an empty
     // slot from a preset somebody made and never named, and those read
@@ -2397,15 +2423,38 @@ export async function storedName(number) {
    * Refresh on a VP4 to clear them. Not known, and nothing asked.
    */
   if (unitIsVp4) return { name: '', known: false }
+  /*
+   * A PRESET FROM 512 UP ON AN AXE-FX III is a Mark II's, and this browser may
+   * have been told wrongly (lib/slots). An original asked about one answers
+   * NOT KNOWN what: so an answer for another preset, or none, stops the upper
+   * half for this unit (upperNamesOff, forgotten at the next detect), no
+   * preset is dumped to name one, and nothing is filed for it. Without this
+   * the computer's window walked 512 of them, a dump each, and kept whatever
+   * came back under the number asked (an independent read, 12 December 2026).
+   */
+  const upper = number >= MARK_TWO_FROM && unitSlug === MARK_TWO_SLUG
+  if (upper && upperNamesOff) return { name: '', known: false }
   let quick = null // null = the route didn't answer at all
-  if (!nameRouteStubbed) {
+  if (!nameRouteStubbed || upper) {
     try {
       const res = await presetName(number)
+      if (upper && (!Number.isInteger(res?.number) || res.number !== number)) {
+        upperNamesOff = true
+        return { name: '', known: false }
+      }
       quick = cleanPresetName(res?.name)
     } catch {
       quick = null
     }
     if (quick) return { name: quick, known: true }
+    if (upper) {
+      /* No dump of a preset the unit may not have: an answer with no name is an empty slot, and no answer stops the upper half. */
+      if (quick === null) {
+        upperNamesOff = true
+        return { name: '', known: false }
+      }
+      return { name: '', known: true }
+    }
   }
 
   if (deepNamesOff) return { name: '', known: quick === '' }

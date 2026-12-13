@@ -941,6 +941,15 @@ async function vp4Preset(number, opts) {
  */
 export async function presetName(number) {
   const res = await remoteRequest(`/presets/${number}`)
+  /*
+   * From 512 up, an answer for another preset is that one missing (an
+   * original Axe-Fx III asked about a Mark II's preset), never its name: the
+   * engine passes on the number the unit answered for (an independent read,
+   * 12 December 2026).
+   */
+  if (number >= 512 && Number.isInteger(res?.number) && res.number !== number) {
+    throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404 })
+  }
   const name = typeof res?.name === 'string' ? res.name : null
   if (name === null) return { number, name: null, empty: false }
   return { number, name: cleanPresetName(name), empty: isEmptySlotName(name) }

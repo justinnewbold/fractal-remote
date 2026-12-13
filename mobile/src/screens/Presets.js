@@ -393,14 +393,20 @@ export default function Presets({ onBack, stay = false }) {
   }
 
   /* What the list says with no rows, and the line at its end. */
+  /* An Axe-Fx III offered 512 that may be a Mark II (lib/slots), never the demo's unit: where the other 512 are is said (upperLine, emptyRows). */
+  const upperHere = !simulated && couldBeMarkTwo(caps, device)
   const emptyRows =
     /* Nothing under the update note: there is nothing to wait for (vp4Old). */
     vp4Old ? null : slots ? (
-      <Note>
-        {knownCount() >= slots || noNames
-          ? 'Nothing matches that.'
-          : 'Nothing matches that among the names known so far. Tap Refresh to get the rest from the computer.'}
-      </Note>
+      <>
+        <Note>
+          {knownCount() >= slots || noNames
+            ? 'Nothing matches that.'
+            : 'Nothing matches that among the names known so far. Tap Refresh to get the rest from the computer.'}
+        </Note>
+        {/* A search on an Axe-Fx III offered 512 finds nothing past 511: where the rest are is said here too, the moment it is looked for (an independent read, 12 December 2026). */}
+        {upperHere ? <Text style={{ color: color.silkFaint, fontSize: font.small, textAlign: 'center', paddingTop: space.sm }}>{MARK_TWO_LIST_LINE}</Text> : null}
+      </>
     ) : (
       <View style={{ alignItems: 'center', paddingVertical: space.xl }}>
         <ActivityIndicator color={color.silkDim} />
@@ -422,7 +428,7 @@ export default function Presets({ onBack, stay = false }) {
    * 1,024 are offered.
    */
   const upperLine =
-    shown.length && !simulated && couldBeMarkTwo(caps, device) ? (
+    shown.length && upperHere ? (
       <Text style={{ color: color.silkFaint, fontSize: font.small, textAlign: 'center', paddingTop: space.sm }}>{MARK_TWO_LIST_LINE}</Text>
     ) : null
   const listFoot =

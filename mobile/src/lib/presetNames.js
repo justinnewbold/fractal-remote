@@ -114,7 +114,7 @@ async function drain() {
         names.set(n, got.empty ? '' : got.name)
         persist()
         announce()
-      } catch {
+      } catch (err) {
         if (blanked.has(n)) {
           names.set(n, blanked.get(n))
           blanked.delete(n)
@@ -125,7 +125,9 @@ async function drain() {
          * one of them, and the screens say so once rather than per row — but
          * the list keeps working for the slots already named.
          */
-        if (!failed) {
+        /* A preset from 512 up that the unit says it has not got (an original Axe-Fx III offered a Mark II's 1,024 by mistake: lib/slots) is that one preset missing, not the unit gone quiet. */
+        const missing = n >= 512 && err?.status === 404
+        if (!failed && !missing) {
           failed = true
           announce()
         }

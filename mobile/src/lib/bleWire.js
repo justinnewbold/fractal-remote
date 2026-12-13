@@ -2842,6 +2842,9 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   let numberedOff = false
   /* And that it would not name a preset from 512 up, which only a Mark II has (gen3StoredName): those are not asked about again, the rest are. */
   let upperOff = false
+  /* Upper names that went unanswered, and whether one ever was answered, on this connection (gen3StoredName). */
+  let upperSilent = 0
+  let upperHeard = false
   let sceneNamesOff = false
   let sceneCache = null
 
@@ -3369,6 +3372,17 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     const upper = n >= EVERY_GEN3_HOLDS
     if (upper && upperOff) throw noSuchPreset(n)
     const got = await ask(buildGetPresetName(model, n), (f) => parsePresetName(f, model), WAIT.preset, `preset ${n}’s name`)
+    /*
+     * And a unit that says nothing about them, twice, having never named one:
+     * each silence holds the line for a whole wait, and a list scrolled past
+     * 511 would queue them one after another (an independent read, 12
+     * December 2026). A Mark II that has named one is asked on.
+     */
+    if (got === null && upper && !upperHeard && ++upperSilent >= 2) {
+      upperOff = true
+      say(`the ${spec.name} said nothing when asked for preset ${n}’s name, twice: it may be an original ${spec.name}, which holds ${EVERY_GEN3_HOLDS}. Presets from ${EVERY_GEN3_HOLDS} up are not asked about again on this connection`)
+      throw noSuchPreset(n)
+    }
     if (got === null) throw timedOut()
     if (upper && (rejected(got) || got.number !== n)) {
       upperOff = true
@@ -3382,6 +3396,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
       say(`the ${spec.name} answered for another preset when asked for ${n}’s name: stored names are not read on this connection`)
       throw unsupported()
     }
+    if (upper) upperHeard = true
     return { number: n, name: got.name }
   }
 

@@ -2046,7 +2046,13 @@ function takePreset(fresh) {
  * the demo, whose unit is not anybody's.
  */
 function seenOnPreset(number) {
-  if (isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return
+  /*
+   * Only while the unit on screen is the one being read (unitSettled): between
+   * a change of computer and the next whole read, the capabilities are the
+   * last unit's and the answer may be the next one's, which proves nothing
+   * about this one (an independent read, 12 December 2026).
+   */
+  if (!unitSettled || isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return
   logDebug('unit', `the unit says it is on preset ${number}, which only an Axe-Fx III Mark II holds`, `${MARK_TWO_COUNT} presets from here, and remembered on this device`)
   rememberMarkTwo(true)
   set({ capabilities: withMarkTwo(state.capabilities, state.deviceSlug, true) })

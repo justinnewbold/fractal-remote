@@ -88,7 +88,10 @@ export const MARK_TWO_SUB =
  * does not say so, this is the refusal, in place of "it holds 512".
  */
 export const markTwoNotShown = (slot) =>
-  `Preset ${slot} is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is on it. Nothing was saved. Load that preset on the unit, then save again.`
+  `Preset ${slot} is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is one. Nothing was saved. Load any preset from 512 up on the unit, then save again.`
+/* The same for a Put back (lib/restoreViaComputer), which saves nothing of the player's and changes nothing when refused. */
+export const markTwoNotShownPut = (slot) =>
+  `Preset ${slot} is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is one. Nothing was changed. Load any preset from 512 up on the unit, then try again.`
 /*
  * AND A COMPUTER APP FROM BEFORE IT KNEW ANY OF THIS refuses every such save
  * in its old words ("Slot 600 isn't on this unit — it holds 512, numbered 0
@@ -109,6 +112,26 @@ export function markTwoSaveSaid(error, number, capabilities) {
 export function couldBeMarkTwo(capabilities, slug) {
   return slug === MARK_TWO_SLUG && capabilities?.presets?.count === MARK_TWO_FROM && !isBanked(capabilities?.presets?.addressing)
 }
+
+/*
+ * A SAVE OR A PUT BACK TO A PRESET FROM 512 UP ON AN AXE-FX III WAITS FOR THE
+ * UNIT'S OWN WORD, every time, whatever this device has been told. The box in
+ * Settings can be ticked by mistake on an original, and the flag is one for
+ * the device, so a Mark II seen once (a friend's rig, a second computer)
+ * leaves it on for every Axe-Fx III after (an independent read, 12 December
+ * 2026). What an original does with a store to a preset it has not got is
+ * NOT KNOWN: it may write over another. So the unit is asked which preset it
+ * is on, straight before the write, and only one from 512 up lets it through
+ * (onUpperPreset): an original can never say so. Never for a count the
+ * computer stated itself (a unit that says it holds 1,024 is believed).
+ */
+export function markTwoAsks(slot, capabilities, slug) {
+  if (slug !== MARK_TWO_SLUG || !Number.isInteger(slot) || slot < MARK_TWO_FROM || slot >= MARK_TWO_COUNT) return false
+  return couldBeMarkTwo(capabilities, slug) || offersMarkTwo(capabilities)
+}
+
+/** The unit's own answer to "which preset are you on?" is one only a Mark II has. */
+export const onUpperPreset = (number) => Number.isInteger(number) && number >= MARK_TWO_FROM && number < MARK_TWO_COUNT
 
 /** Whether these capabilities are an Axe-Fx III's being offered a Mark II's 1,024 (withMarkTwo). */
 export const offersMarkTwo = (capabilities) => capabilities?.presets?.markTwo === true

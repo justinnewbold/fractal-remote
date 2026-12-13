@@ -12611,11 +12611,23 @@ export function run(test) {
       assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' }, `${upper}: the names of the presets it has were switched off`)
       assert.deepEqual(await t.get('/presets/511'), { number: 511, name: '' }, upper)
     }
-    /* One that says nothing: a read that timed out, which is one preset's failure and is asked again another time. */
+    /*
+     * One that says nothing: the first is a read that timed out, which may be
+     * one preset's failure. The second running, with none from 512 up ever
+     * named, is that preset not being there, and no more are asked about: each
+     * silence held the line for a whole wait (an independent read, 12
+     * December 2026).
+     */
     {
       const t = await onTheLine('axefx3', { holds: 512 })
       await assert.rejects(t.get('/presets/600'), (e) => e.status === 504)
       assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' })
+      await assert.rejects(t.get('/presets/601'), (e) => e.status === 404 && e.unsupported !== true, 'a second silence was not taken for the presets not being there')
+      assert.ok(t.logs.some((l) => /said nothing when asked for preset 601’s name, twice: it may be an original Axe-Fx III, which holds 512\. Presets from 512 up are not asked about again on this connection$/.test(l)), t.logs.slice(-3).join(' | '))
+      const asked = t.unit.state.upperAsked
+      await assert.rejects(t.get('/presets/700'), (e) => e.status === 404)
+      assert.equal(t.unit.state.upperAsked, asked, 'asked again about a preset it said nothing of')
+      assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' }, 'the names of its 512 were switched off')
     }
     /* An FM3 and an FM9 have no such preset to ask about, as before. */
     for (const unit of ['fm3', 'fm9']) {

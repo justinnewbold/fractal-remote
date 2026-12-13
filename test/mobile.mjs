@@ -22612,6 +22612,20 @@ export function run(test) {
       await b.rig.refreshPreset()
       assert.equal(countOf(b), 1024, `on preset ${number} and still an original`)
     }
+    /*
+     * Never while the unit on screen is not the one being read (an
+     * independent read, 12 December 2026): another computer picked, and before
+     * the next whole read its unit's answer (an Axe-Fx II XL+ on 600, say) is
+     * not this Axe-Fx III's word.
+     */
+    {
+      const b = await rigOnTheBench({ ...AX3 })
+      b.rig.computerChanged()
+      b.unit.number = 600
+      await b.rig.refreshPreset()
+      assert.equal(b.kept.get(KEY), undefined, 'a preset read between two computers proved this unit a Mark II')
+      assert.equal(countOf(b), 512)
+    }
   })
 
   test('the player’s own word, from Settings: the unit on screen is reshaped there and then with nothing asked, kept on the device, and the unit’s word outranks the box', async () => {

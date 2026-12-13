@@ -82,7 +82,7 @@ export function run(test) {
     assert.equal(s.slotOutside(600, two), false)
     assert.equal(s.slotOutside(1024, two), true)
     assert.equal(s.slotLabel(1023, 'numeric'), '1023')
-    assert.deepEqual(jumpsFor(1024), [0, 200, 400, 600, 800, 1000])
+    assert.deepEqual(jumpsFor(1024, 'axefxiii'), [0, 128, 256, 384, 512, 640, 768, 896], 'a Mark II is not offered the jumps past 511')
   })
 
   test('Mark II: kept under its own key, off until told or seen, and a storage that will not answer is an original', async () => {
@@ -124,7 +124,7 @@ export function run(test) {
     assert.equal(s.markTwoSaveSaid(undefined, 600, two), undefined)
     /* And the new window never says "it holds 512" of such a preset: its own refusal is another sentence, which the phone leaves alone. */
     assert.equal(s.markTwoSaveSaid(s.markTwoNotShown(600), 600, two), s.markTwoNotShown(600))
-    assert.match(s.markTwoNotShown(600), /^Preset 600 is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is on it\. Nothing was saved\./)
+    assert.match(s.markTwoNotShown(600), /^Preset 600 is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is one\. Nothing was saved\. Load any preset from 512 up on the unit, then save again\.$/)
   })
 
   test('Mark II: each end shapes the unit where it is read, takes the proof only from the unit’s own "which preset", never the demo’s, and asks the unit nothing for it', () => {
@@ -138,7 +138,7 @@ export function run(test) {
     const rig = flat('mobile/src/lib/rig.js')
     assert.equal(count(rig, 'seenOnPreset('), 2, 'the proof is taken somewhere besides takePreset')
     assert.ok(rig.includes('if (answered) seenOnPreset(fresh.number)'))
-    assert.ok(rig.includes('if (isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return'))
+    assert.ok(rig.includes('if (!unitSettled || isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return'), 'the phone takes the proof while the unit on screen is not the one being read')
     assert.equal(count(rig, 'rememberMarkTwo('), 2, 'the device’s word is written somewhere besides the proof and the box')
     const handed = [...rig.matchAll(/takePreset\((fresh\)|await device\.currentPreset\(\)\))?/g)]
     assert.ok(handed.length >= 5, 'takePreset’s callers were not found')
@@ -156,8 +156,10 @@ export function run(test) {
     assert.ok(ffx.includes('if (res?.capabilities) res = { ...res, capabilities: withMarkTwo(res.capabilities, label ? unitSlug : DEFAULT_SLUG, markTwoKnown()) }'))
     assert.ok(ffx.indexOf('if (mock) return res') < ffx.indexOf('withMarkTwo(res.capabilities, label'), 'the demo’s unit is reshaped')
     assert.equal(count(ffx, 'seenOnPreset('), 2, 'the browser takes the proof somewhere besides its own read of the preset')
-    assert.ok(ffx.includes("seenOnPreset(res?.number)"))
-    assert.ok(ffx.includes('if (mock || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return'))
+    assert.ok(ffx.includes('if (mock || gen !== detectGen || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return'), 'the browser takes the proof from a read asked before the last detect')
+    assert.ok(ffx.includes('const gen = detectGen const res = mock'), 'the browser does not note which detect its preset read was asked under')
+    assert.ok(ffx.includes('seenOnPreset(res?.number, gen)'))
+    assert.ok(/detectGen \+= 1 upperNamesOff = false/.test(ffx), 'a detect does not start a new count, or keeps the last unit’s upper-name stop')
     assert.ok(ffx.includes('export const backupDevice = (label, from = 0, to = lastSlotToBackUp()) =>'))
     const app = flat('src/App.jsx')
     assert.ok(app.includes('onMarkTwo((on) => { if (isDemo()) return setDevice((prev) => prev?.capabilities ? { ...prev, capabilities: on ? withMarkTwo(prev.capabilities, slugOfUnit(prev), true) : withoutMarkTwo(prev.capabilities) } : prev ) })'), 'the browser’s App no longer follows what its reader learns')
@@ -170,14 +172,76 @@ export function run(test) {
     const block = app.slice(at, app.indexOf("step('checking it is still wanted')", at))
     assert.ok(
       block.startsWith(
-        'let holds = device?.capabilities if (slotOutside(req.slot, holds) && couldBeMarkTwo(holds, slugOfUnit(device)) && req.slot >= MARK_TWO_FROM && req.slot < MARK_TWO_COUNT) { const where = await currentPreset().catch(() => null) if (!provesMarkTwo(where?.number, holds, slugOfUnit(device))) throw new Error(markTwoNotShown(req.slot)) holds = withMarkTwo(holds, slugOfUnit(device), true) } if (slotOutside(req.slot, holds)) { const has = slotCount(holds)'
+        'let holds = device?.capabilities if (markTwoAsks(req.slot, holds, slugOfUnit(device))) { const where = await currentPreset().catch(() => null) if (!onUpperPreset(where?.number)) throw new Error(markTwoNotShown(req.slot)) holds = withMarkTwo(holds, slugOfUnit(device), true) } if (slotOutside(req.slot, holds)) { const has = slotCount(holds)'
       ),
       block.slice(0, 500)
     )
+    /*
+     * AND THE WINDOW'S OWN SAVE, the same rule (an independent read, 12
+     * December 2026): with the box ticked by mistake on an original, Save to
+     * 600 at the computer's window went straight to the unit. Asked before
+     * the relay's branch, so a browser away from the computer asks too.
+     */
+    const own = app.slice(app.indexOf('const save = async () => {'), app.indexOf('setBusy(true) setSaving(true)', app.indexOf('const save = async () => {')))
+    assert.ok(
+      own.includes("if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device))) { const where = await currentPreset().catch(() => null) if (!onUpperPreset(where?.number)) { setSaveError(markTwoNotShown(number)) return false } }"),
+      'the window’s own Save sends a preset from 512 up with nothing asked of the unit'
+    )
+    /* And Put back, the other store a player starts (lib/restoreViaComputer). */
+    assert.ok(app.includes("upperRefused: async (n) => { if (isDemo() || !markTwoAsks(n, device?.capabilities, slugOfUnit(device))) return null const where = await currentPreset().catch(() => null) return onUpperPreset(where?.number) ? null : markTwoNotShownPut(n) },"), 'Put back from 512 up asks the unit nothing')
     /* It is still refused before anything is written: the name, the copy kept first and the store all come after. */
     assert.ok(app.indexOf('let holds = device?.capabilities') < app.indexOf('const still = await takeParkedSave()'))
     const save = flat('mobile/src/components/SaveToSlot.js')
     assert.ok(save.includes('if (!res.ok && !res.cancelled) res.error = markTwoSaveSaid(res.error, preset?.number, caps) setSaid('), 'the phone no longer says what to do after an older computer app’s refusal')
+  })
+
+  test('Mark II: a store from 512 up on an Axe-Fx III always waits for the unit’s own word, whatever the device was told, and Put back is refused before anything is read or written', async () => {
+    const s = await import('../src/lib/slots.js')
+    const ax3 = { presets: { count: 512, addressing: 'numeric' } }
+    const two = s.withMarkTwo(ax3, 'axefxiii', true)
+    /* Asked on an original and on one the device reckons is a Mark II alike: the flag is never the unit's word. */
+    for (const caps of [ax3, two]) {
+      for (const n of [512, 600, 1023]) assert.equal(s.markTwoAsks(n, caps, 'axefxiii'), true, `${n} saved with nothing asked`)
+      for (const n of [0, 511, 1024, -1, 600.5, null]) assert.equal(s.markTwoAsks(n, caps, 'axefxiii'), false, `${n} asked about`)
+    }
+    /* Never another unit, and never a count the computer stated itself. */
+    assert.equal(s.markTwoAsks(600, ax3, 'fm3'), false)
+    assert.equal(s.markTwoAsks(600, { presets: { count: 1024, addressing: 'numeric' } }, 'axefxiii'), false)
+    for (const n of [512, 1023]) assert.equal(s.onUpperPreset(n), true)
+    for (const n of [511, 1024, -1, null, '600', 600.5]) assert.equal(s.onUpperPreset(n), false, `${n} taken as the unit's word`)
+    assert.match(s.markTwoNotShownPut(700), /^Preset 700 is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is one\. Nothing was changed\./)
+
+    const { restoreNow } = await import('../src/lib/restoreViaComputer.js')
+    const touched = []
+    const api = (refused) => ({
+      listVersions: async () => ({ versions: [{ id: 'v1', location: 700, model: 'Axe-Fx III' }] }),
+      versionBytes: async () => (touched.push('read'), new Uint8Array(4)),
+      snapshotSlot: async () => (touched.push('keep'), { version: { id: 'k' } }),
+      loadPresetBytes: async () => touched.push('load'),
+      storePreset: async () => touched.push('store'),
+      slotName: async () => 'A',
+      unitSlug: () => 'axefxiii',
+      slotOutside: () => false,
+      upperRefused: async () => refused
+    })
+    await assert.rejects(() => restoreNow({ versionId: 'v1', mode: 'put', slot: 700 }, api('no')), /^Error: no$/)
+    assert.deepEqual(touched, [], 'a Put back the unit did not vouch for read or wrote something')
+  })
+
+  test('Mark II: the list says where the other 512 are under its last row and when a search finds nothing, never in the demo or once they are offered; a preset the unit has not got is not "stopped answering"; an answer for another preset is never filed as a name', () => {
+    const list = flat('mobile/src/screens/Presets.js')
+    assert.ok(list.includes('const upperHere = !simulated && couldBeMarkTwo(caps, device)'), 'the line shows in the demo, or once 1,024 are offered')
+    assert.ok(list.includes('const upperLine = shown.length && upperHere ? ('), 'the line under the last row asks something else')
+    const empty = list.slice(list.indexOf('const emptyRows ='), list.indexOf('const lastLine'))
+    assert.ok(empty.includes('{upperHere ? <Text style={{ color: color.silkFaint, fontSize: font.small, textAlign: \'center\', paddingTop: space.sm }}>{MARK_TWO_LIST_LINE}</Text> : null}'), 'a search that finds nothing past 511 does not say where the rest are')
+    /* A 404 from 512 up is that preset, not the unit gone quiet (lib/presetNames drain). */
+    const names = flat('mobile/src/lib/presetNames.js')
+    assert.ok(names.includes('const missing = n >= 512 && err?.status === 404 if (!failed && !missing) {'), 'a preset an original has not got says the unit stopped answering')
+    /* Through a computer, an answer for another preset from 512 up is that preset missing (lib/device presetName). */
+    const device = flat('mobile/src/lib/device.js')
+    assert.ok(device.includes("if (number >= 512 && Number.isInteger(res?.number) && res.number !== number) { throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404 }) }"), 'another preset’s name is filed under one from 512 up')
+    /* The Bluetooth testing tools never ask an original for 512 from 511. */
+    assert.ok(flat('mobile/src/lib/bleWire.js').includes('now.number === EVERY_GEN3_HOLDS - 1 ? now.number - 1 : now.number + 1'), 'the stored-name check asks for preset 512 from 511')
   })
 
   test('Mark II: Settings has the row and its one box at both ends, only while an Axe-Fx III is the unit and never for the demo’s', () => {

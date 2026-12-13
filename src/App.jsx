@@ -100,17 +100,17 @@ import AxiomSwitch from './components/AxiomSwitch'
 import Am4Check from './components/Am4Check'
 import RenamePreset from './components/RenamePreset'
 import {
-  MARK_TWO_COUNT,
-  MARK_TWO_FROM,
   MARK_TWO_LABEL,
   MARK_TWO_ROW,
   MARK_TWO_SUB,
   couldBeMarkTwo,
   countFromRefusal,
+  markTwoAsks,
   markTwoNotShown,
+  markTwoNotShownPut,
   markTwoRowStatus,
   offersMarkTwo,
-  provesMarkTwo,
+  onUpperPreset,
   slotCount,
   slotLabel,
   slotOutside,
@@ -3020,10 +3020,11 @@ export default function App() {
          * currentPreset), and the slot is there. An original Axe-Fx III can
          * never say so, and is refused as before.
          */
+        /* A preset from 512 up on an Axe-Fx III: asked every time, whatever this window's own flag says (lib/slots markTwoAsks). */
         let holds = device?.capabilities
-        if (slotOutside(req.slot, holds) && couldBeMarkTwo(holds, slugOfUnit(device)) && req.slot >= MARK_TWO_FROM && req.slot < MARK_TWO_COUNT) {
+        if (markTwoAsks(req.slot, holds, slugOfUnit(device))) {
           const where = await currentPreset().catch(() => null)
-          if (!provesMarkTwo(where?.number, holds, slugOfUnit(device))) throw new Error(markTwoNotShown(req.slot))
+          if (!onUpperPreset(where?.number)) throw new Error(markTwoNotShown(req.slot))
           holds = withMarkTwo(holds, slugOfUnit(device), true)
         }
         if (slotOutside(req.slot, holds)) {
@@ -3372,9 +3373,15 @@ export default function App() {
       reload: (n) => (deviceSnapshot().preset?.number === n ? selectPreset(n) : null),
       unitSlug: currentDeviceSlug,
       slotOutside: (n) => slotOutside(n, device?.capabilities),
+      /* A Put back from 512 up on an Axe-Fx III waits for the unit to say it is a Mark II, now (lib/slots markTwoAsks). */
+      upperRefused: async (n) => {
+        if (isDemo() || !markTwoAsks(n, device?.capabilities, slugOfUnit(device))) return null
+        const where = await currentPreset().catch(() => null)
+        return onUpperPreset(where?.number) ? null : markTwoNotShownPut(n)
+      },
       demo: isDemo()
     }),
-    [device?.capabilities]
+    [device]
   )
   /*
    * What a finished restore leaves unsaved — see dirtyAfterRestore. The ref
@@ -3838,6 +3845,19 @@ export default function App() {
     if (isVp4(device) && !isDemo()) {
       setSaveError(VP4_NO_SAVE)
       return false
+    }
+    /*
+     * A preset from 512 up on an Axe-Fx III only on the unit's own word, asked
+     * now (lib/slots markTwoAsks): the box ticked by mistake on an original
+     * must never send a store past 511. Through the relay the computer asks
+     * again before it writes.
+     */
+    if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device))) {
+      const where = await currentPreset().catch(() => null)
+      if (!onUpperPreset(where?.number)) {
+        setSaveError(markTwoNotShown(number))
+        return false
+      }
     }
     setBusy(true)
     setSaving(true)
