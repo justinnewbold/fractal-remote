@@ -1,4 +1,4 @@
-INSTRUCTIONS FOR THE BROWSER ASSISTANT
+INSTRUCTIONS FOR GROKBOT
 Google Play Console, app "Fractal Remote". Sheet 2b: finish Sheet 2 (the reviewer note, then send).
 
 WHERE THINGS STAND. Sheet 2's Jobs 1 and 2 are done: Production holds release 18 (3.0.0), saved and NOT yet sent. Job 3 stopped because "Sign in details" (formerly "App access") lists TWO sets of sign-in instructions: "Demo, no account" and "Full version (review account)". This sheet says which set to change. Justin has asked for this.
