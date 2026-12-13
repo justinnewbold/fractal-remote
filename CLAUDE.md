@@ -51,6 +51,29 @@ The failure this guards against is not asking too much. It is stopping: a
 question mid-run reads as waiting, and he is not there to unblock anything.
 Never hold work for an answer that cannot arrive until the run is over.
 
+**Do everything you can yourself; hand him only what you truly cannot.**
+
+> "Next time I want you to do everything that you can do." (13 December
+> 2026, after being told the Android 3.0 release needed his browser
+> assistant.) And: "only give me instructions for stuff that you cannot do
+> on your own."
+
+So before handing him anything, try every way you have: GitHub Actions,
+the store robots, Expo, Supabase, the APIs. What is left for him or his
+browser assistant (GrokBot, his Grok browser bot for Play Console and App
+Store Connect) is only what no tool here can reach, and you say in one
+line why each piece is not yours. Give him a sheet he can paste whole into
+GrokBot, never steps to retype. What no tool can do on Google Play today:
+the App access note for reviewers (no API at all), and a Production
+release, because the listing robot (GOOGLE_PLAY_KEY) has no "Release to
+production" permission and the robot that has it lives inside Expo, which
+can only upload a new build (Play refuses a version code twice). He was
+offered that permission for the listing robot on 13 December 2026 and
+chose GrokBot that time; ask once more only when a release is next due.
+GrokBot improvises (it offered to promote from the paused internal track):
+the sheet says what never to press, and a reply to him should say to
+follow the sheet as written.
+
 **"AX3" is the Axe-Fx III.**
 
 > "Also moving forward, I'm gonna call AXe-fx III the AX3. So when I say
