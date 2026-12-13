@@ -2074,4 +2074,47 @@ export function run(test, { loadDesktopMain, ticks }) {
     const { COMPUTER_NEEDED } = await import('../shared/versions.mjs')
     assert.equal(COMPUTER_NEEDED, '1.87.23', 'the phone tells every computer to update for this, and nothing on the phone needs it')
   })
+
+  /*
+   * WHAT A COMPUTER TELLS THE SERVER ABOUT ITS OWN UPDATE (13 December 2026:
+   * "Is there a way you can check logs to see what's going on?" then "Yes
+   * build that"). desktop/lib/updateReport.mjs and main.js's reportUpdate.
+   */
+  test('a computer tells the server how its update is going: the row, nothing about anybody, and how often', async () => {
+    const r = await import('../desktop/lib/updateReport.mjs')
+    const id = '6f1c2b3a-1111-4222-8333-444455556666'
+    const note = { kind: 'ready', version: '3.0.6', goesIn: 'idle', canNow: true, anyway: true, waits: { why: 'used', sign: 'phone', mins: 15 } }
+    const row = r.reportRow({ id, version: '3.0.5', os: 'Raspberry Pi OS 12 (64-bit)', model: 'Raspberry Pi 5 Model B Rev 1.0', note, owner: true, selfUpdating: true })
+    assert.deepEqual(row, { computer: id, app_version: '3.0.5', os: 'Raspberry Pi OS 12 (64-bit)', model: 'Raspberry Pi 5 Model B Rev 1.0', self_updating: true, owner: true, kind: 'ready', waiting: '3.0.6', why: 'used', sign: 'phone', mins: 15, asked: null })
+    /* No id, nothing sent. A note with nothing in it still says the version and the computer. */
+    assert.equal(r.reportRow({ id: 'not-an-id', version: '3.0.5' }), null)
+    assert.equal(r.reportRow({ version: '3.0.5' }), null)
+    assert.equal(r.reportRow({ id, version: '3.0.5', note: null }).kind, null)
+    /* Nothing about anybody: these keys, and no others. */
+    assert.deepEqual(Object.keys(row).sort(), ['app_version', 'asked', 'computer', 'kind', 'mins', 'model', 'os', 'owner', 'self_updating', 'sign', 'waiting', 'why'])
+    /* And they are the server's columns, every one. */
+    const sql = read('supabase/migrations/20261213_computer_updates.sql')
+    for (const k of Object.keys(row)) assert.match(sql, new RegExp(`\\n  ${k} `), `the table has no ${k}`)
+    assert.match(sql, /grant execute on function public\.note_computer_update\(jsonb\) to anon, authenticated/)
+    assert.match(sql, /revoke all on table public\.computer_updates from public, anon, authenticated/)
+    /* How often: at once the first time, not again within a minute, a change at once after that, and the same row again after six hours. */
+    const H = 60 * 60 * 1000
+    const first = r.reportDue(null, row, 0)
+    assert.equal(first.send, true)
+    const last = { key: first.key, at: 0 }
+    assert.equal(r.reportDue(last, { ...row, kind: 'current' }, 30 * 1000).send, false)
+    assert.equal(r.reportDue(last, { ...row, kind: 'current' }, 2 * 60 * 1000).send, true)
+    assert.equal(r.reportDue(last, row, 5 * H).send, false)
+    assert.equal(r.reportDue(last, row, 6 * H).send, true)
+    /* The minutes going by are not a change: they would send a row every five minutes while somebody plays. */
+    assert.equal(r.reportDue(last, { ...row, mins: 20 }, 10 * 60 * 1000).send, false)
+    assert.equal(r.reportDue(last, null, 7 * H).send, false)
+    /* main.js sends it beside what it tells the phones, never waited on, and with the public key and no sign-in. */
+    const main = read('desktop/main.js')
+    assert.match(main, /told = await tellPhonesChecked\(\{ port, version: app\.getVersion\(\), os: computerOs, update: note, log: phoneLog \}\)\n\s+if \(tray\) drawTray\(\)\n[^\n]*\n\s+reportUpdate\(\{ os: computerOs, note \}\)\.catch\(\(\) => \{\}\)/)
+    assert.match(main, /rpc\/note_computer_update`/)
+    assert.match(main, /apikey: DEFAULT_PROJECT\.anonKey, Authorization: `Bearer \$\{DEFAULT_PROJECT\.anonKey\}`/)
+    /* The privacy page says it. */
+    assert.match(read('public/privacy.html'), /id="computer-updates"/)
+  })
 }
