@@ -3,8 +3,12 @@
     {
       "date": "2026-12-13",
       "day": "13 December 2026",
-      "version": "3.0.5",
+      "version": "3.0.7",
       "lines": [
+        {
+          "text": "Axe-Fx III: all 1,024 presets now show as soon as it connects, with nothing to switch on. Only an original Axe-Fx III (not a Mark II or Turbo) holds 512: switch the rest off in Settings → My rig → Axe-Fx III presets.",
+          "only": null
+        },
         {
           "text": "Settings → Account has Email me about big updates: a few emails a year when something big comes out, like a new version. It’s off unless you turn it on, and every email has a link to stop them.",
           "only": null

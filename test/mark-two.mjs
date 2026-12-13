@@ -85,19 +85,22 @@ export function run(test) {
     assert.deepEqual(jumpsFor(1024, 'axefxiii'), [0, 128, 256, 384, 512, 640, 768, 896], 'a Mark II is not offered the jumps past 511')
   })
 
-  test('Mark II: kept under its own key, off until told or seen, and a storage that will not answer is an original', async () => {
+  test('Mark II: kept under its own key, ON until the player switches it off, and a storage that will not answer is 1,024', async () => {
     const s = await import('../src/lib/slots.js')
     const kept = new Map()
     const store = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, v) }
-    assert.equal(s.loadMarkTwo(store), false)
+    assert.equal(s.loadMarkTwo(store), true, 'an Axe-Fx III nobody has said anything of does not start on 1,024')
+    /* An off kept under the old key is not read: 1,024 is where everyone starts again. */
+    kept.set('fractal.axefx3.markTwo', '0')
+    assert.equal(s.loadMarkTwo(store), true)
     assert.equal(s.saveMarkTwo(true, store), true)
-    assert.equal(kept.get('fractal.axefx3.markTwo'), '1')
+    assert.equal(kept.get('fractal.axefx3.presets1024'), '1')
     assert.equal(s.loadMarkTwo(store), true)
     s.saveMarkTwo(false, store)
-    assert.equal(kept.get('fractal.axefx3.markTwo'), '0')
+    assert.equal(kept.get('fractal.axefx3.presets1024'), '0')
     assert.equal(s.loadMarkTwo(store), false)
-    assert.equal(s.loadMarkTwo(null), false)
-    assert.equal(s.loadMarkTwo({ getItem: () => { throw new Error('no') } }), false)
+    assert.equal(s.loadMarkTwo(null), true)
+    assert.equal(s.loadMarkTwo({ getItem: () => { throw new Error('no') } }), true)
     assert.equal(s.saveMarkTwo(true, { setItem: () => { throw new Error('no') } }), false)
     assert.equal(s.saveMarkTwo(true, null), true)
   })
@@ -105,12 +108,13 @@ export function run(test) {
   test('Mark II: the words say what each unit holds and that the unit cannot say which it is, and a save an older computer app refuses says to update it', async () => {
     const s = await import('../src/lib/slots.js')
     assert.equal(s.MARK_TWO_ROW, 'Axe-Fx III presets')
-    assert.equal(s.markTwoRowStatus(false), '512 presets · tap if yours is a Mark II or Turbo')
+    assert.equal(s.markTwoRowStatus(false), '512 presets · original Axe-Fx III')
     assert.equal(s.markTwoRowStatus(true), '1,024 presets · Mark II or Turbo')
     assert.match(s.MARK_TWO_SUB, /holds 1,024 presets, and the original Axe-Fx III holds 512/)
     assert.match(s.MARK_TWO_SUB, /can’t tell the app which it is/)
     assert.match(s.MARK_TWO_SUB, /presets 512 to 1023/)
-    assert.match(s.MARK_TWO_SUB, /switches itself on when the unit says it is on one of them/)
+    assert.match(s.MARK_TWO_SUB, /switches itself on again when the unit says it is on one of them/)
+    assert.match(s.MARK_TWO_SUB, /every Axe-Fx III starts on 1,024/)
     /* Never a promise that the app works it out by asking, which it cannot. */
     for (const text of [s.MARK_TWO_SUB, s.MARK_TWO_LABEL, s.markTwoRowStatus(true), s.markTwoRowStatus(false)]) assert.ok(!/detect|automatic|\bfinds? out\b/i.test(text), text)
     const two = s.withMarkTwo(ax3, 'axefxiii', true)

@@ -22514,13 +22514,15 @@ export function run(test) {
    * over a pretend computer.
    */
   const AX3 = { short: 'Axe-Fx III', capabilities: { scenes: 8, gridRouting: true, meters: { outputLevels: true }, presets: { count: 512, addressing: 'numeric' } } }
-  const KEY = 'fractal.axefx3.markTwo'
+  const KEY = 'fractal.axefx3.presets1024'
+  /* Every Axe-Fx III starts on 1,024 since 13 December 2026; an original is one the player switched off. */
+  const OFF = { [KEY]: '0' }
   const countOf = (b) => b.rig.getState().capabilities?.presets?.count
 
   test('a Mark II proves itself: an Axe-Fx III that says it is on a preset from 512 up is offered 1,024 from then on, remembered on the device, with nothing more asked of it', async () => {
-    const b = await rigOnTheBench({ ...AX3 })
-    assert.equal(countOf(b), 512, 'an Axe-Fx III nothing is known of was not offered the 512 every one has')
-    assert.equal(b.kept.get(KEY), undefined)
+    const b = await rigOnTheBench({ ...AX3, stored: OFF })
+    assert.equal(countOf(b), 512, 'an Axe-Fx III switched off was not offered the 512 every one has')
+    assert.equal(b.kept.get(KEY), '0')
     /* The unit is stepped, at its own footswitch, to preset 600. */
     b.unit.number = 600
     const sentAt = b.wire.length
@@ -22569,8 +22571,12 @@ export function run(test) {
       assert.equal(countOf(b), 1024)
       assert.equal(b.rig.getState().capabilities.presets.markTwo, undefined, 'a count the computer stated itself was marked as the app’s own')
     }
-    /* And '0', or nothing kept, is an original's 512. */
-    for (const stored of [{ [KEY]: '0' }, {}]) {
+    /* Nothing kept is 1,024 (every Axe-Fx III starts there), and '0' is an original's 512. */
+    {
+      const b = await rigOnTheBench({ ...AX3 })
+      assert.equal(countOf(b), 1024, 'an Axe-Fx III nothing is known of was not offered 1,024')
+    }
+    for (const stored of [{ [KEY]: '0' }]) {
       const b = await rigOnTheBench({ ...AX3, stored })
       assert.equal(countOf(b), 512)
     }
@@ -22591,23 +22597,23 @@ export function run(test) {
     }
     /* The demo's unit is nobody's. */
     {
-      const b = await rigOnTheBench({ ...AX3, pretendDemo: true })
+      const b = await rigOnTheBench({ ...AX3, pretendDemo: true, stored: OFF })
       b.unit.number = 600
       await b.rig.refreshPreset()
       assert.equal(countOf(b), 512, 'the demo’s unit was taken for a Mark II')
-      assert.equal(b.kept.get(KEY), undefined, 'the demo wrote to what the device remembers of the real unit')
+      assert.equal(b.kept.get(KEY), '0', 'the demo wrote to what the device remembers of the real unit')
     }
     /* No answer (-1), and numbers that are no preset of a Mark II's, prove nothing. */
     for (const number of [-1, 511, 1024, 5000, 600.5, null]) {
-      const b = await rigOnTheBench({ ...AX3 })
+      const b = await rigOnTheBench({ ...AX3, stored: OFF })
       b.unit.which = () => ({ number, name: '' })
       await b.rig.refreshPreset()
       assert.equal(countOf(b), 512, `a preset of ${number} was taken as proof`)
-      assert.equal(b.kept.get(KEY), undefined, `${number}`)
+      assert.equal(b.kept.get(KEY), '0', `${number}`)
     }
     /* The edges: 512 and 1023 are a Mark II's. */
     for (const number of [512, 1023]) {
-      const b = await rigOnTheBench({ ...AX3 })
+      const b = await rigOnTheBench({ ...AX3, stored: OFF })
       b.unit.number = number
       await b.rig.refreshPreset()
       assert.equal(countOf(b), 1024, `on preset ${number} and still an original`)
@@ -22619,17 +22625,17 @@ export function run(test) {
      * not this Axe-Fx III's word.
      */
     {
-      const b = await rigOnTheBench({ ...AX3 })
+      const b = await rigOnTheBench({ ...AX3, stored: OFF })
       b.rig.computerChanged()
       b.unit.number = 600
       await b.rig.refreshPreset()
-      assert.equal(b.kept.get(KEY), undefined, 'a preset read between two computers proved this unit a Mark II')
+      assert.equal(b.kept.get(KEY), '0', 'a preset read between two computers proved this unit a Mark II')
       assert.equal(countOf(b), 512)
     }
   })
 
   test('the player’s own word, from Settings: the unit on screen is reshaped there and then with nothing asked, kept on the device, and the unit’s word outranks the box', async () => {
-    const b = await rigOnTheBench({ ...AX3 })
+    const b = await rigOnTheBench({ ...AX3, stored: OFF })
     const sentAt = b.wire.length
     b.rig.setMarkTwo(true)
     assert.equal(countOf(b), 1024, 'the box switched on and the unit is still offered 512')
@@ -22654,7 +22660,7 @@ export function run(test) {
     }
     /* And never the demo's unit. */
     {
-      const d = await rigOnTheBench({ ...AX3, pretendDemo: true })
+      const d = await rigOnTheBench({ ...AX3, pretendDemo: true, stored: OFF })
       d.rig.setMarkTwo(true)
       assert.equal(countOf(d), 512, 'the demo’s Axe-Fx III was reshaped by the box')
     }

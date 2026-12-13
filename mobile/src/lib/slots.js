@@ -74,15 +74,16 @@ export const MARK_TWO_COUNT = 1024
 /* The unit's slug, as shared/device-slug makes it from "Axe-Fx III". Never an Axe-Fx II, whose slug is another. */
 export const MARK_TWO_SLUG = 'axefxiii'
 /* Where each end keeps "this is a Mark II": the phone's own storage, the browser's. */
-export const MARK_TWO_KEY = 'fractal.axefx3.markTwo'
+/* A new key since 13 December 2026, when 1,024 became where every Axe-Fx III starts ("AX3 users should not have to switch this on", Justin): an off kept under the old key was most often never a choice. */
+export const MARK_TWO_KEY = 'fractal.axefx3.presets1024'
 /* The Settings row, at both ends, and what it says of how the unit is being read. */
 export const MARK_TWO_ROW = 'Axe-Fx III presets'
-export const markTwoRowStatus = (on) => (on ? '1,024 presets · Mark II or Turbo' : '512 presets · tap if yours is a Mark II or Turbo')
+export const markTwoRowStatus = (on) => (on ? '1,024 presets · Mark II or Turbo' : '512 presets · original Axe-Fx III')
 export const MARK_TWO_LABEL = 'My Axe-Fx III is a Mark II or Turbo'
 /* At the foot of the phone's preset list, under preset 511, on an Axe-Fx III offered 512: where the customer who wrote in looked. It names the section, since Settings' sections start shut. */
-export const MARK_TWO_LIST_LINE = 'Mark II or Turbo? Presets 512 to 1023 are switched on in Settings → My rig → Axe-Fx III presets.'
+export const MARK_TWO_LIST_LINE = 'Mark II or Turbo? Presets 512 to 1023 were switched off in Settings → My rig → Axe-Fx III presets. Switch them back on there.'
 export const MARK_TWO_SUB =
-  'A Mark II or Turbo holds 1,024 presets, and the original Axe-Fx III holds 512. The unit can’t tell the app which it is. Switch this on to reach presets 512 to 1023. It switches itself on when the unit says it is on one of them.'
+  'A Mark II or Turbo holds 1,024 presets, and the original Axe-Fx III holds 512. The unit can’t tell the app which it is, so every Axe-Fx III starts on 1,024. Switch this off if yours is an original, so presets 512 to 1023 aren’t offered. It switches itself on again when the unit says it is on one of them.'
 
 /*
  * A SAVE FROM A PHONE, CARRIED OUT BY THE COMPUTER'S WINDOW. Each end keeps
@@ -171,12 +172,12 @@ export function withoutMarkTwo(capabilities) {
   return { ...capabilities, presets }
 }
 
-/** Whether this device has been told, or has seen, that its Axe-Fx III is a Mark II. Off until it has. */
+/** Whether this device offers an Axe-Fx III a Mark II's 1,024 presets. On unless the player switched it off. */
 export function loadMarkTwo(storage) {
   try {
-    return storage?.getItem(MARK_TWO_KEY) === '1'
+    return storage?.getItem(MARK_TWO_KEY) !== '0'
   } catch {
-    return false
+    return true
   }
 }
 
