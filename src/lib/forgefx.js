@@ -659,10 +659,23 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 let detectGen = 0
 /* An Axe-Fx III that would not name a preset from 512 up, since the last detect (storedName). */
 let upperNamesOff = false
+/* Upper names left blank, and whether one was ever named, since the last detect (storedName). */
+let upperSilent = 0
+let upperHeard = false
+/* The detect under which this unit was last seen on a preset from 512 up: its own word, this session (markTwoProvedHere). */
+let provedGen = -1
 function seenOnPreset(number, gen) {
-  if (mock || gen !== detectGen || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return
-  setMarkTwo(true)
+  if (mock || gen !== detectGen || !provesMarkTwo(number, lastCaps, unitSlug)) return
+  provedGen = gen
+  if (!loadMarkTwo(browserStore())) setMarkTwo(true)
 }
+/*
+ * Whether THIS unit has said, since the last detect, that it is on a preset
+ * from 512 up: its own word, never the stored flag. A save or a Put back from
+ * 512 up goes on that, so a Mark II on preset 100 can save to 700 (a second
+ * independent read, 13 December 2026); with no such word the unit is asked.
+ */
+export const markTwoProvedHere = () => !mock && provedGen === detectGen
 /** The last slot a whole-unit backup reaches: 511, or a Mark II's 1023 where this browser knows it is one. */
 const lastSlotToBackUp = () => (markTwoKnown() && couldBeMarkTwo(lastCaps, unitSlug) ? MARK_TWO_COUNT - 1 : 511)
 
@@ -672,6 +685,8 @@ export const detect = async () => {
   /* And no preset read asked before it proves a Mark II (seenOnPreset), and the upper names are asked again of whatever unit this is (storedName). */
   detectGen += 1
   upperNamesOff = false
+  upperSilent = 0
+  upperHeard = false
   let res = mock ? (await tick(), mock.detect()) : await request('/device/detect')
   const label = res?.short || res?.name
   if (label) unitSlug = deviceSlug(label)
@@ -2434,27 +2449,49 @@ export async function storedName(number) {
    */
   const upper = number >= MARK_TWO_FROM && unitSlug === MARK_TWO_SLUG
   if (upper && upperNamesOff) return { name: '', known: false }
+  if (upper) {
+    /*
+     * THE ENGINE NEVER FAILS ON SILENCE: a unit that does not answer comes
+     * back as { number: n, name: '' } (ForgeFX gen3 storedPresetName and
+     * presetNameH), so a blank name is no answer, never an empty slot. Only
+     * the unit's own "<EMPTY>" is that (presetName isEmptySlotName). Two
+     * blanks with none from 512 up ever named, and the upper half stops, as
+     * over Bluetooth (a second independent read, 13 December 2026: a real
+     * Mark II's dropped answer was filed and published as Empty, and an
+     * original's silence walked all 512).
+     */
+    let res = null
+    try {
+      res = await presetName(number)
+    } catch {
+      res = null
+    }
+    if (res && Number.isInteger(res.number) && res.number !== number) {
+      upperNamesOff = true
+      return { name: '', known: false }
+    }
+    const raw = typeof res?.name === 'string' ? res.name : ''
+    if (raw && isEmptySlotName(raw)) {
+      upperHeard = true
+      return { name: '', known: true }
+    }
+    const named = cleanPresetName(raw)
+    if (named) {
+      upperHeard = true
+      return { name: named, known: true }
+    }
+    if (!upperHeard && ++upperSilent >= 2) upperNamesOff = true
+    return { name: '', known: false }
+  }
   let quick = null // null = the route didn't answer at all
-  if (!nameRouteStubbed || upper) {
+  if (!nameRouteStubbed) {
     try {
       const res = await presetName(number)
-      if (upper && (!Number.isInteger(res?.number) || res.number !== number)) {
-        upperNamesOff = true
-        return { name: '', known: false }
-      }
       quick = cleanPresetName(res?.name)
     } catch {
       quick = null
     }
     if (quick) return { name: quick, known: true }
-    if (upper) {
-      /* No dump of a preset the unit may not have: an answer with no name is an empty slot, and no answer stops the upper half. */
-      if (quick === null) {
-        upperNamesOff = true
-        return { name: '', known: false }
-      }
-      return { name: '', known: true }
-    }
   }
 
   if (deepNamesOff) return { name: '', known: quick === '' }

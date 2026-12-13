@@ -89,6 +89,12 @@ export const MARK_TWO_SUB =
  */
 export const markTwoNotShown = (slot) =>
   `Preset ${slot} is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is one. Nothing was saved. Load any preset from 512 up on the unit, then save again.`
+/* And where the unit did not answer at all: not "it is not one", which a Mark II's owner on preset 700 would read as the app being wrong. */
+export const markTwoNoAnswer = (slot, put = false) =>
+  `The unit didn’t say which preset it’s on, so nothing was ${put ? 'changed' : 'saved'} to preset ${slot}. Try again in a moment.`
+/* Which of the two refusals, from what the unit said: null where it vouched (onUpperPreset). */
+export const markTwoRefusal = (where, slot, put = false) =>
+  onUpperPreset(where?.number) ? null : Number.isInteger(where?.number) && where.number >= 0 ? (put ? markTwoNotShownPut(slot) : markTwoNotShown(slot)) : markTwoNoAnswer(slot, put)
 /* The same for a Put back (lib/restoreViaComputer), which saves nothing of the player's and changes nothing when refused. */
 export const markTwoNotShownPut = (slot) =>
   `Preset ${slot} is one only an Axe-Fx III Mark II or Turbo has, and the unit didn’t say it is one. Nothing was changed. Load any preset from 512 up on the unit, then try again.`

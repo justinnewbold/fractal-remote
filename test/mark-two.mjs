@@ -156,10 +156,10 @@ export function run(test) {
     assert.ok(ffx.includes('if (res?.capabilities) res = { ...res, capabilities: withMarkTwo(res.capabilities, label ? unitSlug : DEFAULT_SLUG, markTwoKnown()) }'))
     assert.ok(ffx.indexOf('if (mock) return res') < ffx.indexOf('withMarkTwo(res.capabilities, label'), 'the demo’s unit is reshaped')
     assert.equal(count(ffx, 'seenOnPreset('), 2, 'the browser takes the proof somewhere besides its own read of the preset')
-    assert.ok(ffx.includes('if (mock || gen !== detectGen || loadMarkTwo(browserStore()) || !provesMarkTwo(number, lastCaps, unitSlug)) return'), 'the browser takes the proof from a read asked before the last detect')
+    assert.ok(ffx.includes('if (mock || gen !== detectGen || !provesMarkTwo(number, lastCaps, unitSlug)) return provedGen = gen if (!loadMarkTwo(browserStore())) setMarkTwo(true)'), 'the browser takes the proof from a read asked before the last detect, or does not keep this unit’s own word for the session')
     assert.ok(ffx.includes('const gen = detectGen const res = mock'), 'the browser does not note which detect its preset read was asked under')
     assert.ok(ffx.includes('seenOnPreset(res?.number, gen)'))
-    assert.ok(/detectGen \+= 1 upperNamesOff = false/.test(ffx), 'a detect does not start a new count, or keeps the last unit’s upper-name stop')
+    assert.ok(/detectGen \+= 1 upperNamesOff = false upperSilent = 0 upperHeard = false/.test(ffx), 'a detect does not start a new count, or keeps the last unit’s upper-name stop')
     assert.ok(ffx.includes('export const backupDevice = (label, from = 0, to = lastSlotToBackUp()) =>'))
     const app = flat('src/App.jsx')
     assert.ok(app.includes('onMarkTwo((on) => { if (isDemo()) return setDevice((prev) => prev?.capabilities ? { ...prev, capabilities: on ? withMarkTwo(prev.capabilities, slugOfUnit(prev), true) : withoutMarkTwo(prev.capabilities) } : prev ) })'), 'the browser’s App no longer follows what its reader learns')
@@ -172,7 +172,7 @@ export function run(test) {
     const block = app.slice(at, app.indexOf("step('checking it is still wanted')", at))
     assert.ok(
       block.startsWith(
-        'let holds = device?.capabilities if (markTwoAsks(req.slot, holds, slugOfUnit(device))) { const where = await currentPreset().catch(() => null) if (!onUpperPreset(where?.number)) throw new Error(markTwoNotShown(req.slot)) holds = withMarkTwo(holds, slugOfUnit(device), true) } if (slotOutside(req.slot, holds)) { const has = slotCount(holds)'
+        'let holds = device?.capabilities if (markTwoAsks(req.slot, holds, slugOfUnit(device))) { /* The unit\'s own word this session (forgefx markTwoProvedHere), else asked now. */ if (!markTwoProvedHere()) { const refused = markTwoRefusal(await currentPreset().catch(() => null), req.slot) if (refused) throw new Error(refused) } holds = withMarkTwo(holds, slugOfUnit(device), true) } if (slotOutside(req.slot, holds)) { const has = slotCount(holds)'
       ),
       block.slice(0, 500)
     )
@@ -184,11 +184,11 @@ export function run(test) {
      */
     const own = app.slice(app.indexOf('const save = async () => {'), app.indexOf('setBusy(true) setSaving(true)', app.indexOf('const save = async () => {')))
     assert.ok(
-      own.includes("if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device))) { const where = await currentPreset().catch(() => null) if (!onUpperPreset(where?.number)) { setSaveError(markTwoNotShown(number)) return false } }"),
+      own.includes("if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device)) && !markTwoProvedHere()) { const refused = markTwoRefusal(await currentPreset().catch(() => null), number) if (refused) { setSaveError(refused) return false } }"),
       'the window’s own Save sends a preset from 512 up with nothing asked of the unit'
     )
     /* And Put back, the other store a player starts (lib/restoreViaComputer). */
-    assert.ok(app.includes("upperRefused: async (n) => { if (isDemo() || !markTwoAsks(n, device?.capabilities, slugOfUnit(device))) return null const where = await currentPreset().catch(() => null) return onUpperPreset(where?.number) ? null : markTwoNotShownPut(n) },"), 'Put back from 512 up asks the unit nothing')
+    assert.ok(app.includes("upperRefused: async (n) => { if (isDemo() || !markTwoAsks(n, device?.capabilities, slugOfUnit(device))) return null if (markTwoProvedHere()) return true return markTwoRefusal(await currentPreset().catch(() => null), n, true) || true },"), 'Put back from 512 up asks the unit nothing')
     /* It is still refused before anything is written: the name, the copy kept first and the store all come after. */
     assert.ok(app.indexOf('let holds = device?.capabilities') < app.indexOf('const still = await takeParkedSave()'))
     const save = flat('mobile/src/components/SaveToSlot.js')
@@ -226,6 +226,23 @@ export function run(test) {
     })
     await assert.rejects(() => restoreNow({ versionId: 'v1', mode: 'put', slot: 700 }, api('no')), /^Error: no$/)
     assert.deepEqual(touched, [], 'a Put back the unit did not vouch for read or wrote something')
+    /* Vouched for: the 512 the computer states does not refuse it (a second read: a Mark II's Put back to 700 was refused as "isn't on this unit"). */
+    const outside = { ...api(true), slotOutside: () => true }
+    const done = await restoreNow({ versionId: 'v1', mode: 'put', slot: 700 }, outside)
+    assert.equal(done.ok, true)
+    assert.ok(touched.includes('store'), 'a Put back the unit vouched for was not written')
+    /* Nothing to ask (another unit, under 512): the count refuses as before. */
+    touched.length = 0
+    await assert.rejects(() => restoreNow({ versionId: 'v1', mode: 'put', slot: 700 }, { ...api(null), slotOutside: () => true }), /isn’t on this unit/)
+    assert.deepEqual(touched, [])
+    /* The words: "is not one" only where the unit named a preset under 512; where it said nothing, try again. */
+    assert.equal(s.markTwoRefusal({ number: 600 }, 700), null)
+    assert.equal(s.markTwoRefusal({ number: 100 }, 700), s.markTwoNotShown(700))
+    assert.equal(s.markTwoRefusal({ number: 100 }, 700, true), s.markTwoNotShownPut(700))
+    for (const where of [null, { number: -1 }, {}]) {
+      assert.equal(s.markTwoRefusal(where, 700), s.markTwoNoAnswer(700), JSON.stringify(where))
+      assert.match(s.markTwoRefusal(where, 700, true), /nothing was changed to preset 700\. Try again in a moment\.$/)
+    }
   })
 
   test('Mark II: the list says where the other 512 are under its last row and when a search finds nothing, never in the demo or once they are offered; a preset the unit has not got is not "stopped answering"; an answer for another preset is never filed as a name', () => {
@@ -236,7 +253,7 @@ export function run(test) {
     assert.ok(empty.includes('{upperHere ? <Text style={{ color: color.silkFaint, fontSize: font.small, textAlign: \'center\', paddingTop: space.sm }}>{MARK_TWO_LIST_LINE}</Text> : null}'), 'a search that finds nothing past 511 does not say where the rest are')
     /* A 404 from 512 up is that preset, not the unit gone quiet (lib/presetNames drain). */
     const names = flat('mobile/src/lib/presetNames.js')
-    assert.ok(names.includes('const missing = n >= 512 && err?.status === 404 if (!failed && !missing) {'), 'a preset an original has not got says the unit stopped answering')
+    assert.ok(names.includes('const missing = n >= 512 if (!failed && !missing) {'), 'a preset an original has not got says the unit stopped answering')
     /* Through a computer, an answer for another preset from 512 up is that preset missing (lib/device presetName). */
     const device = flat('mobile/src/lib/device.js')
     assert.ok(device.includes("if (number >= 512 && Number.isInteger(res?.number) && res.number !== number) { throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404 }) }"), 'another preset’s name is filed under one from 512 up')

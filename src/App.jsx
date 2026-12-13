@@ -106,11 +106,9 @@ import {
   couldBeMarkTwo,
   countFromRefusal,
   markTwoAsks,
-  markTwoNotShown,
-  markTwoNotShownPut,
+  markTwoRefusal,
   markTwoRowStatus,
   offersMarkTwo,
-  onUpperPreset,
   slotCount,
   slotLabel,
   slotOutside,
@@ -237,7 +235,7 @@ import {
   placeableBlocks
 } from './lib/forgefx'
 import { isDemo, setDemo, demoUnit, setDemoUnit } from './lib/forgefx'
-import { onMarkTwo, setMarkTwo } from './lib/forgefx'
+import { markTwoProvedHere, onMarkTwo, setMarkTwo } from './lib/forgefx'
 import { UNITS as DEMO_UNITS, demoSentence, unitByKey } from './lib/demoUnits'
 import blockCatalog from './data/blocks.json' with { type: 'json' }
 import { askUntilUnlocked, buyOnWeb, checkUnlocked, startTrialOnWeb, webPrice } from './lib/webPurchase'
@@ -3023,8 +3021,11 @@ export default function App() {
         /* A preset from 512 up on an Axe-Fx III: asked every time, whatever this window's own flag says (lib/slots markTwoAsks). */
         let holds = device?.capabilities
         if (markTwoAsks(req.slot, holds, slugOfUnit(device))) {
-          const where = await currentPreset().catch(() => null)
-          if (!onUpperPreset(where?.number)) throw new Error(markTwoNotShown(req.slot))
+          /* The unit's own word this session (forgefx markTwoProvedHere), else asked now. */
+          if (!markTwoProvedHere()) {
+            const refused = markTwoRefusal(await currentPreset().catch(() => null), req.slot)
+            if (refused) throw new Error(refused)
+          }
           holds = withMarkTwo(holds, slugOfUnit(device), true)
         }
         if (slotOutside(req.slot, holds)) {
@@ -3374,10 +3375,11 @@ export default function App() {
       unitSlug: currentDeviceSlug,
       slotOutside: (n) => slotOutside(n, device?.capabilities),
       /* A Put back from 512 up on an Axe-Fx III waits for the unit to say it is a Mark II, now (lib/slots markTwoAsks). */
+      /* A string refuses; true is the unit's own word that it is a Mark II, so the count the computer said (512) does not refuse it either; null is nothing to ask. */
       upperRefused: async (n) => {
         if (isDemo() || !markTwoAsks(n, device?.capabilities, slugOfUnit(device))) return null
-        const where = await currentPreset().catch(() => null)
-        return onUpperPreset(where?.number) ? null : markTwoNotShownPut(n)
+        if (markTwoProvedHere()) return true
+        return markTwoRefusal(await currentPreset().catch(() => null), n, true) || true
       },
       demo: isDemo()
     }),
@@ -3852,10 +3854,10 @@ export default function App() {
      * must never send a store past 511. Through the relay the computer asks
      * again before it writes.
      */
-    if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device))) {
-      const where = await currentPreset().catch(() => null)
-      if (!onUpperPreset(where?.number)) {
-        setSaveError(markTwoNotShown(number))
+    if (!isDemo() && markTwoAsks(number, device?.capabilities, slugOfUnit(device)) && !markTwoProvedHere()) {
+      const refused = markTwoRefusal(await currentPreset().catch(() => null), number)
+      if (refused) {
+        setSaveError(refused)
         return false
       }
     }

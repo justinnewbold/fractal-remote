@@ -3619,8 +3619,68 @@ export function run(test) {
         assert.deepEqual(told, [], 'a preset read asked before the last detect proved a Mark II')
         assert.equal(kept.get(KEY), undefined)
       }
-      /* The upper names on an Axe-Fx III that answers for another preset: one asked, then none, nothing filed, no dump. */
-      for (const answer of [(n) => ({ number: n - 512, name: 'WRONG' }), () => null]) {
+      /* This unit's own word that it is a Mark II, this session: from a preset read since the last detect, never from the stored flag, and gone at the next detect. */
+      {
+        const { ffx, relay } = await forgefxOnABench()
+        const state = { on: 12 }
+        relay.answer = async (path) => (path === '/device/detect' ? unitOf('Axe-Fx III') : path === '/device' ? {} : path === '/preset' ? { number: state.on, name: 'X' } : { ok: true })
+        kept.set(KEY, '1')
+        await ffx.detect()
+        assert.equal(ffx.markTwoProvedHere(), false, 'the stored flag was taken for the unit’s own word')
+        await ffx.currentPreset()
+        assert.equal(ffx.markTwoProvedHere(), false, 'a preset under 512 proved it')
+        state.on = 700
+        await ffx.currentPreset()
+        assert.equal(ffx.markTwoProvedHere(), true, 'the unit said it is on 700 and it is not this session’s proof')
+        await ffx.detect()
+        assert.equal(ffx.markTwoProvedHere(), false, 'the proof outlived the detect')
+        kept.delete(KEY)
+      }
+      /* An Axe-Fx III that answers for another preset: one asked, then none, nothing filed, no dump. */
+      {
+        const { ffx, relay } = await forgefxOnABench()
+        relay.answer = async (path) => {
+          if (path === '/device/detect') return unitOf('Axe-Fx III')
+          if (path === '/device') return {}
+          const m = /^\/presets\/(\d+)$/.exec(path)
+          if (m) return Number(m[1]) < 512 ? { number: Number(m[1]), name: `LOW ${m[1]}` } : { number: Number(m[1]) - 512, name: 'WRONG' }
+          return { ok: true }
+        }
+        await ffx.detect()
+        relay.handed.length = 0
+        assert.deepEqual(await ffx.storedName(600), { name: '', known: false }, 'a name the unit gave for another preset was filed for 600')
+        assert.deepEqual(await ffx.storedName(601), { name: '', known: false })
+        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/600'], 'the unit was asked again about the upper half, or a preset was dumped to name one')
+        assert.equal((await ffx.storedName(5)).name, 'LOW 5')
+        await ffx.detect()
+        relay.handed.length = 0
+        await ffx.storedName(700)
+        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/700'], 'the stop outlived the detect')
+      }
+      /*
+       * One that says nothing, in the ENGINE'S OWN SHAPE: a silent unit comes back
+       * as { number: n, name: '' } (ForgeFX gen3 storedPresetName, presetNameH),
+       * or as a failed request. Never filed as empty; two with none ever named,
+       * and the upper half stops (a second independent read, 13 December 2026).
+       */
+      for (const silence of [(n) => ({ number: n, name: '' }), () => { throw Object.assign(new Error('timed out'), { status: 504 }) }]) {
+        const { ffx, relay } = await forgefxOnABench()
+        relay.answer = async (path) => {
+          if (path === '/device/detect') return unitOf('Axe-Fx III')
+          if (path === '/device') return {}
+          const m = /^\/presets\/(\d+)$/.exec(path)
+          if (m) return Number(m[1]) < 512 ? { number: Number(m[1]), name: `LOW ${m[1]}` } : silence(Number(m[1]))
+          return { ok: true }
+        }
+        await ffx.detect()
+        relay.handed.length = 0
+        assert.deepEqual(await ffx.storedName(600), { name: '', known: false }, 'a silence was filed as an empty preset')
+        assert.deepEqual(await ffx.storedName(601), { name: '', known: false })
+        assert.deepEqual(await ffx.storedName(602), { name: '', known: false })
+        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/600', '/presets/601'], 'an original that says nothing was walked on, or a preset was dumped for it')
+      }
+      /* A Mark II that names them goes on being asked: its own <EMPTY> is empty, a blank is no answer, and a blank after a name stops nothing. */
+      {
         const { ffx, relay } = await forgefxOnABench()
         relay.answer = async (path) => {
           if (path === '/device/detect') return unitOf('Axe-Fx III')
@@ -3628,42 +3688,17 @@ export function run(test) {
           const m = /^\/presets\/(\d+)$/.exec(path)
           if (m) {
             const n = Number(m[1])
-            if (n < 512) return { number: n, name: `LOW ${n}` }
-            const a = answer(n)
-            if (a === null) throw Object.assign(new Error('timed out'), { status: 504 })
-            return a
+            return { number: n, name: n === 601 ? '<EMPTY>' : n >= 603 && n <= 605 ? '' : `HIGH ${n}` }
           }
           return { ok: true }
         }
         await ffx.detect()
-        relay.handed.length = 0
-        assert.deepEqual(await ffx.storedName(600), { name: '', known: false }, 'a name the unit gave for another preset, or none, was filed for 600')
-        assert.deepEqual(await ffx.storedName(601), { name: '', known: false })
-        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/600'], 'the unit was asked again about the upper half, or a preset was dumped to name one')
-        /* The low presets are named as ever. */
-        assert.equal((await ffx.storedName(5)).name, 'LOW 5')
-        /* And a detect asks the upper half again, of whatever unit it is now. */
-        await ffx.detect()
-        relay.handed.length = 0
-        await ffx.storedName(700)
-        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/700'], 'the stop outlived the detect')
-      }
-      /* A Mark II that does name them goes on being asked, and a name is a name. */
-      {
-        const { ffx, relay } = await forgefxOnABench()
-        relay.answer = async (path) => {
-          if (path === '/device/detect') return unitOf('Axe-Fx III')
-          if (path === '/device') return {}
-          const m = /^\/presets\/(\d+)$/.exec(path)
-          if (m) return { number: Number(m[1]), name: Number(m[1]) === 601 ? '' : `HIGH ${m[1]}` }
-          return { ok: true }
-        }
-        await ffx.detect()
         assert.deepEqual(await ffx.storedName(600), { name: 'HIGH 600', known: true })
-        assert.deepEqual(await ffx.storedName(601), { name: '', known: true }, 'an empty upper slot on a Mark II was not taken as empty')
+        assert.deepEqual(await ffx.storedName(601), { name: '', known: true }, 'a Mark II’s own <EMPTY> was not taken as empty')
+        for (const n of [603, 604, 605]) assert.deepEqual(await ffx.storedName(n), { name: '', known: false }, `${n}: a dropped answer on a Mark II was filed as empty`)
         relay.handed.length = 0
-        await ffx.storedName(602)
-        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/602'], 'a dump was asked for an upper slot')
+        assert.deepEqual(await ffx.storedName(606), { name: 'HIGH 606', known: true }, 'a Mark II that has named one lost its upper names to dropped answers')
+        assert.deepEqual(relay.handed.map((h) => h.path), ['/presets/606'], 'a dump was asked for an upper slot')
       }
       /* Another tab switching it is told here too. */
       {
@@ -3674,7 +3709,10 @@ export function run(test) {
         assert.ok(storage.length > 0, 'another tab switching it is not listened for')
         for (const fn of storage) fn({ key: KEY, newValue: '1' })
         for (const fn of storage) fn({ key: 'something.else', newValue: '0' })
-        assert.ok(told.includes(true) && !told.includes(false), 'another tab’s switch was not told, or another key was taken for it')
+        assert.ok(told.length && told.every((on) => on === true), 'another tab’s switch was not told, or another key was taken for it')
+        told.length = 0
+        for (const fn of storage) fn({ key: KEY, newValue: '0' })
+        assert.ok(told.length && told.every((on) => on === false), 'another tab switching it off was told as on')
       }
     } finally {
       if (had) Object.defineProperty(globalThis, 'localStorage', had)

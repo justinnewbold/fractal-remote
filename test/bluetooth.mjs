@@ -330,6 +330,8 @@ function fakeGen3(sx, o) {
         const n = sx.decode14(p[0], p[1])
         /* `state.mutePreset`, set by a test: it stops saying which preset it is on. */
         if (state.mutePreset && n === 0x3fff) return
+        /* `state.muteNames`, set by a test: these presets' names are never answered (a dropped answer). */
+        if (state.muteNames?.has(n)) return
         /*
          * `opt.holds`: an ORIGINAL Axe-Fx III, which holds this many presets
          * (512). What a real one does when asked for one from there up is NOT
@@ -12628,6 +12630,17 @@ export function run(test) {
       await assert.rejects(t.get('/presets/700'), (e) => e.status === 404)
       assert.equal(t.unit.state.upperAsked, asked, 'asked again about a preset it said nothing of')
       assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' }, 'the names of its 512 were switched off')
+    }
+    /* A Mark II that has named one from 512 up and then drops two answers goes on being asked: silence after a name is a dropped answer, not an original (a second independent read, 13 December 2026). */
+    {
+      const t = await onTheLine('axefx3')
+      t.unit.state.names.set(600, 'UPPER 600')
+      t.unit.state.names.set(700, 'UPPER 700')
+      assert.deepEqual(await t.get('/presets/600'), { number: 600, name: 'UPPER 600' })
+      t.unit.state.muteNames = new Set([601, 602])
+      await assert.rejects(t.get('/presets/601'), (e) => e.status === 504)
+      await assert.rejects(t.get('/presets/602'), (e) => e.status === 504, 'a Mark II’s second dropped answer was taken for an original')
+      assert.deepEqual(await t.get('/presets/700'), { number: 700, name: 'UPPER 700' }, 'a Mark II lost its upper names to two dropped answers')
     }
     /* An FM3 and an FM9 have no such preset to ask about, as before. */
     for (const unit of ['fm3', 'fm9']) {
