@@ -3585,8 +3585,9 @@ export function run(test) {
    * own storage; what the computer said is kept beside it as it came.
    */
   test('browser: a Mark II is never proved by a read asked before the last detect; an Axe-Fx III that will not name a preset from 512 up is not asked again, nothing is filed for it and no preset is dumped for it; and another tab is told', async () => {
-    const KEY = 'fractal.axefx3.markTwo'
-    const kept = new Map()
+    const KEY = 'fractal.axefx3.presets1024'
+    /* Every Axe-Fx III starts on 1,024 since 13 December 2026: these start switched off, as an original. */
+    const kept = new Map([[KEY, '0']])
     const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     const hadWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
     const listeners = []
@@ -3617,7 +3618,7 @@ export function run(test) {
         release()
         await reading
         assert.deepEqual(told, [], 'a preset read asked before the last detect proved a Mark II')
-        assert.equal(kept.get(KEY), undefined)
+        assert.equal(kept.get(KEY), '0')
       }
       /* This unit's own word that it is a Mark II, this session: from a preset read since the last detect, never from the stored flag, and gone at the next detect. */
       {
@@ -3723,8 +3724,9 @@ export function run(test) {
   })
 
   test('browser: an Axe-Fx III that says it is on a preset from 512 up is a Mark II from then on, remembered here; Settings can say so too, and the unit’s word outranks it', async () => {
-    const KEY = 'fractal.axefx3.markTwo'
-    const kept = new Map()
+    const KEY = 'fractal.axefx3.presets1024'
+    /* Every Axe-Fx III starts on 1,024 since 13 December 2026: these start switched off, as an original. */
+    const kept = new Map([[KEY, '0']])
     const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
@@ -3794,14 +3796,15 @@ export function run(test) {
         await ffx.backupDevice('everything')
         assert.equal(JSON.parse(relay.handed[0].body).to, 511, `${short}: the backup’s range moved`)
       }
-      /* Nothing kept: an original's 512, and no answer or a low preset proves nothing. */
+      /* Switched off: an original's 512, and no answer or a low preset proves nothing. */
       kept.clear()
+      kept.set(KEY, '0')
       for (const on of [-1, 511, 1024, null]) {
         const { ffx, relay } = await forgefxOnABench()
         serve(relay, { short: 'Axe-Fx III', on })
         await ffx.detect()
         await ffx.currentPreset()
-        assert.equal(kept.get(KEY), undefined, `a preset of ${on} was taken as proof`)
+        assert.equal(kept.get(KEY), '0', `a preset of ${on} was taken as proof`)
       }
     } finally {
       if (had) Object.defineProperty(globalThis, 'localStorage', had)
