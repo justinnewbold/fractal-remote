@@ -1186,7 +1186,7 @@ export function run(test) {
     /* A pick: in the list's own lane, the unit's answer noted as that slot's name, and a name that is not the one the row had says the list is out of date, with the name that was tapped handed back for Edit to say. */
     assert.match(
       here,
-      /export const chooseCapture = \(block, slot\) => \{ const row = list\.head\(slot\) const listed = row && !row\.empty && typeof row\.name === 'string' \? row\.name\.trim\(\) : '' return list \.turn\(\(\) => namPickHere\(block, slot\)\) \.then\(\(got\) => \{ const name = typeof got\?\.name === 'string' \? got\.name\.trim\(\) : null list\.note\(got\?\.slot, got\?\.name\) if \(listed && name !== null && got\?\.slot === slot && name !== listed\) \{ list\.stale\(\) return \{ \.\.\.got, listed \} \} return got \}\) \}/
+      /export const chooseCapture = \(block, slot\) => \{ const row = list\.head\(slot\) const listed = row && !row\.empty && typeof row\.name === 'string' \? row\.name\.trim\(\) : '' return list \.turn\(\(\) => namPickHere\(block, slot\)\) \.then\(\(got\) => \{ noteCapture\('picked', 'list'\) const name = typeof got\?\.name === 'string' \? got\.name\.trim\(\) : null list\.note\(got\?\.slot, got\?\.name\) if \(listed && name !== null && got\?\.slot === slot && name !== listed\) \{ list\.stale\(\) return \{ \.\.\.got, listed \} \} return got \}\) \}/
     )
     /* The list's own rules import nothing: a test runs them as they are. */
     assert.deepEqual([...read('mobile/src/lib/captureList.js').matchAll(/^import .* from '([^']+)'/gm)], [])

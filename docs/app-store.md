@@ -590,6 +590,21 @@ ephemerally no. Nothing else is declared: no Location, no Messages.
 
 Done on 1 November 2026 (Justin), through his browser assistant.
 
+**13 December 2026: emails about big updates, and capture notes.** Settings
+→ Account has Email me about big updates (off unless turned on; the choice
+and when it was made are kept with the account, public.news_optin). Apple:
+Contact Info → Email Address gains **Developer's Advertising or Marketing**
+(still linked, not tracking): GrokBot's sheet,
+docs/app-store-connect/sheet-privacy-news.txt (App Store Connect has no API
+for the label). Google: nothing, Email address already lists Developer
+communications, which is Google's purpose for news about the app. The
+capture notes (public.capture_reports, opt-in and anonymous, under the gear
+notes' Yes) are Usage Data → Product Interaction, which the label already
+declares for Analytics, and App activity → App interactions on Google's form,
+which already lists Analytics: no change on either. Every news email needs a
+working unsubscribe link and a postal address in it (the US's CAN-SPAM law);
+nothing sends one yet.
+
 **Why the log is declared even though it is opt-in:** Apple asks what the app
 is *capable* of sending, not what it usually sends. Declaring it and being able
 to point at a policy that explains it is the strong position.

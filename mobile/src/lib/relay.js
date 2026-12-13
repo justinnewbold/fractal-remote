@@ -541,6 +541,30 @@ export async function noteBluetoothConnected() {
 }
 
 /**
+ * EMAILS ABOUT BIG UPDATES (Settings → Account; supabase/migrations/
+ * 20261213_captures_and_news.sql). Whether the account signed in asked for
+ * them: true, false, or null where the server could not be asked. Off unless
+ * the account turned it on.
+ */
+export async function newsWanted() {
+  try {
+    const { data, error } = await supabase().rpc('news_wanted')
+    return error || typeof data !== 'boolean' ? null : data
+  } catch {
+    return null
+  }
+}
+/** Turn them on or off for the account signed in: the answer the server kept, or null where it took none. */
+export async function setNewsWanted(want) {
+  try {
+    const { data, error } = await supabase().rpc('set_news_wanted', { want: want === true })
+    return error || typeof data !== 'boolean' ? null : data
+  } catch {
+    return null
+  }
+}
+
+/**
  * Who the session kept on this phone belongs to, read off the phone: no
  * question to the account server, so it answers with no signal as well.
  */

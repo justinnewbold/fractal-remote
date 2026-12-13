@@ -3407,7 +3407,8 @@ export function run(test) {
     assert.deepEqual(
       [...tables].sort(),
       /* gear_reports since 26 October 2026: the opt-in gear notes, under "Which gear works". */
-      ['feedback', 'gear_reports', 'stage_lists'],
+      /* capture_reports since 13 December 2026: the opt-in capture notes, under the same heading. */
+      ['capture_reports', 'feedback', 'gear_reports', 'stage_lists'],
       'the apps write to a table the privacy policy has never been checked against'
     )
     assert.match(policy, /Which gear works — only if you say yes/, 'nothing is said about the gear notes')

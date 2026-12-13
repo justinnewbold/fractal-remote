@@ -10,6 +10,21 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-13",
+    "day": "13 December 2026",
+    "version": "3.0.5",
+    "lines": [
+      {
+        "text": "Settings → Account has Email me about big updates: a few emails a year when something big comes out, like a new version. It’s off unless you turn it on, and every email has a link to stop them.",
+        "only": null
+      },
+      {
+        "text": "If you share what gear works, the app now also notes when you get or play a NAM capture (never which capture), and asks you once more before it does.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-12",
     "day": "12 December 2026",
     "version": "3.0.3",

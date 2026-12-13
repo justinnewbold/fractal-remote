@@ -1,0 +1,22 @@
+INSTRUCTIONS FOR GROKBOT
+App Store Connect, app "Fractal Remote". One change to the App Privacy label, for emails about big updates.
+
+WHAT THIS SHEET DOES. The app now has a switch, "Email me about big updates", that is off unless a person turns it on. When it is on, Justin may email that person about the app. Apple's privacy label has to say that an email address is used for marketing. That is one tick. Justin has asked for this.
+
+RULES.
+1. If a page does not look like a step says, or a button is missing: stop, change nothing, and report what you see, word for word. Do not guess.
+2. Change ONLY the one tick below. Do not change any other data type, any other purpose, "Linked to the user" or "Used for tracking".
+3. Do not touch the app's versions, builds, What's New, review notes, prices, or anything else in App Store Connect.
+
+STEPS
+1. App Store Connect → Apps → Fractal Remote → left menu "App Privacy" (under Trust & Safety or General).
+2. Under "Data Types", find "Contact Info" → "Email Address". Click its edit button (the pencil, or "Edit").
+3. Apple asks how Email Address is used. It already has "App Functionality" ticked (and possibly others). ADD a tick to "Developer's Advertising or Marketing". Leave every tick that is already there.
+4. Click Next. Apple asks whether Email Address is linked to the user's identity: it already says Yes. Leave it Yes. Click Next.
+5. Apple asks whether it is used for tracking: it already says No. Leave it No. Click Save.
+6. On the App Privacy page, click "Publish" at the top right so the label goes live.
+
+REPORT BACK TO JUSTIN
+1. Which purposes Email Address had before you changed it, and which it has after.
+2. Whether you pressed Publish, and what the page said after.
+3. Anything that did not look the way this sheet said.

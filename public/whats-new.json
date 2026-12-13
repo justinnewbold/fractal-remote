@@ -1,6 +1,21 @@
 {
   "days": [
     {
+      "date": "2026-12-13",
+      "day": "13 December 2026",
+      "version": "3.0.5",
+      "lines": [
+        {
+          "text": "Settings → Account has Email me about big updates: a few emails a year when something big comes out, like a new version. It’s off unless you turn it on, and every email has a link to stop them.",
+          "only": null
+        },
+        {
+          "text": "If you share what gear works, the app now also notes when you get or play a NAM capture (never which capture), and asks you once more before it does.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-12",
       "day": "12 December 2026",
       "version": "3.0.3",
@@ -179,21 +194,6 @@
       "lines": [
         {
           "text": "Saving from a pedal’s quick edit pop-up now takes you straight back to Play once the save has gone through, with Saved shown under the top bar. If the save doesn’t go through, the pop-up stays up and says why.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-11-29",
-      "day": "29 November 2026",
-      "version": "2.5.9",
-      "lines": [
-        {
-          "text": "Pop-up sheets close with a Done button now, where the X was, and you can pull one down by the little bar at its top.",
-          "only": null
-        },
-        {
-          "text": "On a big or folding screen, holding a pedal for its knobs no longer hides the scenes. The scenes and the pedals now sit together beside the knobs, scenes on top, so you can still change scene while you tweak.",
           "only": null
         }
       ]

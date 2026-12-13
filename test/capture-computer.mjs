@@ -89,6 +89,8 @@ export const place = (id, slot, sure) => { H.placed[id] = { slot, sure: !!sure }
 export const unplace = (id) => { delete H.placed[id] }
 export const claimSlot = () => {}, forgetNotKept = () => {}, notKept = () => {}, notKeptIn = () => null
 export const capturesThroughComputer = () => H.through
+/* The anonymous capture note (lib/gearShare): kept for a test to read, never sent. */
+export const noteCapture = (action, source) => { (H.notes ||= []).push([action, source]) }
 export const namEmptySlotHere = async () => { H.log.push(['empty']); return { slot: 40, heads: [] } }
 export const namInstallHere = async (slot, words) => { H.log.push(['install', slot]); return H.installs.length ? H.installs.shift() : { slot, name: '<EMPTY>', replaced: null, seconds: 0.5 } }
 /* What the unit answers a pick, in turn (\`H.picks\`: an answer, or an Error it throws), else the capture by name. */

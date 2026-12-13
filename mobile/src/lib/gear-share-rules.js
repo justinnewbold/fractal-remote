@@ -61,7 +61,7 @@ export const SHARE_TITLE = 'Help make Fractal Remote better?'
  * device-word.mjs): this iPad, this tablet.
  */
 export const shareWords = () => [
-  `When your unit connects, this ${deviceNoun()} shares which gear it is and how well it connected, so we can build a list of what works.`,
+  `When your unit connects, this ${deviceNoun()} shares which gear it is, how well it connected and when you play a NAM capture, to build a list of what works.`,
   'Never your presets, anything you type, where you are, or who you are.',
   'Off unless you tap Yes, share. Change it any time in Settings → Troubleshooting.'
 ]
@@ -85,7 +85,7 @@ export const SHARE_DETAILS_URL = 'https://fractal.newbold.cloud/privacy.html#whi
  * card's own words, and until it is answered the phone sends only what those
  * words promised (createGearSharer `given`).
  */
-export const SHARE_AGAIN = 'It now also shares when you use a USB cable and how fast your unit answers. Until you answer, nothing new is sent.'
+export const SHARE_AGAIN = 'It now also shares when you get or play a NAM capture, and since November when you use a USB cable and how fast your unit answers. Until you answer, nothing new is sent.'
 
 export const SHARE_YES = 'Yes, share'
 export const SHARE_NO = 'No thanks'
@@ -94,7 +94,7 @@ export const SHARE_NO = 'No thanks'
 export const SHARE_ROW = 'Share what gear works'
 export const shareRowLine = (on) =>
   on
-    ? 'On. When your unit connects through a computer, Bluetooth or a USB cable, a short note says which gear it was, whether it answered and how quickly. Not linked to you.'
+    ? 'On. When your unit connects through a computer, Bluetooth or a USB cable, a short note says which gear it was, whether it answered and how quickly, and when you get or play a NAM capture. Not linked to you.'
     : 'Off. Nothing about your gear is sent. Turn it on to help build the list of gear that works.'
 
 /* ------------------------------------------------------------------------ */
@@ -115,6 +115,15 @@ export const SHARE_KEY = 'fractal.gearShare.v2'
  * newest answer too.
  */
 export const SHARE_KEY_BEFORE = 'fractal.gearShare.v1'
+/*
+ * WHETHER THE YES WAS GIVEN TO WORDS THAT NAME NAM CAPTURES (13 December
+ * 2026: "Yes, on the NAM capture OTA update"). Written beside SHARE_KEY at
+ * every answer. A Yes in SHARE_KEY with no 'yes' here was given before the
+ * card said anything of captures: the card is shown once more (owed()
+ * 'again'), its gear notes go on as before, and no capture note goes until
+ * it is answered (createGearSharer `capturesOn`).
+ */
+export const SHARE_CAPTURES_KEY = 'fractal.gearShare.captures'
 /** Which combinations were sent, and when: { key: ms }. Never sent anywhere. */
 export const SENT_KEY = 'fractal.gearShare.sent.v1'
 
@@ -594,17 +603,28 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     return answer
   }
 
+  /* 'yes' once a Yes was given to the words that name captures. */
+  let captures
+  async function capturesOn() {
+    if (!sharing(await getAnswer())) return false
+    if (captures === undefined) captures = answerFrom(await read(SHARE_CAPTURES_KEY))
+    return captures === 'yes'
+  }
+
   async function owed() {
     const a = await getAnswer()
     if (a === null) return 'first'
-    return a === 'yes' && given === 'before' ? 'again' : false
+    if (a !== 'yes') return false
+    return given === 'before' || !(await capturesOn()) ? 'again' : false
   }
 
   async function setAnswer(yes) {
     answer = yes ? 'yes' : 'no'
     given = 'now'
+    captures = answer
     await write(SHARE_KEY, answer)
     await write(SHARE_KEY_BEFORE, answer)
+    await write(SHARE_CAPTURES_KEY, answer)
     log(yes ? 'sharing what gear works: on' : 'sharing what gear works: off')
     return answer
   }
@@ -663,7 +683,7 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     return run
   }
 
-  return { answer: getAnswer, owed, setAnswer, report }
+  return { answer: getAnswer, owed, setAnswer, report, capturesOn }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -810,4 +830,65 @@ export function gearSections(answer, now = Date.now()) {
         })
       }
     })
+}
+
+/* ------------------------------------------------------------------------ */
+/* Captures: a short note when somebody gets or plays a NAM capture          */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * "Justin wants to know whether people use NAM captures, especially FM9
+ * owners on 3.0" (13 December 2026; his yes: "Yes, on the NAM capture OTA
+ * update"). Into public.capture_reports, by the same rules as a gear note:
+ * only after a Yes given to the card's words that name captures
+ * (createGearSharer capturesOn), with no account, no install number and
+ * nothing about the capture itself (its name, maker or file are never sent:
+ * a capture's name is somebody's work, and says nothing we need).
+ *
+ *   action  'sent'    a capture put in a slot on the unit (Preview and Get both do)
+ *           'picked'  a NAM block pointed at a slot
+ *   source  'tone3000'  from TONE3000's page
+ *           'list'      from the captures already on the unit (Edit's Capture list, a held block's Capture button)
+ */
+export const CAPTURE_ACTIONS = ['sent', 'picked']
+export const CAPTURE_SOURCES = ['tone3000', 'list']
+/** The same unit, action and source again within this long is not a second note: one try is one note, however many taps it took. */
+export const CAPTURE_QUIET_MS = 60 * 1000
+
+/**
+ * The row for one capture note, or null for none. `rig` as lib/rig holds it,
+ * `via` 'computer', 'bluetooth' or 'usb', `phone` as lib/thisDevice
+ * deviceFacts says. Never the demo, never a unit with no name.
+ */
+export function captureRecord({ rig = {}, via, action, source, phone = {}, appVersion } = {}) {
+  if (!rig || rig.simulated) return null
+  if (!VIAS.includes(via) || !CAPTURE_ACTIONS.includes(action) || !CAPTURE_SOURCES.includes(source)) return null
+  const unit = clip(rig.deviceName, LIMITS.unit)
+  if (!unit) return null
+  return {
+    unit,
+    firmware: clip(rig.firmware, LIMITS.firmware),
+    via,
+    action,
+    source,
+    phone_os: clip(phone.os, LIMITS.phone_os),
+    phone_os_version: clip(phone.osVersion, LIMITS.phone_os_version),
+    app_version: clip(appVersion, LIMITS.app_version)
+  }
+}
+
+/**
+ * Whether a capture note goes, kept in memory: `ok(record, at)` says yes
+ * once per unit, action and source in CAPTURE_QUIET_MS.
+ */
+export function createCaptureQuiet() {
+  const last = new Map()
+  return (record, at) => {
+    if (!record) return false
+    const key = `${record.unit}\u0001${record.action}\u0001${record.source}\u0001${record.via}`
+    const before = last.get(key)
+    if (Number.isFinite(before) && at >= before && at - before < CAPTURE_QUIET_MS) return false
+    last.set(key, at)
+    return true
+  }
 }
