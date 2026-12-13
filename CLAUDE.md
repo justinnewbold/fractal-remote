@@ -904,6 +904,8 @@ rest) stay where a VP4 owner meets them.
   holding a build under review). Fixes go out as before; a big new phone
   feature waits until any review in progress is over.
 
+**3.0.0 is live on the App Store** (Justin, 13 December 2026: "Apple accepted fractal remote 3.0 is now live"). public/store-versions.json says 3.0.0 for iOS, so an older App Store copy is told to update. Android's 3.0.0 is not live yet (sheet 2, docs/play-console/sheet-2-release.txt): its number moves on Google Play's live day.
+
 **2.0.0 is live in both stores** (Justin, 25 November 2026: "2.0.0 are live
 in both stores so please update that"; Apple approved it on 18 November).
 public/store-versions.json says 2.0.0 on both, so a 1.90.0 copy is told to
