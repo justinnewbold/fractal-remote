@@ -1,0 +1,77 @@
+INSTRUCTIONS FOR THE BROWSER ASSISTANT
+Google Play Console, app "Fractal Remote". Sheet 2b: finish Sheet 2 (the reviewer note, then send).
+
+WHERE THINGS STAND. Sheet 2's Jobs 1 and 2 are done: Production holds release 18 (3.0.0), saved and NOT yet sent. Job 3 stopped because "Sign in details" (formerly "App access") lists TWO sets of sign-in instructions: "Demo, no account" and "Full version (review account)". This sheet says which set to change. Justin has asked for this.
+
+RULES. Every rule from Sheet 2 still holds, in full. In short:
+- If anything does not look the way a step says: stop that job, leave without saving ("Cancel"), report what you saw. Never guess, never try another way.
+- Never write down, copy or report the text of the "Any other information" box (old or new), the username, the password or the web link.
+- Do NOT click: "Publish", "Save and publish", "Start rollout", "Start full rollout", "Save for later", "Save as draft", "Promote release", "Upload", "Remove changes from review", "Halt rollout", "Pause track", "Resume track", "Delete", "Discard release", "Opt in", or anything about Wear OS, a form factor or a testing track.
+- Do not touch the Production release from Sheet 2. Do not change the store listing, prices, countries, Data safety, Managed publishing or any testing track.
+- Do not type any email address or password anywhere.
+
+------------------------------------------------------------
+JOB A. Sign in details: replace the note in ONE set only
+------------------------------------------------------------
+Where: left menu "Monitor and improve" > "Policy and programs" > "App content" > "Sign in details" (formerly "App access") > "Manage".
+1. Exactly two sets should be listed: "Demo, no account" and "Full version (review account)". If the list is anything else: STOP THIS JOB.
+2. Do NOT open or change "Demo, no account". Leave it exactly as it is.
+3. Open "Full version (review account)" (the pencil, "Edit" or "Manage" on its row).
+4. Look, without changing anything: the "Username" box and the "Password" box must each have something in it (the password may show as dots). If either is EMPTY: click "Cancel" and STOP THIS JOB.
+5. In "Any other information" (it may be called "Any other instructions"), find the web link (it starts with https://). There should be exactly ONE. Copy it into your own working notes only.
+   If there is no link, or more than one: click "Cancel" and STOP THIS JOB.
+6. Replace the WHOLE text of "Any other information" with the text between the rows of equals signs below, with one change: where it says [Bluetooth video link], put the link from step 5 (and remove the square brackets).
+
+==================== APP ACCESS NOTE: COPY FROM THE NEXT LINE ====================
+This account has the full version.
+
+No hardware? The app has a full demo that needs no account and no gear:
+  1. Tap "Get started"
+  2. Tap "Got it"
+  3. Tap "Start free demo"
+  4. Choose any unit, tap "Play with ...", then "Let’s go"
+The demo's Edit opens the editor on a simulated unit, the way it works through a computer.
+
+Delete account: Settings (the gear, top right) → the account card at the top → Delete account → "Delete my account". A new account without the full version opens on the purchase page instead, and Delete account is at the foot of that page. Please try it on a new account, not this one.
+
+Free 7-day trial: a NEW account (not this one) sees "Start 7-day free trial" on the purchase page. One per account and one per device. It ends by itself after 7 days and charges nothing.
+
+Bluetooth, part of the full version: the phone controls an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer (a VP4: presets and scenes), through a Bluetooth MIDI adapter on the unit's MIDI jacks, or a USB cable into the phone. Settings (the gear, top right) → My rig → Bluetooth. The row is there only on a device with both MIDI and Bluetooth LE, so an emulator without them does not show it. Tap a unit, then Connect. Only then does Android ask for Nearby devices (Location on Android 11 and older, which Android needs to find a Bluetooth device; the app never reads where the phone is).
+
+Edit over Bluetooth or a USB cable, on an AM4, FM3, FM9 or Axe-Fx III: once connected, Play → Edit turns knobs, changes models, switches blocks on and off, picks a block's channel and its list settings, and Saves over the preset the unit is on. Edit chain moves, adds and removes blocks, Clear this preset empties one, and Quick build fills an empty preset. Rename, Copy channel, modifiers, the cab picker, the looper's buttons, the unit's metronome click and an FM3's Footswitches page work there too. Not on a VP4. It talks only to the unit, through no server. A video of Bluetooth on a real AM4: [Bluetooth video link]
+
+NAM and TONE3000: on an Axe-Fx III, an AM4 with firmware 3.00 or an FM9 with firmware 13.00, holding a NAM block on Play, or Settings → TONE3000, opens TONE3000 (tone3000.com, a third-party library of NAM captures) to search, preview and get a capture onto the unit. Searching and TONE3000's own sign-in page work in the demo, with a free TONE3000 account (this review account is not one); Preview and Get need a real unit with a NAM block. Settings → My rig → TONE3000 signs out of it, and so does the app's own Sign out.
+
+Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's volume button need a real unit.
+
+Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has things still being finished (preset tiles, layouts for tablets and folding phones, and menus on a held scene or preset name). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
+==================== APP ACCESS NOTE: STOP AT THE LINE ABOVE ====================
+
+7. BEFORE saving, check all four:
+   a. It begins with: This account has the full version.
+   b. It ends with: and the rest go by the account signed in.
+   c. There is no square bracket [ or ] anywhere in it.
+   d. The link from step 5 is in it once, right after the words "A video of Bluetooth on a real AM4:".
+   If any is not so (for example the end is cut off, or Play says "too long"): click "Cancel" and STOP THIS JOB.
+8. Look again at "Username" and "Password": both must still have something in them. If either is now empty: click "Cancel" and STOP THIS JOB.
+9. Click "Apply" (or "Save" / "Update") on that set, then "Save" on the Sign in details page if it has one.
+If this job stopped: do Job B as a look only (steps 1 and 2), send nothing, and report.
+
+------------------------------------------------------------
+JOB B. Send both to Google
+------------------------------------------------------------
+Where: left menu "Publishing overview".
+1. Write down, word for word, what is listed under "Changes not yet submitted for review" and under "Changes in review".
+2. "Changes not yet submitted for review" should hold exactly two items, and nothing else:
+   - Production, 18 (3.0.0) (it may say "Start full rollout" beside it: that is the release from Sheet 2, and is expected), and
+   - Sign in details (it may be worded "App access" or "App content").
+3. Only if Job A finished AND the list holds exactly those two: click the button that sends them (it should read "Submit 2 changes for review", or "Send changes for review"). If a box says the app may go to the back of the review queue, confirm. If a box says anything else, click Cancel, send nothing, and report its exact words.
+4. If the list holds anything else, or only one of the two, or is empty: do NOT send. Report the list.
+5. After sending, write down what is listed under "Changes in review".
+
+------------------------------------------------------------
+REPORT BACK TO JUSTIN
+------------------------------------------------------------
+1. Job A: the two set names you saw; whether the username and password boxes had something in them before and after (yes or no only); whether the four checks passed; whether you saved. Never the box's text, the link, the username or the password.
+2. Job B: the lists before sending, the exact words of the button you pressed (or that you did not press it, and why), and what is under "Changes in review" afterwards.
+3. Anything that did not look the way this sheet said.
