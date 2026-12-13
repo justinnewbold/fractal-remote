@@ -113,7 +113,8 @@ export function run(test) {
     assert.match(s.MARK_TWO_SUB, /holds 1,024 presets, and the original Axe-Fx III holds 512/)
     assert.match(s.MARK_TWO_SUB, /can’t tell the app which it is/)
     assert.match(s.MARK_TWO_SUB, /presets 512 to 1023/)
-    assert.match(s.MARK_TWO_SUB, /switches itself on again when the unit says it is on one of them/)
+    assert.match(s.MARK_TWO_SUB, /on again when the unit says it is on one of them/)
+    assert.match(s.MARK_TWO_SUB, /switches itself off when the unit refuses preset 512/)
     assert.match(s.MARK_TWO_SUB, /every Axe-Fx III starts on 1,024/)
     /* Never a promise that the app works it out by asking, which it cannot. */
     for (const text of [s.MARK_TWO_SUB, s.MARK_TWO_LABEL, s.markTwoRowStatus(true), s.markTwoRowStatus(false)]) assert.ok(!/detect|automatic|\bfinds? out\b/i.test(text), text)
@@ -143,7 +144,8 @@ export function run(test) {
     assert.equal(count(rig, 'seenOnPreset('), 2, 'the proof is taken somewhere besides takePreset')
     assert.ok(rig.includes('if (answered) seenOnPreset(fresh.number)'))
     assert.ok(rig.includes('if (!unitSettled || isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return'), 'the phone takes the proof while the unit on screen is not the one being read')
-    assert.equal(count(rig, 'rememberMarkTwo('), 2, 'the device’s word is written somewhere besides the proof and the box')
+    assert.equal(count(rig, 'rememberMarkTwo('), 3, 'the device’s word is written somewhere besides the proof, the box and an original’s refusal')
+    assert.ok(rig.includes('if (!unitSettled || isDemo() || provedEra === unitEra || !offersMarkTwo(state.capabilities)) return'), 'an original’s refusal is taken in the demo, over a unit just proved a Mark II, or where 1,024 are not offered')
     const handed = [...rig.matchAll(/takePreset\((fresh\)|await device\.currentPreset\(\)\))?/g)]
     assert.ok(handed.length >= 5, 'takePreset’s callers were not found')
     for (const m of handed) assert.ok(m[1], `takePreset is handed something else near “${rig.slice(m.index, m.index + 60)}”: only the unit’s own answer to GET /preset may reach the proof`)
@@ -260,7 +262,7 @@ export function run(test) {
     assert.ok(names.includes('const missing = n >= 512 if (!failed && !missing) {'), 'a preset an original has not got says the unit stopped answering')
     /* Through a computer, an answer for another preset from 512 up is that preset missing (lib/device presetName). */
     const device = flat('mobile/src/lib/device.js')
-    assert.ok(device.includes("if (number >= 512 && Number.isInteger(res?.number) && res.number !== number) { throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404 }) }"), 'another preset’s name is filed under one from 512 up')
+    assert.ok(device.includes("if (number >= 512 && Number.isInteger(res?.number) && res.number !== number) { saysOriginal(number) throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404, original: true }) }"), 'another preset’s name is filed under one from 512 up')
     /* The Bluetooth testing tools never ask an original for 512 from 511. */
     assert.ok(flat('mobile/src/lib/bleWire.js').includes('now.number === EVERY_GEN3_HOLDS - 1 ? now.number - 1 : now.number + 1'), 'the stored-name check asks for preset 512 from 511')
   })

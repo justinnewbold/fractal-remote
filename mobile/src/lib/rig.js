@@ -24,7 +24,7 @@ import { idOf, sameBlock } from './unit.mjs'
 import { TAP_REREAD_MS, heardTempo, keepTaps, tappedBpm, tempoRange, tempoSender } from './tempo'
 import { watchEvery, probeUnit, countQuiet, unitGone } from './unit-watch'
 import { DEFAULT_SLUG, deviceSlug, unitMoved } from './device-slug'
-import { MARK_TWO_COUNT, couldBeMarkTwo, offersMarkTwo, provesMarkTwo, withMarkTwo, withoutMarkTwo } from './slots'
+import { MARK_TWO_COUNT, MARK_TWO_FROM, couldBeMarkTwo, offersMarkTwo, onUpperPreset, provesMarkTwo, withMarkTwo, withoutMarkTwo } from './slots'
 import { rememberMarkTwo } from './markTwo'
 import { setColourUnit } from './looks'
 import { adopt as adoptNames, forget as forgetNames, learn as learnName, nameOf } from './presetNames'
@@ -1552,6 +1552,8 @@ async function readAll() {
     error: null,
     errorLink: false
   })
+  /* An Axe-Fx III offered 1,024 is asked once whether it is an original (seenOriginal). */
+  askOriginal(slug, unitEra)
   /*
    * The preset names, from disk now and from the computer's list when it
    * answers — one small request that never touches the unit, so it is not
@@ -2052,10 +2054,43 @@ function seenOnPreset(number) {
    * last unit's and the answer may be the next one's, which proves nothing
    * about this one (an independent read, 12 December 2026).
    */
+  /* Already offered 1,024: nothing to reshape, but this unit has said it is a Mark II, so no refusal after outranks it (seenOriginal). */
+  if (unitSettled && !isDemo() && onUpperPreset(number) && offersMarkTwo(state.capabilities)) provedEra = unitEra
   if (!unitSettled || isDemo() || !provesMarkTwo(number, state.capabilities, state.deviceSlug)) return
   logDebug('unit', `the unit says it is on preset ${number}, which only an Axe-Fx III Mark II holds`, `${MARK_TWO_COUNT} presets from here, and remembered on this device`)
   rememberMarkTwo(true)
+  provedEra = unitEra
   set({ capabilities: withMarkTwo(state.capabilities, state.deviceSlug, true) })
+}
+
+/*
+ * AND AN ORIGINAL AXE-FX III SHOWS ITSELF (13 December 2026). Every Axe-Fx
+ * III starts on 1,024 (lib/slots loadMarkTwo): "AX3 users should not have to
+ * switch this on" (Justin). An original holds 512, so once a unit is read
+ * the app asks it, once, for preset 512's name. A Mark II names it; the
+ * unit refusing, or answering for another preset, is an original, and the
+ * app goes to 512 and remembers it (lib/device onOriginalSeen). Never on
+ * silence, which a dropped answer looks like too, never in the demo, never
+ * after this unit said it is on a preset from 512 up (provedEra), and the
+ * same from the preset list's own name reads.
+ */
+let provedEra = -1
+let askedOriginalEra = -1
+const ORIGINAL_ASK_MS = 4000
+function seenOriginal(number) {
+  if (!unitSettled || isDemo() || provedEra === unitEra || !offersMarkTwo(state.capabilities)) return
+  logDebug('unit', `the unit would not name preset ${number}: an original Axe-Fx III, which holds 512`, '512 presets from here, and remembered on this device')
+  rememberMarkTwo(false)
+  set({ capabilities: withoutMarkTwo(state.capabilities) })
+}
+device.onOriginalSeen(seenOriginal)
+function askOriginal(slug, era) {
+  if (isDemo() || askedOriginalEra === era || !offersMarkTwo(state.capabilities)) return
+  askedOriginalEra = era
+  setTimeout(() => {
+    if (!sameUnit(slug, era) || provedEra === era || !offersMarkTwo(state.capabilities)) return
+    device.presetName(MARK_TWO_FROM).catch(() => {})
+  }, ORIGINAL_ASK_MS)
 }
 
 /**

@@ -939,8 +939,31 @@ async function vp4Preset(number, opts) {
  * An empty slot is named as such rather than left blank, the same way the
  * loaded preset is, so a list of slots reads the same as the header does.
  */
+/*
+ * Told when the unit itself shows it is an original Axe-Fx III: asked for a
+ * preset's name from 512 up it refused, or answered for another preset
+ * (lib/rig seenOriginal). Never for silence, which a dropped answer looks
+ * like too. The unit's own refusal, never the computer's: an engine that
+ * refuses a number past its own count says nothing of the unit.
+ */
+let originalSeen = null
+export const onOriginalSeen = (fn) => {
+  originalSeen = fn
+}
+const saysOriginal = (number) => {
+  try {
+    originalSeen?.(number)
+  } catch {}
+}
+
 export async function presetName(number) {
-  const res = await remoteRequest(`/presets/${number}`)
+  let res
+  try {
+    res = await remoteRequest(`/presets/${number}`)
+  } catch (e) {
+    if (e?.original && number >= 512) saysOriginal(number)
+    throw e
+  }
   /*
    * From 512 up, an answer for another preset is that one missing (an
    * original Axe-Fx III asked about a Mark II's preset), never its name: the
@@ -948,7 +971,8 @@ export async function presetName(number) {
    * 12 December 2026).
    */
   if (number >= 512 && Number.isInteger(res?.number) && res.number !== number) {
-    throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404 })
+    saysOriginal(number)
+    throw Object.assign(new Error(`This unit has no preset ${number}.`), { status: 404, original: true })
   }
   const name = typeof res?.name === 'string' ? res.name : null
   if (name === null) return { number, name: null, empty: false }

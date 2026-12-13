@@ -544,6 +544,9 @@ async function rigOnTheBench(over = {}) {
           return unit.copy
             ? unit.copy()
             : { name: unit.presetName ?? nameOf(unit.number), scenes: unit.namesInChain ? unit.scenes : [], cells: [] }
+        /* `unit.storedName(n)`: the computer's answer to one stored preset's name (GET /presets/n). */
+        const named = path.match(/^\/presets\/(\d+)$/)
+        if (named && unit.storedName) return unit.storedName(Number(named[1]))
         const summary = path.match(/^\/presets\/(-?\d+)\/summary$/)
         /* `unit.stored[n]` is what a stored slot's summary lists, for the read-ahead. */
         if (summary) {
@@ -22631,6 +22634,48 @@ export function run(test) {
       await b.rig.refreshPreset()
       assert.equal(b.kept.get(KEY), '0', 'a preset read between two computers proved this unit a Mark II')
       assert.equal(countOf(b), 512)
+    }
+  })
+
+  test('an original Axe-Fx III shows itself: asked once for preset 512’s name, an answer for another preset puts it on 512 and remembers it; a name, silence, the demo and a unit just seen on a preset from 512 up leave it on 1,024', async () => {
+    /* An original: asked for 512, it answers for preset 0. */
+    {
+      const b = await rigOnTheBench({ ...AX3 })
+      b.unit.storedName = (n) => ({ number: n - 512, name: 'CLEAN' })
+      assert.equal(countOf(b), 1024, 'an Axe-Fx III did not start on 1,024')
+      await b.clock.advance(5000)
+      assert.ok(b.wire.includes('GET /presets/512'), 'the unit was not asked for preset 512’s name')
+      assert.equal(countOf(b), 512, 'an original that answered for another preset is still offered 1,024')
+      assert.equal(b.kept.get(KEY), '0', 'what the unit showed was not remembered')
+      assert.ok(b.log.some((l) => /would not name preset 512: an original Axe-Fx III/.test(l.message)))
+      const asked = b.wire.filter((w) => w === 'GET /presets/512').length
+      await b.rig.refreshAll()
+      await b.clock.advance(5000)
+      assert.equal(b.wire.filter((w) => w === 'GET /presets/512').length, asked, 'a unit on 512 was asked again')
+    }
+    /* A Mark II names it; silence proves nothing. */
+    for (const answer of [(n) => ({ number: n, name: 'LEAD' }), () => ({ name: '' }), () => { throw Object.assign(new Error('timed out'), { status: 504 }) }]) {
+      const b = await rigOnTheBench({ ...AX3 })
+      b.unit.storedName = answer
+      await b.clock.advance(5000)
+      assert.equal(countOf(b), 1024, 'a name, or no answer, was taken for an original')
+      assert.equal(b.kept.get(KEY), undefined)
+    }
+    /* A unit already seen on a preset from 512 up is a Mark II whatever it says after. */
+    {
+      const b = await rigOnTheBench({ ...AX3 })
+      b.unit.storedName = (n) => ({ number: n - 512, name: 'CLEAN' })
+      b.unit.number = 700
+      await b.rig.refreshPreset()
+      await b.clock.advance(5000)
+      assert.equal(countOf(b), 1024, 'a unit on preset 700 was put on 512')
+    }
+    /* Never the demo. */
+    {
+      const b = await rigOnTheBench({ ...AX3, pretendDemo: true })
+      b.unit.storedName = (n) => ({ number: n - 512, name: 'CLEAN' })
+      await b.clock.advance(5000)
+      assert.ok(!b.wire.includes('GET /presets/512'), 'the demo’s unit was asked')
     }
   })
 
