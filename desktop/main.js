@@ -256,6 +256,57 @@ let lookMissing = []
 const publishedByTag = new Map()
 /** Write what the phones are told now: set by start() once lib/host.mjs has loaded. */
 let tellNow = async () => {}
+
+/*
+ * THIS COMPUTER'S UPDATE, TOLD TO THE SERVER (lib/updateReport.mjs, since
+ * 3.0.6): a random number this computer made for itself (computer-id.json,
+ * beside the app's other files), and the last row sent and when, in memory.
+ * Sent with the public key and no sign-in, so nothing in it or with it says
+ * whose computer it is. A send that fails is tried again at the next tell.
+ */
+let reportLast = null
+let reportSending = false
+const computerIdPath = () => join(app.getPath('userData'), 'computer-id.json')
+function computerId() {
+  try {
+    const kept = JSON.parse(readFileSync(computerIdPath(), 'utf8'))
+    if (typeof kept?.id === 'string' && /^[0-9a-f-]{36}$/.test(kept.id)) return kept.id
+  } catch {
+    // None yet, or unreadable: a new one.
+  }
+  const id = require('node:crypto').randomUUID()
+  try {
+    writeFileSync(computerIdPath(), JSON.stringify({ id }))
+  } catch {
+    return null
+  }
+  return id
+}
+let reportSend = async (row) => {
+  const { DEFAULT_PROJECT } = await import('./lib/project.mjs')
+  const res = await fetch(`${DEFAULT_PROJECT.url}/rest/v1/rpc/note_computer_update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: DEFAULT_PROJECT.anonKey, Authorization: `Bearer ${DEFAULT_PROJECT.anonKey}` },
+    body: JSON.stringify({ note: row }),
+    signal: AbortSignal.timeout(15000)
+  })
+  return res.ok
+}
+async function reportUpdate({ os, note }) {
+  if (reportSending || !updateRules) return
+  const rules = await import('./lib/updateReport.mjs')
+  const row = rules.reportRow({ id: computerId(), version: app.getVersion(), os, model: computerModel, note, owner: updateRules.isOwnerAccount(accountId), selfUpdating: selfUpdating() })
+  const due = rules.reportDue(reportLast, row, Date.now())
+  if (!due.send) return
+  reportSending = true
+  try {
+    if (await reportSend(row)) reportLast = { key: due.key, at: Date.now() }
+  } catch (err) {
+    console.error('[updates] could not tell the server how the update is going:', err?.message || err)
+  } finally {
+    reportSending = false
+  }
+}
 /** This computer's own device server, asked by the app itself (tests stand it in). */
 let askLocal = (url, init) => fetch(url, init)
 /** Whether the unit's events are being heard now. */
@@ -1381,8 +1432,11 @@ async function start() {
   /* And how its update is going (updateNoteNow), so a phone can say it and, later, ask for it. */
   const tell = async () => {
     if (quitting) return
-    told = await tellPhonesChecked({ port, version: app.getVersion(), os: computerOs, update: updateNoteNow(), log: phoneLog })
+    const note = updateNoteNow()
+    told = await tellPhonesChecked({ port, version: app.getVersion(), os: computerOs, update: note, log: phoneLog })
     if (tray) drawTray()
+    /* And the same, short, to the server, so a Pi stuck on an old version can be seen from anywhere (lib/updateReport.mjs). Never waited on. */
+    reportUpdate({ os: computerOs, note }).catch(() => {})
   }
   tellNow = tell
   /*

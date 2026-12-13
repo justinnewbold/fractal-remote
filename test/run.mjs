@@ -2700,7 +2700,8 @@ test('the computer app says which version it is, where the phone already looks',
    */
   assert.match(main, /setInterval\(tell, TELL_PHONES_MS\)/, 'the name and version are written once and never again')
   /* Changed on purpose, 17 November 2026 (1.92.0): how the update is going rides along (updateNote in lib/updates.mjs). */
-  assert.match(main, /told = await tellPhonesChecked\(\{ port, version: app\.getVersion\(\), os: computerOs, update: updateNoteNow\(\), log: phoneLog \}\)/, 'the write is not read back')
+  /* And since 3.0.6 the same note goes to the server too (lib/updateReport.mjs), so it is read once into `note`. */
+  assert.match(main, /const note = updateNoteNow\(\)\n\s+told = await tellPhonesChecked\(\{ port, version: app\.getVersion\(\), os: computerOs, update: note, log: phoneLog \}\)/, 'the write is not read back')
   assert.match(main, /this app is v\$\{app\.getVersion\(\)\}/, 'the menu does not say which version the phones are told')
   assert.match(main, /phonesHearLine\(told, app\.getVersion\(\)\)/, 'the menu does not say what the phones hear')
   assert.equal(host.TELL_PHONES_MS, 5 * 60 * 1000)
