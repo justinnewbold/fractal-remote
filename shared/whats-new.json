@@ -3,6 +3,14 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-13",
+      "version": "3.0.5",
+      "lines": [
+        "Settings → Account has Email me about big updates: a few emails a year when something big comes out, like a new version. It’s off unless you turn it on, and every email has a link to stop them.",
+        "If you share what gear works, the app now also notes when you get or play a NAM capture (never which capture), and asks you once more before it does."
+      ]
+    },
+    {
       "date": "2026-12-12",
       "version": "3.0.3",
       "lines": [

@@ -79,7 +79,7 @@ const AM4_BLUETOOTH = {
  * test turns (Date.now, the timers and Math.random). What is under test is
  * when a note goes and what it carries, the way the phone really decides it.
  */
-async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes' } } = {}) {
+async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes' } } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gear-share-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -142,10 +142,10 @@ async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes' } } 
       import * as clock from './clock.js'
       export const bench = { refuse: false, tries: [], rows: [] }
       export function createClient() {
-        return { from: () => ({ insert: async (row) => {
-          bench.tries.push({ at: clock.now(), row })
+        return { from: (table) => ({ insert: async (row) => {
+          bench.tries.push({ at: clock.now(), row, table })
           if (bench.refuse) return { error: { message: 'new row violates check constraint' }, status: 400 }
-          bench.rows.push({ at: clock.now(), row })
+          bench.rows.push({ at: clock.now(), row, table })
           return { error: null, status: 201 }
         } }) }
       }
@@ -226,7 +226,8 @@ async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes' } } 
     kept: store.kept,
     lines: log.lines,
     sec: (s) => clock.advance(s * 1000),
-    rows: () => db.bench.rows.map((x) => x.row),
+    rows: () => db.bench.rows.filter((x) => x.table === 'gear_reports').map((x) => x.row),
+    captureRows: () => db.bench.rows.filter((x) => x.table === 'capture_reports').map((x) => x.row),
     /* A unit answering through a computer, 0.8 s after the link started trying. */
     async computer({ os = 'macOS 27.0 (Apple silicon)', unit = 'FM3' } = {}) {
       link.set({ link: 'joining' }, 'computer')
@@ -1173,8 +1174,11 @@ export function run(test) {
       [{ 'fractal.gearShare.v1': 'yes' }, 'again', true],
       [{ 'fractal.gearShare.v1': 'no' }, false, false],
       [{ 'fractal.gearShare.v1': 'yes', 'fractal.gearShare.v2': 'no' }, false, false],
-      [{ 'fractal.gearShare.v1': 'no', 'fractal.gearShare.v2': 'yes' }, false, true],
-      [{ 'fractal.gearShare.v2': 'yes' }, false, true]
+      /* A Yes given before 13 December 2026, when the card said nothing of captures: asked once more (lib/gear-share-rules SHARE_CAPTURES_KEY). */
+      [{ 'fractal.gearShare.v1': 'no', 'fractal.gearShare.v2': 'yes' }, 'again', true],
+      [{ 'fractal.gearShare.v2': 'yes' }, 'again', true],
+      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes' }, false, true],
+      [{ 'fractal.gearShare.v2': 'no', 'fractal.gearShare.captures': 'no' }, false, false]
     ]) {
       const s = r.createGearSharer({ storage: memory({ start }), insert: async () => ({}) })
       assert.equal(await s.owed(), owed, JSON.stringify(start))
@@ -1196,6 +1200,7 @@ export function run(test) {
       await b.glue.setSharing(true)
       assert.equal(await b.glue.shareQuestionDue(), false)
       assert.equal(b.kept['fractal.gearShare.v2'], 'yes')
+      assert.equal(b.kept['fractal.gearShare.captures'], 'yes', 'a Yes to the card shown again is not a Yes to captures')
       await b.sec(200)
       b.rig.set({ preset: 1 })
       await b.sec(200)
@@ -1203,5 +1208,110 @@ export function run(test) {
     } finally {
       b.done()
     }
+  })
+
+  /*
+   * CAPTURES (13 December 2026: "Yes, on the NAM capture OTA update"). A
+   * short note when somebody gets or plays a NAM capture, into its own
+   * table, by the same Yes, and never before a Yes given to words that name
+   * captures.
+   */
+  test('Capture notes: the row, what never goes in it, and the table it must fit', async () => {
+    const r = await import(RULES)
+    const rig = { deviceName: 'FM9', firmware: '13.00', simulated: false }
+    const phone = { os: 'ios', osVersion: '27.2', model: 'iPhone' }
+    const row = r.captureRecord({ rig, via: 'bluetooth', action: 'sent', source: 'tone3000', phone, appVersion: '3.0.5' })
+    assert.deepEqual(row, { unit: 'FM9', firmware: '13.00', via: 'bluetooth', action: 'sent', source: 'tone3000', phone_os: 'ios', phone_os_version: '27.2', app_version: '3.0.5' })
+    /* Nothing for the demo, a unit with no name, or an action, a source or a way that is not one of the table's. */
+    assert.equal(r.captureRecord({ rig: { ...rig, simulated: true }, via: 'bluetooth', action: 'sent', source: 'tone3000' }), null)
+    assert.equal(r.captureRecord({ rig: { deviceName: '' }, via: 'bluetooth', action: 'sent', source: 'tone3000' }), null)
+    assert.equal(r.captureRecord({ rig, via: 'bluetooth', action: 'deleted', source: 'tone3000' }), null)
+    assert.equal(r.captureRecord({ rig, via: 'bluetooth', action: 'sent', source: 'somewhere' }), null)
+    assert.equal(r.captureRecord({ rig, via: 'wifi', action: 'sent', source: 'list' }), null)
+    /* Every column the phone sends is one the table lets it insert, and the table's checks name the same actions and sources. */
+    const sql = read('supabase/migrations/20261213_captures_and_news.sql')
+    const grant = sql.match(/grant insert \(([^)]*)\)\s+on table public\.capture_reports/)
+    assert.ok(grant, 'the capture notes table grants no insert')
+    assert.deepEqual(Object.keys(row).sort(), grant[1].split(',').map((x) => x.trim()).sort())
+    assert.match(sql, /action in \('sent', 'picked'\)/)
+    assert.match(sql, /source in \('tone3000', 'list'\)/)
+    assert.deepEqual(r.CAPTURE_ACTIONS, ['sent', 'picked'])
+    assert.deepEqual(r.CAPTURE_SOURCES, ['tone3000', 'list'])
+    /* No name, maker or file of the capture can reach the row: the builder is never handed one. */
+    assert.ok(!/name|maker|by\b|file/.test(Object.keys(row).join(' ').replace('phone_os', '')), 'a capture note carries something about the capture')
+    /* Once a minute per unit, action and source. */
+    const quiet = r.createCaptureQuiet()
+    assert.equal(quiet(row, 0), true)
+    assert.equal(quiet(row, 59 * 1000), false)
+    assert.equal(quiet({ ...row, action: 'picked' }, 59 * 1000), true)
+    assert.equal(quiet(row, 61 * 1000), true)
+    assert.equal(quiet(null, 0), false)
+    /* Where they are sent from: after a send and after a pick, never from device.js (whose answer the screens wait on). */
+    assert.match(read('mobile/src/components/Tone3000Test.js'), /noteCapture\('sent', 'tone3000'\)/)
+    assert.match(read('mobile/src/components/Tone3000Test.js'), /namPickHere\(block, slot\)\n\s+noteCapture\('picked', 'tone3000'\)/)
+    assert.match(read('mobile/src/lib/captureListHere.js'), /noteCapture\('picked', 'list'\)/)
+  })
+
+  test('Capture notes, run: sent only after a Yes that names captures, once a minute, into their own table', async () => {
+    const b = await gearShareOnABench()
+    try {
+      await b.bluetooth({ adapter: 'WIDI Master' })
+      b.glue.noteCapture('sent', 'tone3000')
+      await b.sec(1)
+      assert.deepEqual(b.captureRows(), [{ unit: 'AM4', firmware: null, via: 'bluetooth', action: 'sent', source: 'tone3000', phone_os: 'ios', phone_os_version: '27.2', app_version: '1.89.39' }])
+      b.glue.noteCapture('sent', 'tone3000')
+      b.glue.noteCapture('picked', 'list')
+      await b.sec(1)
+      assert.deepEqual(b.captureRows().map((x) => x.action), ['sent', 'picked'], 'the same capture note went twice in a minute')
+      assert.ok(b.rows().every((x) => !('action' in x)), 'a capture note went into the gear notes')
+    } finally {
+      b.done()
+    }
+    /* A Yes given before the card named captures: no capture note until the card is answered again. */
+    const before = await gearShareOnABench({ stored: { 'fractal.gearShare.v2': 'yes' } })
+    try {
+      assert.equal(await before.glue.shareQuestionDue(), 'again')
+      await before.computer()
+      before.glue.noteCapture('picked', 'list')
+      await before.sec(1)
+      assert.deepEqual(before.captureRows(), [], 'a capture note went on a Yes given before the card named captures')
+      await before.glue.setSharing(true)
+      before.glue.noteCapture('picked', 'list')
+      await before.sec(1)
+      assert.equal(before.captureRows().length, 1)
+      assert.equal(before.captureRows()[0].via, 'computer')
+    } finally {
+      before.done()
+    }
+    /* A No: nothing. */
+    const no = await gearShareOnABench({ stored: { 'fractal.gearShare.v2': 'no', 'fractal.gearShare.captures': 'no' } })
+    try {
+      await no.computer()
+      no.glue.noteCapture('sent', 'tone3000')
+      await no.sec(1)
+      assert.deepEqual(no.captureRows(), [])
+    } finally {
+      no.done()
+    }
+  })
+
+  test('Email me about big updates: off unless turned on, on the account page, and on the privacy page', async () => {
+    const w = await import('../mobile/src/lib/newsWords.js')
+    assert.equal(w.NEWS_ROW, 'Email me about big updates')
+    assert.match(w.newsLine(true), /link to stop them/)
+    assert.match(w.newsLine(false), /^Off\./)
+    const sw = read('mobile/src/components/NewsSwitch.js')
+    /* Nothing drawn until the server has answered, so the switch is never a guess; a write that did not save leaves it as it was. */
+    assert.match(sw, /if \(on === null\) return null/)
+    assert.match(sw, /if \(kept === null\) \{\n\s+setFailed\(true\)\n\s+return\n\s+\}/)
+    assert.match(read('mobile/src/screens/Settings.js'), /\{signedInAs \? <NewsSwitch \/> : null\}/)
+    const sql = read('supabase/migrations/20261213_captures_and_news.sql')
+    /* Off for an account that never said: coalesce to false. Deleted with the account. */
+    assert.match(sql, /coalesce\(\(select wants from public\.news_optin where account_id = auth\.uid\(\)\), false\)/)
+    assert.match(sql, /account_id uuid primary key references auth\.users \(id\) on delete cascade,\n\s+wants boolean/)
+    const privacy = read('public/privacy.html')
+    assert.match(privacy, /id="news"/)
+    assert.match(privacy, /It is off unless you turn it\s+on\./)
+    assert.match(privacy, /when you get or play a NAM capture/)
   })
 }

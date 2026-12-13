@@ -123,6 +123,7 @@ import { firstNamOf, forUnit, namBlocksOf, unitOfNam } from '../lib/captureUnit'
 import { isPlaced, place, placedNow, settled, unplace, watchPlaced } from '../lib/capturePlaced'
 import { captureOrder, captureToSlot, sendCapture } from '../lib/captureSend'
 import { namEmptySlotHere, namInstallHere, namPickHere } from '../lib/device'
+import { noteCapture } from '../lib/gearShare'
 import { CAPTURES_KEPT_FROM, tooOldUpTop, tooOldWords, unkeptWords } from '../lib/captureComputer'
 import { oldAfterSendHere, oldComputerHere, watchComputer } from '../lib/captureComputerHere'
 import { CHANGING, heardPick, keptWhile, LEFT_OFF, leftOffAfterMove, namPlayButton, pickedLine, playingOn, saysPlaying, STILL_OFF, SWITCHED_ON, switchOnToHear } from '../lib/namPlaying'
@@ -697,6 +698,10 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
                 sendDrawn = now
                 setSend({ id: m.id, slot, sent, of, left: secondsLeft({ sent, of, ms: now - sendBegan }), line: `Sending “${rec.name}” to slot ${said}${how.second ? ' another way' : ''}: ${sent} of ${of}` })
               }
+            }).then((got) => {
+              /* An anonymous note, for those who said yes to sharing (lib/gearShare noteCapture). */
+              noteCapture('sent', 'tone3000')
+              return got
             }),
           log: (line) => logDebug('tone3000', `capture ${m.id}, slot ${said}: ${line}`),
           onNext: (n) => {
@@ -810,6 +815,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
     const heard = (answer) => alive.current && setPlaying((was) => heardPick(was, { block, slot, asked, answered: unitNow(), ...answer }))
     try {
       const got = await namPickHere(block, slot)
+      noteCapture('picked', 'tone3000')
       logDebug('tone3000', `${which} is on slot ${namSlotSaid(slot)} now: the unit names it “${got.name}”`)
       heard({ name: got.name, empty: got.name === NAM_EMPTY })
       if (got.name === NAM_EMPTY) {

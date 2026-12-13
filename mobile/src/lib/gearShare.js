@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
-import { NOTE_AFTER_MS, RETRY_MS, SETTLE_MS, createGearClock, createGearSharer, gearKey, gearRecord, noteDue, noteFacts, sendDelay, sharing } from './gear-share-rules'
+import { NOTE_AFTER_MS, RETRY_MS, SETTLE_MS, captureRecord, createCaptureQuiet, createGearClock, createGearSharer, gearKey, gearRecord, noteDue, noteFacts, sendDelay, sharing } from './gear-share-rules'
 import { DEFAULT_PROJECT } from './project'
 import { APP_VERSION } from './version'
 import { logDebug } from './debugLog'
@@ -33,7 +33,7 @@ import { onTapTime } from './tapTimes'
  */
 
 let client = null
-async function insert(record) {
+async function db() {
   if (!client) {
     const { createClient } = await import('@supabase/supabase-js')
     client = createClient(DEFAULT_PROJECT.url, DEFAULT_PROJECT.anonKey, {
@@ -42,8 +42,15 @@ async function insert(record) {
       global: { fetch: notForever }
     })
   }
-  /* Insert only, and nothing read back: the table lets nobody read it with this key. */
-  return client.from('gear_reports').insert(record)
+  return client
+}
+/* Insert only, and nothing read back: the table lets nobody read it with this key. */
+async function insert(record) {
+  return (await db()).from('gear_reports').insert(record)
+}
+/* The same client, the capture notes' own table (lib/gear-share-rules captureRecord). */
+async function insertCapture(record) {
+  return (await db()).from('capture_reports').insert(record)
 }
 
 const sharer = createGearSharer({
@@ -251,4 +258,31 @@ export function startGearShare() {
   AppState.addEventListener('change', (status) => {
     if (status === 'background') release()
   })
+}
+
+/* ------------------------------------------------------------------------ */
+/* Captures                                                                   */
+/* ------------------------------------------------------------------------ */
+
+const captureQuiet = createCaptureQuiet()
+
+/**
+ * A capture got or played: one short note, only where the answer on this
+ * device is a Yes given to the card's words that name captures, once per
+ * unit, action and source a minute. Never throws and never waits: the tap
+ * that made it is not held up by it.
+ */
+export function noteCapture(action, source) {
+  ;(async () => {
+    try {
+      if (!(await sharer.capturesOn())) return
+      const via = linkVia() === 'bluetooth' && cableNow() ? 'usb' : linkVia()
+      const record = captureRecord({ rig: rigState(), via, action, source, phone: deviceFacts(), appVersion: APP_VERSION })
+      if (!captureQuiet(record, Date.now())) return
+      const said = await insertCapture(record)
+      logDebug('app', said?.error ? 'a capture note was not taken' : 'a capture note went', `${action} from ${source} on ${record.unit}`)
+    } catch (err) {
+      logDebug('app', 'a capture note was not sent', String(err?.message || err))
+    }
+  })()
 }

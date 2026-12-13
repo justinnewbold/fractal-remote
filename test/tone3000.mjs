@@ -485,7 +485,14 @@ export function run(test) {
     /* Hyphens in a name and all (device-word, nam-file, nam-install), and an import written with its ending. */
     for (const name of ['device-word', 'nam-file', 'nam-install', 'namOnHere']) assert.ok(libs.includes(name), `${name} is not among the card's libraries as this check reads them`)
     const reach = libs.filter((name) => /\bfrom ['"]\.\/(rig|device|bleWire|bluetooth|link)(\.m?js)?['"]/.test(read(`mobile/src/lib/${name}.js`).replace(/\/\*[\s\S]*?\*\//g, '')))
-    assert.deepEqual(reach.sort(), ['captureComputerHere', 'namOnHere', 'namPlayingHere'])
+    assert.deepEqual(reach.sort(), ['captureComputerHere', 'gearShare', 'namOnHere', 'namPlayingHere'])
+    /* lib/gearShare (the anonymous capture note, since 13 December 2026) reads the rig, the link and Bluetooth to say which unit it was, and writes only to the database: nothing of theirs that sends to a unit. */
+    const shareSrc = read('mobile/src/lib/gearShare.js').replace(/\/\*[\s\S]*?\*\//g, '')
+    assert.deepEqual(shareSrc.match(/^import \{[^}]*\} from '\.\/(rig|link|bluetooth)'$/gm), [
+      "import { getState as rigState, subscribeRig, unitReadSince } from './rig'",
+      "import { adapterName, bluetoothFacts, bluetoothPhase, bluetoothSettings, cableNow, subscribeBluetooth, unitName } from './bluetooth'",
+      "import { linkState, linkVia, subscribeLink } from './link'"
+    ])
     /* What it reads of the computer, to say one is too old for a capture to be kept (lib/captureComputerHere), it reads off the link and the device's one yes-or-no: nothing sent, nothing asked of the unit. */
     const computerHere = read('mobile/src/lib/captureComputerHere.js').replace(/\/\*[\s\S]*?\*\//g, '')
     assert.deepEqual(computerHere.match(/^import .*$/gm), ["import { capturesThroughComputer } from './device'", "import { linkState, subscribeLink } from './link'", "import { getState } from './rig'", "import { computerTooOld, oldAfterSend } from './captureComputer'"])

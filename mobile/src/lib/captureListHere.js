@@ -19,6 +19,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { capturesThroughComputer, namHeadsHere, namPickHere, onCaptureSent } from './device'
+import { noteCapture } from './gearShare'
 import { captureList } from './captureList'
 import { NAM_HEADS_MOST } from './nam-install'
 import { getState, useRig } from './rig'
@@ -90,6 +91,8 @@ export const chooseCapture = (block, slot) => {
   return list
     .turn(() => namPickHere(block, slot))
     .then((got) => {
+      /* An anonymous note, for those who said yes to sharing (lib/gearShare noteCapture). */
+      noteCapture('picked', 'list')
       const name = typeof got?.name === 'string' ? got.name.trim() : null
       list.note(got?.slot, got?.name)
       if (listed && name !== null && got?.slot === slot && name !== listed) {
