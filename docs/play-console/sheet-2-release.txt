@@ -1,7 +1,7 @@
-INSTRUCTIONS FOR THE BROWSER ASSISTANT
+INSTRUCTIONS FOR GROKBOT
 Google Play Console, app "Fractal Remote". Sheet 2: release Android 3.0.0 to production.
 
-You are working in Google Play Console (play.google.com/console) in Justin's browser, signed in as Justin. Do the four jobs below, in order, and nothing else. Then report back (the list is at the end).
+You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the four jobs below, in order, and nothing else. Then report back (the list is at the end).
 
 WHAT THIS SHEET DOES. The Android app version 3.0.0 (version code 18) is already uploaded to Play Console. This sheet puts it in a Production release, replaces one note Google's reviewers read, and sends both to Google for review. Once Google approves, it goes to every Android customer. Justin has asked for this.
 

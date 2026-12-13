@@ -1,9 +1,9 @@
 [NOTE FOR WHOEVER OPENS THIS FILE: this sheet was run on 12 December 2026 and is kept as it was given. Do not run it again. Play Console differed from it in two places: Job 4 had no "Manage" button and no track to choose (adding Wear OS applies at once), and in Job 5 the Wear OS internal testing page was already there (no "Create track"). What the assistant reported is in docs/app-store.md, "What sheet 1 found".]
 
-INSTRUCTIONS FOR THE BROWSER ASSISTANT
+INSTRUCTIONS FOR GROKBOT
 Google Play Console, app "Fractal Remote". Sheet 1: set-up. Nothing in this sheet releases anything to anyone.
 
-You are working in Google Play Console (play.google.com/console) in Justin's browser, signed in as Justin. Do the six jobs below, in order, and nothing else. Then report back (the list is at the end).
+You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the six jobs below, in order, and nothing else. Then report back (the list is at the end).
 
 RULES. Read these first.
 1. If a page does not look like a step says, a button is missing or greyed out, or Play Console asks you something this sheet does not answer: STOP THAT JOB. Leave the page without saving. Write down what you see, word for word, and go on to the next job. (One exception: if Job 4 stops, skip Job 5 too.) Do not guess and do not try another way.

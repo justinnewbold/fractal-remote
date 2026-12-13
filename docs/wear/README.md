@@ -117,7 +117,7 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
 ### Once, before the first send
 
 (These three are Jobs 1, 4 and 5 of docs/play-console/sheet-1-setup.txt,
-the sheet of clicks written for his browser assistant on 12 December 2026.
+the sheet of clicks written for GrokBot on 12 December 2026.
 **ALL THREE WERE DONE THAT DAY**, by the assistant, and what it found is
 written into the steps: the tick is called "Release apps to testing
 tracks"; adding Wear OS applies at once, with no Manage button and no
