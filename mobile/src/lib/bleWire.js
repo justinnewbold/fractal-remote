@@ -540,7 +540,8 @@ const unsupported = () => failure('unsupported', 501, { unsupported: true })
 const notHere = () => failure('Not over Bluetooth.', 404)
 const timedOut = () => failure('The unit did not answer in time.', 504)
 /* A preset this unit does not hold (one from 512 up, asked of an original Axe-Fx III): that one preset's failure, never "unsupported". */
-const noSuchPreset = (n) => failure(`This unit has no preset ${n}.`, 404)
+/* `original`: the unit itself refused that preset, or answered for another, so it is an original Axe-Fx III (lib/rig seenOriginal). Never for silence. */
+const noSuchPreset = (n, original = false) => failure(`This unit has no preset ${n}.`, 404, original ? { original: true } : {})
 const badInput = (what) => failure(what, 400)
 const notConnected = () => failure('The Bluetooth adapter is not connected.', 503)
 /* A tap still waiting for the line at its deadline: never sent (device.js says it in the words every dropped tap is said in). */
@@ -2842,6 +2843,8 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
   let numberedOff = false
   /* And that it would not name a preset from 512 up, which only a Mark II has (gen3StoredName): those are not asked about again, the rest are. */
   let upperOff = false
+  /* And whether that was the unit's own refusal (or an answer for another preset), not silence: an original Axe-Fx III, said as such (noSuchPreset). */
+  let upperRefused = false
   /* Upper names that went unanswered, and whether one ever was answered, on this connection (gen3StoredName). */
   let upperSilent = 0
   let upperHeard = false
@@ -3370,7 +3373,7 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
      * (shared/unsupported isUnsupported).
      */
     const upper = n >= EVERY_GEN3_HOLDS
-    if (upper && upperOff) throw noSuchPreset(n)
+    if (upper && upperOff) throw noSuchPreset(n, upperRefused)
     const got = await ask(buildGetPresetName(model, n), (f) => parsePresetName(f, model), WAIT.preset, `preset ${n}’s name`)
     /*
      * And a unit that says nothing about them, twice, having never named one:
@@ -3386,10 +3389,12 @@ export function createBleWire({ send, unit, catalog = [], methods, clock, log, r
     if (got === null) throw timedOut()
     if (upper && (rejected(got) || got.number !== n)) {
       upperOff = true
+      /* A unit that has named one from 512 up is a Mark II whatever it says now. */
+      upperRefused = !upperHeard
       say(
         `the ${spec.name} ${rejected(got) ? 'refused' : `answered for preset ${got.number}`} when asked for preset ${n}’s name: it may be an original ${spec.name}, which holds ${EVERY_GEN3_HOLDS}. Presets from ${EVERY_GEN3_HOLDS} up are not asked about again on this connection`
       )
-      throw noSuchPreset(n)
+      throw noSuchPreset(n, upperRefused)
     }
     if (rejected(got) || got.number !== n) {
       numberedOff = true

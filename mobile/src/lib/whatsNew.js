@@ -12,10 +12,10 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-13",
     "day": "13 December 2026",
-    "version": "3.0.7",
+    "version": "3.0.8",
     "lines": [
       {
-        "text": "Axe-Fx III: all 1,024 presets now show as soon as it connects, with nothing to switch on. Only an original Axe-Fx III (not a Mark II or Turbo) holds 512: switch the rest off in Settings → My rig → Axe-Fx III presets.",
+        "text": "Axe-Fx III: all 1,024 presets now show as soon as it connects, with nothing to switch on. An original Axe-Fx III (not a Mark II or Turbo) holds 512: the app asks it once and goes to 512 by itself when it says so, or switch the rest off in Settings → My rig → Axe-Fx III presets.",
         "only": null
       },
       {

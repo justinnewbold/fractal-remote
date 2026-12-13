@@ -83,7 +83,7 @@ export const MARK_TWO_LABEL = 'My Axe-Fx III is a Mark II or Turbo'
 /* At the foot of the phone's preset list, under preset 511, on an Axe-Fx III offered 512: where the customer who wrote in looked. It names the section, since Settings' sections start shut. */
 export const MARK_TWO_LIST_LINE = 'Mark II or Turbo? Presets 512 to 1023 were switched off in Settings → My rig → Axe-Fx III presets. Switch them back on there.'
 export const MARK_TWO_SUB =
-  'A Mark II or Turbo holds 1,024 presets, and the original Axe-Fx III holds 512. The unit can’t tell the app which it is, so every Axe-Fx III starts on 1,024. Switch this off if yours is an original, so presets 512 to 1023 aren’t offered. It switches itself on again when the unit says it is on one of them.'
+  'A Mark II or Turbo holds 1,024 presets, and the original Axe-Fx III holds 512. The unit can’t tell the app which it is, so every Axe-Fx III starts on 1,024. Switch this off if yours is an original, so presets 512 to 1023 aren’t offered. It switches itself off when the unit refuses preset 512 on the phone, and on again when the unit says it is on one of them.'
 
 /*
  * A SAVE FROM A PHONE, CARRIED OUT BY THE COMPUTER'S WINDOW. Each end keeps

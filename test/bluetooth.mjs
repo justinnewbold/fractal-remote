@@ -12600,7 +12600,7 @@ export function run(test) {
     /* An original, each way it might answer. */
     for (const upper of ['current', 'refuse']) {
       const t = await onTheLine('axefx3', { holds: 512, upper })
-      await assert.rejects(t.get('/presets/600'), (e) => e.status === 404 && e.unsupported !== true && !/^unsupported$/i.test(e.message), `${upper}: not said as that one preset missing`)
+      await assert.rejects(t.get('/presets/600'), (e) => e.status === 404 && e.unsupported !== true && !/^unsupported$/i.test(e.message) && e.original === true, `${upper}: not said as that one preset missing, from an original`)
       assert.ok(t.logs.some((l) => /when asked for preset 600’s name: it may be an original Axe-Fx III, which holds 512\. Presets from 512 up are not asked about again on this connection$/.test(l)), `${upper}: ${t.logs.slice(-3).join(' | ')}`)
       /* No more of them are asked about. */
       const asked = t.unit.state.upperAsked
@@ -12624,7 +12624,8 @@ export function run(test) {
       const t = await onTheLine('axefx3', { holds: 512 })
       await assert.rejects(t.get('/presets/600'), (e) => e.status === 504)
       assert.deepEqual(await t.get('/presets/13'), { number: 13, name: 'SONG 13' })
-      await assert.rejects(t.get('/presets/601'), (e) => e.status === 404 && e.unsupported !== true, 'a second silence was not taken for the presets not being there')
+      await assert.rejects(t.get('/presets/601'), (e) => e.status === 404 && e.unsupported !== true && e.original !== true, 'a second silence was not taken for the presets not being there, or was taken for an original')
+      await assert.rejects(t.get('/presets/602'), (e) => e.status === 404 && e.original !== true, 'silence was taken for an original on a later ask')
       assert.ok(t.logs.some((l) => /said nothing when asked for preset 601’s name, twice: it may be an original Axe-Fx III, which holds 512\. Presets from 512 up are not asked about again on this connection$/.test(l)), t.logs.slice(-3).join(' | '))
       const asked = t.unit.state.upperAsked
       await assert.rejects(t.get('/presets/700'), (e) => e.status === 404)
