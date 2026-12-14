@@ -63,6 +63,8 @@ import {
 import { REPLAY } from '../lib/onboarding'
 import { sync, useStored } from '../lib/store'
 import { BIG_FOUR_LABEL, BIG_FOUR_SUB, loadBigFour, saveBigFour } from '../lib/bigFour'
+import { PRESET_PLACE_LABEL, PRESET_PLACE_SUB, loadPresetBottom, savePresetBottom } from '../lib/presetPlace'
+import { usePresetPlaceOpen } from '../lib/usePresetPlace'
 import { DUO_EXTRAS, DUO_EXTRAS_LABEL, DUO_EXTRAS_SUB, loadDuoExtra, loadDuoExtras, saveDuoExtra, saveDuoExtras } from '../lib/duoExtras'
 import { isPairAccount } from '../lib/pairing'
 import { mayDrive, mayDriveBluetooth } from '../lib/unlock-rule'
@@ -2535,6 +2537,9 @@ function TileSize({ onScrollLock }) {
   const fit = loadFit(sync, true)
   const icons = loadIcons(sync)
   const bigFour = loadBigFour(sync)
+  /* The preset's name at the bottom of Play (lib/presetPlace): his account until he says. */
+  const presetPlaceOpen = usePresetPlaceOpen()
+  const presetBottom = loadPresetBottom(sync)
   /* The Duo's extras and their switch are his account's, on an iPhone only (lib/duoExtras). */
   const duoMine = useBluetoothAdmin() && Platform.OS === 'ios' && deviceKind() !== 'ipad'
   const duoExtras = loadDuoExtras(sync)
@@ -2582,6 +2587,7 @@ function TileSize({ onScrollLock }) {
       />
       {/* "If we can make that a setting, the user can change in settings as well" (lib/bigFour). */}
       <Choice on={bigFour} label={BIG_FOUR_LABEL} sub={BIG_FOUR_SUB} onPress={() => saveBigFour(!bigFour, sync)} />
+      {presetPlaceOpen ? <Choice on={presetBottom} label={PRESET_PLACE_LABEL} sub={PRESET_PLACE_SUB} onPress={() => savePresetBottom(!presetBottom, sync)} /> : null}
       {duoMine ? <Choice on={duoExtras} label={DUO_EXTRAS_LABEL} sub={DUO_EXTRAS_SUB} onPress={() => saveDuoExtras(!duoExtras, sync)} /> : null}
       {/* Each of the other Duo extras has a switch of its own, so he can compare with and without. */}
       {duoMine ? DUO_EXTRAS.filter((x) => x.name !== 'open').map((x) => <Choice key={x.name} on={loadDuoExtra(x.name, sync)} label={x.label} sub={x.sub} onPress={() => saveDuoExtra(x.name, !loadDuoExtra(x.name, sync), sync)} />) : null}
