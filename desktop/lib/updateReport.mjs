@@ -23,9 +23,15 @@
 export const REPORT_EVERY_MS = 6 * 60 * 60 * 1000
 export const REPORT_GAP_MS = 60 * 1000
 
+/*
+ * Control characters out too: a Raspberry Pi's board name ends in a NUL
+ * (/proc/device-tree/model), which \s does not match and which Postgres
+ * refuses in text, so every Pi's row was turned away and no Pi was ever seen
+ * (14 December 2026: "they're both on 3.06", and not one Pi row).
+ */
 const text = (value, max) => {
   if (value === null || value === undefined) return null
-  const t = String(value).replace(/\s+/g, ' ').trim()
+  const t = String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
   return t ? t.slice(0, max) : null
 }
 

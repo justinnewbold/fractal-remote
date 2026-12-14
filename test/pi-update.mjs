@@ -2110,6 +2110,10 @@ export function run(test, { loadDesktopMain, ticks }) {
     const note = { kind: 'ready', version: '3.0.6', goesIn: 'idle', canNow: true, anyway: true, waits: { why: 'used', sign: 'phone', mins: 15 } }
     const row = r.reportRow({ id, version: '3.0.5', os: 'Raspberry Pi OS 12 (64-bit)', model: 'Raspberry Pi 5 Model B Rev 1.0', note, owner: true, selfUpdating: true })
     assert.deepEqual(row, { computer: id, app_version: '3.0.5', os: 'Raspberry Pi OS 12 (64-bit)', model: 'Raspberry Pi 5 Model B Rev 1.0', self_updating: true, owner: true, kind: 'ready', waiting: '3.0.6', why: 'used', sign: 'phone', mins: 15, asked: null })
+    /* A Pi's board name as /proc/device-tree/model gives it, ending in a NUL that Postgres refuses: sent without it. */
+    const real = r.reportRow({ id, version: '3.0.6', model: 'Raspberry Pi 5 Model B Rev 1.0\u0000', note })
+    assert.equal(real.model, 'Raspberry Pi 5 Model B Rev 1.0', 'a Pi’s board name goes to the server with its NUL, and every Pi’s row is refused')
+    assert.ok(!/[\u0000-\u001f]/.test(JSON.stringify(Object.values(real))), 'a control character reaches the server')
     /* No id, nothing sent. A note with nothing in it still says the version and the computer. */
     assert.equal(r.reportRow({ id: 'not-an-id', version: '3.0.5' }), null)
     assert.equal(r.reportRow({ version: '3.0.5' }), null)
