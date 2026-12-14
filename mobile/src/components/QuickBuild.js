@@ -60,6 +60,10 @@ import {
   buildPanel,
   buildRoom,
   chainFull,
+  AMP_CORE_FAMILIES,
+  AMP_CORE_MOST,
+  AMP_CORE_LINE,
+  ampCoreCount,
   chipsFor,
   familyName,
   keptLine,
@@ -210,6 +214,9 @@ export function ChainPicker({ palette, picks, onPicks, room = Infinity, linear =
   const [more, setMore] = useState(false)
   const chips = useMemo(() => chipsFor(palette, picks), [palette, picks])
   const full = picks.length >= room
+  /* Two amps and NAM blocks at most, together (shared/starter-chains AMP_CORE_MOST): a third is quiet. */
+  const coreFull = ampCoreCount(picks) >= AMP_CORE_MOST
+  const quietFor = (c) => full || (coreFull && AMP_CORE_FAMILIES.includes(c.family))
   const common = chips.filter((c) => c.common)
   const rest = chips.filter((c) => !c.common)
   const tap = (c) => onPicks(pickToggled(picks, c.family, c.nth, room))
@@ -221,7 +228,7 @@ export function ChainPicker({ palette, picks, onPicks, room = Infinity, linear =
       <Heading>{BLOCKS_HEAD}</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {common.map((c) => (
-          <Chip key={`${c.family}#${c.nth}`} chip={c} quiet={full} onPress={() => tap(c)} />
+          <Chip key={`${c.family}#${c.nth}`} chip={c} quiet={quietFor(c)} onPress={() => tap(c)} />
         ))}
         {rest.length && !more ? (
           <Pressable
@@ -235,11 +242,12 @@ export function ChainPicker({ palette, picks, onPicks, room = Infinity, linear =
         ) : null}
         {more
           ? rest.map((c) => (
-              <Chip key={`${c.family}#${c.nth}`} chip={c} quiet={full} onPress={() => tap(c)} />
+              <Chip key={`${c.family}#${c.nth}`} chip={c} quiet={quietFor(c)} onPress={() => tap(c)} />
             ))
           : null}
       </View>
       {full && Number.isFinite(room) ? <Text style={{ color: color.silkDim, fontSize: font.small }}>{fullLine || chainFull(room, linear)}</Text> : null}
+      {coreFull && !full ? <Text style={{ color: color.silkDim, fontSize: font.small }}>{AMP_CORE_LINE}</Text> : null}
     </View>
   )
 }

@@ -78,6 +78,26 @@ const kinds = (steps) => steps.map((s) => s.kind).join(' ')
 export function run(test) {
   /* ------------------------------------------------------------ storage */
 
+  test('quick build: two amps and NAM blocks at most, counted together, and a chain with more is never built', async () => {
+    const s = await lib()
+    assert.equal(s.AMP_CORE_MOST, 2)
+    let picks = []
+    for (const [f, n] of [['drive', 1], ['amp', 1], ['amp', 2], ['nam', 1], ['nam', 2]]) picks = s.pickToggled(picks, f, n)
+    assert.deepEqual(picks, ['drive', 'amp', 'amp'], 'a third amp or NAM block was picked (an Axe-Fx III froze on 14 December 2026)')
+    picks = s.pickToggled(['amp', 'delay'], 'nam', 1)
+    assert.deepEqual(picks, ['amp', 'delay', 'nam'], 'one amp and one NAM block are refused')
+    assert.deepEqual(s.pickToggled(['amp', 'nam'], 'amp', 1), ['nam'], 'taking one out is refused')
+    assert.equal(s.ampCoreCount(['amp', 'nam', 'drive', { family: 'nam' }]), 3)
+    /* A starter chain kept with more is not built: the plan says why before anything is sent. */
+    const plan = s.planBuild({ cells: [], shape: {}, palette: [], picks: [{ family: 'amp', page: 58 }, { family: 'amp', page: 59 }, { family: 'nam', page: 206 }] })
+    assert.equal(plan.ok, false)
+    assert.equal(plan.why, s.AMP_CORE_TOO_MANY)
+    /* And the picker quiets the rest and says why. */
+    const qb = read('mobile/src/components/QuickBuild.js')
+    assert.ok(qb.includes('const quietFor = (c) => full || (coreFull && AMP_CORE_FAMILIES.includes(c.family))'))
+    assert.ok(qb.includes('{coreFull && !full ? <Text style={{ color: color.silkDim, fontSize: font.small }}>{AMP_CORE_LINE}</Text> : null}'))
+  })
+
   test('starter chains: the built-in Classic rig comes first and cannot be changed or taken out', async () => {
     const s = await lib()
     const st = store()
