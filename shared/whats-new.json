@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-14",
+      "version": "3.0.9",
+      "lines": [
+        "The quick preset numbers over the preset list now end on the unit’s last preset too: 1023 on an Axe-Fx III with 1,024, 511 on an FM3 or FM9, 103 on an AM4."
+      ]
+    },
+    {
       "date": "2026-12-13",
       "version": "3.0.8",
       "lines": [

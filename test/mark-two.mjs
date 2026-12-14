@@ -82,7 +82,7 @@ export function run(test) {
     assert.equal(s.slotOutside(600, two), false)
     assert.equal(s.slotOutside(1024, two), true)
     assert.equal(s.slotLabel(1023, 'numeric'), '1023')
-    assert.deepEqual(jumpsFor(1024, 'axefxiii'), [0, 128, 256, 384, 512, 640, 768, 896], 'a Mark II is not offered the jumps past 511')
+    assert.deepEqual(jumpsFor(1024, 'axefxiii'), [0, 128, 256, 384, 512, 640, 768, 896, 1023], 'a Mark II is not offered the jumps past 511')
   })
 
   test('Mark II: kept under its own key, ON until the player switches it off, and a storage that will not answer is 1,024', async () => {

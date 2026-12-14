@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-14",
+    "day": "14 December 2026",
+    "version": "3.0.9",
+    "lines": [
+      {
+        "text": "The quick preset numbers over the preset list now end on the unit’s last preset too: 1023 on an Axe-Fx III with 1,024, 511 on an FM3 or FM9, 103 on an AM4.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-13",
     "day": "13 December 2026",
     "version": "3.0.8",
