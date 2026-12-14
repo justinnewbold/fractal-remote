@@ -437,7 +437,21 @@ export function unattendedInstall({
   releaseSettled = false,
   ownerBox = false,
   windowShown = false,
-  restartedByItself = false
+  restartedByItself = false,
+  /*
+   * AT POWER-ON A PHONE CONNECTING IS NOT PLAYING (14 December 2026). "Check
+   * why the raspberry pi haven't updated" (Justin): his phone joins the Pi
+   * within seconds of it being switched on, every time, so its note made
+   * the power-on wait "used" for good, and a Pi switched off at the wall
+   * between gigs never got a quiet half hour either. So the power-on route
+   * is judged on the signs of somebody PLAYING (the unit changing preset,
+   * scene, settings or tuner, the screen touched, another program), with
+   * the phone's own note and a phone's browser left out (main.js hands them
+   * in as these two). A phone driving the unit through the Pi still shows
+   * as the unit changing, and holds it back. Unset, they are the whole quiet.
+   */
+  powerOnQuietMs = quietMs,
+  playedSinceOn = everUsed
 } = {}) {
   if (platform === 'darwin' || platform === 'win32') return startupInstall({ hidden, sinceLaunchMs, everUsed, windowShown })
   if (platform === 'linux' && !env.APPIMAGE) {
@@ -447,8 +461,8 @@ export function unattendedInstall({
   /* A box started with no window stops being one nobody is at once its window is opened; a Pi's window is its touch screen, and it stays one. */
   const powerOnBox = (hidden && !windowShown) || pedalboardBox({ platform, arch })
   const heldForTheDay = restartedByItself && selfUpdating && !releaseSettled && !ownerBox
-  if (powerOnBox && !everUsed && sinceLaunchMs <= POWER_ON_WINDOW_MS && !heldForTheDay) {
-    return quietMs >= POWER_ON_QUIET_MS
+  if (powerOnBox && !playedSinceOn && sinceLaunchMs <= POWER_ON_WINDOW_MS && !heldForTheDay) {
+    return powerOnQuietMs >= POWER_ON_QUIET_MS
       ? { install: true, how: 'power-on' }
       : { install: false, why: WAITS.starting }
   }

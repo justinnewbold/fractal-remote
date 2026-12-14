@@ -2567,6 +2567,8 @@ function installIfUnattended() {
 function unattendedVerdict() {
   const now = uptime()
   const people = [phoneSeenAt, windowTouchedAt, unitActiveAt, otherLocalAt]
+  /* At power-on only the signs of playing count, not a phone (or its browser) joining (unattendedInstall powerOnQuietMs). */
+  const players = [windowTouchedAt, unitActiveAt, otherLocalAt]
   return boot.unattendedInstall({
     hidden: startHidden,
     sinceLaunchMs: uptime() - launchedAt,
@@ -2576,6 +2578,8 @@ function unattendedVerdict() {
     selfUpdating: selfUpdating(),
     quietMs: boot.quietFor({ now, firstLookAt, uses: [...people, resumedAt, eventsSince] }),
     everUsed: people.some((t) => t !== null),
+    powerOnQuietMs: boot.quietFor({ now, firstLookAt, uses: [...players, resumedAt, eventsSince] }),
+    playedSinceOn: players.some((t) => t !== null),
     lookComplete,
     releaseSettled: updateRules.releaseSettled({ published: publishedNow(), now: Date.now() }),
     ownerBox: updateRules.isOwnerAccount(accountId),

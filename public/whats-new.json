@@ -3,8 +3,12 @@
     {
       "date": "2026-12-14",
       "day": "14 December 2026",
-      "version": "3.0.9",
+      "version": "3.0.10",
       "lines": [
+        {
+          "text": "A Raspberry Pi now puts a waiting computer app update in a few minutes after it is switched on, even with your phone already connected. It still waits while you are changing presets or scenes on it.",
+          "only": null
+        },
         {
           "text": "The quick preset numbers over the preset list now end on the unit’s last preset too: 1023 on an Axe-Fx III with 1,024, 511 on an FM3 or FM9, 103 on an AM4.",
           "only": null

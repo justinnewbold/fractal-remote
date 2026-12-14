@@ -57,6 +57,30 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.equal(autostart.unattendedInstall({ ...pi, sinceLaunchMs: 6 * MIN, quietMs: 3 * MIN }).install, true, 'the window after power-on is shorter than six minutes')
   })
 
+  test('at power-on a phone joining is not somebody playing: the Pi still puts its update in, and the unit changing still holds it back', async () => {
+    const autostart = await import('../desktop/lib/autostart.mjs')
+    const pi = { platform: 'linux', arch: 'arm64', env: { APPIMAGE: '/home/pi/x-arm64.AppImage' }, selfUpdating: true, lookComplete: true, sinceLaunchMs: 4 * MIN }
+    /* His phone joined a minute in: quiet counting the phone is 2 minutes, but nobody has played. */
+    assert.deepEqual(
+      autostart.unattendedInstall({ ...pi, quietMs: 2 * MIN, everUsed: true, powerOnQuietMs: 3 * MIN, playedSinceOn: false }),
+      { install: true, how: 'power-on' },
+      'a phone joining at power-on still holds a Pi’s update back for good'
+    )
+    /* The unit changed preset: somebody is playing, and it waits. */
+    const played = autostart.unattendedInstall({ ...pi, quietMs: 2 * MIN, everUsed: true, powerOnQuietMs: 2 * MIN, playedSinceOn: true })
+    assert.equal(played.install, false, 'a Pi restarts itself at power-on with somebody playing on it')
+    /* Not yet three quiet minutes of no playing: it waits. */
+    assert.equal(autostart.unattendedInstall({ ...pi, quietMs: 0, everUsed: true, powerOnQuietMs: 3 * MIN - 1, playedSinceOn: false }).install, false)
+    /* The idle route is unchanged: the phone still counts there. */
+    const left = autostart.unattendedInstall({ ...pi, sinceLaunchMs: 5 * HOUR, releaseSettled: true, quietMs: 10 * MIN, everUsed: true, powerOnQuietMs: 5 * HOUR, playedSinceOn: false })
+    assert.equal(left.install, false, 'a Pi left on restarts under a phone that is open on it')
+    /* And main.js hands in only the signs of playing for the power-on route. */
+    const main = (await import('node:fs')).readFileSync(new URL('../desktop/main.js', import.meta.url), 'utf8')
+    assert.ok(main.includes('const players = [windowTouchedAt, unitActiveAt, otherLocalAt]'), 'the power-on route counts a phone joining as playing')
+    assert.ok(main.includes('powerOnQuietMs: boot.quietFor({ now, firstLookAt, uses: [...players, resumedAt, eventsSince] })'))
+    assert.ok(main.includes('playedSinceOn: players.some((t) => t !== null)'))
+  })
+
   test('a Pi left on puts an update in once nobody has used it for half an hour, a day after the release', async () => {
     const autostart = await import('../desktop/lib/autostart.mjs')
     const awake = await import('../desktop/lib/awake.mjs')
