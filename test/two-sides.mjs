@@ -64,6 +64,25 @@ const CHROME = 108
 const frameOf = (width, height, { left = 0, right = 0 } = {}) => ({ width: width - left - right, height: height - CHROME, left, right })
 
 export function run(test) {
+  test('the preset’s name at the bottom of Play: a choice kept on the device, his account until the switch, never on a phone on its side', async () => {
+    const place = await import('../mobile/src/lib/presetPlace.js')
+    const kept = new Map()
+    const store = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, v) }
+    assert.equal(place.loadPresetBottom(store), false, 'the preset starts at the bottom')
+    place.savePresetBottom(true, store)
+    assert.equal(kept.get('fractal.play.presetBottom'), '1')
+    assert.equal(place.loadPresetBottom(store), true)
+    assert.equal(place.loadPresetBottom({ getItem: () => { throw new Error('no') } }), false)
+    const features = readFileSync(new URL('../mobile/src/lib/features.js', import.meta.url), 'utf8')
+    assert.match(features, /export const PRESET_AT_BOTTOM_FOR_EVERYONE = false/)
+    const stage = readFileSync(new URL('../mobile/src/screens/Stage.js', import.meta.url), 'utf8')
+    assert.ok(stage.includes('const presetAtBottom = presetPlaceOpen && !low && loadPresetBottom(sync)'), 'the bottom place is offered on a phone on its side, or to an account it is not open to')
+    assert.ok(stage.includes('{presetAtBottom ? <View style={{ marginTop: tight ? space.md : space.lg }}>{presetHead}</View> : null}'))
+    assert.ok(stage.indexOf('{presetAtBottom ? <View') < stage.indexOf('{shape.footFixed ? null : <PlayFoot {...footing} />}'), 'the preset is not just over Previous and Next')
+    const settings = readFileSync(new URL('../mobile/src/screens/Settings.js', import.meta.url), 'utf8')
+    assert.ok(settings.includes('{presetPlaceOpen ? <Choice on={presetBottom} label={PRESET_PLACE_LABEL} sub={PRESET_PLACE_SUB} onPress={() => savePresetBottom(!presetBottom, sync)} /> : null}'))
+  })
+
   test('two sides on the Duo opened sideways, an iPad on its side, a Fold and a tablet; one screen on every phone upright, the Duo closed or tall, an iPad upright and a phone on its side', async () => {
     const r = await rules()
     const two = (w, h, insets) => r.twoSidesOn(frameOf(w, h, insets))
@@ -997,7 +1016,9 @@ export function run(test) {
     assert.match(stage, /\}, low \? LOW_STRIP : null\]\}/)
     /* The preset's row: its own there, or none while it is up in the bar; everywhere else the block that was always drawn. */
     assert.match(stage, /\{low \? <View collapsable=\{false\} onLayout=\{\(e\) => setLowTop\(e\.nativeEvent\.layout\.y\)\} style=\{LOW_MARK\} \/> : null\}\s*\{low \? \(\s*headUp \? null : \(/)
-    assert.match(stage, /\)\s*\) : \(\s*<View style=\{\{ gap: space\.sm \}\}>\s*<View style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' \}\}>\s*<Text style=\{\{ color: color\.silkFaint, fontSize: font\.micro, letterSpacing: 1\.5 \}\}>/, 'off a phone on its side, the preset is not the block it always was')
+    /* Since 3.0.12 the block is one const (presetHead), drawn at the top or, where the player chose it, at the bottom (lib/presetPlace). */
+    assert.match(stage, /\)\s*\) : presetAtBottom \? null : \(\s*presetHead\s*\)\}/, 'off a phone on its side, the preset is not the block it always was')
+    assert.match(stage, /const presetHead = \(\s*<View style=\{\{ gap: space\.sm \}\}>\s*<View style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' \}\}>\s*<Text style=\{\{ color: color\.silkFaint, fontSize: font\.micro, letterSpacing: 1\.5 \}\}>/, 'the preset’s block is not the block it always was')
     /* Said to the bar only while it is up there, and taken out when Play goes. */
     assert.match(stage, /sayPlayHead\(\s*headUp\s*\?/)
     assert.match(stage, /useEffect\(\(\) => \(\) => sayPlayHead\(null\), \[\]\)\n/)

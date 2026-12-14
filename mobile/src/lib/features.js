@@ -1004,6 +1004,14 @@ export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = true
  */
 export const PLAY_VIEWS_FOR_EVERYONE = false
 
+/*
+ * The preset's name at the bottom of Play, over Previous and Next, as a
+ * choice in Settings → Play screen (lib/presetPlace; 14 December 2026: "Can
+ * we make an option so that the preset menu can be at the bottom of the
+ * screen, right above the other buttons?"). His account until he says.
+ */
+export const PRESET_AT_BOTTOM_FOR_EVERYONE = false
+
 /**
  * THE AXE-FX III'S NAME IN SLOWLY CHANGING COLOURS on its card in Which unit
  * (lib/logoCycle, components/CycleName), as the lit name on the unit's own

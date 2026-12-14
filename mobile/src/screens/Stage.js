@@ -9,6 +9,8 @@ import { BIG_FOUR_ACROSS, bigFourOn, bigFourTile, loadBigFour } from '../lib/big
 import { squeezeKey, squeezeNow } from '../lib/fitSqueeze'
 import { SOURCE_SAID, bigDrawn, columnEven, crampKey, listCramps, columnTiles, columnWidth, listFor, listResizes, loadCount, loadListWidth, loadPlace, loadSource, loadView, postureOf, presetCols, presetColumn, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
 import { notePlayPosture, usePlayViews } from '../lib/usePlayViews'
+import { loadPresetBottom } from '../lib/presetPlace'
+import { usePresetPlaceOpen } from '../lib/usePresetPlace'
 import PresetTiles from '../components/PresetTiles'
 import PresetList from '../components/PresetList'
 import ListLine from '../components/ListLine'
@@ -675,6 +677,9 @@ export default function Stage({
    * reads a preset with no scenes, or an empty chain, as it always has.
    */
   const playViews = usePlayViews()
+  /* The preset's block at the bottom, over Previous and Next, where the player chose it (lib/presetPlace). Not on a phone on its side, whose preset row is its own. */
+  const presetPlaceOpen = usePresetPlaceOpen()
+  const presetAtBottom = presetPlaceOpen && !low && loadPresetBottom(sync)
   /* Wider than tall or not, from Play's own width and height, as every shape of Play is (never the window, never the kind of device). Its height is measured further down, so it is kept here from the draw before and set again there when it moves. */
   const [playTall, setPlayTall] = useState(0)
   const posture = postureOf({ wide: shape.wide, across: playWidth, tall: playTall })
@@ -1851,6 +1856,99 @@ export default function Stage({
       </View>
     ) : null
 
+  /*
+   * THE PRESET'S BLOCK: its line, the scene names' refresh and the chain's
+   * door, and the preset's own button. At the top of Play, or since 3.0.12,
+   * for an account the choice is open to, at the bottom just over Previous and
+   * Next (lib/presetPlace): "Can we make an option so that the preset menu
+   * can be at the bottom of the screen, right above the other buttons?"
+   * (Justin, 14 December 2026). The same block either way.
+   */
+  const presetHead = (
+        <View style={{ gap: space.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ color: color.silkFaint, fontSize: font.micro, letterSpacing: 1.5 }}>
+              {presetLine(Number.isInteger(preset?.number) ? slotLabel(preset.number, caps?.presets?.addressing) : null, slots)}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {/*
+                What is up here rather than down among the scenes.
+
+                This corner takes you OFF the screen, which is the honest
+                grouping: everything below the preset name acts on the rig you
+                are playing, and this does not. It is also the corner furthest
+                from where a thumb rests during a song.
+
+                The speaker and Setup used to be in this row too. They are on the
+                bar at the top of the app now, where the browser keeps them — see
+                components/TopBar.
+
+                A ✦ Tone button stood here until the tone designer was taken out
+                of the app. A row that closes up around a button it was not given
+                is the same row either way.
+              */}
+              {/*
+                EDIT IS NOT HERE ANY MORE. "On the phone versions move the edit
+                button down to the bottom tab bar exactly like it's set up on the
+                web app." It sat up here beside the preset name on the reasoning
+                that neither of them acts on the rig you are playing — true, and
+                it put the way to the bench in the row your eye goes to first,
+                at 36 points, above everything you actually press on a stage.
+
+                The browser has always had it on the bottom bar beside the tuner
+                and the tempo. That bar is the strip for what you do BETWEEN
+                songs rather than during one, which is exactly what opening the
+                chain is.
+              */}
+            </View>
+          </View>
+
+          {/*
+            The preset is a button now, not a heading.
+
+            It reads the same and does the thing the browser's does: tapping it
+            opens every slot by name. Previous and Next stay either side of it
+            because they are the mid-song controls and a list is not — but
+            "get me to SCHISM" was unanswerable on this screen until now.
+          */}
+          {/*
+            "…" rather than "Untitled" for the one round trip between pressing a
+            preset and the unit saying what it is called. The slot is already in
+            the line above, so nothing here is a guess. See rig.loadPreset.
+          */}
+          {/* And while nothing is read at all (Looking…): no preset is not one named "Untitled". */}
+          {/* Lined up, the preset runs the whole width with Setlists at its right-hand end: the one row the halves do not split, and Setlists stays in reach without a seventh button in the bottom row. */}
+          <View style={lined ? PRESET_ROW : undefined}>
+          <Press
+            grow={lined}
+            label={(preset?.pending && !preset?.name) || (!preset && unitState === 'unknown') ? '…' : presetLabel(preset)}
+            sub={onOpenPresets ? ALL_PRESETS : undefined}
+            /* No list picture on the left any more: "take that off of that
+               one", and make the name "a little bit bigger". The chevron on
+               the right still says the tap opens something. */
+            after={onOpenPresets ? chevronIcon : undefined}
+            labelSize={font.lead + 2}
+            height={tight ? TAP : TAP + 12}
+            disabled={!onOpenPresets}
+            onPress={onOpenPresets}
+            /* Held, for an account it is open to: this preset's menu, and All presets is not opened (lib/playHolds). */
+            onLongPress={presetHolds ? holdPreset : undefined}
+            accessibilityHint={presetHolds ? PRESET_HOLD.hint : undefined}
+            /* The preset's colour tag, as a bar down the left of its button —
+               the bar its row in the list wears, by the same rule
+               (lib/colourPage tagFill). None for a preset without one, so
+               Play is as it was for everybody who never tags one; `bar`
+               keeps the button's own corner and glass either way, so only
+               the bar comes and goes from one preset to the next. */
+            bar
+            style={[{ paddingHorizontal: space.lg }, tagEdge(presetTag(preset?.number))]}
+          />
+          {lined ? <SetlistsPress {...footing} height={tight ? TAP : TAP + 12} style={SETLISTS_BESIDE} /> : null}
+          </View>
+
+        </View>
+  )
+
   return (
     <View style={{ flex: 1 }}>
       {fitted ? (
@@ -1960,89 +2058,8 @@ export default function Stage({
               <SetlistsPress {...footing} grow={!inSide} height={LOW_HEAD} style={inSide ? SETLISTS_IN_HALF : LOW_PRESS} />
             </View>
           )
-        ) : (
-        <View style={{ gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ color: color.silkFaint, fontSize: font.micro, letterSpacing: 1.5 }}>
-              {presetLine(Number.isInteger(preset?.number) ? slotLabel(preset.number, caps?.presets?.addressing) : null, slots)}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
-              {/*
-                What is up here rather than down among the scenes.
-
-                This corner takes you OFF the screen, which is the honest
-                grouping: everything below the preset name acts on the rig you
-                are playing, and this does not. It is also the corner furthest
-                from where a thumb rests during a song.
-
-                The speaker and Setup used to be in this row too. They are on the
-                bar at the top of the app now, where the browser keeps them — see
-                components/TopBar.
-
-                A ✦ Tone button stood here until the tone designer was taken out
-                of the app. A row that closes up around a button it was not given
-                is the same row either way.
-              */}
-              {/*
-                EDIT IS NOT HERE ANY MORE. "On the phone versions move the edit
-                button down to the bottom tab bar exactly like it's set up on the
-                web app." It sat up here beside the preset name on the reasoning
-                that neither of them acts on the rig you are playing — true, and
-                it put the way to the bench in the row your eye goes to first,
-                at 36 points, above everything you actually press on a stage.
-
-                The browser has always had it on the bottom bar beside the tuner
-                and the tempo. That bar is the strip for what you do BETWEEN
-                songs rather than during one, which is exactly what opening the
-                chain is.
-              */}
-            </View>
-          </View>
-
-          {/*
-            The preset is a button now, not a heading.
-
-            It reads the same and does the thing the browser's does: tapping it
-            opens every slot by name. Previous and Next stay either side of it
-            because they are the mid-song controls and a list is not — but
-            "get me to SCHISM" was unanswerable on this screen until now.
-          */}
-          {/*
-            "…" rather than "Untitled" for the one round trip between pressing a
-            preset and the unit saying what it is called. The slot is already in
-            the line above, so nothing here is a guess. See rig.loadPreset.
-          */}
-          {/* And while nothing is read at all (Looking…): no preset is not one named "Untitled". */}
-          {/* Lined up, the preset runs the whole width with Setlists at its right-hand end: the one row the halves do not split, and Setlists stays in reach without a seventh button in the bottom row. */}
-          <View style={lined ? PRESET_ROW : undefined}>
-          <Press
-            grow={lined}
-            label={(preset?.pending && !preset?.name) || (!preset && unitState === 'unknown') ? '…' : presetLabel(preset)}
-            sub={onOpenPresets ? ALL_PRESETS : undefined}
-            /* No list picture on the left any more: "take that off of that
-               one", and make the name "a little bit bigger". The chevron on
-               the right still says the tap opens something. */
-            after={onOpenPresets ? chevronIcon : undefined}
-            labelSize={font.lead + 2}
-            height={tight ? TAP : TAP + 12}
-            disabled={!onOpenPresets}
-            onPress={onOpenPresets}
-            /* Held, for an account it is open to: this preset's menu, and All presets is not opened (lib/playHolds). */
-            onLongPress={presetHolds ? holdPreset : undefined}
-            accessibilityHint={presetHolds ? PRESET_HOLD.hint : undefined}
-            /* The preset's colour tag, as a bar down the left of its button —
-               the bar its row in the list wears, by the same rule
-               (lib/colourPage tagFill). None for a preset without one, so
-               Play is as it was for everybody who never tags one; `bar`
-               keeps the button's own corner and glass either way, so only
-               the bar comes and goes from one preset to the next. */
-            bar
-            style={[{ paddingHorizontal: space.lg }, tagEdge(presetTag(preset?.number))]}
-          />
-          {lined ? <SetlistsPress {...footing} height={tight ? TAP : TAP + 12} style={SETLISTS_BESIDE} /> : null}
-          </View>
-
-        </View>
+        ) : presetAtBottom ? null : (
+          presetHead
         )}
 
         {presetsUnder ? null : presetBlockDrawn}
@@ -2367,6 +2384,9 @@ export default function Stage({
         </View>
 
         {presetsUnder ? presetBlockDrawn : null}
+
+        {/* The preset's block at the bottom, just over Previous and Next, where the player chose it (presetAtBottom). */}
+        {presetAtBottom ? <View style={{ marginTop: tight ? space.md : space.lg }}>{presetHead}</View> : null}
 
         {/* ------------------------------------------------------------ foot */}
         {/*
