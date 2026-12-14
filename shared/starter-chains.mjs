@@ -54,6 +54,21 @@ export const NAME_LABEL = 'Name of the starter chain'
 export const NAME_NEEDED = 'Give it a name first.'
 export const BLOCKS_CAP_LINE = 'A starter chain holds 12 blocks at most.'
 
+/*
+ * TWO AMPS AND NAM BLOCKS AT MOST, COUNTED TOGETHER (14 December 2026).
+ * "tries to add 2 amp blocks and 2 NAM blocks to quick build, i think you can
+ * have 2 total between NAM and AMPS" (Justin, with his Axe-Fx III's log:
+ * Amp 1, Amp 2 and NAM 1 went in, and as NAM 2 went in the unit stopped
+ * answering anything until it was switched off and on). A NAM block runs on
+ * the same cores as an amp, so Quick build never offers a third of them, and
+ * a starter chain that has more is not built.
+ */
+export const AMP_CORE_FAMILIES = Object.freeze(['amp', 'nam'])
+export const AMP_CORE_MOST = 2
+export const ampCoreCount = (picks) => (Array.isArray(picks) ? picks : []).filter((p) => AMP_CORE_FAMILIES.includes(familyKey(typeof p === 'string' ? p : p?.family || p?.slug))).length
+export const AMP_CORE_LINE = 'Two amps and NAM blocks at most, counted together: the unit runs them on the same processor.'
+export const AMP_CORE_TOO_MANY = 'This chain has more than two amps and NAM blocks together, which the unit can’t run. Take one out and build again.'
+
 /** The build button, with the count in it. */
 export const buildLabel = (n) => (n === 1 ? 'Build this block' : n > 1 ? `Build these ${n} blocks` : 'Build')
 
@@ -406,6 +421,7 @@ export function pickToggled(picks, family, nth = 1, room = Infinity) {
     }
   }
   if (list.length >= room) return list
+  if (AMP_CORE_FAMILIES.includes(key) && ampCoreCount(list) >= AMP_CORE_MOST) return list
   list.push(key)
   return list
 }
@@ -853,6 +869,7 @@ export function planBuild({ cells, shape = {}, palette = [], picks = [], blocks 
   const wanted = Array.isArray(picks) ? picks : []
   if (!wanted.length) return { ok: false, why: NO_PICKS }
   if (wanted.some((p) => !Number.isInteger(p?.page))) return { ok: false, why: NOT_LISTED }
+  if (ampCoreCount(wanted) > AMP_CORE_MOST) return { ok: false, why: AMP_CORE_TOO_MANY }
   if (!isBare(cells, blocks, palette)) return { ok: false, why: NOT_BARE }
   const l = layout({ cells, shape, palette, blocks })
   if (!l.ok) return l

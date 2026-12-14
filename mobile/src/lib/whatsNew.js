@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-14",
     "day": "14 December 2026",
-    "version": "3.0.10",
+    "version": "3.0.11",
     "lines": [
+      {
+        "text": "Quick build lets you pick two amps and NAM blocks at most, counted together, since the unit runs them on the same processor. Picking more could freeze an Axe-Fx III.",
+        "only": null
+      },
       {
         "text": "A Raspberry Pi left on now puts a waiting computer app update in by itself once nothing has been done on it for half an hour (no preset, scene, pedal or knob changed, and its screen not touched), even with your phone connected the whole time. It also goes in a few minutes after the Pi is switched on.",
         "only": null
