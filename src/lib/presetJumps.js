@@ -35,7 +35,7 @@ const STEPS = [10, 20, 25, 50, 100, 200, 250, 500]
  *
  * His lists ended on the top of the last range (112, 512, 1024). Those are
  * one past the last preset (103, 511, 1023), so no button is drawn for them:
- * the rule below never makes one for a preset the unit does not hold. An
+ * the last button is the unit's own last preset (jumpsFor). An
  * Axe-Fx III that holds 1,024 gets 512 to 896 as well, from its count, with
  * nothing more here.
  */
@@ -54,16 +54,22 @@ export const jumpStep = (total, unit) => {
 /**
  * The stops themselves, in order.
  *
- * Never the last slot: a button that carries you to the very bottom of a list
- * you are already at the bottom of has nothing to do.
- *
  * AND 0 FIRST: "Add zero slot to the quick jump presets" (Justin, 27 October
  * 2026), so the top of the list is one tap away too.
+ *
+ * AND THE LAST PRESET LAST: "On the quick preset choosing, put the last
+ * possible preset as well. AX3 - 1024, AM4/VP4 - 112, FM3/FM9 - 512"
+ * (Justin, 14 December 2026). His numbers are the counts; the last preset
+ * is one less (1023, 511, 103 on an AM4), so that is the button, and it
+ * lands on the unit's own last preset. It used to be left off as a button
+ * to the bottom of a list, which is exactly what he asked for.
  */
 export const jumpsFor = (total, unit) => {
   const step = jumpStep(total, unit)
   if (!step) return []
   const out = [0]
   for (let n = step; n < total; n += step) out.push(n)
+  const last = Math.floor(total) - 1
+  if (last > out[out.length - 1]) out.push(last)
   return out
 }

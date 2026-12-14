@@ -3686,10 +3686,10 @@ test('the quick jumps fit the unit that is plugged in', async () => {
   const { jumpStep, jumpsFor } = await import('../src/lib/presetJumps.js')
 
   assert.equal(jumpStep(512), 100, 'a 512-slot unit is not jumping in hundreds')
-  assert.deepEqual(jumpsFor(512), [0, 100, 200, 300, 400, 500])
+  assert.deepEqual(jumpsFor(512), [0, 100, 200, 300, 400, 500, 511])
 
   assert.equal(jumpStep(104), 20, 'an AM4 is not jumping in twenties')
-  assert.deepEqual(jumpsFor(104), [0, 20, 40, 60, 80, 100])
+  assert.deepEqual(jumpsFor(104), [0, 20, 40, 60, 80, 100, 103])
 
   // An Axe-Fx II holds 384. Nobody wrote that number down here; the rule
   // reaches it on its own.
@@ -3718,19 +3718,20 @@ test('the quick jumps fit the unit that is plugged in', async () => {
    * axe edit programs use." An AM4 in sixteens, an FM3 and FM9 in
    * sixty-fours, an Axe-Fx III in hundred-and-twenty-eights, by the unit's
    * slug. The top of his lists (112, 512, 1024) is one past the last preset,
-   * so it is never a button.
+   * so it is never a button; the last preset itself is, since 14 December 2026
+   * ("put the last possible preset as well").
    */
-  assert.deepEqual(jumpsFor(104, 'am4'), [0, 16, 32, 48, 64, 80, 96], 'an AM4 does not step in sixteens')
+  assert.deepEqual(jumpsFor(104, 'am4'), [0, 16, 32, 48, 64, 80, 96, 103], 'an AM4 does not step in sixteens')
   assert.equal(jumpStep(104, 'am4'), 16)
-  assert.deepEqual(jumpsFor(512, 'fm3'), [0, 64, 128, 192, 256, 320, 384, 448], 'an FM3 does not step in sixty-fours')
-  assert.deepEqual(jumpsFor(512, 'fm9'), [0, 64, 128, 192, 256, 320, 384, 448], 'an FM9 does not step in sixty-fours')
-  assert.deepEqual(jumpsFor(512, 'axefxiii'), [0, 128, 256, 384], 'an Axe-Fx III does not step in hundred-and-twenty-eights')
-  assert.deepEqual(jumpsFor(1024, 'axefxiii'), [0, 128, 256, 384, 512, 640, 768, 896], 'an Axe-Fx III holding 1,024 does not step on past 511')
+  assert.deepEqual(jumpsFor(512, 'fm3'), [0, 64, 128, 192, 256, 320, 384, 448, 511], 'an FM3 does not step in sixty-fours')
+  assert.deepEqual(jumpsFor(512, 'fm9'), [0, 64, 128, 192, 256, 320, 384, 448, 511], 'an FM9 does not step in sixty-fours')
+  assert.deepEqual(jumpsFor(512, 'axefxiii'), [0, 128, 256, 384, 511], 'an Axe-Fx III does not step in hundred-and-twenty-eights')
+  assert.deepEqual(jumpsFor(1024, 'axefxiii'), [0, 128, 256, 384, 512, 640, 768, 896, 1023], 'an Axe-Fx III holding 1,024 does not step on past 511')
   for (const [total, unit] of [[104, 'am4'], [512, 'fm3'], [512, 'fm9'], [512, 'axefxiii'], [1024, 'axefxiii']]) {
     assert.ok(jumpsFor(total, unit).every((n) => n < total), `a ${unit} is offered a jump past its last preset`)
   }
   // Every other unit keeps the round numbers, a slug or not.
-  assert.deepEqual(jumpsFor(512, 'device'), [0, 100, 200, 300, 400, 500])
+  assert.deepEqual(jumpsFor(512, 'device'), [0, 100, 200, 300, 400, 500, 511])
   assert.deepEqual(jumpsFor(384, 'axefxii'), jumpsFor(384))
   assert.deepEqual(jumpsFor(104, 'vp4'), jumpsFor(104))
   // A slug that happens to be the name of something every object has is not a step.
@@ -3802,10 +3803,10 @@ test('every unit the server can detect is addressed on its own terms', async () 
   }
 
   // And the jumps, per unit: its own editor's steps where it has them, the round-number rule otherwise.
-  assert.deepEqual(jumpsFor(slotCount(units.FM9), 'fm9'), [0, 64, 128, 192, 256, 320, 384, 448])
-  assert.deepEqual(jumpsFor(slotCount(units.AM4), 'am4'), [0, 16, 32, 48, 64, 80, 96])
-  assert.deepEqual(jumpsFor(slotCount(units['Axe-Fx III']), 'axefxiii'), [0, 128, 256, 384])
-  assert.deepEqual(jumpsFor(slotCount(units['Axe-Fx II']), 'axefxii'), [0, 50, 100, 150, 200, 250, 300, 350])
+  assert.deepEqual(jumpsFor(slotCount(units.FM9), 'fm9'), [0, 64, 128, 192, 256, 320, 384, 448, 511])
+  assert.deepEqual(jumpsFor(slotCount(units.AM4), 'am4'), [0, 16, 32, 48, 64, 80, 96, 103])
+  assert.deepEqual(jumpsFor(slotCount(units['Axe-Fx III']), 'axefxiii'), [0, 128, 256, 384, 511])
+  assert.deepEqual(jumpsFor(slotCount(units['Axe-Fx II']), 'axefxii'), [0, 50, 100, 150, 200, 250, 300, 350, 383])
   assert.deepEqual(jumpsFor(slotCount(units.VP4) ?? 0, 'vp4'), [], 'a VP4 gets jump buttons over a list of four')
 })
 

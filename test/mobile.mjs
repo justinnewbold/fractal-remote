@@ -6524,8 +6524,8 @@ export function run(test) {
      * those like 20 40 60 80 100?"
      */
     const { jumpsFor } = await import('../src/lib/presetJumps.js')
-    assert.deepEqual(jumpsFor(512), [0, 100, 200, 300, 400, 500], 'a 512-slot unit does not get hundreds')
-    assert.deepEqual(jumpsFor(104), [0, 20, 40, 60, 80, 100], 'an AM4 or VP4 does not get twenties')
+    assert.deepEqual(jumpsFor(512), [0, 100, 200, 300, 400, 500, 511], 'a 512-slot unit does not get hundreds')
+    assert.deepEqual(jumpsFor(104), [0, 20, 40, 60, 80, 100, 103], 'an AM4 or VP4 does not get twenties')
     const src = read('mobile/src/screens/Presets.js').replace(/\s+/g, ' ')
     assert.match(src, /import \{ jumpsFor \} from '\.\.\/lib\/presetJumps'/, 'the phone has its own rule for where the jumps land')
     assert.match(src, /const jumps = jumpsFor\(slots, device\)/, 'the phone’s jumps are not sized to the unit, or not asked with it')
