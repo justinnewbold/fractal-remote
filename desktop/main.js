@@ -972,7 +972,11 @@ function updateNoteNow() {
 }
 
 /* Every sign of use, by the name the phones are told it under (USE_SIGNS in lib/updates.mjs), each on uptime(). */
-const usesNow = () => ({ phone: phoneNoteAt, wifi: lanSeenAt, screen: windowTouchedAt, unit: unitActiveAt, program: otherLocalAt, woke: resumedAt, watch: eventsSince, start: firstLookAt })
+/* The signs an install nobody pressed for waits on (unattendedVerdict): on Linux what was done, never what is connected. */
+const usesNow = () =>
+  process.platform === 'linux'
+    ? { screen: windowTouchedAt, unit: unitActiveAt, woke: resumedAt, watch: eventsSince, start: firstLookAt }
+    : { phone: phoneNoteAt, wifi: lanSeenAt, screen: windowTouchedAt, unit: unitActiveAt, program: otherLocalAt, woke: resumedAt, watch: eventsSince, start: firstLookAt }
 
 /* Why the ready update waits now, for the phones (waitsNote in lib/updates.mjs): the reason as last decided, with the newest sign of use as it is this moment. */
 function waitsNow() {
@@ -2566,9 +2570,23 @@ function installIfUnattended() {
 /* The rules' verdict on an install nobody pressed for, on everything as it is now (unattendedInstall in lib/autostart.mjs). Made before GitHub is asked, and again once it answers. */
 function unattendedVerdict() {
   const now = uptime()
-  const people = [phoneSeenAt, windowTouchedAt, unitActiveAt, otherLocalAt]
-  /* At power-on only the signs of playing count, not a phone (or its browser) joining (unattendedInstall powerOnQuietMs). */
-  const players = [windowTouchedAt, unitActiveAt, otherLocalAt]
+  /*
+   * ONLY SOMETHING DONE COUNTS, NOT SOMETHING CONNECTED (14 December 2026).
+   * "I leave my units on 24 seven including the raspberry pies ... if nothing
+   * has been turned on or off on the phone app or computer app or whatever
+   * for a certain period of time then it should do it so if I haven't
+   * touched the pedals, I haven't touched any presets nothing it should
+   * update and restart itself" (Justin). A phone left open writes its note
+   * every two minutes and a browser or another program stays connected, so
+   * with everything on all day a Pi never had a quiet half hour. Now it is
+   * the unit changing (a preset, a scene, a pedal or a knob, from the phone,
+   * the computer or the unit's own footswitches, and the tuner) and the
+   * window touched. The phone's Update now keeps its own busy check (askBusy).
+   */
+  const actsOnly = process.platform === 'linux'
+  /* A Mac and a Windows PC keep their own rule (startupInstall): there any phone seen is somebody there. */
+  const people = actsOnly ? [windowTouchedAt, unitActiveAt] : [phoneSeenAt, windowTouchedAt, unitActiveAt, otherLocalAt]
+  const players = [windowTouchedAt, unitActiveAt]
   return boot.unattendedInstall({
     hidden: startHidden,
     sinceLaunchMs: uptime() - launchedAt,

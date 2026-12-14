@@ -15,7 +15,7 @@ export const WHATS_NEW = [
     "version": "3.0.10",
     "lines": [
       {
-        "text": "A Raspberry Pi now puts a waiting computer app update in a few minutes after it is switched on, even with your phone already connected. It still waits while you are changing presets or scenes on it.",
+        "text": "A Raspberry Pi left on now puts a waiting computer app update in by itself once nothing has been done on it for half an hour (no preset, scene, pedal or knob changed, and its screen not touched), even with your phone connected the whole time. It also goes in a few minutes after the Pi is switched on.",
         "only": null
       },
       {
