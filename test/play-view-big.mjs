@@ -18,27 +18,27 @@ export function run(test) {
     const v = await lib()
     const offered = (posture, room) => [...v.viewsFor(posture, room)]
     /* Section 1's table, by Play's room across, less a fold's padding. */
-    assert.deepEqual(offered('wide', { row: 1148 }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list', 'three', 'presets'], 'an iPad on its side')
-    assert.deepEqual(offered('tall', { row: 802 }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list', 'presets'], 'an 11-inch iPad upright')
-    assert.deepEqual(offered('tall', { row: 992 }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list', 'presets'], 'a 13-inch iPad upright: never three')
-    assert.deepEqual(offered('tall', { row: 712 }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list', 'presets'], 'an iPad mini upright')
-    assert.deepEqual(offered('wide', { row: 809, fold: true }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list'], 'a Pixel Fold opened')
-    assert.deepEqual(offered('wide', { row: 751, fold: true }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list'], 'the Duo opened')
-    assert.deepEqual(offered('tall', { row: 641 }), ['rig', 'top', 'scenes', 'stomps'], 'a fold held upright, its crease across Play')
-    assert.deepEqual(offered('wide', { row: 1100, low: true }), ['rig', 'top', 'scenes', 'stomps'], 'a phone on its side')
-    assert.deepEqual(offered('wide'), ['rig', 'top', 'scenes', 'stomps'], 'no room said: today\'s answer')
-    assert.deepEqual(offered('wide', { row: 0 }), ['rig', 'top', 'scenes', 'stomps'])
-    assert.deepEqual(offered('wide', { row: 599 }), ['rig', 'top', 'scenes', 'stomps', 'presets'])
-    assert.deepEqual(offered('wide', { row: 600 }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list', 'presets'])
+    assert.deepEqual(offered('wide', { row: 1148 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list', 'three', 'presets'], 'an iPad on its side')
+    assert.deepEqual(offered('tall', { row: 802 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list', 'presets'], 'an 11-inch iPad upright')
+    assert.deepEqual(offered('tall', { row: 992 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list', 'presets'], 'a 13-inch iPad upright: never three')
+    assert.deepEqual(offered('tall', { row: 712 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list', 'presets'], 'an iPad mini upright')
+    assert.deepEqual(offered('wide', { row: 809, fold: true }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list'], 'a Pixel Fold opened')
+    assert.deepEqual(offered('wide', { row: 751, fold: true }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list'], 'the Duo opened')
+    assert.deepEqual(offered('tall', { row: 641 }), ['rig', 'top', 'scenes', 'stomps', 'setlist'], 'a fold held upright, its crease across Play')
+    assert.deepEqual(offered('wide', { row: 1100, low: true }), ['rig', 'top', 'scenes', 'stomps', 'setlist'], 'a phone on its side')
+    assert.deepEqual(offered('wide'), ['rig', 'top', 'scenes', 'stomps', 'setlist'], 'no room said: today\'s answer')
+    assert.deepEqual(offered('wide', { row: 0 }), ['rig', 'top', 'scenes', 'stomps', 'setlist'])
+    assert.deepEqual(offered('wide', { row: 599 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'presets'])
+    assert.deepEqual(offered('wide', { row: 600 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list', 'presets'])
     assert.ok(!offered('wide', { row: 959 }).includes('three'))
     assert.ok(offered('wide', { row: 960 }).includes('three'))
     assert.ok(!offered('tall', { row: 960 }).includes('three'), 'three held upright')
     assert.ok(!offered('wide', { row: 1400, fold: true }).includes('three'), 'three on a fold: the crease down a column')
     assert.ok(!offered('wide', { row: 1400, fold: true }).includes('presets'), 'presets only on a fold: the crease down a tile')
-    assert.deepEqual(offered('tall', { row: 699 }), ['rig', 'top', 'scenes', 'stomps'])
-    assert.deepEqual(offered('tall', { row: 700 }), ['rig', 'top', 'scenes', 'stomps', 'beside', 'list', 'presets'])
-    assert.deepEqual(offered('phone', { row: 1200 }), ['rig', 'top', 'both', 'presets', 'scenes', 'stomps'], 'a phone is offered what it always was')
-    assert.deepEqual(offered('phone'), ['rig', 'top', 'both', 'presets', 'scenes', 'stomps'])
+    assert.deepEqual(offered('tall', { row: 699 }), ['rig', 'top', 'scenes', 'stomps', 'setlist'])
+    assert.deepEqual(offered('tall', { row: 700 }), ['rig', 'top', 'scenes', 'stomps', 'setlist', 'beside', 'list', 'presets'])
+    assert.deepEqual(offered('phone', { row: 1200 }), ['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist'], 'a phone is offered what it always was')
+    assert.deepEqual(offered('phone'), ['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist'])
   })
 
   test('big views: a kept pick survives a narrow window and is never rewritten', async () => {
@@ -108,7 +108,8 @@ export function run(test) {
       [true, true, false],
       [true, false, false],
       [false, true, false],
-      [false, false, true]
+      [false, false, true],
+      [false, true, false]
     ], 'the phone\'s views changed')
     assert.equal(v.viewWord('list', 'top'), 'Preset list at the side')
     assert.equal(v.viewWord('three', 'bottom'), 'All three')

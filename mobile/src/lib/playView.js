@@ -27,12 +27,12 @@
  * His account first (lib/features PLAY_VIEWS_FOR_EVERYONE, lib/usePlayViews).
  * This file imports nothing, so a test runs it whole.
  */
-export const VIEWS = Object.freeze(['rig', 'top', 'both', 'presets', 'scenes', 'stomps'])
+export const VIEWS = Object.freeze(['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist'])
 export const POSTURES = Object.freeze(['phone', 'wide', 'tall'])
 export const SOURCES = Object.freeze(['around', 'setlist', 'starred', 'colour'])
 export const COUNTS = Object.freeze([4, 8, 12, 16])
 
-export const VIEW_WORDS = Object.freeze({ rig: 'Scenes & pedals', top: 'Presets on top', both: 'Presets & scenes', presets: 'Presets only', scenes: 'Scenes only', stomps: 'Stomps only' })
+export const VIEW_WORDS = Object.freeze({ rig: 'Scenes & pedals', top: 'Presets on top', both: 'Presets & scenes', presets: 'Presets only', scenes: 'Scenes only', stomps: 'Stomps only', setlist: 'Setlist' })
 export const SOURCE_WORDS = Object.freeze({ around: 'Around this one', setlist: 'Setlist', starred: 'Starred', colour: 'By color' })
 /** Beside PRESETS on Play: what the tiles are showing. */
 export const SOURCE_SAID = Object.freeze({ around: 'Around this one', setlist: 'Setlist', starred: 'Starred', colour: 'Same color' })
@@ -72,7 +72,7 @@ export const postureOf = ({ wide = false, across = 0, tall = 0 } = {}) => (!wide
  * it draws another and says why (`bigDrawn`), and the pick comes back with
  * the room.
  */
-export const BIG_VIEWS = Object.freeze(['rig', 'top', 'beside', 'list', 'three', 'presets', 'scenes', 'stomps'])
+export const BIG_VIEWS = Object.freeze(['rig', 'top', 'beside', 'list', 'three', 'presets', 'scenes', 'stomps', 'setlist'])
 export const BIG_VIEW_WORDS = Object.freeze({ beside: 'Presets beside scenes', list: 'Preset list at the side', three: 'All three' })
 /** The least row for a column of presets beside the rest: the list's least, the gap, and the rest's least, rounded up. */
 export const SIDE_ROW_LEAST = 600
@@ -119,11 +119,11 @@ const bigRoom = (room) => Boolean(room) && Number(room.row) > 0 && room.low !== 
 export function viewsFor(posture, room) {
   if (posture === 'phone') return VIEWS
   /* Scenes only and Stomps only (14 December 2026) are offered wherever Play is: they take parts away, they need no room. */
-  if (!bigRoom(room)) return Object.freeze(['rig', 'top', 'scenes', 'stomps'])
+  if (!bigRoom(room)) return Object.freeze(['rig', 'top', 'scenes', 'stomps', 'setlist'])
   const row = Number(room.row)
-  if (posture === 'tall' && row < TALL_LEAST) return Object.freeze(['rig', 'top', 'scenes', 'stomps'])
+  if (posture === 'tall' && row < TALL_LEAST) return Object.freeze(['rig', 'top', 'scenes', 'stomps', 'setlist'])
   const fold = room.fold === true
-  const out = ['rig', 'top', 'scenes', 'stomps']
+  const out = ['rig', 'top', 'scenes', 'stomps', 'setlist']
   if (row >= SIDE_ROW_LEAST) out.push('beside', 'list')
   if (posture === 'wide' && row >= THREE_ROW_LEAST && !fold) out.push('three')
   if (!fold) out.push('presets')
@@ -205,7 +205,7 @@ export function viewDrawn(kept, { plain = true, short = false } = {}) {
   const view = VIEWS.includes(kept) ? kept : 'rig'
   if (view === 'rig' || short) return 'rig'
   /* Scenes only and Stomps only fall back to Play as it was, never to preset tiles, where Play has no room to be anything else. */
-  if (view === 'scenes' || view === 'stomps') return plain ? view : 'rig'
+  if (view === 'scenes' || view === 'stomps' || view === 'setlist') return plain ? view : 'rig'
   return plain ? view : 'top'
 }
 
@@ -220,7 +220,7 @@ export function bigDrawn(kept, { posture = 'wide', room = null, inSide = false, 
   const view = BIG_VIEWS.includes(kept) ? kept : 'rig'
   if (view === 'rig' || low) return { view: 'rig', why: null }
   if (view === 'top') return { view: 'top', why: null }
-  if (view === 'scenes' || view === 'stomps') return inSide ? { view: 'rig', why: 'side' } : { view, why: null }
+  if (view === 'scenes' || view === 'stomps' || view === 'setlist') return inSide ? { view: 'rig', why: 'side' } : { view, why: null }
   if (inSide) return { view: 'top', why: 'side' }
   if (knobs && (view === 'beside' || view === 'presets')) return { view: 'top', why: 'knobs' }
   const offered = viewsFor(posture, room)
@@ -378,7 +378,13 @@ export const roomUnder = ({ low = false, shown = false, block = 0, gap = 0 } = {
 
 export const showsScenes = (view) => view !== 'presets' && view !== 'stomps'
 export const showsPedals = (view) => view === 'rig' || view === 'top' || view === 'list' || view === 'three' || view === 'stomps'
-export const showsPresets = (view) => view !== 'rig' && view !== 'scenes' && view !== 'stomps'
+export const showsPresets = (view) => view !== 'rig' && view !== 'scenes' && view !== 'stomps' && view !== 'setlist'
+/*
+ * THE SETLIST VIEW (14 December 2026, the fourth of the six he kept): the
+ * song's name big, the next one named under it as a button, and the scenes,
+ * with no pedals. For gigs. Screens/Stage draws the name and the next line.
+ */
+export const songBig = (view) => view === 'setlist'
 
 /** The page of `count` that holds `current` in a list of preset numbers; the first page when it is not in it. */
 export function pageOf(list, current, count) {
