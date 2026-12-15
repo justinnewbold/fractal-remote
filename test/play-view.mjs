@@ -19,9 +19,9 @@ export function run(test) {
     assert.equal(v.postureOf({ wide: true, across: 1100, tall: 700 }), 'wide')
     assert.equal(v.postureOf({ wide: true, across: 700, tall: 900 }), 'tall')
     assert.equal(v.postureOf({ wide: true, across: 700, tall: 0 }), 'wide', 'a height not measured yet')
-    assert.deepEqual([...v.viewsFor('phone')], ['rig', 'top', 'both', 'presets', 'scenes', 'stomps'])
-    assert.deepEqual([...v.viewsFor('wide')], ['rig', 'top', 'scenes', 'stomps'])
-    assert.deepEqual([...v.viewsFor('tall')], ['rig', 'top', 'scenes', 'stomps'])
+    assert.deepEqual([...v.viewsFor('phone')], ['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist'])
+    assert.deepEqual([...v.viewsFor('wide')], ['rig', 'top', 'scenes', 'stomps', 'setlist'])
+    assert.deepEqual([...v.viewsFor('tall')], ['rig', 'top', 'scenes', 'stomps', 'setlist'])
     const s = store()
     assert.equal(v.loadView(s, 'phone'), 'rig', 'Play is not as it was until a view is chosen')
     assert.equal(v.saveView('presets', 'phone', s), true)
@@ -54,13 +54,20 @@ export function run(test) {
       [true, true, false],
       [true, false, false],
       [false, true, false],
-      [false, false, true]
+      [false, false, true],
+      [false, true, false]
     ])
     /* Scenes only and Stomps only fall back to Play as it was, never to preset tiles (14 December 2026). */
     assert.equal(v.viewDrawn('scenes', { plain: false }), 'rig')
     assert.equal(v.viewDrawn('stomps', { plain: false }), 'rig')
     assert.deepEqual(v.bigDrawn('scenes', { inSide: true }), { view: 'rig', why: 'side' })
     assert.deepEqual(v.bigDrawn('stomps', {}), { view: 'stomps', why: null })
+    /* The Setlist view: the song big and what is next, the scenes, no pedals (14 December 2026). */
+    assert.equal(v.songBig('setlist'), true)
+    assert.equal(v.songBig('rig'), false)
+    assert.equal(v.viewDrawn('setlist', { plain: false }), 'rig')
+    const stage = readFileSync(new URL('../mobile/src/screens/Stage.js', import.meta.url), 'utf8')
+    assert.ok(stage.includes("{songBig(view) && ahead.shown ? <Press label={`Next: ${ahead.shown}`} after={chevronIcon} height={TAP} onPress={() => void step(1)} accessibilityLabel={ahead.said} /> : null}"))
   })
 
   test('play view: the tiles are a page that holds the preset the unit is on, and stand still while it moves within the page', async () => {

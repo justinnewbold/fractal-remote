@@ -7,7 +7,7 @@ import { color, font, radius, space, TAP } from '../lib/theme'
 import { bandTop, pedalName, tileWidth as tileWidthIn } from '../lib/tileGrid'
 import { BIG_FOUR_ACROSS, bigFourOn, bigFourTile, loadBigFour } from '../lib/bigFour'
 import { squeezeKey, squeezeNow } from '../lib/fitSqueeze'
-import { SOURCE_SAID, bigDrawn, columnEven, crampKey, listCramps, columnTiles, columnWidth, listFor, listResizes, loadCount, loadListWidth, loadPlace, loadSource, loadView, postureOf, presetCols, presetColumn, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
+import { SOURCE_SAID, songBig, bigDrawn, columnEven, crampKey, listCramps, columnTiles, columnWidth, listFor, listResizes, loadCount, loadListWidth, loadPlace, loadSource, loadView, postureOf, presetCols, presetColumn, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
 import { notePlayPosture, usePlayViews } from '../lib/usePlayViews'
 import { loadPresetBottom } from '../lib/presetPlace'
 import { usePresetPlaceOpen } from '../lib/usePresetPlace'
@@ -1927,8 +1927,8 @@ export default function Stage({
                one", and make the name "a little bit bigger". The chevron on
                the right still says the tap opens something. */
             after={onOpenPresets ? chevronIcon : undefined}
-            labelSize={font.lead + 2}
-            height={tight ? TAP : TAP + 12}
+            labelSize={songBig(view) ? font.lead + 14 : font.lead + 2}
+            height={songBig(view) ? TAP * 2 : tight ? TAP : TAP + 12}
             disabled={!onOpenPresets}
             onPress={onOpenPresets}
             /* Held, for an account it is open to: this preset's menu, and All presets is not opened (lib/playHolds). */
@@ -1945,6 +1945,8 @@ export default function Stage({
           />
           {lined ? <SetlistsPress {...footing} height={tight ? TAP : TAP + 12} style={SETLISTS_BESIDE} /> : null}
           </View>
+          {/* The Setlist view: what Next loads, by name, as a button that loads it (lib/playView songBig). */}
+          {songBig(view) && ahead.shown ? <Press label={`Next: ${ahead.shown}`} after={chevronIcon} height={TAP} onPress={() => void step(1)} accessibilityLabel={ahead.said} /> : null}
 
         </View>
   )
