@@ -7,9 +7,11 @@ import { color, font, radius, space, TAP } from '../lib/theme'
 import { bandTop, pedalName, tileWidth as tileWidthIn } from '../lib/tileGrid'
 import { BIG_FOUR_ACROSS, bigFourOn, bigFourTile, loadBigFour } from '../lib/bigFour'
 import { squeezeKey, squeezeNow } from '../lib/fitSqueeze'
-import { SOURCE_SAID, songBig, bigDrawn, columnEven, crampKey, listCramps, columnTiles, columnWidth, listFor, listResizes, loadCount, loadListWidth, loadPlace, loadSource, loadView, postureOf, presetCols, presetColumn, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
+import { SOURCE_SAID, songBig, showsSwitches, bigDrawn, columnEven, crampKey, listCramps, columnTiles, columnWidth, listFor, listResizes, loadCount, loadListWidth, loadPlace, loadSource, loadView, postureOf, presetCols, presetColumn, presetTall, presetsLow, roomUnder, showsPedals, showsPresets, showsScenes, tilesFor, viewDrawn } from '../lib/playView'
 import { notePlayPosture, usePlayViews } from '../lib/usePlayViews'
 import { loadPresetBottom } from '../lib/presetPlace'
+import FootswitchMirror from '../components/FootswitchMirror'
+import { layoutsFor, loadLayout, pagesFor, rowsFor, saveLayout, switchCount } from '../lib/footswitchMirror'
 import { usePresetPlaceOpen } from '../lib/usePresetPlace'
 import PresetTiles from '../components/PresetTiles'
 import PresetList from '../components/PresetList'
@@ -680,6 +682,8 @@ export default function Stage({
   /* The preset's block at the bottom, over Previous and Next, where the player chose it (lib/presetPlace). Not on a phone on its side, whose preset row is its own. */
   const presetPlaceOpen = usePresetPlaceOpen()
   const presetAtBottom = presetPlaceOpen && !low && loadPresetBottom(sync)
+  /* The footswitch mirror's page, and what each switch is (lib/footswitchMirror): built below, once the scenes and blocks are known. */
+  const [switchPage, setSwitchPage] = useState(0)
   /* Wider than tall or not, from Play's own width and height, as every shape of Play is (never the window, never the kind of device). Its height is measured further down, so it is kept here from the draw before and set again there when it moves. */
   const [playTall, setPlayTall] = useState(0)
   const posture = postureOf({ wide: shape.wide, across: playWidth, tall: playTall })
@@ -1864,6 +1868,48 @@ export default function Stage({
    * can be at the bottom of the screen, right above the other buttons?"
    * (Justin, 14 December 2026). The same block either way.
    */
+  /*
+   * THE FOOTSWITCH MIRROR'S SWITCHES: the unit's rows (or an FC's), the pages
+   * (scenes, then effects, as many as there are switches), and on the page
+   * shown what each switch is and does: a scene picked as Play's scene tile
+   * picks it, a block switched or its boost tapped as Play's pedal does, and
+   * held, its quick edit as a pedal's hold opens it.
+   */
+  const switchLayout = loadLayout(sync, device)
+  const switchRows = showsSwitches(view) ? rowsFor(device, switchLayout) : []
+  const switchPages = pagesFor({ count: switchCount(switchRows), scenes: scenesAll.hasScenes ? scenesAll.count : 0, effects: blocks.length, vp4: vp4Here() })
+  const switchAt = Math.min(switchPage, Math.max(0, switchPages.length - 1))
+  const switchItems = (() => {
+    const pg = switchPages[switchAt]
+    if (!pg) return []
+    const out = []
+    for (let i = pg.from; i < pg.to; i++) {
+      if (pg.kind === 'scenes') {
+        const hue = sceneColor(i, preset?.number)
+        out.push({ caption: String(i + 1), label: sceneNames[i] || `Scene ${i + 1}`, fill: hue.fill, ink: hue.ink, on: i === scene, onPress: () => writeScene(i) })
+      } else {
+        const block = blocks[i]
+        const hue = blockColor(block.slug)
+        const boost = pedalBoost(pedalUnit(device, lastUnit), block, boostKept, boostKey())
+        const on = boost ? boost === BOOST.on : typeof block.bypassed === 'boolean' && !block.bypassed
+        out.push({
+          caption: block.channel || undefined,
+          label: shortBlock(block),
+          fill: hue.fill,
+          ink: hue.ink,
+          on,
+          onPress: () => {
+            if (chainNow.outline && typeof block.bypassed !== 'boolean') return
+            if (boost) tapBoost(idOf(block))
+            else writeBypass(idOf(block), !block.bypassed)
+          },
+          onLongPress: chainNow.outline ? undefined : () => (knobsHere ? holdForKnobs(idOf(block)) : setPicking(picking === idOf(block) ? null : idOf(block)))
+        })
+      }
+    }
+    return out
+  })()
+
   const presetHead = (
         <View style={{ gap: space.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -2386,6 +2432,24 @@ export default function Stage({
         </View>
 
         {presetsUnder ? presetBlockDrawn : null}
+
+        {/* The footswitch mirror, in the scenes' and pedals' place (lib/footswitchMirror). */}
+        {showsSwitches(view) ? (
+          <FootswitchMirror
+            rows={switchRows}
+            pages={switchPages}
+            items={switchItems}
+            page={switchPage}
+            onPage={setSwitchPage}
+            layouts={layoutsFor(device)}
+            layout={switchLayout}
+            onLayout={(l) => {
+              saveLayout(sync, device, l)
+              setSwitchPage(0)
+            }}
+            width={Math.max(0, pageRow(playWidth, space.lg))}
+          />
+        ) : null}
 
         {/* The preset's block at the bottom, just over Previous and Next, where the player chose it (presetAtBottom). */}
         {presetAtBottom ? <View style={{ marginTop: tight ? space.md : space.lg }}>{presetHead}</View> : null}

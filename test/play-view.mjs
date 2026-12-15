@@ -19,9 +19,9 @@ export function run(test) {
     assert.equal(v.postureOf({ wide: true, across: 1100, tall: 700 }), 'wide')
     assert.equal(v.postureOf({ wide: true, across: 700, tall: 900 }), 'tall')
     assert.equal(v.postureOf({ wide: true, across: 700, tall: 0 }), 'wide', 'a height not measured yet')
-    assert.deepEqual([...v.viewsFor('phone')], ['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist'])
-    assert.deepEqual([...v.viewsFor('wide')], ['rig', 'top', 'scenes', 'stomps', 'setlist'])
-    assert.deepEqual([...v.viewsFor('tall')], ['rig', 'top', 'scenes', 'stomps', 'setlist'])
+    assert.deepEqual([...v.viewsFor('phone')], ['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist', 'switches'])
+    assert.deepEqual([...v.viewsFor('wide')], ['rig', 'top', 'scenes', 'stomps', 'setlist', 'switches'])
+    assert.deepEqual([...v.viewsFor('tall')], ['rig', 'top', 'scenes', 'stomps', 'setlist', 'switches'])
     const s = store()
     assert.equal(v.loadView(s, 'phone'), 'rig', 'Play is not as it was until a view is chosen')
     assert.equal(v.saveView('presets', 'phone', s), true)
@@ -55,7 +55,8 @@ export function run(test) {
       [true, false, false],
       [false, true, false],
       [false, false, true],
-      [false, true, false]
+      [false, true, false],
+      [false, false, false]
     ])
     /* Scenes only and Stomps only fall back to Play as it was, never to preset tiles (14 December 2026). */
     assert.equal(v.viewDrawn('scenes', { plain: false }), 'rig')
