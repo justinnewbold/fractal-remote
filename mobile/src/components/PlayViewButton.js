@@ -71,7 +71,7 @@ function Glyph({ ink }) {
 }
 
 /* The parts of Play in each view's picture: presets amber, scenes the live blue, pedals the Bluetooth blue. */
-const PART = { presets: () => color.signal, scenes: () => color.live, pedals: () => color.ble }
+const PART = { presets: () => color.signal, scenes: () => color.live, pedals: () => color.ble, switches: () => color.ok }
 /* The parts as lib/playView pictureOf says: one over the other, or side by side (a big screen's three), where a part that is a list of parts is a column of them. The tiles' place (under the scenes and pedals) is in pictureOf too. */
 function Parts({ parts, across }) {
   return parts.map(([part, flex], i) =>
