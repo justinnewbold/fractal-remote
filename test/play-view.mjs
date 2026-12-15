@@ -19,9 +19,9 @@ export function run(test) {
     assert.equal(v.postureOf({ wide: true, across: 1100, tall: 700 }), 'wide')
     assert.equal(v.postureOf({ wide: true, across: 700, tall: 900 }), 'tall')
     assert.equal(v.postureOf({ wide: true, across: 700, tall: 0 }), 'wide', 'a height not measured yet')
-    assert.deepEqual([...v.viewsFor('phone')], ['rig', 'top', 'both', 'presets'])
-    assert.deepEqual([...v.viewsFor('wide')], ['rig', 'top'])
-    assert.deepEqual([...v.viewsFor('tall')], ['rig', 'top'])
+    assert.deepEqual([...v.viewsFor('phone')], ['rig', 'top', 'both', 'presets', 'scenes', 'stomps'])
+    assert.deepEqual([...v.viewsFor('wide')], ['rig', 'top', 'scenes', 'stomps'])
+    assert.deepEqual([...v.viewsFor('tall')], ['rig', 'top', 'scenes', 'stomps'])
     const s = store()
     assert.equal(v.loadView(s, 'phone'), 'rig', 'Play is not as it was until a view is chosen')
     assert.equal(v.saveView('presets', 'phone', s), true)
@@ -52,8 +52,15 @@ export function run(test) {
       [false, true, true],
       [true, true, true],
       [true, true, false],
-      [true, false, false]
+      [true, false, false],
+      [false, true, false],
+      [false, false, true]
     ])
+    /* Scenes only and Stomps only fall back to Play as it was, never to preset tiles (14 December 2026). */
+    assert.equal(v.viewDrawn('scenes', { plain: false }), 'rig')
+    assert.equal(v.viewDrawn('stomps', { plain: false }), 'rig')
+    assert.deepEqual(v.bigDrawn('scenes', { inSide: true }), { view: 'rig', why: 'side' })
+    assert.deepEqual(v.bigDrawn('stomps', {}), { view: 'stomps', why: null })
   })
 
   test('play view: the tiles are a page that holds the preset the unit is on, and stand still while it moves within the page', async () => {
