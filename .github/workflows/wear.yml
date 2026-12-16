@@ -45,7 +45,7 @@
 #                  built and signed with the phone app's own upload key, its
 #                  signature checked against that key, kept as the
 #                  "wear-release-bundle" artifact whatever happens next, and
-#                  sent to Play's Wear OS internal track (wear:qa) by
+#                  sent to Play's Wear OS internal track (wear:internal) by
 #                  scripts/wear-release.mjs. NEVER PRODUCTION: that script
 #                  cannot name another track, and the watch reaches everyone
 #                  only by Justin pressing Promote in Play Console. AND NEVER

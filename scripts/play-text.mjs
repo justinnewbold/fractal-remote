@@ -23,7 +23,7 @@
  * tick and nothing else, is the narrower way, and wear.yml prefers it when it
  * is set. This job still does
  * nothing with a release; the watch's job is another script, started by
- * hand from wear.yml, that names no track but wear:qa.
+ * hand from wear.yml, that names no track but wear:internal.
  *
  * The job does less than the key can. It reads and writes the listing's
  * three texts and reads the pictures and the vitals, and nothing else. But
