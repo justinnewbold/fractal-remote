@@ -51,7 +51,8 @@ export const AM4_VOLUME_FROM = '2.7.2'
  * so in words where it answers with no level (am4NoneComputer).
  */
 export function am4VolumeWay({ slug, open, demo, bluetooth, editOpen, older } = {}) {
-  if (slug !== 'am4' || open !== true || demo === true) return null
+  /* An AM4, or a VP4 driven as one: the same Preset Level at register 42. */
+  if ((slug !== 'am4' && slug !== 'vp4am4') || open !== true || demo === true) return null
   if (bluetooth === true) return editOpen === true ? 'wire' : null
   /* A connection not said is neither road. */
   if (bluetooth !== false) return null
@@ -76,7 +77,7 @@ export function am4VolumeWay({ slug, open, demo, bluetooth, editOpen, older } = 
  * 2026).
  */
 export function am4VolumeShut({ slug, open, demo, bluetooth, older } = {}) {
-  if (slug !== 'am4' || open !== true || demo === true) return null
+  if ((slug !== 'am4' && slug !== 'vp4am4') || open !== true || demo === true) return null
   return bluetooth === false && older === true ? 'old' : null
 }
 

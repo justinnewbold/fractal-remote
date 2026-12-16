@@ -30,6 +30,8 @@ const KEY = 'fractal.captures'
 const AM4_KEY = 'fractal.captures.am4'
 /* And an FM9's (firmware 13.00), which has the Axe-Fx III's block numbers and its own captures: a player with both units is never shown one's names on the other. */
 const FM9_KEY = 'fractal.captures.fm9'
+/* And a VP4 driven as an AM4 (lib/device-slug VP4_LIKE_AM4): the AM4's 128 slots, its own list, never the AM4's names. */
+const VP4_KEY = 'fractal.captures.vp4'
 const AM4_LISTED = 128
 
 const make = (key, listed) => {
@@ -54,9 +56,10 @@ const make = (key, listed) => {
 const iii = make(KEY, undefined)
 const am4 = make(AM4_KEY, AM4_LISTED)
 const fm9 = make(FM9_KEY, undefined)
+const vp4 = make(VP4_KEY, AM4_LISTED)
 /* The list of the unit linked now, by the name the rig has for it: an AM4's, an FM9's, else the Axe-Fx III's, which is the one there has always been. */
-const whichOf = (st) => ((st?.deviceName || '') === 'AM4' ? 'am4' : (st?.deviceName || '') === 'FM9' ? 'fm9' : 'iii')
-const LISTS = { am4, fm9, iii }
+const whichOf = (st) => (st?.deviceSlug === 'vp4am4' ? 'vp4' : (st?.deviceName || '') === 'AM4' ? 'am4' : (st?.deviceName || '') === 'FM9' ? 'fm9' : 'iii')
+const LISTS = { am4, fm9, iii, vp4 }
 const here = () => LISTS[whichOf(getState())]
 /* For the lines below, which were written when there was one list. */
 const list = { load: (how) => here().load(how), ensure: (slot, how) => here().ensure(slot, how), head: (slot) => here().head(slot), note: (slot, name) => here().note(slot, name), stale: (slot, name) => here().stale(slot, name), turn: (run) => here().turn(run) }

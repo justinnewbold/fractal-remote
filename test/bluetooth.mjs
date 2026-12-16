@@ -25161,7 +25161,7 @@ export function run(test) {
       assert.equal(detect.capabilities.short, undefined)
       assert.equal(detect.capabilities.name, undefined)
     }
-    assert.match(code('mobile/src/lib/rig.js'), /deviceName: caps\?\.short \|\| caps\?\.name \|\| '',/)
+    assert.match(code('mobile/src/lib/rig.js'), /deviceName: caps\?\.capabilities\?\.shownAs \|\| caps\?\.short \|\| caps\?\.name \|\| '',/)
     assert.match(code('mobile/src/lib/rig.js'), /capabilities: caps\?\.capabilities \?\? null,/)
     const qb = code('mobile/src/components/QuickBuild.js').replace(/\s+/g, ' ')
     assert.match(qb, /const ofDeviceName = \(s\) => s\.deviceName/)

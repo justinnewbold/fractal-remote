@@ -80,7 +80,7 @@ export function run(test) {
     assert.equal(anotherUnitsTuner({ type: 'tuner', note: '', cents: null }, { slug: 'fm3', settled: true }), false)
     assert.equal(anotherUnitsTuner(undefined, { slug: 'fm3', settled: true }), false)
     /* The rule's own words for the default slug and the AM4 are the store's. */
-    assert.match(rig, /import \{ DEFAULT_SLUG, deviceSlug, unitMoved \} from '\.\/device-slug'/)
+    assert.match(rig, /import \{ DEFAULT_SLUG, deviceSlug, isAm4Like, unitMoved \} from '\.\/device-slug'/)
     assert.equal(read('mobile/src/lib/device-slug.js').match(/export const DEFAULT_SLUG = '([^']+)'/)?.[1], 'device')
     /* And each opening of the tuner may say it once more. */
     assert.match(rig, /otherTunerSaid = false\n  set\(\{ tunerOn: on,/)

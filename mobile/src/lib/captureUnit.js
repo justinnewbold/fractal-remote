@@ -21,6 +21,7 @@ import { NAM_BLOCKS } from './nam-install.js'
 export const III = 'Axe-Fx III'
 export const AM4 = 'AM4'
 export const FM9 = 'FM9'
+export const VP4 = 'VP4'
 
 /** The NAM blocks of the unit `id` is a NAM block of: its own pair, or null for a block that is no NAM. */
 export const namBlocksOf = (id) => (NAM_BLOCKS.includes(id) ? NAM_BLOCKS : AM4_NAM_BLOCKS.includes(id) ? AM4_NAM_BLOCKS : null)
@@ -30,13 +31,18 @@ export const namBlocksOf = (id) => (NAM_BLOCKS.includes(id) ? NAM_BLOCKS : AM4_N
  * the rig has for the unit linked (`deviceName`): an AM4's by its own numbers, an FM9's where the unit linked is an
  * FM9, and an Axe-Fx III's for anything else, as it always was.
  */
-export const unitOfNam = (id, deviceName) => (AM4_NAM_BLOCKS.includes(id) ? AM4 : String(deviceName || '').trim() === FM9 ? FM9 : III)
+export const unitOfNam = (id, deviceName) => (AM4_NAM_BLOCKS.includes(id) ? (String(deviceName || '').trim() === VP4 ? VP4 : AM4) : String(deviceName || '').trim() === FM9 ? FM9 : III)
 
 /** Whether `id` is an AM4's NAM block. */
 export const onAm4 = (id) => AM4_NAM_BLOCKS.includes(id)
 
 /** The first NAM block of the unit linked, by the name the rig has for it: where the Developer page's Preview plays. */
-export const firstNamOf = (deviceName) => (String(deviceName || '').trim() === AM4 ? AM4_NAM_BLOCKS[0] : NAM_BLOCKS[0])
+export const firstNamOf = (deviceName) => ([AM4, VP4].includes(String(deviceName || '').trim()) ? AM4_NAM_BLOCKS[0] : NAM_BLOCKS[0])
 
 /** A sentence written for an Axe-Fx III, said of `unit`. Anything that is not text is handed back as it came. */
-export const forUnit = (text, unit = III) => (typeof text !== 'string' || unit === III ? text : text.replaceAll('an Axe-Fx III', `an ${unit}`).replaceAll('An Axe-Fx III', `An ${unit}`).replaceAll(III, unit))
+export const forUnit = (text, unit = III) => {
+  if (typeof text !== 'string' || unit === III) return text
+  /* "an AM4", "an FM9", but "a VP4". */
+  const a = unit === VP4 ? 'a' : 'an'
+  return text.replaceAll('an Axe-Fx III', `${a} ${unit}`).replaceAll('An Axe-Fx III', `${a === 'a' ? 'A' : 'An'} ${unit}`).replaceAll(III, unit)
+}

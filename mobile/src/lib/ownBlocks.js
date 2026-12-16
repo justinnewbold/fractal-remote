@@ -151,7 +151,8 @@ export function nameOwnBlocks(blocks, deviceSlug, open, knobs = false) {
  */
 export const AM4_NAM_CODES = Object.freeze([0xd1, 0xd2])
 export const AM4_PITCH_CODE = 0x6e
-const isAm4 = (deviceSlug) => String(deviceSlug || '').toLowerCase() === 'am4'
+/* An AM4, or a VP4 driven as one (lib/device-slug isAm4Like): the same NAM block at 0xD1. */
+const isAm4 = (deviceSlug) => ['am4', 'vp4am4'].includes(String(deviceSlug || '').toLowerCase())
 export function nameAm4Nam(blocks, deviceSlug, open, knobs = false, add = false) {
   if (open !== true || !Array.isArray(blocks) || !isAm4(deviceSlug)) return blocks
   /* The Pitch block is named with it (nameAm4Pitch, below), whoever put it in the preset. */

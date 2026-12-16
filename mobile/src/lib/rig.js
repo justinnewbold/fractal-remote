@@ -23,7 +23,7 @@ import { VP4_NO_TEMPO, aboutVp4, vp4PresetCode, vp4PresetOn, vp4RecordNames } fr
 import { idOf, sameBlock } from './unit.mjs'
 import { TAP_REREAD_MS, heardTempo, keepTaps, tappedBpm, tempoRange, tempoSender } from './tempo'
 import { watchEvery, probeUnit, countQuiet, unitGone } from './unit-watch'
-import { DEFAULT_SLUG, deviceSlug, unitMoved } from './device-slug'
+import { DEFAULT_SLUG, deviceSlug, isAm4Like, unitMoved } from './device-slug'
 import { MARK_TWO_COUNT, MARK_TWO_FROM, couldBeMarkTwo, offersMarkTwo, onUpperPreset, provesMarkTwo, withMarkTwo, withoutMarkTwo } from './slots'
 import { rememberMarkTwo } from './markTwo'
 import { setColourUnit } from './looks'
@@ -717,7 +717,7 @@ export function wholeCents(reading) {
 export function anotherUnitsTuner(reading, { slug, settled } = {}) {
   const cents = reading?.cents
   if (typeof cents !== 'number' || !Number.isFinite(cents) || Number.isInteger(cents)) return false
-  return settled === true && !!slug && slug !== DEFAULT_SLUG && !isAm4(slug)
+  return settled === true && !!slug && slug !== DEFAULT_SLUG && !isAm4(slug) && slug !== 'vp4am4'
 }
 /* Said once for each time the tuner is opened. */
 let otherTunerSaid = false
@@ -1522,7 +1522,8 @@ async function readAll() {
   }
   set({
     capabilities: caps?.capabilities ?? null,
-    deviceName: caps?.short || caps?.name || '',
+    /* A VP4 driven as an AM4 is named as the unit it is (capabilities.shownAs), never "AM4". */
+    deviceName: caps?.capabilities?.shownAs || caps?.short || caps?.name || '',
     /* Kept rather than dropped on the floor, which is what happened to the
        computer's own version for eighty releases. A unit that does not report
        one leaves this null and the screen draws nothing. */
@@ -2271,7 +2272,7 @@ async function am4LoadedNames(number) {
    Read off the capabilities, as noteEdited does, so the bench can say so too. */
 const viaBluetooth = () => state.capabilities?.via === 'bluetooth'
 /* An AM4 over Bluetooth, whose names are slow to read. */
-const bluetoothAm4 = () => viaBluetooth() && state.deviceSlug === 'am4'
+const bluetoothAm4 = () => viaBluetooth() && isAm4Like(state.deviceSlug)
 
 /**
  * What this preset's scenes are called, when the unit did not volunteer them.
