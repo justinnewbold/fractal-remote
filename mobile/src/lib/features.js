@@ -1080,3 +1080,19 @@ export const WEAR_WATCH_FOR_EVERYONE = true
  * switch the scene, as a pedal held that long opens its quick edit.
  */
 export const PLAY_HOLDS_FOR_EVERYONE = false
+
+/**
+ * A VP4 OVER BLUETOOTH OR ITS USB CABLE, DRIVEN AS AN AM4 (16 December 2026).
+ * "I also just got the VP4 so I wanna add them to that. Add all the other
+ * stuff that we haven't done yet to get it up to speed with the AM4", and of
+ * the recordings: "it seems like everything on the AM4 is exactly like AM4".
+ * His MIDI Monitor recording of VP4-Edit (both sides) showed every message
+ * the AM4's wire sends, byte for byte, with one difference: the model byte,
+ * 0x14 for a VP4 where an AM4 says 0x15 (on/off, channel, knobs, scene,
+ * preset, rename, save, the Preset Level, the structure read, NAM at 0xD1).
+ * So the AM4's wire is run for a VP4 with that one byte swapped on the way
+ * out and back (lib/bleWire vp4AsAm4Wire). NOT SEEN: a capture loaded into a
+ * VP4 (it uses the AM4's upload, by inference). False: his account only.
+ * Closed, a VP4 is the plain-MIDI wire it always was (bleVp4.js).
+ */
+export const VP4_LIKE_AM4_FOR_EVERYONE = false

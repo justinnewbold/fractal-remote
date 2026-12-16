@@ -855,7 +855,8 @@ function BluetoothMark({ state }) {
   )
 }
 
-const ofDeviceName = (s) => s.deviceName
+/* A VP4 driven as an AM4 over Bluetooth (lib/bleWire vp4AsAm4Wire) answers as an AM4; the bar says the unit it is. */
+const ofDeviceName = (s) => s.capabilities?.shownAs || s.deviceName
 const ofPreset = (s) => s.preset
 const ofUnsaved = (s) => s.unsaved
 const ofUnitState = (s) => s.unit

@@ -15,7 +15,7 @@ import { installedStoreVersion } from './storeVersion'
 import { EDIT_UNITS, bluetoothOpen, editOffered, unitOffered } from './ble-rule'
 import { deviceNoun } from './device-word'
 import { RESET_TITLES, notAnAdapter, unitForReport } from './bluetooth-gear'
-import { AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, AM4_VOLUME_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE } from './features'
+import { AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, AM4_VOLUME_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE, VP4_LIKE_AM4_FOR_EVERYONE } from './features'
 
 /**
  * BLUETOOTH (BETA): WHAT THE PLAYER CHOSE, THE ADAPTER, AND THE ONE DOOR TO
@@ -1027,7 +1027,7 @@ export const builtInVersion = () => {
  * version opens it. Asked by the wire at every request and by Play's Edit
  * button, never kept, so it goes the moment the account does.
  */
-export const editOverBluetooth = (unit = saved.unit) =>
+export const editOverBluetooth = (unit = wireUnit()) =>
   allowed === true && editOffered(unit, { admin: allUnits, platform: Platform.OS, installed: builtInVersion() })
 
 /**
@@ -1037,7 +1037,7 @@ export const editOverBluetooth = (unit = saved.unit) =>
  * stays and says why (App.js editExplained, lib/editWords). Never the VP4,
  * which has no knob editing anywhere, nor a unit not listed.
  */
-export const editBuiltFor = (unit = saved.unit) => EDIT_UNITS.includes(unit)
+export const editBuiltFor = (unit = wireUnit()) => EDIT_UNITS.includes(unit)
 
 /** Whether this copy opens Bluetooth (beta) to customers, whoever is signed in: the log's head, and the purchase page. */
 export const openForCustomersHere = () => bluetoothOpen({ platform: Platform.OS, installed: builtInVersion(), admin: false })
@@ -1914,6 +1914,14 @@ function rememberMethods(unit, m) {
 }
 
 /** How each command is sent for this unit, with the phone's MIDI number. */
+/**
+ * A VP4 driven as an AM4 over Bluetooth or its cable (lib/features
+ * VP4_LIKE_AM4_FOR_EVERYONE; bleWire vp4AsAm4Wire): his account until then.
+ * Where it is, every gate that asks which unit's wire this is asks 'am4'
+ * (`wireUnit`), so the AM4's Edit, save, names, volume and NAM open on it.
+ */
+export const vp4LikeAm4 = () => allUnits === true || VP4_LIKE_AM4_FOR_EVERYONE
+export const wireUnit = (unit = saved.unit) => (unit === 'vp4' && vp4LikeAm4() ? 'am4' : unit)
 export const methodsFor = (unit) => settleMethods({ ...(saved.methods[unit] || {}), pcChannel: saved.pcChannel })
 
 /** The check panel's choices: through the wire when there is one, so it uses them at once. */
@@ -2987,7 +2995,11 @@ export function openWire() {
   const unit = saved.unit
   if (!unit || !ble()) return null
   const mod = ble()
+  /* A VP4 driven as an AM4 is the AM4's wire, gates and all (wireUnit); the unit kept is still the VP4. */
+  const asAm4 = wireUnit(unit) === 'am4' && unit === 'vp4'
+  const gate = asAm4 ? 'am4' : unit
   wire = createBleWire({
+    vp4AsAm4: asAm4,
     send: (bytes) => {
       try {
         return mod.send(bytes) !== false
@@ -2997,10 +3009,10 @@ export function openWire() {
     },
     unit,
     /* The unit's own blocks (lib/gen3Catalog): an FM9's second amp, an Axe-Fx III's fourth drive. The FM3's list for the FM3 and the AM4, which names its own. */
-    catalog: catalogFor(unit),
-    methods: methodsFor(unit),
+    catalog: catalogFor(gate),
+    methods: methodsFor(gate),
     log: (line) => logDebug('ble', line),
-    remember: (m) => rememberMethods(unit, m),
+    remember: (m) => rememberMethods(gate, m),
     /* The wrong unit was picked: the page says which one answered (bleWire heardAnother, and heardAnAm4, which also stops the wire), and null takes it off when the one picked answers after all (heardFromIt). */
     onForeign: (name) => noteBluetooth({ answeredAs: name || null }),
     /* Play's and Edit's blocks in the unit's own order, from its grid (bleWire gridOrder): every account's since lib/features BLOCK_ORDER_FROM_GRID_FOR_EVERYONE (2.0.0, 17 November 2026; his alone before); asked at every request and every send. Not behind Edit's door: it is Play's order. */
@@ -3008,7 +3020,7 @@ export function openWire() {
     /* The Input and Output blocks in the chain answer, and their reads and writes (lib/sceneLevel): every account's since lib/features OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE (2.0.0, 17 November 2026; his alone before); asked at every request and every send. Edit's own door still has to be open (`edit`, below). */
     io: () => outputAndSceneLevels(),
     /* Edit's knobs over Bluetooth, for this unit, asked at every request (editOverBluetooth). */
-    edit: () => editOverBluetooth(unit),
+    edit: () => editOverBluetooth(gate),
     /* The developer's block reader (lib/gen3-describe), his account's alone, asked at every request. */
     reader: () => allUnits === true,
     /* An Axe-Fx III's captures listed, sent and picked from this device (lib/nam-install): every account the capture picker or TONE3000 is open to (capturesOverBluetooth), asked at every request. */
@@ -3082,7 +3094,7 @@ export function closeWire() {
 /* ------------------------------------------------------------------ */
 
 /** The panel's steps for the chosen unit: the AM4 has its own, from its allowlist, and a VP4 none (it never answers over Bluetooth: bleVp4.js). */
-export const checkSteps = (unit = saved.unit) => CHECK_STEPS[unit === 'am4' ? 'am4' : unit === 'vp4' ? 'vp4' : 'gen3']
+export const checkSteps = (unit = wireUnit()) => CHECK_STEPS[unit === 'am4' ? 'am4' : unit === 'vp4' ? 'vp4' : 'gen3']
 
 /** One step of the check, or 'all' for every read. Says so, rather than throwing, when nothing is connected. */
 export async function runCheck(step) {
@@ -3187,7 +3199,7 @@ export const useAm4VolumeHere = () => useBluetoothAdmin() || AM4_VOLUME_FOR_EVER
  * TOGETHER, by the same account: the page says "No volume button" only of
  * what a computer would bring and the wire does not.
  */
-export const volumeOverBluetooth = (unit = saved.unit) => editOverBluetooth(unit) && (unit === 'am4' ? am4VolumeHere() : outputAndSceneLevels())
+export const volumeOverBluetooth = (unit = wireUnit()) => editOverBluetooth(unit) && (unit === 'am4' ? am4VolumeHere() : outputAndSceneLevels())
 
 /**
  * Whether Edit's knobs follow the unit for this account over Bluetooth or a
@@ -3247,7 +3259,7 @@ const TOOL_UNITS = ['fm3', 'fm9', 'axefx3']
  * tapAlongHere: closed over the wire) and the chain editor's one-tap looper
  * at the end (hidden over the wire).
  */
-export const computerHas = (unit = saved.unit) => {
+export const computerHas = (unit = wireUnit()) => {
   const gen3 = TOOL_UNITS.includes(unit)
   /* An AM4's volume through a computer (lib/am4Volume AM4_VOLUME_FROM): only for an account it is open to, as over the wire (volumeOverBluetooth), so no other account's page grows a line about it. */
   return { volume: gen3 || (unit === 'am4' && am4VolumeHere()), looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 }
@@ -3259,7 +3271,7 @@ export const computerHas = (unit = saved.unit) => {
  * lib/features LOOPER_OVER_BLUETOOTH_FOR_EVERYONE. On an FM3, FM9 or Axe-Fx
  * III only.
  */
-export const looperOverBluetooth = (unit = saved.unit) => (allUnits === true || LOOPER_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
+export const looperOverBluetooth = (unit = wireUnit()) => (allUnits === true || LOOPER_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
 
 /**
  * Whether the unit's own Metronome click can be switched from this device
@@ -3267,7 +3279,7 @@ export const looperOverBluetooth = (unit = saved.unit) => (allUnits === true || 
  * the device, until lib/features UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE. On
  * an FM3, FM9 or Axe-Fx III only.
  */
-export const unitClickOverBluetooth = (unit = saved.unit) => (allUnits === true || UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
+export const unitClickOverBluetooth = (unit = wireUnit()) => (allUnits === true || UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
 
 /**
  * Whether this account has Modifiers over Bluetooth or a USB cable
@@ -3276,7 +3288,7 @@ export const unitClickOverBluetooth = (unit = saved.unit) => (allUnits === true 
  * Axe-Fx III only; the wire also wants Edit open on the unit, and the
  * screens read its own word for it (capabilities `modifiers.overWire`).
  */
-export const modifiersOverBluetooth = (unit = saved.unit) => (allUnits === true || MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
+export const modifiersOverBluetooth = (unit = wireUnit()) => (allUnits === true || MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
 
 /**
  * Whether this account picks a cab by name over Bluetooth or a USB cable
@@ -3284,7 +3296,7 @@ export const modifiersOverBluetooth = (unit = saved.unit) => (allUnits === true 
  * CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE. On an FM3, FM9 or Axe-Fx III only;
  * the wire also wants Edit open on the unit.
  */
-export const cabPickerOverBluetooth = (unit = saved.unit) => (allUnits === true || CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
+export const cabPickerOverBluetooth = (unit = wireUnit()) => (allUnits === true || CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE) && TOOL_UNITS.includes(unit)
 
 /**
  * Whether this account has the Footswitches page over Bluetooth or a USB
@@ -3292,7 +3304,7 @@ export const cabPickerOverBluetooth = (unit = saved.unit) => (allUnits === true 
  * FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE. On an FM3 only, the one unit
  * whose switches the computer reads live.
  */
-export const footswitchesOverBluetooth = (unit = saved.unit) => (allUnits === true || FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE) && unit === 'fm3'
+export const footswitchesOverBluetooth = (unit = wireUnit()) => (allUnits === true || FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE) && unit === 'fm3'
 
 /** Whether this account's AM4 has its NAM Player block named and switched (lib/features AM4_NAM_FOR_EVERYONE): his account, or the switch. */
 export const am4NamOverBluetooth = () => allUnits === true || AM4_NAM_FOR_EVERYONE
