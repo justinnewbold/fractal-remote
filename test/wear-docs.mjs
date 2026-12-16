@@ -58,7 +58,7 @@ export function run(test) {
     assert.ok(g.includes(`**${tick}**`), `the guide does not name the tick the run asks for, "${tick}"`)
     const { LISTING_ROBOT } = await import('../scripts/play-text.mjs')
     assert.ok(g.includes(LISTING_ROBOT), 'the guide names another robot than the listing one')
-    assert.equal(TRACK, 'wear:qa')
+    assert.equal(TRACK, 'wear:internal')
     assert.ok(g.includes('Wear OS internal testing'), 'the guide does not say where a send lands')
 
     /* The by-hand way is the one the run itself prints. */

@@ -9,12 +9,12 @@
  * main. Four calls, the way Play Console does it by hand:
  *
  *   1. edits.insert          a draft of the listing to work in
- *   2. edits.tracks.get      the Wear OS internal track, wear:qa (Google's
- *                            name for it: "[prefix]:defaultTrackName", qa
- *                            being internal testing), and the codes already
+ *   2. edits.tracks.get      the Wear OS internal track, wear:internal
+ *                            (Play's own name for it: run #69 listed
+ *                            wear:beta, wear:internal, wear:production), and the codes already
  *                            on it, so a code that is not higher stops here
  *   3. edits.bundles.upload  the signed .aab
- *   4. edits.tracks.update   a release of that one code on wear:qa,
+ *   4. edits.tracks.update   a release of that one code on wear:internal,
  *                            completed, with its notes
  *   5. edits.commit          sent, unless Google is reviewing something
  *                            else for the app (below)
@@ -32,7 +32,7 @@
  * one way to send anyway, for a review worth restarting (a form, not a
  * build); it is said in the box's own words what that costs.
  *
- * NEVER PRODUCTION. The track is a constant, wear:qa, and nothing on the
+ * NEVER PRODUCTION. The track is a constant, wear:internal, and nothing on the
  * command line or in the workflow can name another: the watch reaches
  * everyone only by Justin pressing Promote in Play Console, on Android 3.0's
  * live day (docs/wear/README.md). The watch says "update Fractal Remote on
@@ -64,7 +64,7 @@ const app = JSON.parse(readFileSync(new URL('../mobile/app.json', import.meta.ur
 
 export const PACKAGE = app.android.package
 /** The Wear OS internal testing track, by Google's own name for it. The only track this ever writes. */
-export const TRACK = 'wear:qa'
+export const TRACK = 'wear:internal'
 export const PUBLISHER = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`
 export const UPLOAD = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}`
 /** Play's limit on one language's release notes, in characters. */
@@ -316,7 +316,7 @@ export async function run({
   }
 }
 
-/** The tracks the draft has, by name, in the log: what to read when wear:qa is not among them. */
+/** The tracks the draft has, by name, in the log: what to read when wear:internal is not among them. */
 async function sayTracks({ call, edit, log }) {
   try {
     const got = await call('GET', `/edits/${edit.id}/tracks`, { step: 'list' })

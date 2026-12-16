@@ -43,10 +43,10 @@ const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, t
 
 /**
  * A pretend Google: the token address and the Publisher API's edits. `track`
- * is what wear:qa holds (null: Play has no such track); `refuse` answers one
+ * is what wear:internal holds (null: Play has no such track); `refuse` answers one
  * step itself, by its name (upload, track, commit, read, edit).
  */
-function pretendGoogle({ track = { track: 'wear:qa', releases: [] }, tracks = ['production', 'internal', 'wear:qa'], refuse = {}, hold = false, reviewing = false } = {}) {
+function pretendGoogle({ track = { track: 'wear:internal', releases: [] }, tracks = ['production', 'internal', 'wear:internal'], refuse = {}, hold = false, reviewing = false } = {}) {
   const calls = []
   const cancelled = []
   let commits = 0
@@ -128,9 +128,9 @@ export function run(test) {
 
   test('wear release: only ever the Wear OS internal track, never production', async () => {
     const { TRACK, trackAllowed } = await import(RELEASE)
-    assert.equal(TRACK, 'wear:qa')
+    assert.equal(TRACK, 'wear:internal')
     for (const t of ['production', 'wear:production', 'wear:beta', 'internal', 'qa', 'WEAR:QA']) assert.equal(trackAllowed(t), false, `${t} is allowed`)
-    assert.equal(trackAllowed('wear:qa'), true)
+    assert.equal(trackAllowed('wear:internal'), true)
     const src = read('scripts/wear-release.mjs')
     assert.ok(!/['"`](wear:)?production['"`]/.test(src), 'the script names production as a track')
     assert.ok(!/--track/.test(src), 'the script takes a track from its command line')
@@ -143,27 +143,27 @@ export function run(test) {
     const done = await go({ fetch: g.fetch, record: (r) => records.push(r), mask: (t) => masked.push(t), notes: '  Watch release one.  ' })
     assert.deepEqual(g.steps(), [
       'POST /edits',
-      'GET /edits/edit-1/tracks/wear:qa',
+      'GET /edits/edit-1/tracks/wear:internal',
       'POST /edits/edit-1/bundles',
-      'PUT /edits/edit-1/tracks/wear:qa',
+      'PUT /edits/edit-1/tracks/wear:internal',
       'POST /edits/edit-1:commit'
     ])
     const [token, , , upload, put] = g.calls
     assert.equal(token.url, 'https://oauth2.googleapis.com/token')
-    assert.ok(g.calls[2].url.includes('/tracks/wear%3Aqa'), 'the track’s colon is sent as it is, where Google could read it as a method')
+    assert.ok(g.calls[2].url.includes('/tracks/wear%3Ainternal'), 'the track’s colon is sent as it is, where Google could read it as a method')
     assert.ok(upload.url.startsWith('https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/cloud.newbold.fractalremote/edits/edit-1/bundles'))
     assert.equal(upload.query.uploadType, 'media')
     assert.equal(upload.headers['Content-Type'], 'application/octet-stream')
     assert.equal(upload.body, BUNDLE, 'the bytes sent are not the bundle')
     assert.equal(upload.headers.Authorization, 'Bearer ya29.pretend-token')
     assert.deepEqual(JSON.parse(put.body), {
-      track: 'wear:qa',
+      track: 'wear:internal',
       releases: [{ name: '3.0.0 (350300000)', versionCodes: ['350300000'], status: 'completed', releaseNotes: [{ language: 'en-US', text: 'Watch release one.' }] }]
     })
     assert.equal(done.held, false)
     assert.deepEqual(g.calls.at(-1).query, { changesInReviewBehavior: 'ERROR_IF_IN_REVIEW' }, 'a commit could cancel a review in progress (Google’s default does)')
     assert.deepEqual(records, [done])
-    assert.equal(done.track, 'wear:qa')
+    assert.equal(done.track, 'wear:internal')
     assert.ok(masked.includes('ya29.pretend-token'), 'the token is not masked')
     assert.ok(g.calls.every((c) => !/production/.test(c.url) && !/production/.test(String(c.body ?? ''))), 'production was named to Google')
   })
@@ -198,14 +198,14 @@ export function run(test) {
     assert.match(said, /version code is 350300010, and wear\/version\.json makes 350300000/)
     assert.equal(g.calls.length, 0)
     for (const have of [350300000, 350300010]) {
-      const g2 = pretendGoogle({ track: { track: 'wear:qa', releases: [{ versionCodes: [String(have)], status: 'completed' }] } })
+      const g2 = pretendGoogle({ track: { track: 'wear:internal', releases: [{ versionCodes: [String(have)], status: 'completed' }] } })
       const why = await refusal(() => go({ fetch: g2.fetch }))
       assert.match(why, new RegExp(`already has version code ${have}`))
       assert.match(why, /Move wear\/version\.json on by one/)
       assert.ok(!g2.steps().some((s) => /bundles|:commit|PUT/.test(s)), 'something was sent after the code check')
       assert.equal(g2.steps().at(-1), 'DELETE /edits/edit-1', 'the draft was left open')
     }
-    const g3 = pretendGoogle({ track: { track: 'wear:qa', releases: [{ versionCodes: ['350200000'] }] } })
+    const g3 = pretendGoogle({ track: { track: 'wear:internal', releases: [{ versionCodes: ['350200000'] }] } })
     await go({ fetch: g3.fetch })
     assert.ok(g3.steps().includes('POST /edits/edit-1:commit'), 'a higher code was not sent')
   })
@@ -214,13 +214,13 @@ export function run(test) {
     const log = lines()
     const g = pretendGoogle({ track: null, tracks: ['production', 'beta', 'internal'] })
     const said = await refusal(() => go({ fetch: g.fetch, log }))
-    assert.match(said, /Play has no track called wear:qa/)
+    assert.match(said, /Play has no track called wear:internal/)
     assert.match(said, /Form factors → Add form factor → Wear OS/)
     assert.ok(log.out.includes('The tracks Play has for Fractal Remote: production, beta, internal.'), 'the tracks are not listed')
-    assert.deepEqual(g.steps(), ['POST /edits', 'GET /edits/edit-1/tracks/wear:qa', 'GET /edits/edit-1/tracks', 'DELETE /edits/edit-1'])
+    assert.deepEqual(g.steps(), ['POST /edits', 'GET /edits/edit-1/tracks/wear:internal', 'GET /edits/edit-1/tracks', 'DELETE /edits/edit-1'])
     /* A 400 that says the track is unknown is the same answer as a 404. */
-    const g2 = pretendGoogle({ refuse: { read: () => answer(400, { error: { message: 'Invalid track: wear:qa does not exist' } }) } })
-    assert.match(await refusal(() => go({ fetch: g2.fetch })), /Play has no track called wear:qa/)
+    const g2 = pretendGoogle({ refuse: { read: () => answer(400, { error: { message: 'Invalid track: wear:internal does not exist' } }) } })
+    assert.match(await refusal(() => go({ fetch: g2.fetch })), /Play has no track called wear:internal/)
   })
 
   test('wear release: refusals say in plain words which tick is missing, and where the bundle is', async () => {
