@@ -29,7 +29,7 @@ const ROWS = Object.freeze({ am4: [4], vp4: [4], fm3: [3], fm9: [3, 3, 3], fc6: 
 
 /** The layouts a unit can be shown as, by its slug (shared/device-slug). */
 export function layoutsFor(slug) {
-  if (slug === 'am4' || slug === 'vp4') return ['unit']
+  if (slug === 'am4' || slug === 'vp4' || slug === 'vp4am4') return ['unit']
   if (slug === 'fm3' || slug === 'fm9') return ['unit', 'fc6', 'fc12']
   if (slug === 'axefxiii') return ['fc6', 'fc12']
   return []

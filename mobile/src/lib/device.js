@@ -1405,7 +1405,9 @@ export const blockTypes = async (slug) =>
  */
 export const blockCatalog = async () => {
   const res = await remoteRequest('/blocks')
-  return Array.isArray(res) ? res : []
+  const list = Array.isArray(res) ? res : []
+  /* A VP4 driven as an AM4 (capabilities.likeAm4): the AM4's list, less the amp a VP4 does not have. Quick build put one in his VP4's preset, which then held a block nothing could read (16 December 2026). */
+  return chainCaps?.likeAm4 === true ? list.filter((b) => String(b?.slug || b?.family || b?.id || '').toLowerCase() !== 'amp') : list
 }
 
 /**

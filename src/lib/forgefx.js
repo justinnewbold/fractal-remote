@@ -689,7 +689,8 @@ export const detect = async () => {
   upperHeard = false
   let res = mock ? (await tick(), mock.detect()) : await request('/device/detect')
   const label = res?.short || res?.name
-  if (label) unitSlug = deviceSlug(label)
+  /* The whole answer, not the label: a VP4 driven as an AM4 (capabilities.likeAm4) files its things in a drawer of its own (shared/device-slug VP4_LIKE_AM4). */
+  if (label) unitSlug = deviceSlug(res)
   /* Which unit's colours the tiles wear — an AM4's are its own — told where
      the unit is learned, the demo's included and kept to itself (lib/looks).
      An answer that names no unit is told as one, 'device', the phone's word

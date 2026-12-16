@@ -1750,7 +1750,7 @@ export function run(test) {
     assert.equal(deviceSlug({ short: '!!!' }), DEFAULT_SLUG, 'a name with no letters is not an empty key')
 
     const forgefx = read('src/lib/forgefx.js')
-    assert.match(forgefx, /deviceSlug\(label\)/, 'the browser stopped using the shared rule')
+    assert.match(forgefx, /deviceSlug\(res\)/, 'the browser stopped using the shared rule')
     assert.ok(
       !/toLowerCase\(\)\.replace\(\/\[\^a-z0-9\]/.test(forgefx),
       'the browser is deriving the unit key itself again, so the two apps can drift apart'

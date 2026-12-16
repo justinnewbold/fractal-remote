@@ -28,11 +28,28 @@
  */
 export const DEFAULT_SLUG = 'device'
 
+/*
+ * A VP4 DRIVEN AS AN AM4 (16 December 2026: "The app keeps confusing my AM4
+ * and my VP4"). The device server and the phone's wire report such a VP4 as
+ * an AM4, so every AM4 screen opens on it; filed as 'am4' it shared the real
+ * AM4's preset names, scene names, setlists, stars and captures. So it has a
+ * drawer of its own, 'vp4am4': never 'am4' (so nothing of the AM4's is read
+ * as its), never 'vp4' (so none of the plain VP4's limits fall on it).
+ * Where the AM4's PROTOCOL is meant (its volume, its own NAM block, its
+ * backups, its four footswitches) ask isAm4Like; where the AM4's AMP is
+ * meant (the boost), a VP4 has none, and the plain 'am4' stays.
+ */
+export const VP4_LIKE_AM4 = 'vp4am4'
+/** Whether `slug` is driven by the AM4's messages: an AM4, or a VP4 driven as one. */
+export const isAm4Like = (slug) => slug === 'am4' || slug === VP4_LIKE_AM4
+
 /**
  * @param {{short?: string, name?: string}|string|null|undefined} unit
  *   Either the detect response, or a label already pulled out of it.
  */
 export function deviceSlug(unit) {
+  /* A VP4 driven as an AM4 (its detect answer says likeAm4): its own drawer, never the AM4's. */
+  if (typeof unit === 'object' && unit?.capabilities?.likeAm4 === true) return VP4_LIKE_AM4
   const label = typeof unit === 'string' ? unit : unit?.short || unit?.name
   if (!label) return DEFAULT_SLUG
   return String(label).toLowerCase().replace(/[^a-z0-9]/g, '') || DEFAULT_SLUG

@@ -970,7 +970,7 @@ export function run(test) {
     assert.match(app, /hydrate\(\)\.then\(\(\) => loadLooks\(sync\)\)/, 'the phone forgets its colours between launches')
     /* Browser. */
     const forge = read('src/lib/forgefx.js')
-    assert.match(forge, /if \(label\) unitSlug = deviceSlug\(label\)[\s\S]{0,600}setColourUnit\(label \? unitSlug : DEFAULT_SLUG, \{ demo: !!mock \}\)/, 'the browser does not tell the colours which unit it found, or tells them the demo’s FM3 when nothing was named')
+    assert.match(forge, /if \(label\) unitSlug = deviceSlug\(res\)[\s\S]{0,600}setColourUnit\(label \? unitSlug : DEFAULT_SLUG, \{ demo: !!mock \}\)/, 'the browser does not tell the colours which unit it found, or tells them the demo’s FM3 when nothing was named')
     assert.match(read('src/main.jsx'), /apply\(getMode\(\)\)[\s\S]{0,200}startLooks\(\)/, 'the browser does not load the colours beside the theme')
     for (const f of ['src/components/Gig.jsx', 'src/components/Console.jsx', 'src/components/RowsPanel.jsx', 'src/components/SceneArrange.jsx']) {
       assert.match(read(f), /\n\s+useLooks\(\)\n/, `${f} does not repaint when the colours change`)

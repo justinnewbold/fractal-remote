@@ -80,7 +80,7 @@ export const AM4_BACKUPS_FROM = '2.5.5'
 export const BACKUPS_NOT_AM4 = `Update the computer app to version ${AM4_BACKUPS_FROM} or later to back up an AM4’s presets.`
 export const AM4_NO_PLAY_NOTE = 'On an AM4 a backup can’t be played first: Restore puts it straight back in its slot.'
 /** Whether the computer app is too old for an AM4's backups. `older(a, b)` is lib/versions isOlder. */
-export const am4TooOld = (slug, version, older) => slug === 'am4' && typeof version === 'string' && !!version && older(version, AM4_BACKUPS_FROM) === true
+export const am4TooOld = (slug, version, older) => (slug === 'am4' || slug === 'vp4am4') && typeof version === 'string' && !!version && older(version, AM4_BACKUPS_FROM) === true
 /** Whether a row gets Play it: never an AM4's. */
 export const playsHere = (slug) => slug !== 'am4'
 /* RESTORE PRESET, at the foot of Edit (components/RestorePreset): the backups of the preset the unit is on, where there are any. */
