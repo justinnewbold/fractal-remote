@@ -7067,6 +7067,8 @@ console.log('\nAn AM4’s NAM captures: AM4-Edit’s own messages, and the way o
 const { run: am4Nam } = await import('./am4-nam.mjs')
 am4Nam(test)
 console.log('\nAn AM4’s own levels: the frames at register 42, the AM4’s words, and the way out')
+const { run: vp4AsAm4 } = await import('./vp4-as-am4.mjs')
+vp4AsAm4(test)
 const { run: am4Level, runWire: am4LevelWire } = await import('./am4-level.mjs')
 am4Level(test)
 am4LevelWire(test)

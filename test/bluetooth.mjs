@@ -1236,7 +1236,9 @@ function fakeAm4(sx, o) {
 
 async function onTheLine(kind, options = {}) {
   const sx = await import(SX)
-  const { createBleWire } = await import(WIRE)
+  const { createBleWire, swapModel } = await import(WIRE)
+  /* A VP4 driven as an AM4 (options.vp4: lib/bleWire vp4AsAm4Wire): the pretend AM4 is the VP4, its answers sent with the VP4's model byte and what it hears made an AM4's again. */
+  const asVp4 = kind === 'am4' && options.vp4 === true
   const gridLib = await import(GRID)
   const gridFake = await import(GRID_FAKE)
   const am4Chain = await import(AM4_CHAIN)
@@ -1256,7 +1258,8 @@ async function onTheLine(kind, options = {}) {
    * first, as bluetooth.js does, then to the joiner. `rate` is a slow link,
    * in bytes a millisecond. Says when the last piece lands, after `after`.
    */
-  const say = (bytes, after = options.delay ?? 6) => {
+  const say = (said, after = options.delay ?? 6) => {
+    const bytes = asVp4 ? swapModel(said, 0x15, 0x14) : said
     let at = after
     for (let i = 0; i < bytes.length; ) {
       const n = 1 + Math.floor(random() * 9)
@@ -1283,7 +1286,8 @@ async function onTheLine(kind, options = {}) {
    */
   const makeWire = () => {
     wire = createBleWire({
-      unit: kind,
+      unit: asVp4 ? 'vp4' : kind,
+      vp4AsAm4: asVp4,
       catalog: options.catalog ?? catalog,
       clock,
       methods: options.methods,
@@ -1318,7 +1322,7 @@ async function onTheLine(kind, options = {}) {
       send: (b) => {
         if (line.gone || line.refuses?.(b)) return false
         sent.push({ at: clock.now(), bytes: [...b] })
-        unit.hear([...b])
+        unit.hear(asVp4 ? swapModel([...b], 0x14, 0x15) : [...b])
         return true
       }
     })
@@ -9937,7 +9941,7 @@ export function run(test) {
      */
     assert.match(status, /if \(b\.answeredAs\) \{ const units = offeredUnits\(\) const pickable = units\.some\(\(u\) => u\.name === b\.answeredAs\) \/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/ if \(pickable && !cable && adapterName\(b\.adapter\)\) return \{ line: wrongAdapterLine\(\{ adapter: adapterName\(b\.adapter\), answered: b\.answeredAs, picked: name \}\), tone: 'fault' \} return \{ line: wrongUnitLine\(\{ answered: b\.answeredAs, picked: name, pickable \}\), tone: 'fault' \}/)
     /* A VP4 never answers over Bluetooth: its connected line says the phone is sending, never "answering" (lib/bleVp4.js). */
-    assert.match(status, /if \(b\.unit === 'vp4'\) return \{ line: VP4_CONNECTED, tone: 'ok' \} if \(unitState === 'present'\) return \{ line: `Connected · \$\{name\} answering`, tone: 'ok' \}/)
+    assert.match(status, /if \(b\.unit === 'vp4' && wireUnit\(b\.unit\) === 'vp4'\) return \{ line: VP4_CONNECTED, tone: 'ok' \} if \(unitState === 'present'\) return \{ line: `Connected · \$\{name\} answering`, tone: 'ok' \}/)
     assert.ok(!/in step 1, then tap Connect/.test(status), 'another line sends somebody to step 1 for a unit')
   })
 
@@ -9980,7 +9984,7 @@ export function run(test) {
      */
     const oneLine = page.replace(/\s+/g, ' ')
     const bleLib = src('mobile/src/lib/bluetooth.js').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
-    assert.match(bleLib, /export const computerHas = \(unit = saved\.unit\) => \{ const gen3 = TOOL_UNITS\.includes\(unit\) return \{ volume: gen3 \|\| \(unit === 'am4' && am4VolumeHere\(\)\), looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 \} \}/)
+    assert.match(bleLib, /export const computerHas = \(unit = wireUnit\(\)\) => \{ const gen3 = TOOL_UNITS\.includes\(unit\) return \{ volume: gen3 \|\| \(unit === 'am4' && am4VolumeHere\(\)\), looper: gen3, click: gen3, mods: gen3, cabs: gen3, footswitches: unit === 'fm3', tapAlong: gen3, looperAtEnd: gen3 \} \}/)
     /*
      * AN AM4'S VOLUME (lib/am4Volume: over the wire, and through a computer
      * from AM4_VOLUME_FROM) is in BOTH halves by the same account, so the
@@ -9989,7 +9993,7 @@ export function run(test) {
      * shut there). Every other account's AM4 page is word for word what it
      * was: the two lines are run here as they are written.
      */
-    const volumeLine = bleLib.match(/export const volumeOverBluetooth = \(unit = saved\.unit\) => ([^;]+?) export /)[1]
+    const volumeLine = bleLib.match(/export const volumeOverBluetooth = \(unit = wireUnit\(\)\) => ([^;]+?) export /)[1]
     const hasLine = bleLib.match(/return \{ volume: (.+?), looper: gen3,/)[1]
     const lacksVolume = ({ unit, mine, edit, levels = true }) => {
       const env = { unit, gen3: ['fm3', 'fm9', 'axefx3'].includes(unit), am4VolumeHere: () => mine, editOverBluetooth: () => edit, outputAndSceneLevels: () => levels }
@@ -10449,7 +10453,7 @@ export function run(test) {
     const tools = page.slice(page.indexOf('export function BluetoothTools('))
     assert.equal(page.split('<Heading>Check</Heading>').length - 1, 1, 'the check is drawn in more than one place')
     assert.ok(tools.includes('<Heading>Check</Heading>'), 'the check is not on the testing tools page')
-    assert.match(tools, /if \(b\.unit === 'vp4'\) return <Hint>/, 'the tools ask a VP4 something')
+    assert.match(tools, /if \(b\.unit === 'vp4' && wireUnit\(b\.unit\) === 'vp4'\) return <Hint>/, 'the tools ask a VP4 something')
     const developer = flat('mobile/src/screens/Settings.js')
     /* On Developer → Testing since 30 October 2026, when ten Developer rows became four. */
     assert.match(developer, /\{page === 'testing' && isAdmin\(account\?\.id\) \? \([^]*?\{bluetoothOffered \? \( <> <Section>Bluetooth check<\/Section> <BluetoothTools \/>/, 'the testing tools page is drawn for somebody other than his account')
@@ -13209,7 +13213,7 @@ export function run(test) {
     assert.deepEqual(catalogFor('fm3'), catalog)
     assert.deepEqual(catalogFor('am4'), catalog)
     /* And openWire hands the wire the unit's own. */
-    assert.match(src('mobile/src/lib/bluetooth.js'), /catalog: catalogFor\(unit\),/)
+    assert.match(src('mobile/src/lib/bluetooth.js'), /catalog: catalogFor\(gate\),/)
   })
 
   test('each Gen 3 unit’s block list is Fractal’s effect-ID enum, counted by its Blocks Guide, and the computer app’s ids exactly', async () => {
@@ -17052,8 +17056,8 @@ export function run(test) {
     assert.deepEqual([f.NAM_KNOBS_FOR_EVERYONE, f.OWN_KNOBS_FOR_EVERYONE], [true, true])
     /* lib/bluetooth hands the wire the level: all of the list, for his account (allUnits) and, since OWN_KNOBS_FOR_EVERYONE (1.91.2), for everybody; the NAM block alone (`'nam'`) is what the NAM switch gives once that one is off. Beside Edit's own door and the reader's. */
     const ble = code('mobile/src/lib/bluetooth.js').replace(/\s+/g, ' ')
-    assert.match(ble, /import \{ AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, AM4_VOLUME_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE \} from '\.\/features'/)
-    assert.match(ble, /edit: \(\) => editOverBluetooth\(unit\), reader: \(\) => allUnits === true, captures: \(\) => capturesOverBluetooth\(\), namKnobs: \(\) => ownKnobsLevel\(allUnits === true\), fm9Nam: \(\) => fm9NamSeen\(\), sawFm9Nam: \(\) => noteFm9Nam\(\), save: \(\) => saveOverBluetooth\(\), chain: \(\) => chainOverBluetooth\(\), live: \(\) => liveKnobsOverBluetooth\(\), tunerAsks: \(\) => tunerAsksOverBluetooth\(\), chainEditor: \(\) => chainEditorOverBluetooth\(\), editTools: \(\) => editToolsOverBluetooth\(\), looper: \(\) => looperOverBluetooth\(\), unitClick: \(\) => unitClickOverBluetooth\(\), modifiers: \(\) => modifiersOverBluetooth\(\), cabs: \(\) => cabPickerOverBluetooth\(\), footswitches: \(\) => footswitchesOverBluetooth\(\), .*am4Nam: \(\) => am4NamOverBluetooth\(\), am4NamKnobs: \(\) => am4NamKnobsOverBluetooth\(\), .*am4NamAdd: \(\) => am4NamAddHere\(\), backups: \(\) => backupsOverBluetooth\(\) \}\)/)
+    assert.match(ble, /import \{ AM4_NAM_ADD_FOR_EVERYONE, AM4_NAM_EDIT_FOR_EVERYONE, AM4_NAM_FOR_EVERYONE, AM4_VOLUME_FOR_EVERYONE, BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE, BLOCK_ORDER_FROM_GRID_FOR_EVERYONE, CAB_PICKER_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_EDITOR_OVER_BLUETOOTH_FOR_EVERYONE, CHAIN_OVER_BLUETOOTH_FOR_EVERYONE, EDIT_TOOLS_OVER_BLUETOOTH_FOR_EVERYONE, FOOTSWITCHES_OVER_BLUETOOTH_FOR_EVERYONE, LIVE_KNOBS_FOR_EVERYONE, LOOPER_OVER_BLUETOOTH_FOR_EVERYONE, MODIFIERS_OVER_BLUETOOTH_FOR_EVERYONE, NAM_KNOBS_FOR_EVERYONE, NAM_PICKER_FOR_EVERYONE, OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE, OWN_KNOBS_FOR_EVERYONE, SAVE_OVER_BLUETOOTH_FOR_EVERYONE, TONE3000_QUICK_FOR_EVERYONE, TUNER_ASKS_FOR_EVERYONE, UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE, VP4_LIKE_AM4_FOR_EVERYONE \} from '\.\/features'/)
+    assert.match(ble, /edit: \(\) => editOverBluetooth\(gate\), reader: \(\) => allUnits === true, captures: \(\) => capturesOverBluetooth\(\), namKnobs: \(\) => ownKnobsLevel\(allUnits === true\), fm9Nam: \(\) => fm9NamSeen\(\), sawFm9Nam: \(\) => noteFm9Nam\(\), save: \(\) => saveOverBluetooth\(\), chain: \(\) => chainOverBluetooth\(\), live: \(\) => liveKnobsOverBluetooth\(\), tunerAsks: \(\) => tunerAsksOverBluetooth\(\), chainEditor: \(\) => chainEditorOverBluetooth\(\), editTools: \(\) => editToolsOverBluetooth\(\), looper: \(\) => looperOverBluetooth\(\), unitClick: \(\) => unitClickOverBluetooth\(\), modifiers: \(\) => modifiersOverBluetooth\(\), cabs: \(\) => cabPickerOverBluetooth\(\), footswitches: \(\) => footswitchesOverBluetooth\(\), .*am4Nam: \(\) => am4NamOverBluetooth\(\), am4NamKnobs: \(\) => am4NamKnobsOverBluetooth\(\), .*am4NamAdd: \(\) => am4NamAddHere\(\), backups: \(\) => backupsOverBluetooth\(\) \}\)/)
     assert.match(ble, /export const ownKnobsLevel = \(admin\) => \(admin === true \|\| OWN_KNOBS_FOR_EVERYONE \? true : NAM_KNOBS_FOR_EVERYONE \? 'nam' : false\)/)
     assert.equal((ble.match(/NAM_KNOBS_FOR_EVERYONE/g) || []).length, 2, 'the switch is read somewhere else in lib/bluetooth')
     assert.equal((ble.match(/OWN_KNOBS_FOR_EVERYONE/g) || []).length, 2)
@@ -17766,8 +17770,8 @@ export function run(test) {
     assert.match(app, /overBluetooth: overBluetooth\(caps\), editOpen: editOverBluetooth\(\),/)
     assert.match(app, /onOpenEdit=\{editOpens \? \(\) => setScreen\('edit'\)/)
     const lib = flat('mobile/src/lib/bluetooth.js')
-    assert.match(lib, /export const editOverBluetooth = \(unit = saved\.unit\) => allowed === true && editOffered\(unit, \{ admin: allUnits, platform: Platform\.OS, installed: builtInVersion\(\) \}\)/)
-    assert.match(lib, /edit: \(\) => editOverBluetooth\(unit\)/, 'the wire is not asked the switch at each request')
+    assert.match(lib, /export const editOverBluetooth = \(unit = wireUnit\(\)\) => allowed === true && editOffered\(unit, \{ admin: allUnits, platform: Platform\.OS, installed: builtInVersion\(\) \}\)/)
+    assert.match(lib, /edit: \(\) => editOverBluetooth\(gate\)/, 'the wire is not asked the switch at each request')
     const edit = flat('mobile/src/screens/Edit.js')
     assert.match(edit, /const viaBle = overBluetooth\(caps\)/)
     /* Up until its cross is pressed: "Make it so that this is a dismissible thing ... until they hit like an X". */
@@ -17849,7 +17853,7 @@ export function run(test) {
     assert.match(app, /useEffect\(\(\) => \{ if \(editShut\) setScreen\('stage'\) \}, \[editShut\]\)/, 'Edit stays up when its door shuts')
     assert.match(app, /\{playOnScreen && editExplained \? <EditWhy at=\{editWhyAt\} cable=\{cableNow\} onDismiss=\{\(\) => setEditWhyAt\(0\)\} \/> : null\}/, 'Play’s line is not over Play, or not for the cable that is in')
     assert.match(app, /const cableNow = useCableNow\(\)/)
-    assert.match(flat('mobile/src/lib/bluetooth.js'), /export const editBuiltFor = \(unit = saved\.unit\) => EDIT_UNITS\.includes\(unit\)/)
+    assert.match(flat('mobile/src/lib/bluetooth.js'), /export const editBuiltFor = \(unit = wireUnit\(\)\) => EDIT_UNITS\.includes\(unit\)/)
     /* Play's own button is drawn as it always was: the same place, the same press. */
     assert.match(flat('mobile/src/screens/Stage.js'), /const edit = onOpenEdit \? \( <Press grow label="Edit" icon=\{editIcon\} height=\{foot\} onPress=\{onOpenEdit\} \/> \) : null/)
 
@@ -17954,7 +17958,7 @@ export function run(test) {
     /* The page asks the switch for the unit picked, and draws both lines from it. */
     const page = flat('mobile/src/screens/Bluetooth.js')
     const limits = page.slice(page.indexOf('export function BluetoothLimits('), page.indexOf('function Bullet('))
-    assert.match(limits, /const editOpen = editOverBluetooth\(b\.unit\)/)
+    assert.match(limits, /const editOpen = editOverBluetooth\(wireUnit\(b\.unit\)\)/)
     assert.ok(limits.includes('{vp4 ? VP4_OVER_BLUETOOTH : limitsLine(editOpen, saves, here)}'))
     assert.ok(limits.includes('{[editingLine(editOpen, saves, here), ...DIFFERENT].map('))
     assert.ok(!code('mobile/src/screens/Bluetooth.js').includes('No editing or saving'), 'the page types the closed words itself, beside the switch’s')
@@ -20978,7 +20982,7 @@ export function run(test) {
     const page = flat('mobile/src/screens/Bluetooth.js')
     assert.match(page, /return \{ line: notAnsweringLine\(b\.unit, b\.adapter\?\.name\), tone: 'fault' \}/)
     /* Said before the VP4's green line, which a VP4 (never answering) would otherwise show for a footswitch. */
-    assert.ok(page.indexOf('if (notAnAdapter(b.adapter?.name)) return') > 0 && page.indexOf('if (notAnAdapter(b.adapter?.name)) return') < page.indexOf("if (b.unit === 'vp4') return { line: VP4_CONNECTED"), 'a VP4 connected to a footswitch shows green')
+    assert.ok(page.indexOf('if (notAnAdapter(b.adapter?.name)) return') > 0 && page.indexOf('if (notAnAdapter(b.adapter?.name)) return') < page.indexOf("if (b.unit === 'vp4' && wireUnit(b.unit) === 'vp4') return { line: VP4_CONNECTED"), 'a VP4 connected to a footswitch shows green')
     /* Under the line: Use a different adapter, and none of the not-answering help (Connect again reconnects to the footswitch; the plugs are not the trouble). */
     assert.match(page, /const footswitch = connected && !b\.answeredAs && !cable && notAnAdapter\(b\.adapter\?\.name\)/)
     assert.match(page, /const offerDifferent = keptAdapter && canStart && \(!b\.on \|\| notThere \|\| footswitch \|\| silentAdapter\)/)
@@ -24005,8 +24009,8 @@ export function run(test) {
   test('the metronome asks whether the unit’s click can be switched over Bluetooth, not whether this is Bluetooth, in every place it asked', async () => {
     const b = src('mobile/src/lib/bluetooth.js').replace(/\s+/g, ' ')
     assert.match(b, /const TOOL_UNITS = \['fm3', 'fm9', 'axefx3'\]/)
-    assert.match(b, /export const looperOverBluetooth = \(unit = saved\.unit\) => \(allUnits === true \|\| LOOPER_OVER_BLUETOOTH_FOR_EVERYONE\) && TOOL_UNITS\.includes\(unit\)/)
-    assert.match(b, /export const unitClickOverBluetooth = \(unit = saved\.unit\) => \(allUnits === true \|\| UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE\) && TOOL_UNITS\.includes\(unit\)/)
+    assert.match(b, /export const looperOverBluetooth = \(unit = wireUnit\(\)\) => \(allUnits === true \|\| LOOPER_OVER_BLUETOOTH_FOR_EVERYONE\) && TOOL_UNITS\.includes\(unit\)/)
+    assert.match(b, /export const unitClickOverBluetooth = \(unit = wireUnit\(\)\) => \(allUnits === true \|\| UNIT_CLICK_OVER_BLUETOOTH_FOR_EVERYONE\) && TOOL_UNITS\.includes\(unit\)/)
     assert.match(b, /const readNoClick = \(\) => readOn\(\) && !unitClickOverBluetooth\(\)/)
     assert.match(b, /looper: \(\) => looperOverBluetooth\(\), .*unitClick: \(\) => unitClickOverBluetooth\(\), .*modifiers: \(\) => modifiersOverBluetooth\(\), cabs: \(\) => cabPickerOverBluetooth\(\), footswitches: \(\) => footswitchesOverBluetooth\(\), .*am4Nam: \(\) => am4NamOverBluetooth\(\), am4NamKnobs: \(\) => am4NamKnobsOverBluetooth\(\), .*am4NamAdd: \(\) => am4NamAddHere\(\), .*backups: \(\) => backupsOverBluetooth\(\) \}\)/)
     /* The five: the switch in the volume pop-up, Settings → Metronome, the rules' own hook, and the app telling a unit that has just arrived. */

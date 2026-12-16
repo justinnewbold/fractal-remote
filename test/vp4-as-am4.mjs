@@ -1,0 +1,75 @@
+/**
+ * A VP4 DRIVEN AS AN AM4 (lib/features VP4_LIKE_AM4_FOR_EVERYONE, lib/bleWire
+ * vp4AsAm4Wire). His MIDI Monitor recording of VP4-Edit (16 December 2026,
+ * both sides) showed the AM4's own messages with the model byte 0x14 in place
+ * of 0x15. The frame below is the VP4's own answer to the structure read, as
+ * it came, and the AM4's own reader has to read it once the byte is swapped.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const H = (s) => s.trim().split(/\s+/).map((x) => parseInt(x, 16))
+/* His VP4, preset "Vintage EHFX >": Flanger, Phaser, NAM and Delay in its four slots. */
+const VP4_STRUCTURE = H(`f0 00 01 74 14 01 4e 01 00 00 1f 00 00 00 40 01 01 00 00 00 00 04 00 00 00 00 00 00 00 03 56 40 16 50 4a 66 4b 39 68 61 33 59 24 04 2a 21 0c 58 10 0f 44 02 01 00 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 00 4d 34 5c 6e 47 13 15 66 73 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 20 10 08 00 05 1b 51 5e 6e 32 48 08 26 0b 10 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 00 21 58 2e 07 23 05 52 6e 10 12 6e 57 13 50 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 20 10 08 04 00 02 35 52 6e 32 08 08 77 2b 64 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 20 10 08 04 02 01 00 40 20 00 14 40 00 00 01 34 00 00 00 1a 10 00 00 00 46 00 00 00 00 47 f7`)
+/* VP4-Edit switching the Flanger (0x52) off, as recorded: the AM4's block on/off write with 0x14. */
+const VP4_FLANGER_OFF = H('f0 00 01 74 14 01 52 00 03 00 01 00 00 00 04 00 00 00 10 03 78 2f f7')
+
+export function run(test) {
+  test('a VP4 as an AM4: its own structure answer, model byte swapped, is read by the AM4’s own reader with its check byte right', async () => {
+    const { swapModel } = await import('../mobile/src/lib/bleWire.js')
+    const sx = await import('../mobile/src/lib/fractal-sysex.mjs')
+    assert.equal(sx.checksumOk(VP4_STRUCTURE), true)
+    const am4 = swapModel(VP4_STRUCTURE, 0x14, 0x15)
+    assert.equal(am4[4], 0x15)
+    const s = sx.parseAm4Structure(am4)
+    assert.deepEqual([s.location, s.scene, s.name, s.slots, s.checksumOk], [2, 0, 'Vintage EHFX >', [0x52, 0x5a, 0xd1, 0x46], true])
+    /* And back again is the frame as it came. */
+    assert.deepEqual(swapModel(am4, 0x15, 0x14), VP4_STRUCTURE)
+    /* The AM4's own on/off write, swapped, is VP4-Edit's recorded frame byte for byte. */
+    assert.deepEqual(swapModel(sx.buildAm4Bypass(0x52, true), 0x15, 0x14), VP4_FLANGER_OFF)
+  })
+
+  test('a VP4 as an AM4: only the model byte of a Fractal frame of that model is touched', async () => {
+    const { swapModel } = await import('../mobile/src/lib/bleWire.js')
+    const pc = [0xc0, 0x05]
+    assert.deepEqual(swapModel(pc, 0x15, 0x14), pc)
+    const fm3 = H('f0 00 01 74 11 0c 7f 13 f7')
+    assert.deepEqual(swapModel(fm3, 0x15, 0x14), fm3)
+    const half = H('f0 00 01 74 15 01 52')
+    assert.deepEqual(swapModel(half, 0x15, 0x14), half, 'a frame with no end is left as it is')
+    /* Two frames in one send: both swapped. */
+    const two = [...VP4_FLANGER_OFF, ...VP4_FLANGER_OFF]
+    const back = swapModel(two, 0x14, 0x15)
+    assert.equal(back[4], 0x15)
+    assert.equal(back[VP4_FLANGER_OFF.length + 4], 0x15)
+  })
+
+  test('a VP4 as an AM4 on the line: every frame leaves as a VP4’s, the unit answers as one, and the screens are told it is a VP4 driven as an AM4', async () => {
+    const { onTheLine, drive } = await import('./bluetooth.mjs')
+    const t = await onTheLine('am4', { vp4: true, edit: () => true })
+    const d = await t.get('/device/detect')
+    assert.equal(d.capabilities.shownAs, 'VP4')
+    assert.equal(d.capabilities.likeAm4, true)
+    assert.equal(t.wire.vp4, true)
+    const blocks = await t.get('/preset/blocks')
+    assert.ok(Array.isArray(blocks?.blocks ?? blocks), 'the blocks were read')
+    await t.post('/preset/blocks/58/bypass', { bypassed: true })
+    assert.ok(t.frames().length > 0)
+    for (const f of t.frames()) if (f[0] === 0xf0) assert.equal(f[4], 0x14, `a frame left as another unit’s: ${f.map((x) => x.toString(16)).join(' ')}`)
+    assert.equal(t.unit.state.frozen, false)
+    t.wire.close()
+    void drive
+  })
+
+  test('a VP4 not driven as an AM4 is the plain-MIDI wire it always was, and the switch is shut for every other account', async () => {
+    const { createBleWire } = await import('../mobile/src/lib/bleWire.js')
+    const sent = []
+    const w = createBleWire({ unit: 'vp4', send: (b) => sent.push(b) })
+    assert.notEqual(w.vp4, true)
+    const f = await import('../mobile/src/lib/features.js')
+    assert.equal(f.VP4_LIKE_AM4_FOR_EVERYONE, false)
+    const bt = readFileSync(new URL('../mobile/src/lib/bluetooth.js', import.meta.url), 'utf8')
+    assert.match(bt, /export const vp4LikeAm4 = \(\) => allUnits === true \|\| VP4_LIKE_AM4_FOR_EVERYONE/)
+    assert.match(bt, /vp4AsAm4: asAm4,/)
+  })
+}

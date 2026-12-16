@@ -837,7 +837,54 @@ export function gen3Sender(send, log = () => {}, model, placed = () => null, rea
  * @param {() => boolean} [o.am4Level]  whether an AM4's own Preset Level and scene levels are read and written from this device (lib/am4-level; lib/features AM4_VOLUME_FOR_EVERYONE, his account until then); wants Edit open; asked at every request and every send
  * @param {() => boolean} [o.tunerAsks]  whether an FM9's or an Axe-Fx III's tuner asks the unit for the frequency, the computer app's own way, when its published switch brings no readings (lib/features TUNER_ASKS_FOR_EVERYONE, his account until then), asked at each open
  */
-export function createBleWire({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, fm9Nam, sawFm9Nam, backups, am4Level } = {}) {
+/**
+ * A VP4 DRIVEN AS AN AM4 (lib/features VP4_LIKE_AM4_FOR_EVERYONE). VP4-Edit
+ * sends a VP4 the AM4's own messages with the model byte 0x14 in place of
+ * 0x15 (his MIDI Monitor recording, 16 December 2026: every frame, both
+ * ways, checked by its check byte after the swap). So the AM4's wire is run
+ * unchanged, every Fractal frame it sends has its model byte made the VP4's
+ * on the way out, and every frame from the VP4 is made an AM4's on the way
+ * in. The check byte is the XOR of the frame, so it moves by the same one
+ * bit. Only the model byte of a Fractal SysEx frame is touched; anything
+ * else (a Program Change, another unit's frame) passes as it is.
+ */
+export function swapModel(bytes, from, to) {
+  if (!bytes || typeof bytes.length !== 'number') return bytes
+  const out = Array.from(bytes)
+  for (let i = 0; i < out.length; i++) {
+    if (out[i] !== 0xf0 || out[i + 1] !== 0x00 || out[i + 2] !== 0x01 || out[i + 3] !== 0x74 || out[i + 4] !== from) continue
+    let end = i + 5
+    while (end < out.length && out[end] !== 0xf7) end++
+    if (end >= out.length || end - i < 7) continue
+    out[i + 4] = to
+    out[end - 1] = (out[end - 1] ^ from ^ to) & 0x7f
+    i = end
+  }
+  return out
+}
+
+function vp4AsAm4Wire(opts) {
+  const send = opts.send
+  const inner = createBleWireFor({ ...opts, unit: 'am4', send: (bytes) => send(swapModel(bytes, MODELS.am4, VP4_MODEL)) })
+  const fix = (res, path) => {
+    if (path !== '/device/detect' || !res || typeof res !== 'object') return res
+    return { ...res, capabilities: { ...(res.capabilities || {}), shownAs: 'VP4', likeAm4: true } }
+  }
+  return {
+    ...inner,
+    vp4: true,
+    heard: (frame) => inner.heard(swapModel(frame, VP4_MODEL, MODELS.am4)),
+    request: (path, o) => inner.request(path, o).then((res) => fix(res, path))
+  }
+}
+const VP4_MODEL = 0x14
+
+export function createBleWire(opts = {}) {
+  if (opts.unit === 'vp4' && opts.vp4AsAm4 === true) return vp4AsAm4Wire(opts)
+  return createBleWireFor(opts)
+}
+
+function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, fm9Nam, sawFm9Nam, backups, am4Level } = {}) {
   /* A VP4 is sent presets and scenes by plain MIDI, and nothing this file sends: its own wire, with its own one way out. */
   if (unit === 'vp4') return createVp4Wire({ send, clock, log, onForeign, nameOf: modelName })
   const spec = SPEC[unit]

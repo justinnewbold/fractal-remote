@@ -2898,8 +2898,8 @@ export function run(test) {
     assert.match(ble, /export const outputAndSceneLevels = \(\) => allUnits === true \|\| OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE/)
     assert.match(ble, /export const useOutputAndSceneLevels = \(\) => useBluetoothAdmin\(\) \|\| OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE/)
     /* An AM4 lists no Output block: its half is its own level's switch (am4VolumeHere), never the levels'. */
-    assert.match(ble, /export const volumeOverBluetooth = \(unit = saved\.unit\) => editOverBluetooth\(unit\) && \(unit === 'am4' \? am4VolumeHere\(\) : outputAndSceneLevels\(\)\)/)
-    assert.match(ble, /onForeign: \(name\) => noteBluetooth\(\{ answeredAs: name \|\| null \}\), blockOrder: \(\) => blockOrderFromGrid\(\), io: \(\) => outputAndSceneLevels\(\), edit: \(\) => editOverBluetooth\(unit\),/, 'the wire is not asked about the levels at every request')
+    assert.match(ble, /export const volumeOverBluetooth = \(unit = wireUnit\(\)\) => editOverBluetooth\(unit\) && \(unit === 'am4' \? am4VolumeHere\(\) : outputAndSceneLevels\(\)\)/)
+    assert.match(ble, /onForeign: \(name\) => noteBluetooth\(\{ answeredAs: name \|\| null \}\), blockOrder: \(\) => blockOrderFromGrid\(\), io: \(\) => outputAndSceneLevels\(\), edit: \(\) => editOverBluetooth\(gate\),/, 'the wire is not asked about the levels at every request')
     assert.equal((ble.match(/OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE/g) || []).length, 3, 'the switch is read somewhere else in lib/bluetooth')
     /* The wire wants Edit open too, and never on an AM4, which lists no Output block. */
     const wire = strip('mobile/src/lib/bleWire.js')
@@ -6038,7 +6038,7 @@ export function run(test) {
     assert.ok(!/>⚙</.test(bar), 'the gear character is back, and the two phones draw two different gears')
 
     /* The unit's own short name, not the Mac's. */
-    assert.match(bar, /const ofDeviceName = \(s\) => s\.deviceName/, 'the header does not say what the unit is')
+    assert.match(bar, /const ofDeviceName = \(s\) => s\.capabilities\?\.shownAs \|\| s\.deviceName/, 'the header does not say what the unit is')
     /* The version, off the build rather than typed. */
     assert.match(bar, /from '\.\.\/lib\/version'/, 'the version on the bar is not the one that was built')
     /* And the words are the shared ones, so the two apps cannot drift. */

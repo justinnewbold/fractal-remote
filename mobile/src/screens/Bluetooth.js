@@ -69,7 +69,8 @@ import {
   unitName,
   useBluetooth,
   useBluetoothAdmin,
-  useWaitingForBluetooth
+  useWaitingForBluetooth,
+  wireUnit
 } from '../lib/bluetooth'
 import { connectBluetoothAgain } from '../lib/bleLink'
 import { EDITING_LINE_BOTH, editingLine, limitsLine, notOverBluetoothLine } from '../lib/editWords'
@@ -393,7 +394,8 @@ function status(b, unitState) {
     /* A VP4 never answers over Bluetooth (lib/bleVp4.js): connected is the adapter, and the phone sending. */
     /* A footswitch taken for the adapter (shared/bluetooth-gear notAnAdapter): said for every unit, the VP4 too, which never answers and so would read as connected. */
     if (notAnAdapter(b.adapter?.name)) return { line: notAnsweringLine(b.unit, b.adapter?.name), tone: 'fault' }
-    if (b.unit === 'vp4') return { line: VP4_CONNECTED, tone: 'ok' }
+    /* Not a VP4 driven as an AM4 (lib/bluetooth wireUnit): that one answers, as an AM4 does. */
+    if (b.unit === 'vp4' && wireUnit(b.unit) === 'vp4') return { line: VP4_CONNECTED, tone: 'ok' }
     if (unitState === 'present') return { line: `Connected · ${name} answering`, tone: 'ok' }
     /*
      * The usual reasons, by unit (shared/bluetooth-gear notAnsweringLine): the Axe-Fx III has no MIDI Thru setting, only a THRU jack the white plug must stay out of.
@@ -1537,9 +1539,10 @@ export function BluetoothTrouble({ onReport = null, way = null }) {
 /** Bluetooth → What Bluetooth can't do: what it does, for the unit picked, and what is different from the computer. */
 export function BluetoothLimits() {
   const b = useBluetooth()
-  const vp4 = b.unit === 'vp4'
+  /* A VP4 driven as an AM4 (lib/bluetooth wireUnit) reads this page as an AM4's. */
+  const vp4 = wireUnit(b.unit) === 'vp4'
   /* Edit over Bluetooth on the unit picked, for this account on this copy: never on a VP4, which is not one whose Edit is built. */
-  const editOpen = editOverBluetooth(b.unit)
+  const editOpen = editOverBluetooth(wireUnit(b.unit))
   /* And whether this account saves from the app there (lib/bleSave): every account since 2.0.0 (lib/features SAVE_OVER_BLUETOOTH_FOR_EVERYONE), which opens with the chain and Quick build, so the saving form of the lines says Quick build. */
   const saves = editOpen && saveOverBluetooth()
   /* And whether the volume button is there, for the list's last line (lib/bluetooth volumeOverBluetooth: his account until lib/features OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE). */
@@ -1642,7 +1645,7 @@ export function BluetoothTools() {
   }
 
   if (!b.unit) return <Hint>Pick a unit on the Bluetooth page first.</Hint>
-  if (b.unit === 'vp4') return <Hint>A VP4 is never asked anything over Bluetooth, so there is nothing to check.</Hint>
+  if (b.unit === 'vp4' && wireUnit(b.unit) === 'vp4') return <Hint>A VP4 is never asked anything over Bluetooth, so there is nothing to check.</Hint>
   return (
         <View style={{ gap: space.md }}>
           <Heading>Check</Heading>
