@@ -127,7 +127,7 @@ import { noteCapture } from '../lib/gearShare'
 import { CAPTURES_KEPT_FROM, tooOldUpTop, tooOldWords, unkeptWords } from '../lib/captureComputer'
 import { oldAfterSendHere, oldComputerHere, watchComputer } from '../lib/captureComputerHere'
 import { CHANGING, heardPick, keptWhile, LEFT_OFF, leftOffAfterMove, namPlayButton, pickedLine, playingOn, saysPlaying, STILL_OFF, SWITCHED_ON, switchOnToHear } from '../lib/namPlaying'
-import { linkedNow, unitNow, useDeviceName, usePresetAndScene, watchLinked } from '../lib/namPlayingHere'
+import { linkedNow, unitNow, useDeviceName, useDeviceSlug, usePresetAndScene, watchLinked } from '../lib/namPlayingHere'
 import { namOffHere, namOnHere } from '../lib/namOnHere'
 import Avatar from './Avatar'
 import Note from './Note'
@@ -283,7 +283,8 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
   const unit = unitOfNam(playIn, deviceName)
   const u = (text) => forUnit(text, unit)
   /* No unit here that can take a capture (the demo, none linked, or one with no NAM block): Preview and Get fetch and send nothing, and say why (lib/tone3000Words noUnitForCaptures). Browsing is as it was. */
-  const noUnit = noUnitForCaptures({ demo: useDemo(), deviceName })
+  const slug = useDeviceSlug()
+  const noUnit = noUnitForCaptures({ demo: useDemo(), deviceName, slug })
   /* And where a Get goes back to from there, for the words only: the block's knobs (or its channels), or the captures on the unit. */
   const where = { n: NAM_BLOCKS.indexOf(playIn) + 1, held: held === true && typeof onDone === 'function', back: backTo === 'captures' ? 'captures' : backTo === 'channels' ? 'channels' : 'knobs' }
   /* null until the device has said whether a sign-in is kept: neither the list nor the sign-in card is drawn on a guess. */

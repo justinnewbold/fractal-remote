@@ -191,10 +191,12 @@ export const CAPTURES_NO_UNIT = 'Preview and Get put the capture on your unit, s
 export const capturesNoNam = (name) => `The ${name} has no NAM block, so Preview and Get have nowhere to put a capture. They need an Axe-Fx III, FM9 or AM4 connected.`
 
 /** Why Preview and Get can send nothing here, or null where they can try: `demo` is the demo on, `deviceName` the rig's name for the unit linked ('' for none). */
-export function noUnitForCaptures({ demo = false, deviceName = '' } = {}) {
+export function noUnitForCaptures({ demo = false, deviceName = '', slug = '' } = {}) {
   if (demo === true) return CAPTURES_DEMO
   const name = String(deviceName || '').trim()
   if (NAM_UNITS.includes(name)) return null
+  /* A VP4 driven as an AM4 (lib/device-slug VP4_LIKE_AM4): the AM4's NAM block, the AM4's captures. A plain VP4 is still refused below. */
+  if (slug === 'vp4am4') return null
   /* No unit, or one the computer could not name ("—", "0x13"): said as no unit. */
   if (!name || !/^[A-Za-z]/.test(name)) return CAPTURES_NO_UNIT
   return capturesNoNam(name)

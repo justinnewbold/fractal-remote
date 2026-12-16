@@ -25,3 +25,5 @@ export const linkedNow = () => linkedOf(linkState())
 export const watchLinked = (fn) => subscribeLink((st) => fn(linkedOf(st)))
 /** The name the rig has for the unit linked ('AM4', 'Axe-Fx III', …): which unit's NAM blocks the Developer page plays in (lib/captureUnit). */
 export const useDeviceName = () => useRig((st) => st.deviceName || '')
+/** The rig's drawer for the unit linked (lib/device-slug): 'vp4am4' for a VP4 driven as an AM4, which has the AM4's NAM block. */
+export const useDeviceSlug = () => useRig((st) => st.deviceSlug || '')
