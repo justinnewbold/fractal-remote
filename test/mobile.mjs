@@ -2636,7 +2636,9 @@ export function run(test) {
     const find = at('{finding && !vp4Bench() ? ( <FindControl autoFocus ')
     const chain = at('<ChainUpdating chain={chainNow} />')
     const tools = at("{toolShown && tool === 'chain' && chainPlaced ? ( <ChainEditor ")
-    const panel = at('<View onLayout={panelLaid}> <BlockPanel')
+    /* The open block is one piece (`knobsPanel`), drawn here in the page, or past the Duo's fold (lib/duoStack). */
+    at('const knobsPanel = block && !toolShown ? ( <View onLayout={panelLaid}> <BlockPanel')
+    const panel = at('{block && !toolShown ? ( spread ? null : knobsPanel )')
     const tap = at('<Note>Tap a block to open its controls.</Note>')
     const ble = at('{editNoteUp({ viaBle, up: bleNoteUp, saves: caps?.supportsSave === true }) ? ( <Note onDismiss={() => { setBleNoteUp(false) markBleEditNote() }} > {onCable ? CABLE_EDIT_NOTE : BLE_NOTE} </Note> ) : null}')
     const more = at('<Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={MORE_TITLE}>')

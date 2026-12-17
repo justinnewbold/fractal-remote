@@ -103,6 +103,7 @@ import Tile from '../components/Tile'
 import ColourSheet from '../components/ColourSheet'
 import ChainWait, { ChainUpdating, useChain } from '../components/ChainWait'
 import { HEAD_TALL, headShape, knobCell, knobSize } from '../lib/tidyEdit'
+import { EditSpread } from '../components/SidesStack'
 import { blockSettings, settingsByPage } from '../lib/editSettings'
 import { useEditSettings } from '../lib/useEditSettings'
 import { useLiveKnobsHere } from '../lib/liveKnobsHere'
@@ -225,7 +226,7 @@ const modelNote = (name) =>
  * knob turned here writes into the scene that is live, and a footswitch on the
  * floor changes every value on this screen without touching anything in it.
  */
-export default function Edit({ onBack, onOpenGear, jump = null, beside = false }) {
+export default function Edit({ onBack, onOpenGear, jump = null, beside = false, spread = null }) {
   /*
    * `beside`: beside Play on a big screen or a phone on its side (App:
    * `playBeside`), not filling the window. False everywhere else.
@@ -589,7 +590,50 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
   /* Drawn only from a chain read with its places on this visit, every block's: a block drawn in the wrong space is a block written over. */
   const chainPlaced = !chainOnWire || (placedRead && placedReady(chainForEditor))
 
-  return (
+  /*
+   * THE BLOCK'S KNOBS, as one piece: in the page under the chain, as ever,
+   * or, where Edit fills the Duo opened (`spread`, lib/duoStack; his account,
+   * the Duo extra 'editSpread'), on the screen past the fold, with the head,
+   * the chain and the rest of the page on the first.
+   */
+  const knobsPanel =
+    block && !toolShown ? (
+          <View onLayout={panelLaid}>
+            <BlockPanel
+              key={`${idOf(block)}:${block.channel || ''}:${scene}:${bufferRev}`}
+              block={block}
+              channels={caps?.channelNames}
+              focus={focus}
+              onError={setError}
+              onScrollLock={setHeld}
+              modelUndo={modelUndo && sameBlock(block, modelUndo.eid) && modelUndo.rev === bufferRev ? modelUndo.snap : null}
+              /* A finished Undo takes back its own block's offer, not one
+                 picked on another block while it ran. */
+              onModelUndo={(snap) =>
+                setModelUndo((u) => (snap ? { eid: idOf(block), rev: bufferRev, snap } : u && sameBlock(block, u.eid) ? null : u))
+              }
+              restoring={restoring[idOf(block)] || null}
+              onRestoring={(p) =>
+                setRestoring((all) => {
+                  const next = { ...all }
+                  if (p) next[idOf(block)] = p
+                  else delete next[idOf(block)]
+                  return next
+                })
+              }
+              undoSaid={undoSaid && sameBlock(block, undoSaid.eid) && undoSaid.rev === bufferRev ? undoSaid : null}
+              onUndoSaid={(said) => setUndoSaid(said ? { ...said, eid: idOf(block), rev: bufferRev } : null)}
+              overBle={viaBle}
+              /* Copy channel: over Bluetooth or a USB cable only where the wire says so (capabilities `channelCopy`). */
+              canCopy={!viaBle || caps?.channelCopy === true}
+              /* The i beside the model: Amp & pedal names, on that model (lib/editMore gearStart). */
+              onModelInfo={onOpenGear ? (start) => onOpenGear(start) : null}
+              /* A knob held still: Modifiers, on that knob (lib/editMore HOLD_MS). Only where More offers Modifiers. */
+              onHoldKnob={modsHere && block.turns !== true ? (eid, paramId) => openTool('modifiers', { eid, paramId }) : null}
+            />
+          </View>
+    ) : null
+  const pageView = (
     <ScrollView
       ref={page}
       style={{ flex: 1 }}
@@ -919,40 +963,7 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
       {vp4Bench() && blocks.length && !chainNow.elsewhere ? <Note>{VP4_NO_KNOBS}</Note> : null}
 
       {block && !toolShown ? (
-        <View onLayout={panelLaid}>
-          <BlockPanel
-            key={`${idOf(block)}:${block.channel || ''}:${scene}:${bufferRev}`}
-            block={block}
-            channels={caps?.channelNames}
-            focus={focus}
-            onError={setError}
-            onScrollLock={setHeld}
-            modelUndo={modelUndo && sameBlock(block, modelUndo.eid) && modelUndo.rev === bufferRev ? modelUndo.snap : null}
-            /* A finished Undo takes back its own block's offer, not one
-               picked on another block while it ran. */
-            onModelUndo={(snap) =>
-              setModelUndo((u) => (snap ? { eid: idOf(block), rev: bufferRev, snap } : u && sameBlock(block, u.eid) ? null : u))
-            }
-            restoring={restoring[idOf(block)] || null}
-            onRestoring={(p) =>
-              setRestoring((all) => {
-                const next = { ...all }
-                if (p) next[idOf(block)] = p
-                else delete next[idOf(block)]
-                return next
-              })
-            }
-            undoSaid={undoSaid && sameBlock(block, undoSaid.eid) && undoSaid.rev === bufferRev ? undoSaid : null}
-            onUndoSaid={(said) => setUndoSaid(said ? { ...said, eid: idOf(block), rev: bufferRev } : null)}
-            overBle={viaBle}
-            /* Copy channel: over Bluetooth or a USB cable only where the wire says so (capabilities `channelCopy`). */
-            canCopy={!viaBle || caps?.channelCopy === true}
-            /* The i beside the model: Amp & pedal names, on that model (lib/editMore gearStart). */
-            onModelInfo={onOpenGear ? (start) => onOpenGear(start) : null}
-            /* A knob held still: Modifiers, on that knob (lib/editMore HOLD_MS). Only where More offers Modifiers. */
-            onHoldKnob={modsHere && block.turns !== true ? (eid, paramId) => openTool('modifiers', { eid, paramId }) : null}
-          />
-        </View>
+        spread ? null : knobsPanel
       ) : !toolShown && blocks.length && !chainNow.elsewhere && !vp4Bench() ? (
         <Note>Tap a block to open its controls.</Note>
       ) : null}
@@ -1008,6 +1019,9 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false }
       </Sheet>
     </ScrollView>
   )
+  if (!spread || !knobsPanel) return pageView
+  /* Edit across the Duo's fold: the page on the first screen, the knobs on the second (components/SidesStack EditSpread). */
+  return <EditSpread spread={spread} page={pageView} panel={knobsPanel} held={held} />
 }
 
 /* The tidier Edit's page: the page's own padding, with the smaller gap between its rows. */

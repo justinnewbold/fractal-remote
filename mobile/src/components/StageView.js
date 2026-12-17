@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { useRef, useState } from 'react'
+import { Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { foldColumns } from '../lib/duoStack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { color, font, radius, space } from '../lib/theme'
@@ -72,10 +73,23 @@ export default function StageView({
   dim = 0.35,
   /* Whether this account has song notes and a setlist is on (lib/songNotes notesOffered). */
   notes = false,
+  /*
+   * ACROSS A FOLD (lib/duoStack; his account, the Duo extra 'stageSpread',
+   * and only where Play says its screen has a fold down its middle, lib/
+   * foldSeam): the words and the short row on the first screen, the scenes
+   * and Previous and Next on the second, nothing on the crease. False, and
+   * Stage view is what it always was.
+   */
+  spread = false,
   onDone
 }) {
   const insets = useSafeAreaInsets()
   const [room, setRoom] = useState({ width: 0, height: 0 })
+  /* Where this view starts across the screen, measured only when it may spread over a fold. */
+  const [x, setX] = useState(null)
+  const body = useRef(null)
+  const { width: screenWide } = useWindowDimensions()
+  const cols = spread && x !== null ? foldColumns({ screen: screenWide, x, width: room.width }) : null
   const [notesUp, setNotesUp] = useState(false)
   const showNotes = notes && notesUp
   const pad = space.lg
@@ -197,7 +211,81 @@ export default function StageView({
         paddingBottom: insets.bottom
       }}
     >
-      <View style={{ flex: 1, padding: pad, gap: STAGE_GAP }} onLayout={(e) => setRoom({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+      <View
+        ref={body}
+        style={{ flex: 1, padding: pad, gap: STAGE_GAP }}
+        onLayout={(e) => {
+          setRoom({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
+          if (spread)
+            body.current?.measureInWindow?.((left) => {
+              if (Number.isFinite(left)) setX(Math.round(left))
+            })
+        }}
+      >
+        {cols ? (
+          /* ------------------------------------------------------ across the fold */
+          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ width: cols.first - pad, gap: STAGE_GAP }}>
+              <View style={{ height: STAGE_TOP, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Press label={STAGE_VIEW_DONE} height={STAGE_TOP} onPress={onDone} accessibilityLabel={`${STAGE_VIEW_DONE}, back to Play from ${STAGE_VIEW_NAME}`} />
+                <View style={{ flex: 1, alignItems: 'center' }}>
+                  {down ? (
+                    <Text accessibilityLiveRegion="polite" numberOfLines={1} style={{ color: color.fault, fontSize: font.lead, fontWeight: '700', letterSpacing: 2 }}>
+                      {NOT_CONNECTED}
+                    </Text>
+                  ) : tempo ? (
+                    <Text numberOfLines={1} style={{ color: color.silkDim, fontSize: font.lead, fontWeight: '600' }}>
+                      {tempo}
+                    </Text>
+                  ) : null}
+                </View>
+                {notes ? <Press label={NOTES_NAME} height={STAGE_TOP} tone="signal" on={notesUp} onPress={() => setNotesUp((up) => !up)} /> : null}
+                {tunerOffered ? <Press label={tunerOn ? 'Stop tuner' : 'Tuner'} height={STAGE_TOP} tone="live" on={tunerOn} onPress={onTuner} style={tunerOn ? undefined : faded} /> : null}
+              </View>
+              {tunerOn ? <TunerStrip reading={tuning} down={down} tall={STAGE_TUNER} /> : null}
+              {words}
+            </View>
+            <View style={[{ width: cols.second - pad, gap: STAGE_GAP }, faded]}>
+              {sceneCount > 0 ? (
+                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: space.sm }}>
+                  {Array.from({ length: sceneCount }, (_, i) => {
+                    const tint = sceneColor(i, presetNumber)
+                    const across = 2
+                    const rows = Math.ceil(sceneCount / across)
+                    const tall = Math.max(56, Math.floor((room.height - 2 * pad - STAGE_GAP - 96 - (rows - 1) * space.sm) / rows))
+                    return (
+                      <Tile
+                        key={i}
+                        caption={String(i + 1)}
+                        label={sceneNames[i] || ''}
+                        bar
+                        fill={tint.fill}
+                        ink={tint.ink}
+                        picked={tint.picked}
+                        on={i === scene}
+                        height={tall}
+                        haptic={thud}
+                        onPress={() => onScene?.(i)}
+                        ring
+                        wrap
+                        fit
+                        fitCap={30}
+                        style={{ width: Math.floor((cols.second - pad - space.sm) / across) }}
+                      />
+                    )
+                  })}
+                </View>
+              ) : (
+                <View style={{ flex: 1 }} />
+              )}
+              <View style={{ height: 96, flexDirection: 'row', gap: STAGE_GAP }}>
+                {stepButton(-1, canPrevious, behind, true)}
+                {stepButton(1, canNext, ahead, true)}
+              </View>
+            </View>
+          </View>
+        ) : (
+        <>
         {/* ------------------------------------------------------ the short row */}
         <View style={{ height: STAGE_TOP, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Press label={STAGE_VIEW_DONE} height={STAGE_TOP} onPress={onDone} accessibilityLabel={`${STAGE_VIEW_DONE}, back to Play from ${STAGE_VIEW_NAME}`} />
@@ -268,6 +356,8 @@ export default function StageView({
             })}
           </View>
         ) : null}
+        </>
+        )}
       </View>
     </View>
   )

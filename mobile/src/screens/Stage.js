@@ -372,6 +372,8 @@ export default function Stage({
   stageView = false,
   onCloseStageView,
   songNotes = false,
+  /* Stage view across a fold (App: his account, the Duo extra 'stageSpread'; components/StageView `spread`). */
+  stageSpread = false,
   /*
    * THE COMPUTERS ON THE ACCOUNT, from App (link.js's own word for them):
    * every one that answered, the units on them, the one driven, and a pick
@@ -2764,6 +2766,8 @@ export default function Stage({
           down={down}
           dim={DOWN_DIM}
           notes={songNotes && setlistOn(source, lists) !== null}
+          /* Across the Duo's fold, where Play's screen has one (lib/foldSeam) and the Duo extra is on (App). */
+          spread={stageSpread && viewFold}
           onDone={onCloseStageView}
         />
       ) : null}

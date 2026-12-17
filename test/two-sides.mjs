@@ -323,7 +323,9 @@ export function run(test) {
     /* The frame is measured, and the rule asked on it with its memory, only for an account the sides are open to. */
     assert.match(app, /\{sidesAllowed \? <SidesFrame onFrame=\{setFrame\} \/> : null\}/)
     /* (`big` is that answer; `wide` is it or a phone held on its side, the test at the end of this file.) */
-    assert.match(app, /const big = sidesAllowed && twoSidesOn\(frame \|\| \{\}, wideWas\.current\)\n\s*wideWas\.current = big\n/)
+    assert.match(app, /const big = sidesAllowed && \(twoSidesOn\(frame \|\| \{\}, wideWas\.current\) \|\| stacked\)\n\s*wideWas\.current = big\n/)
+    /* The Duo opened with its fold across the middle counts as two sides, his account only (lib/duoStack, 17 December 2026). */
+    assert.match(app, /const stacked = sidesAdmin && duoUprightHere\(frame \|\| \{\}\) && loadDuoExtra\('stack', sync\)\n/)
     /* `screen` stays the record: the tool is read off it, Edit behind the bench's switch, and the switch leaves it to the host on two sides. */
     assert.match(app, /const sideTool = BENCH && screen === 'edit' \? 'edit' : screen === 'setlists' \|\| screen === 'presets' \|\| screen === 'tuner' \|\| screen === 'notes' \|\| screen === 'tiles' \|\| screen === 'gig' \|\| screen === BLOCK \? screen : null\n/)
     assert.match(app, /const twoSidesUp = sidesAllowed && sideTool !== null && \(wide \|\| sideFull\)\n/)
@@ -746,7 +748,7 @@ export function run(test) {
     /* In the side: the panel, with that Close; Edit told which block to jump to; neither kept for Two sides. */
     assert.match(app, /\) : sideTool === BLOCK \? \(\s*blockAt !== null \? <BlockSide eid=\{blockAt\} onClose=\{closeBlock\} onMove=\{holdBlock\} \/> : null\s*\) : \(\s*<Edit\s+onBack=\{closeSide\}\s+jump=\{editJump\}/)
     assert.match(app, /useEffect\(\(\) => \{\s*if \(screen !== 'edit' && third !== 'edit'\) setEditJump\(null\)\s*\}, \[screen, third\]\)/)
-    assert.match(edit, /export default function Edit\(\{ onBack, onOpenGear, jump = null, beside = false \}\)/)
+    assert.match(edit, /export default function Edit\(\{ onBack, onOpenGear, jump = null, beside = false, spread = null \}\)/)
     assert.match(edit, /if \(!jumpAt \|\| jump\?\.eid == null\) return\s*setOpenEid\(jump\.eid\)\s*setFocus\(\{ eid: jump\.eid, paramId: null, nonce: jumpAt \}\)/)
     /* Play is told where a hold opens knobs, and which block only when they are where the scenes were. */
     assert.match(app, /holdOpens=\{holdOpens\}\s+knobsAt=\{blockKept && screen === 'stage' \? blockAt : null\}\s+onHoldBlock=\{holdBlock\}\s+onCloseKnobs=\{closeBlock\}/)
@@ -978,7 +980,7 @@ export function run(test) {
     assert.match(app, /tools=\{toolsOffered\}\s*onPick=\{openTool\}\s*list=\{sideList\}\s*onList=\{setSideList\}/)
     assert.match(app, /slim=\{low && \(screen === 'stage' \|\| twoSidesUp\)\}\s*lead=\{sideLead\}/)
     /* There the bar's left is the two sides' buttons, or Play's own preset and Setlists; and the account's photo gives way to them only there. */
-    assert.match(app, /const sideLead = !wide \? null : twoSidesUp \? \(\s*<SidesLead frame=\{sidesFrame\} tool=\{sideTool\} full=\{sideFull\} playOnRight=\{playOnRight\} big=\{big\} onName=\{setSideList\} onSwap=\{swapSides\} onFull=\{setSideFull\} handle=\{sideHandle\} share=\{sideShare\} three=\{thirdUp \? third : null\} onAdd=\{thirdCanOpen \? openThirdList : null\} onThird=\{openThirdList\} \/>\s*\) : low \? \(/, 'the bar carries the sides’ buttons on a window that shows one side')
+    assert.match(app, /const sideLead = !wide \? null : twoSidesUp \? \(\s*<SidesLead frame=\{sidesFrame\} tool=\{sideTool\} full=\{sideFull\} playOnRight=\{playOnRight\} big=\{big\} onName=\{setSideList\} onSwap=\{swapSides\} onFull=\{setSideFull\} handle=\{sideHandle\} share=\{sideShare\} three=\{thirdUp \? third : null\} onAdd=\{thirdCanOpen \? openThirdList : null\} onThird=\{openThirdList\} stacked=\{stacked\} \/>\s*\) : low \? \(/, 'the bar carries the sides’ buttons on a window that shows one side')
     assert.match(app, /\) : low \? \(\s*screen === 'stage' && playHeadUp \? \(\s*<PlayHead onOpenPresets=\{demo \|\| link\.link === 'connected' \? \(\) => setScreen\('presets'\) : null\} onOpenSetlists=\{\(\) => setScreen\('setlists'\)\} \/>\s*\) : null\s*\) : playOnScreen \? \(/, 'the preset in the bar does not open what Play’s own does, or is drawn off a phone on its side')
     assert.match(app, /onOpenAccount=\{low && sideLead \? null : openAccount\}/)
     /* The bar: something on its left in the version's place, and less padding, only when App says. */
@@ -1101,7 +1103,7 @@ export function run(test) {
     assert.match(sides, /const pick = \(t\) => \{\s*onList\?\.\(null\)\s*onPick\?\.\(t\)\s*\}/)
     /* Play's slot holds Play and nothing over it, in every mode. */
     assert.match(sides, /importantForAccessibility=\{playHidden \? 'no-hide-descendants' : 'auto'\}\s*>\s*\{\s*\}\s*<EdgeBack onBack=\{beside \? swallow : null\} style=\{\{ flex: 1 \}\}>/)
-    assert.match(sides, /<View key="side" style=\{\[beside \? \{ width: widths\.tool \} : \{ flex: 1 \}, beside \? DIVIDED\[playOnRight \? 'left' : 'right'\] : null\]\}>\s*<View style=\{\{ flex: 1 \}\}>\{side\}<\/View>/)
+    assert.match(sides, /<View key="side" style=\{upDown \? tall\(stack\?\.tool\) : \[beside \? \{ width: widths\.tool \} : \{ flex: 1 \}, beside \? DIVIDED\[playOnRight \? 'left' : 'right'\] : null\]\}>\s*<View style=\{\{ flex: 1 \}\}>\{side\}<\/View>/)
     /* App: the lead wherever the window shows two; with Play alone on a big screen, Two sides, which brings the kept tool back or opens the list. */
     assert.match(app, /\) : playOnScreen \? \(\s*<>\s*(?:\{\s*\}\s*)?\{stageViewAllowed \? <Press label=\{STAGE_VIEW_NAME\} [^\n]* \/> : null\}\s*<SidesLead big onTwo=\{sideKept \? \(\) => openTool\(sideKept\) : \(\) => setSideList\('play'\)\} \/>\s*<\/>\s*\) : null\n/, 'Play alone on a big screen has no way to bring the other side back, or has it off Play')
     assert.match(app, /const playOnScreen = screen === 'stage' && !settling\n/)
