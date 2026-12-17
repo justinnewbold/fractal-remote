@@ -69,6 +69,8 @@ export default function SidesLead({
    * lib/threeSides threeLead's: Full screen first, then Play's own name.
    * Null everywhere else, and the bar is what it was.
    */
+  /* The Duo opened with its fold across the middle (lib/duoStack): the sides are one over the other, so the buttons are one short row, never placed over a side. */
+  stacked = false,
   three = null,
   onAdd = null,
   onThird = null,
@@ -113,6 +115,15 @@ export default function SidesLead({
   const toolName = (
     <Press key="name" label={`${name} ▾`} height={HIGH} labelSize={font.small} onPress={() => onName?.('tool')} accessibilityLabel={`${name}. Choose what goes beside Play`} style={CHIP} />
   )
+  if (stacked && !full) {
+    return (
+      <View style={ROW} {...measured}>
+        {toolName}
+        {knobs ? null : <Press label={SIDE_WORDS.full} height={HIGH} labelSize={font.small} onPress={() => onFull?.(true)} accessibilityLabel={`${name} fills the screen`} style={CHIP} />}
+        <Press label={SIDE_WORDS.swap} height={HIGH} labelSize={font.small} onPress={onSwap} accessibilityLabel="Swap the two sides: Play to the other screen" style={CHIP} />
+      </View>
+    )
+  }
   if (full) {
     return (
       <View style={ROW} {...measured}>

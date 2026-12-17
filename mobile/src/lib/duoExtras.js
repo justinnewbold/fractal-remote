@@ -107,7 +107,11 @@ export const DUO_EXTRAS = [
   { name: 'sheets', label: 'Duo: pop-ups on one half', sub: 'A pop-up comes up over the half you touched, so the other half stays in view.' },
   { name: 'settings', label: 'Duo: Settings side by side', sub: 'The Settings list on one half, and the page you picked on the other.' },
   { name: 'gig', label: 'Duo: Gig side', sub: 'Adds Gig to what goes beside Play: the song’s notes, what’s next, and big Previous and Next.' },
-  { name: 'tiles', label: 'Duo: preset tiles side', sub: 'Adds Preset tiles to what goes beside Play: one tap loads a preset.' }
+  { name: 'tiles', label: 'Duo: preset tiles side', sub: 'Adds Preset tiles to what goes beside Play: one tap loads a preset.' },
+  /* The three of 17 December 2026 (lib/duoStack): "Yes, build all three", of their pictures. */
+  { name: 'stack', label: 'Duo: top and bottom', sub: 'Opened with the fold across the middle, Play is on the top screen and what goes beside it on the bottom.' },
+  { name: 'editSpread', label: 'Duo: Edit on both screens', sub: 'Edit filling the Duo opened: the chain and the block on one screen, its knobs on the other.' },
+  { name: 'stageSpread', label: 'Duo: Stage view on both screens', sub: 'The preset, the scene and what’s next on one screen, the scenes and Previous and Next on the other.' }
 ]
 
 const keyOf = (name) => (name === 'open' ? DUO_EXTRAS_KEY : `${DUO_EXTRAS_KEY}.${name}`)

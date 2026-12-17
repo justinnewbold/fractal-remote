@@ -9,6 +9,7 @@ import EdgeBack from './EdgeBack'
 import Press from './Press'
 import Sheet from './Sheet'
 import SidesHandle from './SidesHandle'
+import { StackTop } from './SidesStack'
 
 /*
  * TWO SIDES ON A BIG SCREEN: the frame that holds Play on one side and Edit,
@@ -86,6 +87,19 @@ export default function Sides({
   onShare = null,
   onLetGo = null,
   /*
+   * THE DUO OPENED WITH ITS FOLD ACROSS THE MIDDLE (lib/duoStack, App's
+   * `stacked`; his account, the Duo extra 'stack'): the two sides one over
+   * the other, Play on the top screen and the tool on the bottom (Swap turns
+   * them over), each clear of the fold. `stack` is App's answer for their
+   * heights ({ play, tool }, lib/duoStack stackSplit), from where this frame
+   * starts down the screen, which StackTop measures and hands to `onTop`.
+   * App gives no handle there. False and null everywhere else, and the
+   * sides are side by side as they always were.
+   */
+  stacked = false,
+  stack = null,
+  onTop = null,
+  /*
    * THREE ACROSS ON A VERY WIDE WINDOW (lib/threeSides; App asks its rule,
    * for an account it is open to): `third` is the second tool, open beside
    * the first, and `thirdSide` its screen. Then the window is three even
@@ -117,6 +131,9 @@ export default function Sides({
   const widths = sideWidths({ width: frame?.width, left: frame?.left, right: frame?.right, playOnRight, tool, share })
   const beside = two && Boolean(tool) && !full
   const playHidden = Boolean(tool) && full
+  /* One over the other (above): each side's height, or an even split until the frame has been measured. */
+  const upDown = stacked && beside
+  const tall = (h) => (Number.isFinite(h) && h > 0 ? { height: h } : { flex: 1 })
 
   const pick = (t) => {
     onList?.(null)
@@ -126,7 +143,7 @@ export default function Sides({
   const play = (
     <View
       key="play"
-      style={playHidden ? HIDDEN : beside ? { width: widths.play } : { flex: 1 }}
+      style={playHidden ? HIDDEN : upDown ? tall(stack?.play) : beside ? { width: widths.play } : { flex: 1 }}
       accessibilityElementsHidden={playHidden}
       importantForAccessibility={playHidden ? 'no-hide-descendants' : 'auto'}
     >
@@ -137,7 +154,7 @@ export default function Sides({
     </View>
   )
   const other = tool ? (
-    <View key="side" style={[beside ? { width: widths.tool } : { flex: 1 }, beside ? DIVIDED[playOnRight ? 'left' : 'right'] : null]}>
+    <View key="side" style={upDown ? tall(stack?.tool) : [beside ? { width: widths.tool } : { flex: 1 }, beside ? DIVIDED[playOnRight ? 'left' : 'right'] : null]}>
       <View style={{ flex: 1 }}>{side}</View>
     </View>
   ) : null
@@ -205,7 +222,9 @@ export default function Sides({
   }
 
   return (
-    <View style={{ flex: 1, flexDirection: 'row' }}>
+    /* Stacked, the same two children read upwards (`column-reverse`): Play on top where it is on the right side by side, and Swap turns them over. The same View either way, so turning the Duo never draws Play afresh. */
+    <View style={{ flex: 1, flexDirection: upDown ? 'column-reverse' : 'row', justifyContent: upDown ? 'space-between' : undefined }}>
+      {stacked ? <StackTop onTop={onTop} /> : null}
       {/* The tool on the left and Play on the right, or swapped: the same two Views, keyed, so a swap moves them and draws neither afresh. */}
       {playOnRight ? other : play}
       {playOnRight ? play : other}

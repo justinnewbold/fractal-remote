@@ -127,7 +127,7 @@ import { duoKeeps, duoOpensWith, loadDuoExtra, loadDuoExtras, loadDuoTool, saveD
 import { noteTouchAt, setDuoHalves } from './src/lib/duoHalf'
 import { GigSide, TilesSide } from './src/components/DuoSides'
 import DuoSettings from './src/components/DuoSettings'
-import { duoOpenedHere } from './src/lib/duoHere'
+import { duoOpenedHere, duoUprightHere, stackHere } from './src/lib/duoHere'
 import { TunerSide } from './src/components/Tuner'
 import { PLAY_ON_RIGHT, keepPlayOnRight, readPlayOnRight } from './src/lib/sidesKeep'
 import Paywall from './src/screens/Paywall'
@@ -802,7 +802,12 @@ export default function App() {
   /* The frame under the top bar, as measured: { width, height, left, right }, or nothing yet. */
   const [frame, setFrame] = useState(null)
   const wideWas = useRef(false)
-  const big = sidesAllowed && twoSidesOn(frame || {}, wideWas.current)
+  /* The Duo opened with its fold across the middle (lib/duoStack; his account, the Duo extra 'stack'): two sides, one over the other. */
+  const stacked = sidesAdmin && duoUprightHere(frame || {}) && loadDuoExtra('stack', sync)
+  /* Where the stacked sides' frame starts down the screen (components/SidesStack StackTop), and so each side's height, the line on the fold. */
+  const [stackTop, setStackTop] = useState(null)
+  const stack = stacked && stackTop !== null && frame ? stackHere({ top: stackTop, height: frame.height }) : null
+  const big = sidesAllowed && (twoSidesOn(frame || {}, wideWas.current) || stacked)
   wideWas.current = big
   /*
    * A PHONE HELD ON ITS SIDE SPLITS IN TWO AS WELL (lib/twoSides
@@ -996,6 +1001,8 @@ export default function App() {
   const duoSheets = duoHas('sheets')
   const duoSettings = duoHas('settings')
   const duoSplit = duoNow && frame ? splitSides({ width: frame.width, left: frame.left, right: frame.right }) : null
+  /* Edit filling the Duo opened: where the fold falls across it (lib/duoStack), or null and Edit is one page as ever. */
+  const editSpread = duoHas('editSpread') && sideFull && sideTool === 'edit' && duoSplit ? { first: duoSplit.first, second: duoSplit.second } : null
   /* Where a pop-up may come up: told as it changes, and null everywhere but the Duo opened with that extra on (lib/duoHalf). */
   useEffect(() => {
     setDuoHalves(duoSheets && duoSplit ? { first: duoSplit.first, second: duoSplit.second, left: frame?.left || 0 } : null)
@@ -1071,7 +1078,7 @@ export default function App() {
     setPlayOnRight(!playOnRight)
   }
   /* The handle on the line (lib/sidesSplit handleOn): a big screen, a tool beside Play, an account it is open to. And the share of the window Play was dragged to, only there. */
-  const sideHandle = handleOn({ allowed: tidyAllowed, big, tool: twoSidesUp ? sideTool : null, full: sideFull })
+  const sideHandle = handleOn({ allowed: tidyAllowed, big: big && !stacked, tool: twoSidesUp ? sideTool : null, full: sideFull })
   const sideShare = big ? split.share : null
   /* A side's edge dragged past its least (components/SidesHandle): the tool's lets go as its own Done, Stop tuner or Close would; Play's, and the tool fills the window (never a block's knobs, which never do). */
   const sideLetsGo = (which) => {
@@ -1079,7 +1086,7 @@ export default function App() {
     return sideTool === 'tuner' ? writeTuner(false) : sideTool === BLOCK ? closeBlock() : closeSide()
   }
   const sideLead = !wide ? null : twoSidesUp ? (
-    <SidesLead frame={sidesFrame} tool={sideTool} full={sideFull} playOnRight={playOnRight} big={big} onName={setSideList} onSwap={swapSides} onFull={setSideFull} handle={sideHandle} share={sideShare} three={thirdUp ? third : null} onAdd={thirdCanOpen ? openThirdList : null} onThird={openThirdList} />
+    <SidesLead frame={sidesFrame} tool={sideTool} full={sideFull} playOnRight={playOnRight} big={big} onName={setSideList} onSwap={swapSides} onFull={setSideFull} handle={sideHandle} share={sideShare} three={thirdUp ? third : null} onAdd={thirdCanOpen ? openThirdList : null} onThird={openThirdList} stacked={stacked} />
   ) : low ? (
     screen === 'stage' && playHeadUp ? (
       <PlayHead onOpenPresets={demo || link.link === 'connected' ? () => setScreen('presets') : null} onOpenSetlists={() => setScreen('setlists')} />
@@ -2362,6 +2369,10 @@ export default function App() {
                 /* The list of what goes beside Play, opened from a side's name in the top bar (`sideLead`, above). */
                 list={sideList}
                 onList={setSideList}
+                /* One over the other: the Duo opened with its fold across the middle (above). */
+                stacked={stacked}
+                stack={stack}
+                onTop={setStackTop}
                 /* The handle on the line between the sides, where it is open (`sideHandle`, above): swap, resize, let a side go. */
                 handle={sideHandle}
                 share={sideShare}
@@ -2428,6 +2439,8 @@ export default function App() {
                       }}
                       /* Beside Play, not filling the window: the tidier Edit leaves the preset's name to Play there. */
                       beside={playBeside}
+                      /* Filling the Duo opened (his account, the Duo extra 'editSpread'; lib/duoStack): the chain and the block on one screen, its knobs on the other. */
+                      spread={editSpread}
                     />
                   )
                 }
@@ -2439,6 +2452,8 @@ export default function App() {
                 tunerBeside={tunerBeside}
                 /* A phone held on its side, for an account that is open to (above): two halves of square tiles. False everywhere else. */
                 low={low}
+                /* Stage view across the Duo's fold (his account, the Duo extra 'stageSpread'; lib/duoStack). */
+                stageSpread={sidesAdmin && loadDuoExtra('stageSpread', sync)}
                 /* Where holding a block opens its knobs, and the block whose knobs are open where the scenes were, for as long as that is their place (Derek's panel, above). */
                 holdOpens={holdOpens}
                 knobsAt={blockKept && screen === 'stage' ? blockAt : null}

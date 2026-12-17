@@ -405,7 +405,7 @@ export function run(test) {
     assert.match(app, /const thirdUp = thirdShown\(\{ three, beside: playBeside, first: sideTool, third \}\) thirdWasUp\.current = thirdUp /)
     /* Everything the bar and the frame are handed is null or false unless `three` or `thirdUp` says otherwise. */
     assert.match(app, /const thirdCanOpen = thirdOffered\(\{ three, beside: playBeside, first: sideTool, third, tools: thirdToolsOffered \}\)/)
-    assert.match(app, /three=\{thirdUp \? third : null\} onAdd=\{thirdCanOpen \? openThirdList : null\} onThird=\{openThirdList\} \/>/)
+    assert.match(app, /three=\{thirdUp \? third : null\} onAdd=\{thirdCanOpen \? openThirdList : null\} onThird=\{openThirdList\} stacked=\{stacked\} \/>/)
     assert.match(app, /three=\{three\} third=\{thirdUp \? third : null\} thirdTools=\{thirdToolsOffered\} thirdList=\{thirdList\} onThirdList=\{setThirdList\} onPickThird=\{setThird\} onCloseThird=\{closeThird\} thirdSide=\{ !thirdUp \? null : /)
     /* The first side's own close is untouched: it knows nothing of the third. */
     assert.match(app, /const closeSide = \(\) => setScreen\('stage'\) /)

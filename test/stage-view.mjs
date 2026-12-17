@@ -222,6 +222,7 @@ export function run(test) {
     const view = code(read('mobile/src/components/StageView.js'))
     const from = [...view.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort()
     assert.deepEqual(from, [
+      '../lib/duoStack',
       '../lib/feedback',
       '../lib/relay-rules',
       '../lib/sceneColors',

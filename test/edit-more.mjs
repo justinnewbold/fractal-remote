@@ -80,7 +80,8 @@ export function run(test) {
     assert.doesNotMatch(page, /label="Amp & pedal names"|label="Edit chain"|label="Modifiers"|label="Rename preset and scenes"|betaNoteUp/, 'one of the four is back on the page')
     /* The tool opened shows under the chain in the open block's place, until its Close. */
     assert.match(edit, /const toolShown = tool === 'chain' \? chainTools : tool === 'modifiers' \? modsHere : tool === 'rename' \? renameHere : false/)
-    assert.match(edit, /\{block && !toolShown \? \( <View onLayout=\{panelLaid\}>/)
+    assert.match(edit, /const knobsPanel = block && !toolShown \? \( <View onLayout=\{panelLaid\}>/)
+    assert.match(edit, /\{block && !toolShown \? \( spread \? null : knobsPanel \)/, 'the knobs left the page off the Duo')
     /* A block's tile, with a tool up, closes it and opens that block. */
     assert.match(edit, /onPress=\{\(\) => \{ if \(toolShown\) \{ setTool\(null\) setOpenEid\(idOf\(b\)\) \} else setOpenEid\(open \? null : idOf\(b\)\) \}\}/)
     assert.match(edit, /function RenameDoor\(\{ onClose \}\)/)

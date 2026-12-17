@@ -71,8 +71,8 @@ export async function run(test) {
     assert.match(set, /const duoMine = useBluetoothAdmin\(\) && Platform\.OS === 'ios' && deviceKind\(\) !== 'ipad'/)
     assert.match(set, /\{duoMine \? <Choice on=\{duoExtras\} label=\{DUO_EXTRAS_LABEL\}/)
   })
-  test('duo extras: each of the five has a switch of its own, on until switched off, and the first is the old switch', () => {
-    assert.deepEqual(d.DUO_EXTRAS.map((x) => x.name), ['open', 'sheets', 'settings', 'gig', 'tiles'])
+  test('duo extras: each of the eight has a switch of its own, on until switched off, and the first is the old switch', () => {
+    assert.deepEqual(d.DUO_EXTRAS.map((x) => x.name), ['open', 'sheets', 'settings', 'gig', 'tiles', 'stack', 'editSpread', 'stageSpread'])
     for (const x of d.DUO_EXTRAS) assert.ok(x.label && x.sub, `${x.name} has no words`)
     const s = box()
     for (const x of d.DUO_EXTRAS) assert.equal(d.loadDuoExtra(x.name, s), true)
@@ -120,5 +120,35 @@ export async function run(test) {
     const set = read('mobile/src/screens/Settings.js')
     assert.match(set, /if \(pane !== 'list' \|\| page === null\) return\n\s*onPick\?\.\(page\)\n\s*setPage\(null\)/)
     assert.match(set, /DUO_EXTRAS\.filter\(\(x\) => x\.name !== 'open'\)\.map\(/)
+  })
+
+  test('duo top and bottom, Edit and Stage view across the fold: the rules, and wired for his account only', async () => {
+    const d = await import('../mobile/src/lib/duoStack.js')
+    /* Upright and wide is the Duo opened with its fold across the middle; never an iPad, an iPhone upright, or anything wider than tall. */
+    assert.equal(d.duoUpright({ os: 'ios', width: 669, height: 951 }), true)
+    assert.equal(d.duoUpright({ os: 'ios', pad: true, width: 820, height: 1180 }), false, 'an iPad upright was taken for the Duo')
+    assert.equal(d.duoUpright({ os: 'ios', width: 440, height: 956 }), false, 'an iPhone upright was taken for the Duo')
+    assert.equal(d.duoUpright({ os: 'ios', width: 951, height: 669 }), false)
+    assert.equal(d.duoUpright({ os: 'android', width: 673, height: 841 }), false)
+    /* The line on the fold: the middle of the whole screen, counted from where the frame starts, each side clear of it. */
+    const st = d.stackSplit({ screen: 951, top: 100, height: 800 })
+    assert.deepEqual(st, { play: Math.round(475.5 - 100 - d.FOLD_BAND), tool: Math.round(800 - 375.5 - d.FOLD_BAND), band: d.FOLD_BAND })
+    assert.equal(d.stackSplit({ screen: 951, top: 460, height: 400 }), null, 'a fold above the frame was given a side')
+    assert.equal(d.stackSplit({ screen: 0, top: 0, height: 800 }), null)
+    const cols = d.foldColumns({ screen: 951, x: 0, width: 951 })
+    assert.deepEqual(cols, { first: Math.round(475.5 - d.FOLD_BAND), second: Math.round(951 - 475.5 - d.FOLD_BAND), band: d.FOLD_BAND })
+    assert.equal(d.foldColumns({ screen: 951, x: 0, width: 400 }), null, 'a fold outside the area was split')
+    /* Wired: his account, the switch, and the old side-by-side as it was for everybody else. */
+    const app = read('mobile/App.js')
+    assert.match(app, /const stacked = sidesAdmin && duoUprightHere\(frame \|\| \{\}\) && loadDuoExtra\('stack', sync\)/)
+    assert.match(app, /const editSpread = duoHas\('editSpread'\) && sideFull && sideTool === 'edit' && duoSplit \?/)
+    assert.match(app, /stageSpread=\{sidesAdmin && loadDuoExtra\('stageSpread', sync\)\}/)
+    const sides = read('mobile/src/components/Sides.js')
+    assert.match(sides, /const upDown = stacked && beside/)
+    assert.match(sides, /flexDirection: upDown \? 'column-reverse' : 'row'/)
+    const stage = read('mobile/src/screens/Stage.js')
+    assert.match(stage, /spread=\{stageSpread && viewFold\}/, 'Stage view spreads where Play has no fold')
+    const edit = read('mobile/src/screens/Edit.js')
+    assert.match(edit, /if \(!spread \|\| !knobsPanel\) return pageView/, 'Edit off the Duo is not the page it was')
   })
 }
