@@ -913,6 +913,18 @@ icon now (mobile/assets/watch-icon.png); keep it light.
 
 **No VP4 in anything that goes to Apple.**
 
+SINCE 17 DECEMBER 2026 THE VP4 IS NAMED TO APPLE AS A SUPPORTED UNIT, LIKE
+EVERY OTHER, AND NEVER AS LIMITED: "you can add the VP4 into the Apple
+stuff. That's fine. I just didn't want the VP4 listing as limited with Apple.
+Definitely add that it's a supported device, just like everything else."
+(A VP4 is driven as an AM4 for every account since 3.0.23.) So the next
+version's Description says `FM3, FM9, Axe-Fx III, AM4 and VP4.` under
+SUPPORTED UNITS and names the VP4 in the trademark line (docs/app-store.md,
+*Description, the next App Store version*), and no Apple text says "in
+part", "presets and scenes only" or any other limit of a VP4. What follows is
+the older rule, which still forbids exactly those limits:
+
+
 > "Leave out all the stuff on the VP4. ... Seriously remove it. It's getting
 > frustrating. I have to keep deleting it every time I submit it to Apple
 > and they approve it just fine so stop." (9 November 2026)

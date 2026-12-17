@@ -4194,6 +4194,23 @@ NAM. If he wants it brought up to date, these two pairs go into
 "Or hold a NAM block, tap TONE3000 and browse"  →  "Or hold a NAM block, or open TONE3000 in Settings, and browse"
 ```
 
+### Description, the next App Store version: the VP4 among the units
+
+"Yes, you can send a wording to Google and you can add the VP4 into the
+Apple stuff. That's fine. I just didn't want the VP4 listing as limited with
+Apple. Definitely add that it's a supported device, just like everything
+else" (Justin, 17 December 2026). Since 3.0.23 a VP4 is driven as an AM4 for
+every account. Apple changes a live version's Description only with a new
+version, so these two lines go into the next one's texts (its
+store/app-store/<version>.json, start from Show the texts), and nothing else
+about the VP4: no "in part", no list of what it does not do.
+
+- SUPPORTED UNITS: `FM3, FM9, Axe-Fx III, AM4 and VP4.`
+- The trademark line: `“Fractal Audio”, “Axe-Fx”, “FM3”, “FM9”, “AM4” and “VP4” are trademarks of Fractal Audio Systems, LLC, used here only to say which hardware this app works with.`
+
+Google Play's Description says the same since 17 December 2026 (play-text,
+Write it, run 50117651126, sent to Google's review).
+
 ### Google Play release notes, 3.0.0
 
 Play Console → Production → the new release (made from the library,
