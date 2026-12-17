@@ -412,7 +412,7 @@ export const REPORT_QUIET_SAY_MS = 30000
  * every second, preset every two, tempo every four — about 2% of what 5-pin
  * MIDI carries. The AM4's one preset answer carries both, every two.
  */
-export const POLL_MS = { scene: 1000, preset: 2000, tempo: 4000, am4: 2000 }
+export const POLL_MS = { scene: 1000, preset: 2000, tempo: 4000, am4: 2000, blocks: 2000 }
 export const TUNER_MS = 150
 /*
  * A GEN 3 UNIT THAT STOPS ANSWERING IS LEFT IN PEACE. The adapter runs on its
@@ -3601,6 +3601,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const c = channelIndex(channel)
     if (c === null) throw badInput(`${channel} is not A, B, C or D.`)
     forgetEdits(eid)
+    /* This phone's own change: the footswitch watch starts its record again. */
+    blockWatch.sig = null
     /* And the list Edit keeps a moment (gen3PlacedHere), which says the channel each block was on: the next read of this block is cut at the new one, not the one it was on a moment ago. */
     statusKept = null
     await changeChannel(eid, c)
@@ -3763,6 +3765,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     switchable(blockNumber(eid))
     const r = await fire(buildSetBypass(model, eid, bypassed === true), `block ${eid} ${bypassed === true ? 'off' : 'on'}`)
     forgetEdits(eid)
+    /* This phone's own switch is announced here: the footswitch watch starts its record again rather than announce it twice. */
+    blockWatch.sig = null
     if (rejected(r)) throw refusedBy(r.rejected)
     emit({ type: 'changed', scope: 'grid' })
     return { ok: true }
@@ -7115,6 +7119,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   /* ================================================================ */
 
   const polls = { on: false, timer: null, tick: 0, run: 0 }
+  /* The blocks' on and off and channels as the watch last read them, and for which preset and scene (gen3Poll). */
+  const blockWatch = { where: null, sig: null }
   let checking = false
 
   async function gen3Poll(n) {
@@ -7133,6 +7139,33 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (n % (POLL_MS.tempo / POLL_MS.scene) === 0) {
       const t = await tempoNow('poll')
       if (Number.isInteger(t)) noteTempo(t, true)
+    }
+    /*
+     * AN EFFECT SWITCHED ON OR OFF AT THE UNIT (17 December 2026, a
+     * customer over Bluetooth: "The effects status doesn't update if I use a
+     * footswitch to bypass or activate it. It only updates if I press a block
+     * in the app"). A gen-3 unit says nothing of a block switched at its own
+     * footswitch, and this watch asked only for the scene, the preset and the
+     * tempo. So every POLL_MS.blocks it asks the blocks' status too (the small
+     * read Play makes on every scene), and where a block's on and off or its
+     * channel has moved on the same preset and scene, it says so as a change
+     * of the chain, which Play reads afresh. Never across a preset or scene
+     * change (those are read afresh already), and the first read after one is
+     * only kept.
+     */
+    if (n % (POLL_MS.blocks / POLL_MS.scene) === 1) {
+      const where = `${last.preset}:${last.scene}`
+      const list = await statusNow('poll')
+      if (list === SKIPPED || !Array.isArray(list)) return
+      const sig = list.map((b) => `${b.effectId}:${b.bypassed ? 0 : 1}:${b.channel ?? ''}`).join(',')
+      const now = `${last.preset}:${last.scene}`
+      if (now !== where) return
+      if (blockWatch.where === where && blockWatch.sig !== null && blockWatch.sig !== sig) {
+        say('an effect was switched or its channel changed at the unit: Play reads the blocks again')
+        emit({ type: 'changed', scope: 'grid' })
+      }
+      blockWatch.where = where
+      blockWatch.sig = sig
     }
   }
 

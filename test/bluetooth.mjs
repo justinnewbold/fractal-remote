@@ -3103,6 +3103,35 @@ export function run(test) {
     assert.equal(t.sent.length, before, 'the watch kept asking after it was stopped')
   })
 
+  test('the footswitch watch: an effect switched at the unit reaches Play, the phone’s own switch is not announced twice, and a scene change is never taken for one', async () => {
+    const t = await onTheLine('fm3')
+    await t.get('/preset')
+    await t.get('/scene')
+    await t.get('/tempo')
+    t.wire.startPolls()
+    await advance(t.clock, 4500)
+    assert.deepEqual(t.events.splice(0), [], 'nothing changed, and something was announced')
+    /* A block switched at the unit's own footswitch: the status read sees it within the next couple of seconds. */
+    const b = t.unit.state.blocks.find((x) => x.eid === 58)
+    b.bypassed = !b.bypassed
+    await advance(t.clock, 2600)
+    assert.ok(t.events.splice(0).some((e) => e.type === 'changed' && e.scope === 'grid'), 'an effect switched at the unit was missed')
+    assert.ok(t.logs.some((l) => /an effect was switched or its channel changed at the unit/.test(l)))
+    await advance(t.clock, 4000)
+    assert.deepEqual(t.events.splice(0).filter((e) => e.type === 'changed' && e.scope === 'grid'), [], 'announced again with nothing changed')
+    /* The phone's own switch: announced once, by the write. */
+    await t.post('/preset/blocks/58/bypass', { bypassed: !b.bypassed })
+    await advance(t.clock, 4500)
+    assert.equal(t.events.splice(0).filter((e) => e.type === 'changed' && e.scope === 'grid').length, 1, 'the phone’s own switch was announced twice')
+    /* A scene with other blocks on: a scene, not an effect switched. */
+    t.unit.state.scene = 2
+    b.bypassed = !b.bypassed
+    await advance(t.clock, 4500)
+    const ev = t.events.splice(0)
+    assert.ok(ev.some((e) => e.type === 'scene'), 'the scene was missed')
+    t.wire.stopPolls()
+  })
+
   test('the watch never asks while the player is waiting on an answer', async () => {
     const t = await onTheLine('fm3', { delay: 900 })
     /* Answered once, so the watch is really asking (it waits for that). */
