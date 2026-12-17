@@ -332,4 +332,4 @@ jobs:
           name: duo-screens
           path: mobile/ios/screens
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3

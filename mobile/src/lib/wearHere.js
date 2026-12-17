@@ -41,8 +41,32 @@ import { WEAR_WATCH_FOR_EVERYONE } from './features'
  * your phone" on a device that is not a phone and can have no watch. The
  * Apple Watch's rows leave an iPad out the same way.
  */
-export function wearAllowedFor({ os, his = false, everyone = false, tablet = false } = {}) {
-  return os === 'android' && tablet !== true && (his === true || everyone === true)
+export function wearAllowedFor({ os, his = false, everyone = false, tablet = false, foldable = false } = {}) {
+  return os === 'android' && (tablet !== true || foldable === true) && (his === true || everyone === true)
+}
+
+/*
+ * A FOLDABLE PHONE IS A PHONE (17 December 2026). The device's kind is
+ * measured once, from the whole screen at launch (lib/thisDevice), so a
+ * Pixel Fold or a Galaxy Z Fold opened when the app starts reads as a tablet,
+ * and the watch link was shut on it. Justin's Pixel Fold and his Wear OS
+ * watch: "count foldables as phones so the watch link stays on when the Fold
+ * is open; change only the watch-link check". Told by the model React Native
+ * already reports (Platform.constants.Model): a name with Fold or Flip in it
+ * (Pixel Fold, Pixel 9 Pro Fold), or Samsung's
+ * Z Fold and Z Flip model numbers (SM-F…). Only this check reads it: what the
+ * app calls the device elsewhere ("this tablet") is unchanged.
+ */
+export function foldableModel(model) {
+  const m = typeof model === 'string' ? model.trim() : ''
+  return /\b(fold|flip)/i.test(m) || /^SM-F\d/i.test(m)
+}
+const foldableHere = () => {
+  try {
+    return Platform.OS === 'android' && foldableModel(Platform.constants?.Model)
+  } catch {
+    return false
+  }
 }
 
 /** Whether this is the Android phone, where a watch is a Wear OS watch. */
@@ -50,7 +74,7 @@ export const onWear = () => Platform.OS === 'android'
 
 /** Whether this account may use a Wear OS watch here: his, until the switch says everybody. */
 export const wearAllowed = () =>
-  wearAllowedFor({ os: Platform.OS, his: bluetoothAdmin() === true, everyone: WEAR_WATCH_FOR_EVERYONE, tablet: deviceKind() === 'tablet' })
+  wearAllowedFor({ os: Platform.OS, his: bluetoothAdmin() === true, everyone: WEAR_WATCH_FOR_EVERYONE, tablet: deviceKind() === 'tablet', foldable: foldableHere() })
 
 /** The bridge's guard: an Android phone whose account the watch is not open to. Never true on an iPhone. */
 export const wearShut = () => onWear() && !wearAllowed()
