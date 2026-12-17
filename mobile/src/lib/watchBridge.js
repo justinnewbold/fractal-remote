@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
 
 import { blockColor } from './blockColors'
@@ -230,7 +230,9 @@ export function useWatchBridge(picture, step) {
     if (!watch) return undefined
     if (!awake) return undefined
     sender.current = createWatchSender({
-      send: (state, { urgent }) => watch.sendState(JSON.stringify(state), urgent)
+      send: (state, { urgent }) => watch.sendState(JSON.stringify(state), urgent),
+      /* On an Android phone, a Wear OS watch: every tuner picture goes the kept way too, so the note shows even where the live message does not arrive (shared/watch-link THE TUNER TURNED ON OR OFF). */
+      keepTuner: Platform.OS === 'android'
     })
     /*
      * QUICK EDIT'S KNOBS MOVED (lib/watchQuickEdit): read, read again, a

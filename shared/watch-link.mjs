@@ -746,8 +746,20 @@ export function sameWatchState(a, b) {
  * that only moved the tuner, so the native side can skip the slower, kept
  * copy (applicationContext) for those. `now`, `schedule` and `cancel` are the
  * clock, injected so the tests can turn it by hand.
+ *
+ * THE TUNER TURNED ON OR OFF IS ALWAYS URGENT (17 December 2026, his Wear OS
+ * watch: "It turns on the tuner on the phone, but it doesn't show it on the
+ * watch at all ... you cannot turn it off from the watch after that"). A
+ * picture that only moved the tuner went as the live message alone; on a
+ * Wear OS watch the live message is the one road a tuner-only picture had,
+ * and where it did not arrive the watch never learned the tuner was on, so it
+ * never drew Stop tuning. Its on and off is not a reading: it goes the kept
+ * way too, as any other change. And `keepTuner` (the Android phone's) sends
+ * every tuner picture the kept way as well, which the native side writes at
+ * most every couple of seconds, so a watch that hears no live messages still
+ * shows the note, if slowly.
  */
-export function createWatchSender({ send, now = () => Date.now(), schedule = setTimeout, cancel = clearTimeout }) {
+export function createWatchSender({ send, now = () => Date.now(), schedule = setTimeout, cancel = clearTimeout, keepTuner = false }) {
   let last = null
   let lastAt = -Infinity
   let pending = null
@@ -763,7 +775,7 @@ export function createWatchSender({ send, now = () => Date.now(), schedule = set
     if (!pending) return
     const state = pending
     pending = null
-    const urgent = !tunerOnly(last, state)
+    const urgent = keepTuner === true || !tunerOnly(last, state) || !!last?.tuner?.on !== !!state?.tuner?.on
     last = state
     lastAt = now()
     try {

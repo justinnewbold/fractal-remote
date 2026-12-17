@@ -18669,6 +18669,48 @@ test('the phone sends the watch a tuner reading ten times a second and anything 
   sender.stop()
 })
 
+test('the tuner turned on or off reaches the watch the kept way, and an Android phone sends every tuner picture so', async () => {
+  /* His Wear OS watch, 17 December 2026: the tuner came on at the phone and
+     never on the watch, so it never offered Stop tuning. */
+  const { createWatchSender, watchState, WATCH_STATE_MS, WATCH_TUNER_MS } = await import('../shared/watch-link.mjs')
+  const run = (keepTuner) => {
+    let t = 0
+    const timers = []
+    const sent = []
+    const sender = createWatchSender({
+      send: (s, o) => sent.push({ s, urgent: o.urgent }),
+      now: () => t,
+      schedule: (fn, ms) => { const x = { fn, at: t + ms }; timers.push(x); return x },
+      cancel: (x) => { const i = timers.indexOf(x); if (i >= 0) timers.splice(i, 1) },
+      keepTuner
+    })
+    const turn = (ms) => { t += ms; for (const x of [...timers]) if (x.at <= t) { timers.splice(timers.indexOf(x), 1); x.fn() } }
+    const off = watchState({ sceneCount: 8, scene: 0, tunerOn: false })
+    const on = (cents) => watchState({ sceneCount: 8, scene: 0, tunerOn: true, tuning: { note: 'E', cents } })
+    sender.push(off)
+    turn(WATCH_STATE_MS)
+    sender.push(on(1))
+    turn(WATCH_STATE_MS)
+    sender.push(on(4))
+    turn(WATCH_TUNER_MS)
+    sender.push(off)
+    turn(WATCH_STATE_MS)
+    sender.stop()
+    return sent
+  }
+  const plain = run(false)
+  assert.equal(plain.length, 4)
+  assert.equal(plain[1].s.tuner.on, true)
+  assert.equal(plain[1].urgent, true, 'the tuner coming on went as a live message only')
+  assert.equal(plain[2].urgent, false, 'a reading alone is still only live on an iPhone')
+  assert.equal(plain[3].s.tuner.on, false)
+  assert.equal(plain[3].urgent, true, 'the tuner going off went as a live message only')
+  const android = run(true)
+  assert.ok(android.every((x) => x.urgent), 'an Android phone sent a tuner reading the live way only')
+  const bridge = readSrc(new URL('../mobile/src/lib/watchBridge.js', import.meta.url), 'utf8')
+  assert.match(bridge, /keepTuner: Platform\.OS === 'android'/)
+})
+
 test('the stage screen keeps the watch, which is inert until the watch is built in, and CI builds and photographs the watch for free', () => {
   const stage = readSrc(new URL('../mobile/src/screens/Stage.js', import.meta.url), 'utf8').replace(/\s+/g, ' ')
   assert.match(stage, /useWatchBridge\( \{ preset, label:/)

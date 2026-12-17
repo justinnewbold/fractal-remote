@@ -340,6 +340,7 @@ async function linkOnABench() {
     /* The app going to sleep and coming back: `app.change(status)` in what the bench returns. */
     'react-native.mjs': `
       export const heard = []
+      export const Platform = { OS: 'ios' }
       export const AppState = {
         currentState: 'active',
         addEventListener: (type, fn) => {
@@ -1049,7 +1050,7 @@ async function watchOnABench() {
     'clock.mjs': CLOCK,
     'bench.mjs': 'export const bench = { rig: { tunerOn: false }, tuner: [], answers: [], onTuner: null, log: [], probes: 0, listener: null, effects: 0, waiting: 0, press: 0, gate: null }\n',
     'react.mjs': "import { bench } from './bench.mjs'\nexport const useEffect = (fn) => { if (bench.effects++ === 0) fn() }\nexport const useRef = (v) => ({ current: v })\n",
-    'react-native.mjs': "import { bench } from './bench.mjs'\nexport const AppState = { currentState: 'active' }\nbench.AppState = AppState\n",
+    'react-native.mjs': "import { bench } from './bench.mjs'\nexport const AppState = { currentState: 'active' }\nexport const Platform = { OS: 'ios' }\nbench.AppState = AppState\n",
     'expo.mjs': "import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = () => ({ addListener: (name, fn) => { if (name === 'onCommand') bench.listener = fn; return { remove() {} } }, sendState() {} })\n",
     /* sameBlock and writeChannel are docs/pending/watch-channels.patch's, so this bench still runs once it is applied. */
     'stub.mjs': stub(['blockColor = () => ({})', 'idOf = (b) => b?.id', 'sameBlock = () => false', 'shortBlock = () => ""', 'metronome = () => ({ on: false })', 'boostPedals = (chain) => chain || []',
