@@ -18372,7 +18372,7 @@ test('the computer app carries the device server that throws away a copy its slo
  * drivers/modelSwap.ts). Off in the device server unless the computer app
  * says so, which it does while its owner's account is signed in.
  */
-test('the computer app carries the device server that drives a VP4 as an AM4, and turns it on for its owner only', () => {
+test('the computer app carries the device server that drives a VP4 as an AM4, and turns it on for every account since 3.0.23', () => {
   const lock = JSON.parse(readSrc(new URL('../desktop/forgefx.lock.json', import.meta.url), 'utf8'))
   assert.match(lock.forgefx.tag, /\+keepfirst\+vp4am4(\+|$)/)
   assert.ok(['3fa8ee19daf55bd8745c80b6e7a77e61f50b7b18', '8b521a2c01f6ebef979f1a48a78f8aeda45f9def'].includes(lock.forgefx.commit), 'the pin moved off the VP4 driven as an AM4')
@@ -18381,7 +18381,9 @@ test('the computer app carries the device server that drives a VP4 as an AM4, an
   assert.ok(why, 'the lock does not say why it moved')
   for (const said of [/OFF by default/, /POST \/vp4\/as-am4/, /never reachable from the relay/, /shownAs 'VP4'/, /COMPUTER_NEEDED stays/]) assert.match(why, said, `the lock's reason leaves out ${said}`)
   const main = readSrc(new URL('../desktop/main.js', import.meta.url), 'utf8')
-  assert.match(main, /const on = updateRules\.isOwnerAccount\(accountId\) === true/, 'the VP4 way is not his account’s alone')
+  /* His account first (3.0.17), every account since 3.0.23 (17 December 2026): "Turn on the VP4 features for everyone". */
+  assert.match(main, /const VP4_FOR_EVERYONE = true\n/, 'the VP4 way is not open to every account')
+  assert.match(main, /const on = VP4_FOR_EVERYONE \|\| updateRules\.isOwnerAccount\(accountId\) === true/, 'the VP4 way does not ask the switch')
   assert.match(main, /\/vp4\/as-am4`/)
   assert.match(main, /hostAt = \{ port, name \}\n  \/\*[^\n]*\*\/\n  toldVp4AsAm4 = null/, 'a device server started again is not told again')
   assert.match(main, /askLook = later\(async \(\) => \{\n    await tellVp4AsAm4\(\)/)

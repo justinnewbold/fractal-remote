@@ -313,7 +313,7 @@ export const BLUETOOTH_PARTS_SHOW = 'Which adapter do I need?'
  * takes; and the FM3's own list, with the small adapter its U2MIDI Pro needs,
  * and its warning in a line (FM3_SHORT).
  */
-export const BLUETOOTH_PARTS = `It is offered on the AM4, FM3, FM9, Axe-Fx III and VP4, and on a VP4 it changes presets and scenes only. It needs a Bluetooth MIDI adapter, sold separately. On an AM4, VP4, FM9 or Axe-Fx III that is a CME WIDI Master, the simplest (one piece, powered by the unit), a CME WIDI Jack, or a CME WIDI Uhost with a CME C2MIDI Pro cable and a USB charger or power bank; on an FM9 or Axe-Fx III, a Yamaha MD-BT01 too. On an AM4 or VP4, the WIDI Master and the Uhost also need two Type-A MIDI to 3.5 mm adapters; the WIDI Jack’s TRS-35 bundle does not. On an FM3 it is the WIDI Uhost with a CME U2MIDI Pro, a small USB-C to USB-A adapter, and a USB charger or power bank, or a Yamaha MD-BT01 or a CME WIDI Jack. ${FM3_SHORT}`
+export const BLUETOOTH_PARTS = `It is offered on the AM4, FM3, FM9, Axe-Fx III and VP4. It needs a Bluetooth MIDI adapter, sold separately. On an AM4, VP4, FM9 or Axe-Fx III that is a CME WIDI Master, the simplest (one piece, powered by the unit), a CME WIDI Jack, or a CME WIDI Uhost with a CME C2MIDI Pro cable and a USB charger or power bank; on an FM9 or Axe-Fx III, a Yamaha MD-BT01 too. On an AM4 or VP4, the WIDI Master and the Uhost also need two Type-A MIDI to 3.5 mm adapters; the WIDI Jack’s TRS-35 bundle does not. On an FM3 it is the WIDI Uhost with a CME U2MIDI Pro, a small USB-C to USB-A adapter, and a USB charger or power bank, or a Yamaha MD-BT01 or a CME WIDI Jack. ${FM3_SHORT}`
 
 /*
  * THE WALKTHROUGH AND THE SIGN-IN SCREEN, ON A COPY THAT OPENS BLUETOOTH.
@@ -785,30 +785,18 @@ export function hookupFor(unit, noun = 'phone') {
   if (!name || NOT_STRAIGHT_IN.includes(unit)) return null
   const usb = 'Plug the C2MIDI Pro’s USB-C plug into the Uhost’s left socket, marked USB Host/Device.'
   const power = powerStep(name)
-  if (unit === 'am4') {
+  /*
+   * The AM4, and the VP4 since 3.0.23 (17 December 2026), which the app now
+   * drives with the AM4's own messages and hears back the same way
+   * (lib/bleWire vp4AsAm4Wire): both plugs, through two adapters.
+   */
+  if (unit === 'am4' || unit === 'vp4') {
     return [
-      'Push one 3.5 mm adapter into the AM4’s MIDI IN, and the other into its MIDI OUT.',
+      `Push one 3.5 mm adapter into the ${name}’s MIDI IN, and the other into its MIDI OUT.`,
       'C2MIDI Pro: the black plug (TO MIDI IN) into the adapter in MIDI IN, and the white plug (TO MIDI OUT) into the adapter in MIDI OUT.',
       usb,
       power,
-      'On the AM4, open Setup → MIDI/Remote and set MIDI Thru to Off.'
-    ]
-  }
-  /*
-   * THE VP4: ONE PLUG, ONE WAY. The app only ever sends a VP4 its presets
-   * and scenes over Bluetooth, and reads nothing back (lib/bleVp4.js), so
-   * only the black plug goes in, through one adapter, into its MIDI IN, and
-   * the white plug, the one that can take power from a unit's MIDI OUT, is
-   * left out. And its own MIDI settings, in its own manual's words: Receive
-   * MIDI PC ON, and the channel (lib/vp4-safety, VP4_SETUP).
-   */
-  if (unit === 'vp4') {
-    return [
-      'Push one 3.5 mm adapter into the VP4’s MIDI IN.',
-      `C2MIDI Pro: the black plug (TO MIDI IN) into that adapter. Leave the white plug out: the app only sends to a VP4, and nothing comes back over Bluetooth.`,
-      usb,
-      power,
-      'On the VP4, open SETUP > MIDI/Remote and set Receive MIDI PC to ON, and the MIDI Channel to 1 (or OMNI). For scenes, set Scene Select too: Settings > VP4 scenes & presets says how.'
+      thruOff(name)
     ]
   }
   /*
@@ -928,9 +916,8 @@ export function waysFor(unit, noun = 'phone') {
   if (!name) return []
   const uhost = (parts, more = {}) => ({ key: 'uhost', tab: ADAPTER_TABS.uhost, title: 'WIDI Uhost and a cable', parts, before: FIRST_TIME, steps: hookupFor(unit, noun), powerAt: powerStepOf(unit), ...more })
   if (unit === 'am4' || unit === 'vp4') {
-    const vp4 = unit === 'vp4'
-    /* The WIDI Jack's, which a charger can power too. A VP4 sends nothing back over Bluetooth, so "doesn't answer" is not something its owner can see: the words Troubleshooting uses (troubleFor). */
-    const swap = vp4 ? 'If presets don’t change on the VP4, swap the two plugs.' : swapIfQuiet
+    /* The WIDI Jack's, which a charger can power too. A VP4 answers as an AM4 does since 3.0.23, so its owner can see it answer. */
+    const swap = swapIfQuiet
     return mark(unit, [
       {
         key: 'master',
@@ -943,7 +930,7 @@ export function waysFor(unit, noun = 'phone') {
           `Push one 3.5 mm adapter into the ${name}’s MIDI IN, and the other into its MIDI OUT.`,
           'Plug the WIDI Master’s two MIDI plugs into the two adapters, as the labels on its plugs say.',
           masterPower(name),
-          vp4 ? vp4Settings : thruOff(name)
+          thruOff(name)
         ],
         powerAt: 2
       },
@@ -957,7 +944,7 @@ export function waysFor(unit, noun = 'phone') {
           'Set the switch on the WIDI Jack to Type A.',
           `Plug its two cables into the Jack, then their 3.5 mm plugs into the ${name}’s MIDI IN and MIDI OUT, as the labels say. ${swap}`,
           jackPower(name),
-          vp4 ? vp4Settings : thruOff(name)
+          thruOff(name)
         ],
         powerAt: 2
       },
@@ -1003,8 +990,6 @@ export function waysFor(unit, noun = 'phone') {
   return mark(unit, [master, jack, uhost(['uhost', 'c2midi']), mdbt01])
 }
 
-/* The VP4's own settings step, in its manual's words (the same as hookupFor's). */
-const vp4Settings = 'On the VP4, open SETUP > MIDI/Remote and set Receive MIDI PC to ON, and the MIDI Channel to 1 (or OMNI). For scenes, set Scene Select too: Settings > VP4 scenes & presets says how.'
 
 /* Which ways have run on this unit: for the Developer page (BluetoothTried), never said to a customer. */
 function mark(unit, ways) {
@@ -1085,20 +1070,17 @@ const masterBoth = (unit) =>
 export function troubleFor(unit, kind, noun = 'phone') {
   const name = UNITS[unit] || 'unit'
   const small = unit === 'am4' || unit === 'vp4'
-  const vp4 = unit === 'vp4'
-  /* A VP4 sends nothing back over Bluetooth, so "doesn't answer" is not something its owner can see: presets not changing is. */
-  const quiet = vp4 ? 'If presets don’t change on the VP4' : `If the ${name} doesn’t answer`
+  /* A VP4 answers as an AM4 does since 3.0.23 (lib/bleWire vp4AsAm4Wire). */
+  const quiet = `If the ${name} doesn’t answer`
   const jacks = unit === 'axefx3' ? 'MIDI IN and MIDI OUT (never THRU)' : small ? 'MIDI IN and MIDI OUT' : 'MIDI IN and MIDI OUT/THRU'
   const fromOut = (what) => `Check the ${what} is lit. It lights up from the ${name}’s MIDI OUT once the ${name} is on.`
   if (kind === 'uhost') {
     const cable = unit === 'fm3' ? 'U2MIDI Pro' : 'C2MIDI Pro'
     return {
       lit: 'Check the Uhost is lit. It needs a phone charger or power bank in its right socket, USB Power (5 volts, nothing stronger).',
-      plugs: vp4
-        ? `With the ${cable}, only the black plug goes in: into the adapter in the VP4’s MIDI IN. The white plug stays out.`
-        : small
-          ? `With the ${cable}, the black plug goes in the adapter in the ${name}’s MIDI IN and the white one in the adapter in its MIDI OUT. Swapped, nothing gets through.`
-          : `With the ${cable}, the black plug goes in the ${name}’s MIDI IN and the white one in ${unit === 'axefx3' ? 'MIDI OUT (never THRU)' : 'MIDI OUT/THRU'}. Swapped, nothing gets through.`,
+      plugs: small
+        ? `With the ${cable}, the black plug goes in the adapter in the ${name}’s MIDI IN and the white one in the adapter in its MIDI OUT. Swapped, nothing gets through.`
+        : `With the ${cable}, the black plug goes in the ${name}’s MIDI IN and the white one in ${unit === 'axefx3' ? 'MIDI OUT (never THRU)' : 'MIDI OUT/THRU'}. Swapped, nothing gets through.`,
       typeA: small ? TYPE_A : null,
       before: FIRST_TIME
     }
@@ -1131,10 +1113,7 @@ export function troubleFor(unit, kind, noun = 'phone') {
   }
   return {
     lit: 'Check the adapter is lit, and has the power it needs.',
-    /* A VP4 is only ever sent to (lib/bleVp4), so "both ways" is not its rule: its Uhost steps leave the white plug out. What has to be reached is its MIDI IN. */
-    plugs: vp4
-      ? 'The adapter has to reach the VP4’s MIDI IN: the app only sends to a VP4, and nothing comes back over Bluetooth. If presets don’t change on the VP4 and the adapter has two plugs, swap them.'
-      : `${BOTH_WAYS}${unit === 'axefx3' ? ' On an Axe-Fx III that is MIDI OUT, never THRU.' : ''} ${quiet}, swap the two plugs.`,
+    plugs: `${BOTH_WAYS}${unit === 'axefx3' ? ' On an Axe-Fx III that is MIDI OUT, never THRU.' : ''} ${quiet}, swap the two plugs.`,
     typeA: small ? `The ${name}’s MIDI jacks are small 3.5 mm ones: an adapter or cable for them has to be Type A.` : null,
     before: null
   }
@@ -1487,8 +1466,8 @@ export function restartWords(unit, kind, it = 'the adapter') {
   }
 }
 
-/** The unit's MIDI Thru, where it has the setting: not the Axe-Fx III, whose THRU is a jack (its plug lines say so), nor a VP4, which is only sent to. */
-const thruLine = (unit) => (unit === 'axefx3' || unit === 'vp4' || !UNITS[unit] ? null : thruOff(UNITS[unit]))
+/** The unit's MIDI Thru, where it has the setting: not the Axe-Fx III, whose THRU is a jack (its plug lines say so). */
+const thruLine = (unit) => (unit === 'axefx3' || !UNITS[unit] ? null : thruOff(UNITS[unit]))
 
 /**
  * THE RESET STEPS, for the card on the Bluetooth page (`where: 'card'`) or

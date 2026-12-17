@@ -679,9 +679,19 @@ export const VP4_NOT_YET = ['knobs', 'the tuner', 'tap tempo', 'channels', 'savi
  */
 export const VP4_CANT_SHOW = ['preset names', 'on or off']
 
-/** The purchase page's line, at both ends, and the Description's and the download page's, word for word. */
+/**
+ * The purchase page's line, at both ends, and the Description's and the
+ * download page's, word for word. Since 3.0.23 (17 December 2026) it says what
+ * a VP4 gets now that the app drives it with the AM4's own messages (the
+ * phone's lib/features VP4_LIKE_AM4_FOR_EVERYONE, the computer's
+ * desktop/main.js tellVp4AsAm4): "Turn on the VP4 features for everyone and
+ * update the wording", and earlier "without saying VP4 is limited". The
+ * lists above (VP4_NOT_YET, VP4_CANT_SHOW) are still what the plain VP4 wire
+ * refuses, through a computer app older than 3.0.23, and only the request
+ * rules' own sentences name them.
+ */
 export const VP4_SO_FAR =
-  'On a VP4, the app turns effects on and off, changes presets, and changes scenes once you set one number on the VP4 itself. It changes presets and scenes with the same MIDI messages a foot controller sends. Knobs, the tuner, tap tempo, channels and saving don’t work on a VP4 from the app yet. The app can’t show the names of a VP4’s presets, except the one it is on, or whether its effects are on or off, yet. On a VP4, Previous and Next go through a setlist or your starred presets, not slot by slot.'
+  'On a VP4, the app works the way it does on an AM4: effects on and off, presets, scenes, channels, knobs, saving, renaming and NAM captures.'
 
 /**
  * The demo's sentence when it is a VP4. The demo's VP4 does everything an FM3
@@ -694,7 +704,7 @@ export const VP4_SO_FAR =
  * ones": a real VP4's knobs have no known ranges anywhere in this stack.
  */
 export const VP4_DEMO =
-  'This is a practice VP4. Nothing you do here touches a real unit. Knobs, the tuner, tap tempo, channels and saving work in this demo, but don’t work on a real VP4 from the app yet. The demo also shows preset names and whether effects are on or off, which the app can’t show on a real VP4 yet. On a real VP4, scenes need one number set on the VP4 first, and Previous and Next go through a setlist or your starred presets. The app changes a real VP4’s presets and scenes with the same MIDI messages a foot controller sends.'
+  'This is a practice VP4. Nothing you do here touches a real unit.'
 
 /*
  * THE WALKTHROUGH'S LAST SCREEN LEAVES OUT SAVE FOR A VP4.
@@ -710,4 +720,5 @@ export const VP4_DEMO =
  * other two, and every other unit keeps all three. `unit` is the demo's unit
  * key or a /device/detect answer, as isVp4 reads either.
  */
-export const walkthroughTips = (tips, unit) => (isVp4(unit) ? tips.filter((tip) => tip.key !== 'save') : tips)
+/* Since 3.0.23 a real VP4 is saved from the app (driven as an AM4), so a VP4 is shown all three, as every unit is. */
+export const walkthroughTips = (tips) => tips

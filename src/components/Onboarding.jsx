@@ -296,7 +296,7 @@ export default function Onboarding({
                 rather than claiming one. */}
             <p className="onb-sub mono">{D5.status({ unit: unitName, phone: paired })}</p>
             <div className="onb-cards">
-              {/* A VP4 on the USB is not shown SAVE: see walkthroughTips. */}
+              {/* Every unit, a VP4 too since 3.0.23, is shown all three: see walkthroughTips. */}
               {walkthroughTips(D5.tips, found ? device : null).map((tip) => (
                 <TipCard key={tip.key} icon={ICONS[tip.key]} label={tip.label} body={tip.body} />
               ))}

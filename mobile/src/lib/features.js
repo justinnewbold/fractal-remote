@@ -1092,7 +1092,10 @@ export const PLAY_HOLDS_FOR_EVERYONE = false
  * preset, rename, save, the Preset Level, the structure read, NAM at 0xD1).
  * So the AM4's wire is run for a VP4 with that one byte swapped on the way
  * out and back (lib/bleWire vp4AsAm4Wire). NOT SEEN: a capture loaded into a
- * VP4 (it uses the AM4's upload, by inference). False: his account only.
- * Closed, a VP4 is the plain-MIDI wire it always was (bleVp4.js).
+ * VP4 (it uses the AM4's upload, by inference). OPEN TO EVERY ACCOUNT SINCE
+ * 3.0.23 (17 December 2026): "Turn on the VP4 features for everyone and
+ * update the wording". Closed, a VP4 is the plain-MIDI wire it always was
+ * (bleVp4.js), and its own words (shared/vp4-safety.mjs) still say what that
+ * wire does.
  */
-export const VP4_LIKE_AM4_FOR_EVERYONE = false
+export const VP4_LIKE_AM4_FOR_EVERYONE = true

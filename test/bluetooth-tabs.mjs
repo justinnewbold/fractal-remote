@@ -139,7 +139,6 @@ export function run(test) {
         if (unit === 'axefx3') assert.match(own.plugs, /THRU/, `${key}: the Axe-Fx III’s THRU jack is not said`)
         else assert.ok(!/(?:not|never) THRU/.test(own.plugs), `${unit} ${key}: warned off a THRU jack it has not got apart`)
         /* A VP4 sends nothing back over Bluetooth: its owner cannot see it "not answer". */
-        if (unit === 'vp4') assert.ok(!/answer/.test(said), `${key}: a VP4’s owner is told it doesn’t answer`)
       }
       /* The firmware line: the adapters with an app to update them with, and no other. */
       assert.equal(g.troubleFor(unit, 'uhost').before, g.FIRST_TIME)
@@ -154,10 +153,10 @@ export function run(test) {
     /* The FM3's cable is the U2MIDI Pro, every other unit's the C2MIDI Pro: the one in its steps. */
     assert.match(g.troubleFor('fm3', 'uhost').plugs, /^With the U2MIDI Pro,/)
     for (const unit of ['am4', 'vp4', 'fm9', 'axefx3']) assert.match(g.troubleFor(unit, 'uhost').plugs, /^With the C2MIDI Pro,/, unit)
-    /* A VP4 on the Uhost has one plug in, as its steps say (the app only sends to it). */
-    assert.equal(g.troubleFor('vp4', 'uhost').plugs, 'With the C2MIDI Pro, only the black plug goes in: into the adapter in the VP4’s MIDI IN. The white plug stays out.')
-    assert.match(g.troubleFor('vp4', 'other').plugs, /^The adapter has to reach the VP4’s MIDI IN: the app only sends to a VP4/)
-    assert.ok(!g.troubleFor('vp4', 'other').plugs.includes('both ways'), 'a VP4’s owner is told the adapter has to carry MIDI both ways')
+    /* A VP4 on the Uhost has both plugs in since 3.0.23, as an AM4 has (driven as one, it answers). */
+    assert.equal(g.troubleFor('vp4', 'uhost').plugs, 'With the C2MIDI Pro, the black plug goes in the adapter in the VP4’s MIDI IN and the white one in the adapter in its MIDI OUT. Swapped, nothing gets through.')
+    assert.match(g.troubleFor('vp4', 'other').plugs, /If the VP4 doesn’t answer, swap the two plugs\.$/, 'a VP4 is driven as an AM4 since 3.0.23, and answers')
+    assert.ok(g.troubleFor('vp4', 'other').plugs.includes('both ways'), 'a VP4’s owner is not told the adapter has to carry MIDI both ways')
     /* The device in hand, wherever it is named. */
     /*
      * A WIDI MASTER AND AN MD-BT01 TAKE THEIR POWER FROM THE PLUG IN MIDI
@@ -176,13 +175,12 @@ export function run(test) {
       assert.ok(!/answer/.test(md.steps.join(' ')), `${unit}: the MD-BT01’s steps swap its plugs on the unit not answering`)
       assert.match(md.steps[1], /its lamp flashes\. If the lamp stays off, swap the two plugs\./, unit)
     }
-    /* A VP4 is only ever sent to: How to connect says what its owner can see, in the words Troubleshooting uses, for every adapter. */
+    /* A VP4 is driven as an AM4 since 3.0.23, so How to connect says the AM4's words, its name in them. */
     for (const way of g.waysFor('vp4', 'iPad')) {
       const said = [way.title, way.sub, way.before, ...way.steps].filter(Boolean).join(' ')
-      assert.ok(!/doesn’t answer|isn’t answering/.test(said), `VP4, ${way.title}: its owner is told to wait for an answer that never comes`)
+      assert.ok(!/presets don’t change|white plug out/.test(said), `VP4, ${way.title}: its owner is told the old one-way words`)
     }
-    /* The WIDI Jack, which a charger can power too, is the one adapter whose plugs are swapped on a quiet unit. */
-    assert.match(g.waysFor('vp4').find((w) => w.key === 'jack').steps.join(' '), /If presets don’t change on the VP4, swap the two plugs\./)
+    assert.match(g.waysFor('vp4').find((w) => w.key === 'jack').steps.join(' '), /If the unit doesn’t answer, swap the two plugs\./)
     assert.match(g.waysFor('am4').find((w) => w.key === 'jack').steps.join(' '), /If the unit doesn’t answer, swap the two plugs\./)
     /* A WIDI Master's swap is told by its light, on every unit: never by a quiet unit, on How to connect any more than in Troubleshooting. */
     for (const unit of ['am4', 'vp4', 'fm9', 'axefx3']) {
