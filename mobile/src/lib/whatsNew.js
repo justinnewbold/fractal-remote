@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-17",
+    "day": "17 December 2026",
+    "version": "3.0.21",
+    "lines": [
+      {
+        "text": "Over Bluetooth or a USB cable, an effect you switch on or off with a footswitch on an FM3, FM9 or Axe-Fx III now shows on Play within a couple of seconds.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-14",
     "day": "14 December 2026",
     "version": "3.0.11",
