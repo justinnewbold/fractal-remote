@@ -481,7 +481,8 @@ export default function BluetoothPage({ purchase, admin = false, onReport = null
   const footswitch = connected && !b.answeredAs && !cable && notAnAdapter(b.adapter?.name)
   /* The units step 1 offers this account (lib/bluetooth offeredUnits). */
   const units = offeredUnits()
-  const vp4 = b.unit === 'vp4'
+  /* A VP4 driven as an AM4 (lib/bluetooth wireUnit) answers, as an AM4 does: the VP4's own lines are for the plain wire. */
+  const vp4 = wireUnit(b.unit) === 'vp4'
   /* Where it stands, in one big line: drawn while it is on, or when something is wrong. Off and fine, the steps are the first thing on the page. */
   const sayIt = b.on || !!b.trouble || said.tone === 'fault'
 

@@ -4,8 +4,9 @@
   "days": [
     {
       "date": "2026-12-17",
-      "version": "3.0.22",
+      "version": "3.0.23",
       "lines": [
+        "VP4: the app now does on a VP4 what it does on an AM4: effects on and off, presets, scenes, channels, knobs, saving, renaming and NAM captures, by Bluetooth, a USB cable or a computer. With a Bluetooth adapter, plug in both of its plugs, as on an AM4. Through a computer, update the computer app first.",
         { "text": "Wear OS watch: the tuner page now shows the tuner as on when it is turned on at the phone, and Stop tuning on the watch turns it off again.", "only": "android" },
         "Over Bluetooth or a USB cable, an effect you switch on or off with a footswitch on an FM3, FM9 or Axe-Fx III now shows on Play within a couple of seconds."
       ]

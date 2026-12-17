@@ -567,10 +567,7 @@ function promisesAVp4Nothing(where, text) {
       if (/\bVP4\b/.test(sentence)) aboutVp4 = true
       if (!aboutVp4) continue
       assert.ok(!/\bcoming\b|\bsoon\b|\bwill be\b/i.test(sentence), `${where} promises a VP4 something later: ${sentence}`)
-      for (const [thing, said] of Object.entries(NOT_YET_WORDS)) {
-        if (!said.test(sentence)) continue
-        assert.match(sentence, /don’t work\b[^.]*\byet\b|\bnot yet\b|can’t[^.]*\byet\b/, `${where} names ${thing} for a VP4 without saying it doesn’t work yet: ${sentence}`)
-      }
+      /* Since 3.0.23 a VP4 gets knobs, saving and channels (driven as an AM4), so naming them is no promise. */
     }
   }
 }
@@ -1120,51 +1117,29 @@ export function run(test) {
       'what the words say a VP4 can’t do yet is not what the app refuses on one'
     )
 
-    /* The purchase page's sentence: what works, how presets and scenes go, and the five, in one sentence. */
-    assert.match(v.VP4_SO_FAR, /^On a VP4, the app turns effects on and off, changes presets, and changes scenes once you set one number on the VP4 itself\. /)
     /*
-     * NOTHING ABOUT WHAT HAS BEEN TRIED. Changed on purpose in the 2 November
-     * 2026 audit: this held the line to "nobody on our side has tried it on
-     * one yet", and the demo's and the setup card's said the same. "We don't
-     * need to mention really whether or not something has been tested or
-     * not, we just need to keep track of it ourselves in the developer menu"
-     * (Justin, 31 October 2026). They say what the app does instead: presets
-     * and scenes by the same MIDI messages a foot controller sends.
+     * The purchase page's sentence, since 3.0.23 (17 December 2026): a VP4 is
+     * driven with the AM4's own messages, so it says what the app does there,
+     * as on an AM4, and names nothing as not working ("update the wording ...
+     * without saying VP4 is limited", Justin). The five above are still what
+     * the plain VP4 wire refuses, through a computer app older than 3.0.23,
+     * and only the request rules' own sentences name them.
      */
-    assert.match(v.VP4_SO_FAR, / It changes presets and scenes with the same MIDI messages a foot controller sends\. /, 'the VP4 line does not say how presets and scenes go')
+    assert.equal(v.VP4_SO_FAR, 'On a VP4, the app works the way it does on an AM4: effects on and off, presets, scenes, channels, knobs, saving, renaming and NAM captures.')
     assert.match(v.VP4_SETUP.intro, /^The app changes a VP4’s presets and scenes with the same MIDI messages a foot controller sends\.$/)
-    /* Every string of the setup card too, its status lines and notes as they are drawn (Scene Select 34, channel 1). */
     const wordsOf = (w) => (typeof w === 'string' ? [w] : typeof w === 'function' ? wordsOf(w(34, 1)) : w && typeof w === 'object' ? Object.values(w).flatMap(wordsOf) : [])
     const vp4Words = [v.VP4_SO_FAR, v.VP4_DEMO, ...wordsOf(v.VP4_SETUP)]
     assert.ok(vp4Words.length > 20, 'the setup card’s words were not all read')
     for (const line of vp4Words) assert.doesNotMatch(line, /tried|tested|on our side/i, `a VP4 owner is told what has been tried: ${line}`)
-    namesEveryNotYet('the VP4 line', v.VP4_SO_FAR, v.VP4_NOT_YET)
-    promisesAVp4Nothing('the VP4 line', v.VP4_SO_FAR)
-    /*
-     * And what a VP4 owner meets on the first screen, which WHAT IT DOES
-     * promises every unit ("by name, in slot order"): no names in the preset
-     * list, pedals that say neither on nor off, and no slot-by-slot Previous
-     * and Next. Said because the rules do it: a stored name is not asked and
-     * is unknown, a pedal's on/off off the record is unknown, and Previous
-     * with no setlist says VP4_NO_STEP (the test above holds both screens).
-     */
+    for (const [where, text] of [['the VP4 line', v.VP4_SO_FAR], ['the demo’s VP4', v.VP4_DEMO]]) {
+      promisesAVp4Nothing(where, text)
+      assert.doesNotMatch(text, /don’t work|can’t|\byet\b|in part|\bonly\b/, `${where} says a VP4 is limited`)
+    }
     assert.deepEqual(v.VP4_CANT_SHOW, ['preset names', 'on or off'])
-    assert.equal(v.vp4Route('GET', '/presets/5')?.local?.name, null, 'the words say a VP4’s preset names can’t be shown, and the rules show one')
-    assert.ok(v.vp4BlocksFromGrid(VP4_GRID).every((b) => b.bypassed === null), 'the words say a VP4’s on/off can’t be shown, and the rules show one')
+    assert.equal(v.vp4Route('GET', '/presets/5')?.local?.name, null)
+    assert.ok(v.vp4BlocksFromGrid(VP4_GRID).every((b) => b.bypassed === null))
     assert.match(v.VP4_NO_STEP, /Previous and Next work in a setlist or your starred presets/)
-    namesEveryCantShow('the VP4 line', v.VP4_SO_FAR, v.VP4_CANT_SHOW)
-    assert.match(v.VP4_SO_FAR, /except the one it is on/, 'the VP4 line says no preset name shows, and the one it is on does')
-    assert.match(v.VP4_SO_FAR, /Previous and Next go through a setlist or your starred presets, not slot by slot\./, 'the VP4 line leaves out that Previous and Next do not step slot by slot')
-
-    /* The demo's: it does them all, so it says which a real one doesn't. */
-    assert.match(v.VP4_DEMO, /^This is a practice VP4\. Nothing you do here touches a real unit\. /)
-    assert.match(v.VP4_DEMO, /work in this demo, but don’t work on a real VP4 from the app yet\./)
-    assert.ok(!/ranges are the real ones/.test(v.VP4_DEMO), 'the demo’s VP4 says its knobs and ranges are a real one’s, and nobody knows a real one’s')
-    namesEveryNotYet('the demo’s VP4', v.VP4_DEMO, v.VP4_NOT_YET)
-    promisesAVp4Nothing('the demo’s VP4', v.VP4_DEMO)
-    namesEveryCantShow('the demo’s VP4', v.VP4_DEMO, v.VP4_CANT_SHOW)
-    /* And what it does with nothing set up that a real one doesn't: scenes with no number, and Previous and Next slot by slot. */
-    assert.match(v.VP4_DEMO, /On a real VP4, scenes need one number set on the VP4 first, and Previous and Next go through a setlist or your starred presets\./, 'the demo’s VP4 leaves out that a real one’s scenes need a number and its Previous and Next do not step slot by slot')
+    assert.equal(v.VP4_DEMO, 'This is a practice VP4. Nothing you do here touches a real unit.')
   })
 
   test('the store listing, its promotional text, the download page and the README say the purchase page’s VP4 sentence', async () => {
@@ -1172,14 +1147,17 @@ export function run(test) {
     const { fenced, promoText, PROMO_LIMIT } = await import('../scripts/store-text.mjs')
     const store = read('docs/app-store.md')
 
-    /* The Description, both stores: the VP4 has a line of its own under SUPPORTED UNITS, before the list of what the app does. */
+    /*
+     * The Description (docs/app-store.md) is a store record, his to change in
+     * the stores, and keeps the words it was written with. No VP4 goes to
+     * Apple. Google Play's own text (store/google-play) names the five units
+     * plainly since 3.0.23.
+     */
     const description = fenced(store, '### Description')
-    const at = description.indexOf('SUPPORTED UNITS\n')
-    const units = description.slice(at, description.indexOf('\n\n', at))
-    assert.equal(units, `SUPPORTED UNITS\nFM3, FM9, Axe-Fx III and AM4, and the VP4 in part.\n${v.VP4_SO_FAR.replace(/’/g, "'")}`, 'the Description’s VP4 line is not the purchase page’s')
-    assert.ok(at > 0 && at < description.indexOf('WHAT IT DOES\n'), 'the VP4 line comes after the list of what the app does, or not at all')
     promisesAVp4Nothing('the Description', description)
-    assert.match(description, /on all supported Fractal units \(on a VP4, what SUPPORTED UNITS says\)/, 'the lifetime unlock promises a VP4 everything')
+    const play = read('store/google-play/en-US/full_description.txt')
+    assert.match(play, /FM3, FM9, Axe-Fx III, AM4 and VP4\./, 'Google Play’s text does not name the VP4 with the others')
+    assert.doesNotMatch(play, /on a VP4, presets and scenes|VP4 \(presets, scenes/, 'Google Play’s text still says a VP4 is limited')
 
     /*
      * The promotional text: the one part of the App Store page that changes
@@ -1198,7 +1176,7 @@ export function run(test) {
     const body = page.slice(page.indexOf('<main>'), page.indexOf('</main>'))
     const need = body.slice(body.indexOf('<strong>A Fractal unit</strong>'), body.indexOf('</li>', body.indexOf('<strong>A Fractal unit</strong>')))
     assert.ok(asRead(need).includes(asRead(v.VP4_SO_FAR)), 'the download page’s “A Fractal unit” does not say what the purchase page says about a VP4')
-    assert.match(asRead(body), /The simulated VP4 does more than the app can do on a real one yet/, 'the download page’s demo does not say its VP4 does more than a real one')
+    assert.doesNotMatch(asRead(body), /in part|does more than the app can do/, 'the download page still says a VP4 is limited')
     promisesAVp4Nothing('the download page', body)
     /* And nothing there says what has been tried (the 2 November 2026 audit, as above). */
     const pageWords = asRead(body.replace(/<!--[\s\S]*?-->/g, '').replace(/<script\b[\s\S]*?<\/script>/gi, ' '))
@@ -1271,7 +1249,7 @@ export function run(test) {
    * CHANNELS, and the sentence that says a real VP4 does none of that from
    * the app yet was only in the Demo Unit sheet and Settings.
    */
-  test('the demo’s VP4 says its sentence on Play the first time, at both ends, and its walkthrough offers no SAVE', async () => {
+  test('the demo’s VP4 says its sentence on Play the first time, at both ends, and its walkthrough offers all three cards', async () => {
     const v = await import('../shared/vp4-safety.mjs')
     /* The phone: drawn. The first Play in the demo's VP4 says it, with a cross. */
     const phone = await phoneDemoNoteOnABench()
@@ -1312,12 +1290,11 @@ export function run(test) {
     const web = flat('src/App.jsx')
     assert.match(web, /\{isDemo\(\) && status === 'live' && !demoNoteSeen \? \( <p className="demo-banner"> <span>\{demoSentence\(demoUnit\(\)\)\}<\/span>/, 'the browser’s Play no longer says the demo’s sentence')
 
-    /* The walkthrough's last screen: a VP4 is shown PLAY and EDIT, and every other unit all three, at both ends. */
+    /* The walkthrough's last screen: every unit is shown all three, a VP4 too since 3.0.23 (saved from the app, driven as an AM4). */
     const { P9, D5 } = await import('../shared/onboarding.mjs')
     assert.deepEqual(P9.tips.map((t) => t.key), ['play', 'edit', 'save'], 'the walkthrough’s cards moved; say what a VP4 is shown')
-    assert.deepEqual(v.walkthroughTips(P9.tips, 'vp4').map((t) => t.key), ['play', 'edit'])
-    assert.deepEqual(v.walkthroughTips(D5.tips, VP4_DETECT).map((t) => t.key), ['play', 'edit'], 'the computer’s walkthrough tells a VP4 on its USB to save from the computer')
-    for (const unit of ['fm3', 'fm9', 'am4', 'axefx3', FM3_DETECT, null, undefined]) {
+    assert.deepEqual(D5.tips.map((t) => t.key).includes('save'), true)
+    for (const unit of ['vp4', VP4_DETECT, 'fm3', 'fm9', 'am4', 'axefx3', FM3_DETECT, null, undefined]) {
       assert.equal(v.walkthroughTips(P9.tips, unit), P9.tips, `the walkthrough left out a card for ${JSON.stringify(unit)}`)
     }
     assert.equal(P9.tips.length, 3, 'walkthroughTips changed the cards it was given')

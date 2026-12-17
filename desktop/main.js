@@ -882,15 +882,16 @@ function noteWakes() {
  */
 /*
  * A VP4 DRIVEN AS AN AM4 (ForgeFX drivers/modelSwap.ts, Fractal Remote 3.0.17). The device server
- * drives a VP4 with the AM4's own messages, its model byte swapped, only when told to: while the
- * owner's own account is signed in here (lib/updates isOwnerAccount), and every other account's
- * VP4 stays the VP4 it was. Said again whenever the answer changes, and after the device server
+ * drives a VP4 with the AM4's own messages, its model byte swapped, only when told to. The owner's
+ * account first (lib/updates isOwnerAccount), and EVERY ACCOUNT since 3.0.23 (17 December 2026,
+ * VP4_FOR_EVERYONE, the phone's lib/features VP4_LIKE_AM4_FOR_EVERYONE). Said again whenever the answer changes, and after the device server
  * starts again (it forgets). Through later(), with the look for a phone asking.
  */
 let toldVp4AsAm4 = null
+const VP4_FOR_EVERYONE = true
 async function tellVp4AsAm4() {
   if (!updateRules || !hostAt?.port) return
-  const on = updateRules.isOwnerAccount(accountId) === true
+  const on = VP4_FOR_EVERYONE || updateRules.isOwnerAccount(accountId) === true
   if (toldVp4AsAm4 === on) return
   try {
     const res = await askLocal(`http://localhost:${hostAt.port}/vp4/as-am4`, {

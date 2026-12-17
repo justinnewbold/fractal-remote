@@ -652,7 +652,7 @@ export default function Onboarding({ onEnterDemo, onSettings, onAccount, onUnloc
           <Steps at={3} of={WALK_STEPS} />
           <Head>{P9.demo.head}</Head>
           <Sub>{twoWays ? WALKTHROUGH_TWO_WAYS.demoSub : P9.demo.sub}</Sub>
-          {/* A VP4 is not shown SAVE: see walkthroughTips. */}
+          {/* Every unit, a VP4 too since 3.0.23, is shown all three: see walkthroughTips. */}
           {walkthroughTips(P9.tips, unit).map((tip) => (
             <TipCard key={tip.key} icon={TIP_ICONS[tip.key]} label={tip.label} body={tip.body} onPress={onEnterDemo} k={room.k} />
           ))}

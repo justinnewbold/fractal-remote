@@ -8948,8 +8948,7 @@ export function run(test) {
     assert.doesNotMatch(gear.VP4_OVER_BLUETOOTH, /tuner|For those, use the computer/i, 'a VP4 owner is sent to the computer for the tuner, which a VP4 does not get from the app at all')
     const vp4 = await import('../shared/vp4-safety.mjs')
     assert.match(vp4.VP4_NO_TUNER, /can’t open a VP4’s tuner/, 'the computer opens a VP4’s tuner now: VP4_OVER_BLUETOOTH may say so')
-    assert.match(vp4.VP4_SO_FAR, /turns effects on and off/, 'the computer no longer turns a VP4’s effects on and off: VP4_OVER_BLUETOOTH says it does')
-    assert.match(vp4.VP4_SO_FAR, /names of a VP4’s presets, except the one it is on/, 'the computer no longer shows the name of the preset a VP4 is on: VP4_OVER_BLUETOOTH says it does')
+    assert.match(vp4.VP4_SO_FAR, /effects on and off/, 'the purchase page’s VP4 line does not say effects on and off')
 
     /*
      * THE PURCHASE PAGE: one short line, Bluetooth first ("Way too much
@@ -8965,7 +8964,7 @@ export function run(test) {
     for (const part of Object.values(gear.PARTS)) assert.ok(!gear.BLUETOOTH_PAYWALL.includes(part.name), `the purchase page’s one line names the ${part.name}: the parts are one tap under it`)
     assert.equal(
       gear.BLUETOOTH_PARTS,
-      `It is offered on the AM4, FM3, FM9, Axe-Fx III and VP4, and on a VP4 it changes presets and scenes only. It needs a Bluetooth MIDI adapter, sold separately. On an AM4, VP4, FM9 or Axe-Fx III that is a CME WIDI Master, the simplest (one piece, powered by the unit), a CME WIDI Jack, or a CME WIDI Uhost with a CME C2MIDI Pro cable and a USB charger or power bank; on an FM9 or Axe-Fx III, a Yamaha MD-BT01 too. On an AM4 or VP4, the WIDI Master and the Uhost also need two Type-A MIDI to 3.5 mm adapters; the WIDI Jack’s TRS-35 bundle does not. On an FM3 it is the WIDI Uhost with a CME U2MIDI Pro, a small USB-C to USB-A adapter, and a USB charger or power bank, or a Yamaha MD-BT01 or a CME WIDI Jack. On an FM3, a Bluetooth adapter may overheat: use one at your own risk. The CME U2MIDI Pro runs on USB power only, and stays cool.`
+      `It is offered on the AM4, FM3, FM9, Axe-Fx III and VP4. It needs a Bluetooth MIDI adapter, sold separately. On an AM4, VP4, FM9 or Axe-Fx III that is a CME WIDI Master, the simplest (one piece, powered by the unit), a CME WIDI Jack, or a CME WIDI Uhost with a CME C2MIDI Pro cable and a USB charger or power bank; on an FM9 or Axe-Fx III, a Yamaha MD-BT01 too. On an AM4 or VP4, the WIDI Master and the Uhost also need two Type-A MIDI to 3.5 mm adapters; the WIDI Jack’s TRS-35 bundle does not. On an FM3 it is the WIDI Uhost with a CME U2MIDI Pro, a small USB-C to USB-A adapter, and a USB charger or power bank, or a Yamaha MD-BT01 or a CME WIDI Jack. On an FM3, a Bluetooth adapter may overheat: use one at your own risk. The CME U2MIDI Pro runs on USB power only, and stays cool.`
     )
     /* Every part each way of the Bluetooth page takes is named in it (3 November 2026: it named the Uhost kit alone for a week after the page put the WIDI Master first). */
     for (const unit of ['am4', 'vp4', 'fm3', 'fm9', 'axefx3']) {
@@ -9904,7 +9903,7 @@ export function run(test) {
      * the store version: lib/ble-rule.js). The bench test of the store copy
      * holds what offeredUnits answers.
      */
-    assert.match(page, /const units = offeredUnits\(\) const vp4 = b\.unit === 'vp4'/)
+    assert.match(page, /const units = offeredUnits\(\) \/\*[^*]*\*\/ const vp4 = wireUnit\(b\.unit\) === 'vp4'/)
     /*
      * Just the names, since 31 October 2026: "Not tried yet" under the units
      * nobody here had run it on is gone, and the record is on Developer →
@@ -11451,17 +11450,10 @@ export function run(test) {
       assert.ok(Array.isArray(steps) && steps.length >= 3 && steps.length <= 5, `${name}: ${steps?.length} steps`)
       const all = steps.join(' ')
       /* The colours, from CME's manual: black INTO the unit's MIDI IN, white into its MIDI OUT. Swapped, nothing gets through. */
-      /* The VP4's black plug goes into "that adapter", the one pushed into its MIDI IN in the step before. */
-      assert.match(all, key === 'vp4' ? /Push one 3\.5 mm adapter into the VP4’s MIDI IN\. C2MIDI Pro: the black plug \(TO MIDI IN\) into that adapter\./ : /the black plug \(TO MIDI IN\) into the [^.]*MIDI IN/, `${name}: the black plug is not said to go in MIDI IN`)
-      /*
-       * THE VP4: THE WHITE PLUG LEFT OUT. The app only sends a VP4 its
-       * presets and scenes over Bluetooth and reads nothing (lib/bleVp4.js),
-       * so the plug that can take power from a unit's MIDI OUT stays out.
-       */
-      if (key === 'vp4') {
-        assert.match(all, /Leave the white plug out: the app only sends to a VP4, and nothing comes back over Bluetooth\./, 'VP4: the white plug is not said to stay out')
-        assert.ok(!/into [^.]*MIDI OUT/.test(all), 'VP4: a plug is sent into its MIDI OUT')
-      } else assert.match(all, /the white plug \(TO MIDI OUT\) into [^.]*MIDI OUT/i, `${name}: the white plug is not said to go in MIDI OUT`)
+      assert.match(all, /the black plug \(TO MIDI IN\) into the [^.]*MIDI IN/, `${name}: the black plug is not said to go in MIDI IN`)
+      /* Every unit's white plug goes in its MIDI OUT, the VP4's too since 3.0.23: it is driven as an AM4, and answers. */
+      assert.match(all, /the white plug \(TO MIDI OUT\) into [^.]*MIDI OUT/i, `${name}: the white plug is not said to go in MIDI OUT`)
+      assert.ok(!/white plug out/.test(all), `${name}: the white plug is said to stay out`)
       assert.match(all, /the Uhost’s left socket, marked USB Host\/Device/)
       /* The Uhost needs power to host, 5 V and no more, and gets it last, with the unit already started. */
       const power = steps.findIndex((l) => /USB Power/.test(l))
@@ -11475,9 +11467,8 @@ export function run(test) {
       } else if (key === 'am4' || key === 'fm3') {
         assert.ok(all.includes(`On the ${name}, open Setup → MIDI/Remote and set MIDI Thru to Off.`), `${name}: MIDI Thru is not turned off`)
       } else if (key === 'vp4') {
-        /* In the VP4's own manual's words (lib/vp4-safety): Receive MIDI PC ON, the channel, and Scene Select for scenes. */
-        assert.equal(steps.at(-1), 'On the VP4, open SETUP > MIDI/Remote and set Receive MIDI PC to ON, and the MIDI Channel to 1 (or OMNI). For scenes, set Scene Select too: Settings > VP4 scenes & presets says how.')
-        assert.ok(steps.at(-1).includes(src('shared/vp4-safety.mjs').match(/export const VP4_SETUP_TITLE = '([^']+)'/)[1]), 'VP4: the steps name a Settings page the app does not have')
+        /* Driven as an AM4 since 3.0.23: the AM4's own setting. */
+        assert.equal(steps.at(-1), 'On the VP4, open Setup → MIDI/Remote and set MIDI Thru to Off.')
       } else {
         /* The FM9's MIDI Thru, first in the one step that sends the player into its menus, with what Program Change alone and the published tuner need. */
         assert.equal(steps.at(-1), 'On the FM9, open Setup → MIDI/Remote and set MIDI Thru to Off, Program Change to On, the MIDI channel to 1 (or Omni), PC Mapping to Off, MIDI PC Offset to 0, and Send Realtime Sysex to On.')

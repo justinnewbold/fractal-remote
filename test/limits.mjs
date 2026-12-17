@@ -3896,7 +3896,8 @@ export function run(test) {
     /* THE HOOK-UP, where a guess goes wrong. */
     assert.match(body, /Turn the unit on and let it finish starting up\./, 'the unit is not started before the Uhost')
     assert.match(body, /black plug \[TO MIDI IN\] goes in the unit’s MIDI IN, the white plug \[TO MIDI OUT\] in its MIDI OUT \(on an Axe-Fx III, OUT, not THRU\)/, 'the guide does not say which plug goes where, or keep it out of the Axe-Fx III’s THRU')
-    assert.match(body, /a VP4 uses the black plug only/, 'the guide does not keep the white plug off a VP4')
+    /* Since 3.0.23 a VP4 is driven as an AM4 and answers, so both plugs go in, as on an AM4. */
+    assert.ok(!/black plug only/.test(body), 'the guide still keeps the white plug off a VP4, which answers since 3.0.23')
     assert.match(body, /Uhost’s left socket, USB Host\/Device; the charger in its right socket, USB Power\. 5 volts only\./, 'the guide does not say which Uhost socket takes what, at 5 volts')
     assert.match(body, /update the Uhost in CME’s free WIDI app, then close that app/, 'the guide does not say to update the Uhost first')
     assert.match(body, /steady green/, 'the guide does not say what the lights show when it is ready')
@@ -3904,9 +3905,9 @@ export function run(test) {
     /* EACH UNIT'S SETTINGS. */
     assert.match(body, /AM4, FM3 and FM9: Setup → MIDI\/Remote → MIDI Thru: Off\./, 'the guide does not say to turn MIDI Thru off')
     assert.match(body, /FM9 and Axe-Fx III: in Setup → MIDI\/Remote, also set Program Change on, the MIDI channel to 1 or Omni, PC Mapping off, MIDI PC Offset to 0, and Send Realtime Sysex on\./, 'the guide does not say what to set on an FM9 or Axe-Fx III')
-    assert.match(body, /VP4: in SETUP > MIDI\/Remote, set Receive MIDI PC to ON and the MIDI Channel to 1 \(or OMNI\)/, 'the guide does not say what to set on a VP4')
+    assert.match(body, /VP4: in SETUP > MIDI\/Remote, set MIDI Thru to Off\./, 'the guide does not say what to set on a VP4')
     assert.match(body, /FM9 firmware 7\.00 or later, Axe-Fx III firmware 25\.00 or later/, 'the guide does not give the firmware floors')
-    assert.match(body, /A VP4 gets presets and scenes only\./, 'the guide promises a VP4 more than presets and scenes')
+    assert.ok(!/A VP4 gets presets and scenes only/.test(body), 'the guide still says a VP4 gets presets and scenes only')
 
     /* CONNECTING, in the app's words, where the app has them. */
     /* The page, and the file its words about Apple's screen are in (lib/bluetooth APPLE_SCREEN_HINT_DONE). */
@@ -3971,8 +3972,9 @@ export function run(test) {
     assert.match(said, /Changes play right away\. From version 2\.0\.0 you can keep them too: save the preset from the app, fill an empty preset with Quick build, add, move or remove blocks, and rename presets and scenes, all over Bluetooth\./, '/bluetooth does not say what 2.0.0 brought over Bluetooth')
     assert.ok(!/No editing or saving over Bluetooth|with no editing or saving/.test(said), '/bluetooth still says there is no editing over Bluetooth, with 1.90.0 live in both stores')
     assert.ok(!/\bworks? (on|with)\b[^.]{0,60}\b(AM4|FM3|FM9|Axe-Fx|VP4)\b/.test(said), '/bluetooth says editing works on a unit')
-    /* Never a VP4, which the computer does not edit or save either (VP4_SO_FAR). */
-    assert.match(said, /On a VP4 the app doesn’t edit or save, with or without a computer\./, '/bluetooth lets a VP4 owner think the app edits or saves one')
+    /* A VP4 is edited and saved as an AM4 is since 3.0.23 (VP4_SO_FAR). */
+    assert.match(said, /A VP4 is edited and saved the same way as an AM4\./, '/bluetooth does not say a VP4 is edited and saved as an AM4 is')
+    assert.ok(!/On a VP4 the app doesn’t edit or save/.test(said), '/bluetooth still says a VP4 is not edited or saved')
     assert.ok(!/No saving over Bluetooth/.test(said), '/bluetooth still says there is no saving over Bluetooth, with 2.0.0 live in both stores')
     { const live = JSON.parse(read('public/store-versions.json')); assert.ok(live.ios === '2.0.0' || !/^[01]\./.test(live.ios), 'the page says what 2.0.0 does and the App Store number is older'); assert.ok(!/^[01]\./.test(live.android), 'the page says what 2.0.0 does and Google Play’s number is older') }
     /* The USB cable, in a section of its own after Which units: the AM4's, with what Bluetooth does, Edit included, and never the FM3's own USB port. */
@@ -3980,7 +3982,7 @@ export function run(test) {
     assert.match(said, /An AM4 can also plug straight into your (iPhone or iPad|phone or tablet) with a USB cable: no computer and no adapter, with the same features as Bluetooth, Edit included\. Plug it in, then Settings → My rig → Bluetooth\. The FM3 can’t plug in this way, because its USB port isn’t MIDI\./, '/bluetooth does not say the AM4’s USB cable, or says the FM3’s own USB port plugs in')
     /* "Phone or tablet" only once an Android phone has run a unit by cable from a Play build, which the record of what has been tried says (TRIED_NOTES, the Developer page's). */
     if (!/cable from an Android/i.test(TRIED_NOTES.am4)) assert.ok(!/into your phone or tablet/.test(said + ' ' + read('public/support.html').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')), 'a website page says the USB cable for an Android phone, and the record has no Android phone running a unit by cable')
-    assert.match(said, /on a VP4, presets and scenes/, '/bluetooth promises a VP4 more than presets and scenes')
+    assert.ok(!/on a VP4, presets and scenes/.test(said), '/bluetooth still says a VP4 gets presets and scenes only')
     assert.match(said, /It is offered on the AM4, FM3, FM9, Axe-Fx III and VP4\./, '/bluetooth does not say which units it is offered on')
     assert.ok(!/\btried\b|\btested\b/i.test(said), '/bluetooth says where it was tried')
     assert.ok(said.replace(/\s+/g, ' ').includes(FM3_SHORT), '/bluetooth does not carry the FM3’s warning word for word')
@@ -5023,8 +5025,8 @@ export function run(test) {
     assert.match(playDescription, / One free trial per account and per device\.\n/, 'the Description’s trial line leaves out the device')
     assert.match(playDescription, /\n• Open a block and change its real parameters on real knobs, through a computer, or by Bluetooth on an AM4, FM3, FM9 or Axe-Fx III\n/)
     assert.match(playDescription, /\nUSB CABLE\nAn AM4 can also plug straight into your phone or tablet with a USB cable: no computer and no adapter, with the same features as Bluetooth\./, 'the Play Description has no USB CABLE section')
-    assert.match(playDescription, /\nSUPPORTED UNITS\nFM3, FM9, Axe-Fx III and AM4, and the VP4 \(presets, scenes and effects on and off\)\.\n/, 'the supported units are not the live Play listing’s')
-    assert.match(playDescription, /on a VP4, presets and scenes\)/, 'the Bluetooth section promises a VP4 more than presets and scenes')
+    assert.match(playDescription, /\nSUPPORTED UNITS\nFM3, FM9, Axe-Fx III and AM4, and the VP4 \(presets, scenes and effects on and off\)\.\n/, 'the supported units are not the 1.90.0 record’s')
+    assert.match(playDescription, /on a VP4, presets and scenes\)/, 'the 1.90.0 record’s Bluetooth section changed')
     assert.doesNotMatch(playDescription, /\biPhone|\biPad|\bApple\b|\bSiri\b|App Store|TestFlight/, 'the Play Description names Apple’s things')
     assert.doesNotMatch(playDescription, /Android/, 'the Play Description names a phone, and it names neither')
 

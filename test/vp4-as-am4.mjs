@@ -61,13 +61,13 @@ export function run(test) {
     void drive
   })
 
-  test('a VP4 not driven as an AM4 is the plain-MIDI wire it always was, and the switch is shut for every other account', async () => {
+  test('a VP4 not driven as an AM4 is the plain-MIDI wire it always was, and the switch is open to every account since 3.0.23', async () => {
     const { createBleWire } = await import('../mobile/src/lib/bleWire.js')
     const sent = []
     const w = createBleWire({ unit: 'vp4', send: (b) => sent.push(b) })
     assert.notEqual(w.vp4, true)
     const f = await import('../mobile/src/lib/features.js')
-    assert.equal(f.VP4_LIKE_AM4_FOR_EVERYONE, false)
+    assert.equal(f.VP4_LIKE_AM4_FOR_EVERYONE, true, 'the VP4 way is not open to every account')
     const bt = readFileSync(new URL('../mobile/src/lib/bluetooth.js', import.meta.url), 'utf8')
     assert.match(bt, /export const vp4LikeAm4 = \(\) => allUnits === true \|\| VP4_LIKE_AM4_FOR_EVERYONE/)
     assert.match(bt, /vp4AsAm4: asAm4,/)

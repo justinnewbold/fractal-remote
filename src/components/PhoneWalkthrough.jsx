@@ -412,7 +412,7 @@ export default function PhoneWalkthrough({ open, replay = false, computer = fals
             <Steps at={3} of={WALK_STEPS} />
             <h1 className="pw-head">{P9.demo.head}</h1>
             {computer ? <p className="pw-sub">{P9.demo.sub}</p> : <BluetoothInApps className="pw-sub" />}
-            {/* A VP4 is not shown SAVE: see walkthroughTips. */}
+            {/* Every unit, a VP4 too since 3.0.23, is shown all three: see walkthroughTips. */}
             {walkthroughTips(P9.tips, unit).map((tip) => (
               <TipCard key={tip.key} icon={TIP_ICONS[tip.key]} label={tip.label} body={tip.body} onClick={intoDemo} />
             ))}

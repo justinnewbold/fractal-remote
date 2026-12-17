@@ -445,6 +445,22 @@ the new one. So a test line, with nothing committed for the build:
   Lock. His next report says which. A fix in the app's JavaScript is an
   update; one in the native side is another build pair, and his yes.
 
+**A VP4 is driven as an AM4 for EVERY account since 3.0.23 (17 December
+2026).** "Turn on the VP4 features for everyone and update the wording", and
+before it, "without saying VP4 is limited". `VP4_LIKE_AM4_FOR_EVERYONE` is
+true (the phone, lib/bleWire vp4AsAm4Wire), and the computer app tells its
+device server to swap the model byte for every account (desktop/main.js
+`VP4_FOR_EVERYONE`, a computer release). The words that sell or explain a VP4
+now say it works as an AM4 does (shared/vp4-safety `VP4_SO_FAR`, `VP4_DEMO`,
+the website, the README, Google Play's text file), and its Bluetooth steps are
+the AM4's: both plugs, MIDI Thru off (shared/bluetooth-gear). The plain VP4
+wire's own refusals (VP4_NO_KNOBS and the rest) are untouched: they are what a
+computer app older than 3.0.23 still does. Store records in docs/app-store.md
+keep their words, and no VP4 goes to Apple. NOT SEEN: a customer's VP4, a
+capture loaded into a VP4, the VP4's tuner, and whether a VP4's menu calls the
+setting MIDI Thru (the steps say it does, as an AM4's). If it has to be shut
+again, both switches go back to false: tell him first.
+
 **Everything customer-facing that was his account's, but the layouts, is
 open to every account since 2.6.8 (3 December 2026).**
 

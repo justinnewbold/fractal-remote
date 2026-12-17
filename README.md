@@ -1,7 +1,6 @@
 # Fractal Remote
 
-A remote for Fractal Audio units — the FM3, FM9, Axe-Fx III and AM4, and the VP4
-in part — on the phone, in the browser, and on a computer.
+A remote for Fractal Audio units — the FM3, FM9, Axe-Fx III, AM4 and VP4 — on the phone, in the browser, and on a computer.
 
 Fractal Remote is independently developed and is not affiliated with, endorsed
 by, or supported by Fractal Audio Systems, LLC. For help with it, use Settings →
@@ -14,13 +13,8 @@ into the phone. A computer is optional: with the unit on its USB and the
 desktop app running, the phone connects through that instead, with less lag
 and a steadier connection, and a web browser can be the remote too.
 
-On a VP4, the app turns effects on and off, changes presets, and changes scenes
-once you set one number on the VP4 itself. It changes presets and scenes with
-the same MIDI messages a foot controller sends. Knobs, the tuner, tap tempo,
-channels and saving don't work on a VP4 from the app yet. The app can't show the
-names of a VP4's presets, except the one it is on, or whether its effects are on
-or off, yet. On a VP4, Previous and Next go through a setlist or your starred
-presets, not slot by slot.
+On a VP4, the app works the way it does on an AM4: effects on and off, presets,
+scenes, channels, knobs, saving, renaming and NAM captures.
 
 The AI features this project began with — describing a tone and having a preset
 written, and the Ask screen that took instructions in words — are gone from the
