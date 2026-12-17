@@ -114,6 +114,12 @@ export function run(test) {
     assert.equal(f(), false)
     /* A Wear OS watch pairs with a phone: an Android tablet is offered none, whoever is signed in. */
     assert.equal(f({ os: 'android', his: true, everyone: true, tablet: true }), false, 'an Android tablet was offered a Wear OS watch')
+    /* A foldable opened at launch reads as a tablet, and is a phone (17 December 2026). */
+    assert.equal(f({ os: 'android', his: true, tablet: true, foldable: true }), true, 'a Pixel Fold opened at launch was offered no Wear OS watch')
+    assert.equal(f({ os: 'android', tablet: true, foldable: true }), false, 'a foldable let another account in with the switch off')
+    assert.equal(f({ os: 'ios', his: true, everyone: true, tablet: true, foldable: true }), false)
+    for (const m of ['Pixel Fold', 'Pixel 9 Pro Fold', 'Pixel 10 Pro Fold', 'SM-F956U', 'SM-F741B', 'Galaxy Z Flip6']) assert.equal(here.foldableModel(m), true, `${m} is not taken for a foldable`)
+    for (const m of ['Pixel 9 Pro', 'SM-X910', 'SM-S928U', 'Pixel Tablet', 'Lenovo TB-X606F', '', null, undefined]) assert.equal(here.foldableModel(m), false, `${m} is taken for a foldable`)
   })
 
   test('wear phone: an Android tablet is offered no Wear OS watch and sends one nothing, with the switch on too', async () => {

@@ -3,8 +3,12 @@
     {
       "date": "2026-12-17",
       "day": "17 December 2026",
-      "version": "3.0.23",
+      "version": "3.0.25",
       "lines": [
+        {
+          "text": "Wear OS watch on a foldable phone: the watch now works when the phone is open as well as closed.",
+          "only": "android"
+        },
         {
           "text": "VP4: the app now does on a VP4 what it does on an AM4: effects on and off, presets, scenes, channels, knobs, saving, renaming and NAM captures, by Bluetooth, a USB cable or a computer. With a Bluetooth adapter, plug in both of its plugs, as on an AM4. Through a computer, update the computer app first.",
           "only": null

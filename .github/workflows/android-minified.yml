@@ -447,7 +447,7 @@ jobs:
             mobile/android/app/build/outputs/apk/release/app-release.apk
             mobile/android/app/src/main/AndroidManifest.xml
             mobile/android/app/src/main/java/cloud/newbold/fractalremote/MainActivity.kt
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: ignore
 
       - name: Let the emulator use the processor's virtualisation
@@ -497,5 +497,5 @@ jobs:
         with:
           name: r8-run
           path: smoke/
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: ignore

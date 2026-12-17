@@ -54,9 +54,55 @@ on:
         type: boolean
         default: false
 
+# A newer push to the same pull request stops the run it replaces (17 December
+# 2026, to spend fewer Mac minutes). Never a run by hand or on main: each of
+# those is a group of its own, so nothing that puts screenshots on the
+# Releases page or fills the cache is ever cut short.
+concurrency:
+  group: watch-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  watch:
+  # WHETHER A PULL REQUEST TOUCHES THE WATCH AT ALL. Every pull request moves
+  # the version in mobile/app.json, which is on the paths list above, so both
+  # Mac jobs ran on every one. A pull request whose only change on that list
+  # is the version line in mobile/app.json changes nothing the two Mac jobs
+  # build, and they are skipped (a skipped job counts as passed). Any other
+  # file on the list, or any other line of mobile/app.json, and they run. A
+  # run by hand always runs them.
+  decide:
     if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.look.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "needed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=$(git merge-base "$BASE" "$HEAD")
+          watched='^(mobile/targets/watch/|mobile/watch-ci/|mobile/modules/|mobile/package\.json$|mobile/package-lock\.json$|shared/watch-link\.mjs$|\.github/workflows/watch\.yml$|\.github/actions/rn-prebuilt/|scripts/rn-prebuilt\.sh$)'
+          other=$(git diff --name-only "$base" "$HEAD" | grep -E "$watched" || true)
+          app=$(git diff -U0 "$base" "$HEAD" -- mobile/app.json | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' | grep -vE '^[+-][[:space:]]*"version": "[0-9]+\.[0-9]+\.[0-9]+",?$' || true)
+          if [ -n "$other" ] || [ -n "$app" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            echo "The watch and iPhone builds run: this pull request changes $(printf '%s\n' "$other" ${app:+mobile/app.json} | grep -c .) watched file(s)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped: the only watched change is the version in mobile/app.json." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  watch:
+    needs: decide
+    if: github.event_name != 'push' && needs.decide.outputs.needed == 'true'
     runs-on: macos-15
     timeout-minutes: 40
     # Write only for the Releases page below, which only a manual run uses.
@@ -145,7 +191,8 @@ jobs:
     # The newest Mac image: this Expo SDK's own native pieces (ExpoModulesJSI)
     # do not build with the Xcode 16 the macos-15 image defaults to, and EAS
     # builds with the newest Xcode too.
-    if: github.event_name != 'push'
+    needs: decide
+    if: github.event_name != 'push' && needs.decide.outputs.needed == 'true'
     runs-on: macos-26
     timeout-minutes: 90
     steps:
