@@ -445,6 +445,12 @@ the new one. So a test line, with nothing committed for the build:
   Lock. His next report says which. A fix in the app's JavaScript is an
   update; one in the native side is another build pair, and his yes.
 
+**NO NEW FREE TRIALS SINCE 3.0.27 (18 December 2026).**
+
+> "I wanna switch back from giving a free trial to just having the demo in the app and then they can make the purchase. So basically get rid of the whole trial thing altogether. People that are still on trials right now is fine but I wanna stop all new trials ... remove anything that says there's a free trial from the app the website Google Apple everything" (Justin)
+
+One switch, `TRIALS_OPEN` in shared/trial-rule.mjs (false; copied to the phone and the server by `npm run sync:rules`): `trialOffered` answers false on every copy, so no Start 7-day free trial, no "7 Day Free Trial" over Unlock, no demo card or walkthrough button about a trial (each was already gated on it), and the server's `trialStart` answers `closed` ("Free trials have ended. The demo is free to try, and Unlock gets the full version."). A copy built before this (a store build's first launch) still draws the button; the server refuses it, and on an iPhone the App Store's free "7-Day Trial" item is off sale (iap-trial.yml, Take the free trial item off sale). A TRIAL ALREADY RUNNING RUNS TO ITS END: its line on Play, its days on the account card, the purchase page's words for it, Developer → Trials and Give 7 more days are untouched. The trial emails (trial-nudge) still go to trials that exist, by their own switch. The privacy page says trials are no longer offered; Google Play's description has no trial sentence; Apple's live Description keeps its trial words until the next version (docs/app-store.md). Never offer a trial again, in any words, without his word: true again opens everything where it was.
+
 **A VP4 is driven as an AM4 for EVERY account since 3.0.23 (17 December
 2026).** "Turn on the VP4 features for everyone and update the wording", and
 before it, "without saying VP4 is limited". `VP4_LIKE_AM4_FOR_EVERYONE` is

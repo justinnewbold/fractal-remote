@@ -4211,6 +4211,16 @@ about the VP4: no "in part", no list of what it does not do.
 Google Play's Description says the same since 17 December 2026 (play-text,
 Write it, run 50117651126, sent to Google's review).
 
+And NO FREE TRIAL in it (18 December 2026, trials closed: "remove anything
+that says there's a free trial from the app the website Google Apple
+everything", Justin). The next version's Description, What's New and review
+notes say nothing of a trial: the demo is free, the full version is one
+payment. Every sentence about a 7-day trial in the live version's texts comes
+out with that version; the promotional text is his and can change any day.
+The App Store's free "7-Day Trial" item is taken off sale (iap-trial, Take the
+free trial item off sale with Make it ticked), so the listing no longer shows
+it among the in-app purchases.
+
 ### Google Play release notes, 3.0.0
 
 Play Console → Production → the new release (made from the library,

@@ -8,7 +8,7 @@ SUPPORTED UNITS
 FM3, FM9, Axe-Fx III, AM4 and VP4.
 
 TRY IT FREE
-The demo is the whole app running against a simulated unit. Nothing is cut short and nothing expires. The demo needs no hardware, no computer and no Bluetooth adapter. Or try the full version with your own rig free for 7 days: after that, connecting to your rig stops until you unlock the full version, a one-time payment. Nothing is charged automatically, and your setlists and settings are kept. One free trial per account.
+The demo is the whole app running against a simulated unit. Nothing is cut short and nothing expires. The demo needs no hardware, no computer and no Bluetooth adapter. When you are ready to use your own rig, unlock the full version with a one-time payment. No subscription.
 
 WHAT IT DOES
 • Switch any of your presets, by name, in slot order or from a setlist

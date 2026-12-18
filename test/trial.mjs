@@ -19,7 +19,7 @@
  *   - the free item sold as the unlock by first-wins, or counted as a sale
  */
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -70,7 +70,18 @@ const ENV = { SUPABASE_URL: PROJECT, SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE
 const ACCOUNT = '11111111-2222-4333-8444-555555555555'
 let runs = 0
 
-async function trialFn({ token = 'good', body, start = () => ({ ok: true }), purchases = [], products = [] } = {}) {
+/*
+ * Trials are closed since 18 December 2026 (TRIALS_OPEN false). The function's
+ * own logic is still kept and run here, on a copy whose rule says open
+ * (`open`, the default for every test written while trials were offered); a
+ * bench with `open: false` is the function exactly as it is deployed.
+ */
+const openRule = (text, open) => (open ? text.replace('export const TRIALS_OPEN = false', 'export const TRIALS_OPEN = true') : text)
+async function trialFn({ token = 'good', body, start = () => ({ ok: true }), purchases = [], products = [], open = true } = {}) {
+  const fnDir = mkdtempSync(join(tmpdir(), 'trial-fn-'))
+  for (const d of ['trial', '_shared']) mkdirSync(join(fnDir, d))
+  writeFileSync(join(fnDir, 'trial', 'index.ts'), read('supabase/functions/trial/index.ts'))
+  writeFileSync(join(fnDir, '_shared', 'trial-rule.mjs'), openRule(read('supabase/functions/_shared/trial-rule.mjs'), open))
   const calls = []
   const was = { fetch: globalThis.fetch, Deno: globalThis.Deno, log: console.log, error: console.error }
   const answer = (status, value) => new Response(value === undefined ? '' : JSON.stringify(value), { status })
@@ -90,7 +101,7 @@ async function trialFn({ token = 'good', body, start = () => ({ ok: true }), pur
   console.log = () => {}
   console.error = () => {}
   try {
-    await import(`${new URL('../supabase/functions/trial/index.ts', import.meta.url).href}?run=${++runs}`)
+    await import(`${pathToFileURL(join(fnDir, 'trial', 'index.ts')).href}?run=${++runs}`)
     const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
     const res = await handler(new Request('https://functions.test/trial', { method: 'POST', headers, body: JSON.stringify(body) }))
     return { status: res.status, said: await res.json(), calls, started: calls.filter((c) => c.url.endsWith('/rpc/start_trial')).map((c) => c.body) }
@@ -142,7 +153,7 @@ async function entitlementFn({ owns = false, trial = null, trialFails = false } 
  * React Native, the phone's storage, the account service, the relay pass and
  * RevenueCat's SDK stood in for.
  */
-async function phone({ os = 'ios', storeTrial = true, session = ACCOUNT } = {}) {
+async function phone({ os = 'ios', storeTrial = true, session = ACCOUNT, open = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'trial-'))
   const real = (f) => new URL(`../mobile/src/lib/${f}`, import.meta.url).href
   let lib = read('mobile/src/lib/purchases.js')
@@ -156,7 +167,7 @@ async function phone({ os = 'ios', storeTrial = true, session = ACCOUNT } = {}) 
     ["from './unlock-rule'", `from '${real('unlock-rule.js')}'`],
     ["from './owner-unlock'", `from '${real('owner-unlock.js')}'`],
     ["from './device-word'", `from '${real('device-word.js')}'`],
-    ["from './trial-rule'", `from '${real('trial-rule.js')}'`],
+    ["from './trial-rule'", "from './trial-rule.js'"],
     ["from './relay'", "from './relay.js'"],
     ["from './demo'", "from './demo.js'"],
     ["from './relayPass'", "from './relayPass.js'"],
@@ -169,6 +180,7 @@ async function phone({ os = 'ios', storeTrial = true, session = ACCOUNT } = {}) 
   const files = {
     'package.json': '{ "type": "module" }',
     'purchases.js': lib,
+    'trial-rule.js': openRule(read('mobile/src/lib/trial-rule.js'), open),
     'react.js': 'export const useSyncExternalStore = (s, read) => read()\n',
     'react-native.js': `export const Platform = { OS: ${JSON.stringify(os)}, select: (o) => (${JSON.stringify(os)} in o ? o[${JSON.stringify(os)}] : o.default) }\n`,
     'expo.js': "export const requireOptionalNativeModule = (n) => (n === 'EASClient' ? { clientID: 'install-number-1234' } : null)\n",
@@ -366,17 +378,40 @@ export function run(test) {
     assert.equal((await trialFn({ body: { action: 'start', device: 'install-number-1234', platform: 'tv' } })).said.why, 'platform')
     assert.ok(!/body\.(account|uid|user)/.test(code(read('supabase/functions/trial/index.ts'))), 'the account comes from the body')
     /* The rule, by itself, at every refusal. */
-    assert.equal(trialStart({ platform: 'web', bought: true }).why, 'bought')
-    assert.equal(trialStart({ platform: 'web', had: true }).why, 'used')
-    assert.equal(trialStart({ platform: 'web', deviceTaken: true }).why, 'device')
-    assert.equal(trialStart({ platform: 'ios', storeAt: now + DAY_MS, now }).startedAt, now, 'a free item dated ahead starts the trial in the future')
+    assert.equal(trialStart({ platform: 'web', bought: true, open: true }).why, 'bought')
+    assert.equal(trialStart({ platform: 'web', had: true, open: true }).why, 'used')
+    assert.equal(trialStart({ platform: 'web', deviceTaken: true, open: true }).why, 'device')
+    assert.equal(trialStart({ platform: 'ios', storeAt: now + DAY_MS, now, open: true }).startedAt, now, 'a free item dated ahead starts the trial in the future')
     /* An Apple ID's free item older than the trial (moved here from another account by RevenueCat): refused, never a row already ended. */
-    assert.deepEqual(trialStart({ platform: 'ios', storeAt: now - 8 * DAY_MS, now }), { ok: false, why: 'store-trial-over' })
-    assert.equal(trialStart({ platform: 'ios', storeAt: now - 6 * DAY_MS, now }).ok, true, 'an Apple ID’s trial with a day left is refused')
+    assert.deepEqual(trialStart({ platform: 'ios', storeAt: now - 8 * DAY_MS, now, open: true }), { ok: false, why: 'store-trial-over' })
+    assert.equal(trialStart({ platform: 'ios', storeAt: now - 6 * DAY_MS, now, open: true }).ok, true, 'an Apple ID’s trial with a day left is refused')
     const { trialRefusal: refusal } = await import('../shared/trial-words.mjs')
     assert.equal(refusal('store-trial-over'), 'This Apple ID has had its free trial already, on another account.')
     assert.equal(deviceIdOk('$RCAnonymousID:0123456789abcdef'), true, 'the browser’s made-up number is refused')
     assert.equal(deviceIdOk('a b c d e f g h'), false)
+  })
+
+  test('trial: closed since 18 December 2026: no copy offers one, the server starts none, and a running one runs to its end', async () => {
+    const { TRIALS_OPEN } = await import('../shared/trial-rule.mjs')
+    assert.equal(TRIALS_OPEN, false, 'new trials are offered again')
+    for (const f of ['mobile/src/lib/trial-rule.js', 'supabase/functions/_shared/trial-rule.mjs']) assert.match(read(f), /export const TRIALS_OPEN = false/, `${f} opens trials`)
+    for (const platform of ['ios', 'android', 'web', 'computer']) {
+      assert.equal(trialOffered({ platform, storeTrial: true }), false, `${platform} offers a trial`)
+      assert.deepEqual(trialStart({ platform, storeAt: Date.now() }), { ok: false, why: 'closed' }, `${platform} starts a trial`)
+    }
+    const shut = await trialFn({ open: false, body: { action: 'start', device: 'install-number-1234', platform: 'web' } })
+    assert.deepEqual([shut.said.ok, shut.said.why, shut.started.length], [false, 'closed', 0], 'the deployed function starts a trial')
+    const { trialRefusal: refusal } = await import('../shared/trial-words.mjs')
+    assert.match(refusal('closed'), /^Free trials have ended\./)
+    const p = await phone({ os: 'android', open: false })
+    try {
+      await p.p.startPurchases()
+      assert.equal(p.p.trialAvailable(), false, 'the phone shows the trial button')
+    } finally {
+      p.done()
+    }
+    /* A trial that is running is untouched: still live, still the full version until its end. */
+    assert.equal(trialLive(Date.now() + DAY_MS), true)
   })
 
   test('trial: a test purchase (App Review’s and TestFlight’s Apple IDs) starts an iPhone’s trial now, and a real one keeps its date', async () => {
@@ -539,11 +574,11 @@ export function run(test) {
   })
 
   test('trial: an iPhone offers it only with the App Store’s free item, buys that item first, and Android asks the server', async () => {
-    assert.equal(trialOffered({ platform: 'ios', storeTrial: false }), false, 'an iPhone offers a trial before Apple has the free item')
-    assert.equal(trialOffered({ platform: 'ios', storeTrial: true }), true)
-    assert.equal(trialOffered({ platform: 'android' }), true)
-    assert.equal(trialOffered({ platform: 'android', unlocked: true }), false, 'somebody who bought is offered a trial')
-    assert.equal(trialOffered({ platform: 'web', used: true }), false, 'a second trial is offered')
+    assert.equal(trialOffered({ platform: 'ios', storeTrial: false, open: true }), false, 'an iPhone offers a trial before Apple has the free item')
+    assert.equal(trialOffered({ platform: 'ios', storeTrial: true, open: true }), true)
+    assert.equal(trialOffered({ platform: 'android', open: true }), true)
+    assert.equal(trialOffered({ platform: 'android', unlocked: true, open: true }), false, 'somebody who bought is offered a trial')
+    assert.equal(trialOffered({ platform: 'web', used: true, open: true }), false, 'a second trial is offered')
 
     const none = await phone({ os: 'ios', storeTrial: false })
     try {
@@ -1008,9 +1043,45 @@ export function run(test) {
     assert.match(job, /workflow_dispatch:/)
     assert.doesNotMatch(job, /^\s*(push|pull_request|schedule):/m, 'the App Store item job runs by itself')
     assert.match(job, /else node scripts\/iap-trial\.mjs\n/, 'unticked, the job does more than read')
-    assert.match(job, /if \[ "\$SUBMIT" = "true" \]; then node scripts\/iap-trial\.mjs --submit/)
+    assert.match(job, /elif \[ "\$SUBMIT" = "true" \]; then node scripts\/iap-trial\.mjs --submit/)
+    assert.match(job, /if \[ "\$OFF_SALE" = "true" \] && \[ "\$APPLY" = "true" \]; then node scripts\/iap-trial\.mjs --off-sale --apply\n\s+elif \[ "\$OFF_SALE" = "true" \]; then node scripts\/iap-trial\.mjs --off-sale\n/, 'taking it off sale does more than read with Make it unticked')
     assert.match(job, /if: always\(\)\n\s+run: rm -f "\$RUNNER_TEMP\/asc\.p8"/, 'the Apple key is left on the runner')
     for (const secret of ['ASC_KEY_P8', 'ASC_KEY_ID', 'ASC_ISSUER_ID']) assert.ok(job.includes(`secrets.${secret}`), `the job does not use the builds' ${secret}`)
     assert.doesNotMatch(job, /GOOGLE_PLAY|REVENUECAT|SUPABASE/, 'the App Store item job is handed a key it has no use for')
+  })
+
+  test('trial: the App Store item is taken off sale only when asked, by giving it no countries, and is read back', async () => {
+    const { offSale } = await import('../scripts/iap-trial.mjs')
+    const calls = []
+    let territories = [{ id: 'USA' }, { id: 'CAN' }]
+    let inNew = true
+    const asc = {
+      all: async (path) => {
+        calls.push(['GET', path])
+        if (path.includes('/inAppPurchasesV2')) return [{ id: 't1', attributes: { productId: TRIAL_PRODUCT_ID, name: '7-Day Trial', state: 'APPROVED' } }]
+        if (path.includes('/availableTerritories')) return territories
+        return []
+      },
+      call: async (path, init = {}) => {
+        calls.push([init.method || 'GET', path, init.body ? JSON.parse(init.body) : null])
+        if (init.method === 'POST') {
+          territories = init.body ? JSON.parse(init.body).data.relationships.availableTerritories.data : territories
+          inNew = JSON.parse(init.body).data.attributes.availableInNewTerritories
+          return { data: { id: 'av2' } }
+        }
+        return { data: { id: 'av1', attributes: { availableInNewTerritories: inNew } } }
+      }
+    }
+    const quiet = () => {}
+    assert.deepEqual(await offSale({ asc, log: quiet }), { off: false, there: true })
+    assert.ok(!calls.some((c) => c[0] === 'POST'), 'unticked, it changed something')
+    assert.deepEqual(await offSale({ asc, apply: true, log: quiet }), { off: true, there: true })
+    const post = calls.find((c) => c[0] === 'POST')
+    assert.equal(post[1], '/v1/inAppPurchaseAvailabilities')
+    assert.deepEqual(post[2].data.relationships.availableTerritories.data, [])
+    assert.equal(post[2].data.attributes.availableInNewTerritories, false)
+    calls.length = 0
+    assert.deepEqual(await offSale({ asc, apply: true, log: quiet }), { off: true, there: true })
+    assert.ok(!calls.some((c) => c[0] === 'POST'), 'an item off sale already was written again')
   })
 }

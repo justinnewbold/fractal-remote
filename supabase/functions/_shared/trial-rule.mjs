@@ -26,6 +26,21 @@
  * real one, and a purchase always wins over it.
  */
 
+/**
+ * WHETHER A NEW TRIAL CAN START AT ALL. False since 18 December 2026:
+ *
+ * > "I wanna switch back from giving a free trial to just having the demo in
+ * > the app and then they can make the purchase ... People that are still on
+ * > trials right now is fine but I wanna stop all new trials" (Justin)
+ *
+ * So no copy offers the button (trialOffered) and the server starts none
+ * (trialStart answers 'closed'). A trial already running runs to its end as
+ * before: its line on Play, its days on the account card, and the purchase
+ * page's words for it are untouched, and so are the Developer page's Trials
+ * and its Give 7 more days. True again opens it all where it was.
+ */
+export const TRIALS_OPEN = false
+
 /** How long the trial lasts, in days. The one number; everything else is worked out from it. */
 export const TRIAL_DAYS = 7
 
@@ -126,8 +141,8 @@ export function keptTrial({ kept = null, heard, account = null } = {}) {
  *
  * And never to somebody who has bought, or whose account has had one.
  */
-export const trialOffered = ({ platform, storeTrial = false, unlocked = false, used = false } = {}) =>
-  !unlocked && !used && (platform === 'ios' ? Boolean(storeTrial) : TRIAL_PLATFORMS.includes(platform))
+export const trialOffered = ({ platform, storeTrial = false, unlocked = false, used = false, open = TRIALS_OPEN } = {}) =>
+  open === true && !unlocked && !used && (platform === 'ios' ? Boolean(storeTrial) : TRIAL_PLATFORMS.includes(platform))
 
 /**
  * Whole calendar days from `now` to the end, in the device's own time zone:
@@ -172,8 +187,9 @@ export function trialAnswer(row, now = Date.now()) {
  * days back, and the item carried to a second account on the same Apple ID
  * brings its old date with it.
  */
-export function trialStart({ bought = false, had = false, deviceTaken = false, storeAt = null, platform, now = Date.now() } = {}) {
+export function trialStart({ bought = false, had = false, deviceTaken = false, storeAt = null, platform, now = Date.now(), open = TRIALS_OPEN } = {}) {
   if (!TRIAL_PLATFORMS.includes(platform)) return { ok: false, why: 'platform' }
+  if (open !== true) return { ok: false, why: 'closed' }
   if (bought) return { ok: false, why: 'bought' }
   if (had) return { ok: false, why: 'used' }
   if (deviceTaken) return { ok: false, why: 'device' }

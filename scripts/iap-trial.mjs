@@ -447,7 +447,59 @@ export async function run({ asc, item, picture, apply = false, submit = false, l
   return { made: true, id, state: after, submitted: true }
 }
 
+/**
+ * TAKE THE FREE ITEM OFF SALE (18 December 2026: new trials are no longer
+ * offered, shared/trial-rule.mjs TRIALS_OPEN). Its countries are set to none,
+ * so the App Store page no longer lists "7-Day Trial" among the in-app
+ * purchases and no copy can buy it, a 3.0.0 copy's own first launch
+ * included. Nothing else about the item changes, so it can be put back on
+ * sale by giving it countries again in App Store Connect. Without `apply` it
+ * only says what it would do.
+ */
+export async function offSale({ asc, productId = TRIAL_PRODUCT_ID, apply = false, log = console.log }) {
+  const items = await asc.all(`/v1/apps/${APPLE.id}/inAppPurchasesV2?limit=200`)
+  const trial = items.find((x) => x.attributes?.productId === productId)
+  if (!trial) {
+    log(`The trial's item (${productId}) is not there: nothing to take off sale.`)
+    return { off: true, there: false }
+  }
+  log(`The trial's item: ${trial.attributes.name} (${trial.attributes.state})`)
+  const availability = await asc.call(`/v2/inAppPurchases/${trial.id}/inAppPurchaseAvailability`, {}, { missingOk: true })
+  const now = availability?.data ? await asc.all(`/v1/inAppPurchaseAvailabilities/${availability.data.id}/availableTerritories?limit=200`) : []
+  log(`  on sale in ${now.length} countries${availability?.data?.attributes?.availableInNewTerritories ? ', and new ones as Apple adds them' : ''}`)
+  if (!now.length && availability?.data?.attributes?.availableInNewTerritories !== true) {
+    log('  off sale already; left alone')
+    return { off: true, there: true }
+  }
+  if (!apply) {
+    log('  would take it off sale everywhere. Run with "Take the free trial item off sale" and "Make it" ticked to do it.')
+    return { off: false, there: true }
+  }
+  await asc.call('/v1/inAppPurchaseAvailabilities', {
+    method: 'POST',
+    body: JSON.stringify({
+      data: {
+        type: 'inAppPurchaseAvailabilities',
+        attributes: { availableInNewTerritories: false },
+        relationships: { inAppPurchase: ref('inAppPurchases', trial.id), availableTerritories: { data: [] } }
+      }
+    })
+  })
+  const after = await asc.call(`/v2/inAppPurchases/${trial.id}/inAppPurchaseAvailability`, {}, { missingOk: true })
+  const left = after?.data ? await asc.all(`/v1/inAppPurchaseAvailabilities/${after.data.id}/availableTerritories?limit=200`) : []
+  log(`  taken off sale: now in ${left.length} countries`)
+  return { off: left.length === 0, there: true }
+}
+
 async function main() {
+  if (process.argv.includes('--off-sale')) {
+    const { ASC_KEY_ID: keyId, ASC_ISSUER_ID: issuerId, ASC_KEY_PATH: keyPath } = process.env
+    if (!keyId || !issuerId || !keyPath) throw new Error('ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are all needed')
+    const asc = client({ jwt: token({ keyId, issuerId, p8: readFileSync(keyPath, 'utf8') }) })
+    const out = await offSale({ asc, apply: process.argv.includes('--apply') })
+    if (process.argv.includes('--apply') && !out.off) throw new Error('the item is still on sale somewhere')
+    return
+  }
   const submit = process.argv.includes('--submit')
   const apply = submit || process.argv.includes('--apply')
   const root = new URL('../', import.meta.url)

@@ -23,6 +23,10 @@ on:
         description: Send for review (makes what is missing first)
         type: boolean
         default: false
+      off_sale:
+        description: Take the free trial item off sale (18 December 2026, trials closed); with Make it ticked it does it, unticked it only says
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,8 +57,11 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           SUBMIT: ${{ inputs.submit }}
           APPLY: ${{ inputs.apply }}
+          OFF_SALE: ${{ inputs.off_sale }}
         run: |
-          if [ "$SUBMIT" = "true" ]; then node scripts/iap-trial.mjs --submit
+          if [ "$OFF_SALE" = "true" ] && [ "$APPLY" = "true" ]; then node scripts/iap-trial.mjs --off-sale --apply
+          elif [ "$OFF_SALE" = "true" ]; then node scripts/iap-trial.mjs --off-sale
+          elif [ "$SUBMIT" = "true" ]; then node scripts/iap-trial.mjs --submit
           elif [ "$APPLY" = "true" ]; then node scripts/iap-trial.mjs --apply
           else node scripts/iap-trial.mjs
           fi

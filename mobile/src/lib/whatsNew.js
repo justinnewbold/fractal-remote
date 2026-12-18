@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-18",
+    "day": "18 December 2026",
+    "version": "3.0.27",
+    "lines": [
+      {
+        "text": "The free trial is no longer offered: the demo is free to play with, and Unlock gets the full version with a one-time payment. A trial that has already started runs to its end as before.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-17",
     "day": "17 December 2026",
     "version": "3.0.25",

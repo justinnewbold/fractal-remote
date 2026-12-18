@@ -21,7 +21,7 @@ export function run(test) {
   test('privacy page: it names up to two trial emails, and no longer promises one at most', () => {
     const page = words('public/privacy.html')
     assert.doesNotMatch(page, /Never more than that one/, 'the page still says there is one trial email at most; trial-nudge sends a follow-up too')
-    const trial = page.slice(page.indexOf('The free trial — only if you start one'), page.indexOf('Your setlists — only if you are signed in'))
+    const trial = page.slice(page.indexOf('The free trial — only if you had one'), page.indexOf('Your setlists — only if you are signed in'))
     assert.ok(trial.length > 200, 'the free trial section moved; this check reads it')
     assert.match(trial, /Up to two emails may go/, 'the trial section does not say there may be two emails')
     assert.match(trial, /on the trial's last day/, 'the last-day email is not said')
