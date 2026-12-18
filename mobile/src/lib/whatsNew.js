@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-18",
+    "day": "18 December 2026",
+    "version": "3.0.27",
+    "lines": [
+      {
+        "text": "VP4 through a computer: scene names now load, as they do on an AM4. Update the computer app too for the same in its own window.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-17",
     "day": "17 December 2026",
     "version": "3.0.25",

@@ -25360,6 +25360,19 @@ export function run(test) {
     assert.equal(slow.asked('PUT /store/config/scene-names-am4%3A53'), 0, 'a read that landed on another preset was kept anyway')
   })
 
+  test('through a computer a VP4 driven as an AM4 takes its scene names off the loaded preset too, as the AM4 does', async () => {
+    /* "Scene names are not loading on VP4" (18 December 2026): its own drawer ('vp4am4') was left out of the AM4's loaded-preset read, so only the slot's dump was asked, which a Raspberry Pi 3 cuts. */
+    const { rig, clock, unit, asked } = await rigOnTheBench({ ...AM4_PI, capabilities: { ...AM4_PI.capabilities, likeAm4: true, shownAs: 'VP4' }, scenes: ['STORED', '', '', ''] })
+    unit.copy = () => ({ name: `SONG ${unit.number}`, scenes: [...KORN], cells: [] })
+    assert.equal(rig.getState().deviceSlug, 'vp4am4')
+    rig.loadPreset(53)
+    await clock.advance(3000)
+    assert.deepEqual(rig.getState().sceneNames, KORN, 'the VP4’s loaded preset’s names are not on the tiles')
+    assert.equal(asked(SLOT_READ), 0, 'the stored slot was dumped for names the computer already had')
+    const web = read('src/lib/forgefx.js').replace(/\s+/g, ' ')
+    assert.match(web, /if \(typeof number === 'number' && isAm4Like\(unitSlug\) && typeof shown === 'function'\)/, 'the browser leaves a VP4 out of the loaded preset’s names')
+  })
+
   test('an AM4 whose loaded preset has no names, or whose computer is older, is read the way it always was', async () => {
     for (const [why, copy] of [
       ['a computer app from before 1.87.47 answers no names', (unit) => ({ name: `SONG ${unit.number}`, scenes: [], cells: [] })],
@@ -25389,7 +25402,7 @@ export function run(test) {
     await other.clock.advance(3000)
     assert.equal(other.asked('GET /preset/grid'), 0)
     const rig = read('mobile/src/lib/rig.js').replace(/\s+/g, ' ')
-    assert.match(rig, /async function am4LoadedNames\(number\) \{ if \(state\.deviceSlug !== 'am4' \|\| viaBluetooth\(\) \|\| hostKeepsCopy\(\) === true\) return null/)
+    assert.match(rig, /async function am4LoadedNames\(number\) \{ if \(!isAm4Like\(state\.deviceSlug\) \|\| viaBluetooth\(\) \|\| hostKeepsCopy\(\) === true\) return null/)
     /* Before the summary and the slot's dump, on every route that reads names (the read of a preset, Refresh names). */
     assert.match(rig, /if \(here\?\.length\) return here const loaded = await am4LoadedNames\(number\) if \(loaded \|\| state\.preset\?\.number !== number\) return loaded/)
   })

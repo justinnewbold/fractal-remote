@@ -2257,10 +2257,11 @@ async function namesOfLoaded(number, copy) {
  * that cannot be tied to the preset on screen, a read that failed.
  */
 async function am4LoadedNames(number) {
-  if (state.deviceSlug !== 'am4' || viaBluetooth() || hostKeepsCopy() === true) return null
+  if (!isAm4Like(state.deviceSlug) || viaBluetooth() || hostKeepsCopy() === true) return null
   const era = unitEra
+  const slug = state.deviceSlug
   const copy = await device.presetCopy()
-  if (state.preset?.number !== number || !sameUnit('am4', era)) return null
+  if (state.preset?.number !== number || !sameUnit(slug, era)) return null
   const here = judgeCopy(copy, state.preset?.pending ? undefined : state.preset?.name, number)
   if (here === 'stale') logDebug('scenes', `the AM4's loaded preset was not ${number} when the computer read it; reading the stored slot instead`)
   if (!Array.isArray(here) || !here.some((n) => n)) return null

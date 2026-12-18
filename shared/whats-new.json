@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-18",
+      "version": "3.0.27",
+      "lines": [
+        "VP4 through a computer: scene names now load, as they do on an AM4. Update the computer app too for the same in its own window."
+      ]
+    },
+    {
       "date": "2026-12-17",
       "version": "3.0.25",
       "lines": [
