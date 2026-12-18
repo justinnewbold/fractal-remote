@@ -36,7 +36,7 @@ import { withRetry } from './retry.js'
 import { cleanPresetName, isEmptySlotName } from './presetName.js'
 import { MARK_TWO_COUNT, MARK_TWO_FROM, MARK_TWO_KEY, MARK_TWO_SLUG, couldBeMarkTwo, loadMarkTwo, provesMarkTwo, saveMarkTwo, withMarkTwo, zeroBasedChain, wrongSlot } from './slots.js'
 import { cableColumns, toWireCable, toWireCell } from '../../shared/grid-plan.mjs'
-import { DEFAULT_SLUG, deviceSlug } from '../../shared/device-slug.mjs'
+import { DEFAULT_SLUG, deviceSlug, isAm4Like } from '../../shared/device-slug.mjs'
 import { FC_CURRENT_PATH, FC_NAMES_PATH } from '../../shared/footswitches.mjs'
 import { setColourUnit } from './looks.js'
 import { firmwareOf } from '../../shared/firmware.mjs'
@@ -2933,7 +2933,7 @@ export async function readSceneNames(number, { shown, still, fresh = false } = {
    * cannot see; see judgeCopy, which takes the slot's number for the day a
    * computer app says it.
    */
-  if (typeof number === 'number' && unitSlug === 'am4' && typeof shown === 'function') {
+  if (typeof number === 'number' && isAm4Like(unitSlug) && typeof shown === 'function') {
     const copy = await presetCopy()
     if (elsewhere()) return null
     const here = judgeCopy(copy, shown(), number)
