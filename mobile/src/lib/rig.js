@@ -2264,6 +2264,10 @@ async function am4LoadedNames(number) {
   if (state.preset?.number !== number || !sameUnit(slug, era)) return null
   const here = judgeCopy(copy, state.preset?.pending ? undefined : state.preset?.name, number)
   if (here === 'stale') logDebug('scenes', `the AM4's loaded preset was not ${number} when the computer read it; reading the stored slot instead`)
+  /* Said, so a log tells an unnamed preset from a read that failed (a VP4's names "not showing", 18 December 2026). */
+  else if (!copy) logDebug('scenes', `the computer gave no copy of the loaded preset for ${number}; reading the stored slot instead`)
+  else if (here === null) logDebug('scenes', `the computer's copy of the loaded preset could not be tied to ${number} (its name “${copy.name ?? ''}”, this phone's “${state.preset?.name ?? ''}”); reading the stored slot instead`)
+  else if (Array.isArray(here) && !here.some((n) => n)) logDebug('scenes', `every scene of ${number} is blank on the unit's loaded preset (unnamed, or an older computer app); reading the stored slot too`)
   if (!Array.isArray(here) || !here.some((n) => n)) return null
   logDebug('scenes', `the scene names for ${number} came off the AM4's loaded preset`)
   return here
