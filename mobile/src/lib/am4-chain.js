@@ -72,16 +72,24 @@ export const AM4_PITCH_PLACE = Object.freeze({ slug: 'pitch', family: 'pitch', i
 /** The AM4's second NAM Player, the code after the first. */
 export const AM4_NAM2_PLACE = Object.freeze({ slug: 'nam', family: 'NAM', instance: 2, name: 'NAM 2', page: AM4_NEW_BLOCKS.nam + 1 })
 const MORE = Object.freeze([AM4_NAM_PLACE, AM4_NAM2_PLACE, AM4_PITCH_PLACE])
+/*
+ * A VP4 driven as an AM4 has ONE NAM block, never a second ("VP4 can only
+ * have one NAM block", Justin, 18 December 2026): its wire says `oneNam`,
+ * and NAM 2 is neither offered nor ever sent to a slot there.
+ */
+const MORE_ONE_NAM = Object.freeze([AM4_NAM_PLACE, AM4_PITCH_PLACE])
+const moreFor = (oneNam) => (oneNam === true ? MORE_ONE_NAM : MORE)
 
 /** The blocks offered: the palette, with the NAM Player after it where `more` is true. */
-export const am4Palette = (more = false) => (more === true ? [...AM4_PALETTE, ...MORE] : AM4_PALETTE)
+export const am4Palette = (more = false, oneNam = false) => (more === true ? [...AM4_PALETTE, ...moreFor(oneNam)] : AM4_PALETTE)
 
 /** Whether `code` is one a slot may be sent: a block the palette names, or 0 for empty; the NAM Player's too where `more` is true. */
-export const am4SlotCode = (code, more = false) => code === 0 || AM4_PALETTE.some((b) => b.page === code) || (more === true && MORE.some((b) => b.page === code))
+export const am4SlotCode = (code, more = false, oneNam = false) =>
+  code === 0 || AM4_PALETTE.some((b) => b.page === code) || (more === true && moreFor(oneNam).some((b) => b.page === code))
 
 /** Put `code` in slot 1 to 4 (0 empties it). Null for a slot or a code that is never sent. */
-export function buildAm4Slot(slot, code, more = false) {
-  if (!Number.isInteger(slot) || slot < 1 || slot > AM4_SLOTS || !am4SlotCode(code, more)) return null
+export function buildAm4Slot(slot, code, more = false, oneNam = false) {
+  if (!Number.isInteger(slot) || slot < 1 || slot > AM4_SLOTS || !am4SlotCode(code, more, oneNam)) return null
   return am4Frame({ pidLow: AM4.PRESET_REG, pidHigh: AM4_SLOT_FIRST + slot - 1, action: AM4.SET, hdr4: 4, payload: am4Float(code) })
 }
 
@@ -101,10 +109,10 @@ export function readAm4Slot(f) {
  * build (a slot of the four, a code of the palette or nought) AND is, byte
  * for byte, a frame the wire is sending for a slot at this moment (`now`).
  */
-export function am4SlotAllowed(f, now, more = false) {
+export function am4SlotAllowed(f, now, more = false, oneNam = false) {
   const said = readAm4Slot(f)
   if (!said || !Array.isArray(now)) return false
-  const made = buildAm4Slot(said.slot, said.code, more)
+  const made = buildAm4Slot(said.slot, said.code, more, oneNam)
   if (!made || made.length !== f.length || !made.every((b, i) => b === f[i])) return false
   return now.some((n) => Array.isArray(n) && n.length === f.length && n.every((b, i) => b === f[i]))
 }

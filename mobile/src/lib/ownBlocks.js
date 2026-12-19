@@ -181,10 +181,12 @@ export function am4NamInPalette(list, deviceSlug, open) {
   if (open !== true || !Array.isArray(list) || !list.length || !isAm4(deviceSlug)) return list
   const more = am4PitchInPalette(list, deviceSlug, open)
   /* Both NAM Players (an AM4 takes two a preset: 11 December 2026), each only where the computer's own list does not have it already. */
+  /* A VP4 driven as an AM4 has one NAM block, never a second (Justin, 18 December 2026). */
+  const vp4 = String(deviceSlug || '').toLowerCase() === 'vp4am4'
   const nams = [
     { page: AM4_NAM_CODES[0], name: 'NAM', slug: 'nam', family: 'NAM', instance: 1 },
     { page: AM4_NAM_CODES[1], name: 'NAM 2', slug: 'nam', family: 'NAM', instance: 2 }
-  ].filter((n) => !more.some((b) => b?.page === n.page))
+  ].filter((n) => !(vp4 && n.page === AM4_NAM_CODES[1]) && !more.some((b) => b?.page === n.page))
   if (!nams.length) return more
   return [...more.filter((b) => b?.page !== AM4_PITCH_CODE), ...nams, ...more.filter((b) => b?.page === AM4_PITCH_CODE)]
 }

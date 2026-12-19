@@ -358,8 +358,8 @@ export function runWire(test) {
     assert.deepEqual(out, [])
     assert.equal(L.am4LevelShaped(READS[0]), true)
     const text = readFileSync('mobile/src/lib/bleWire.js', 'utf8')
-    assert.match(text, /export function am4Sender\(send, log = \(\) => \{\}, learned = \(\) => null, placed = \(\) => null, saving = \(\) => null, slotting = \(\) => null, naming = \(\) => null, newBlocks = \(\) => false, capturing = \(\) => null, placesNam = \(\) => false, leveling = \(\) => null\) \{/)
-    assert.match(text, /\(\) => \(levelOn\(\) \? levelHand : null\)\)/)
+    assert.match(text, /export function am4Sender\(send, log = \(\) => \{\}, learned = \(\) => null, placed = \(\) => null, saving = \(\) => null, slotting = \(\) => null, naming = \(\) => null, newBlocks = \(\) => false, capturing = \(\) => null, placesNam = \(\) => false, leveling = \(\) => null, oneNam = false\) \{/)
+    assert.match(text, /\(\) => \(levelOn\(\) \? levelHand : null\), oneNam\)/)
     assert.match(text, /const levelOn = \(\) => am4 && editOn\(\) && typeof am4Level === 'function' && am4Level\(\) === true/)
   })
 

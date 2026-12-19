@@ -105,4 +105,26 @@ export function run(test) {
     assert.match(read('../mobile/src/lib/device.js'), /chainCaps\?\.likeAm4 === true \? list\.filter/, 'Quick build and the chain editor offer it an amp')
     assert.match(read('../src/lib/forgefx.js'), /if \(label\) unitSlug = deviceSlug\(res\)/, 'the browser files it as the AM4')
   })
+
+  test('a VP4 as an AM4 is offered one NAM block, never a second, and NAM 2 is never sent to its slots (18 December 2026)', async () => {
+    const chain = await import('../mobile/src/lib/am4-chain.js')
+    const own = await import('../mobile/src/lib/ownBlocks.js')
+    /* Over Bluetooth or the cable: the AM4's list has both, the VP4's the first only. */
+    const names = (list) => list.filter((b) => b.family === 'NAM').map((b) => b.name)
+    assert.deepEqual(names(chain.am4Palette(true)), ['NAM', 'NAM 2'])
+    assert.deepEqual(names(chain.am4Palette(true, true)), ['NAM'])
+    assert.equal(chain.buildAm4Slot(2, chain.AM4_NAM2_PLACE.page, true, true), null, 'NAM 2 can be built for a VP4’s slot')
+    assert.ok(chain.buildAm4Slot(2, chain.AM4_NAM_PLACE.page, true, true), 'the VP4’s one NAM block cannot be placed')
+    assert.ok(chain.buildAm4Slot(2, chain.AM4_NAM2_PLACE.page, true), 'an AM4 lost its second NAM block')
+    const f = chain.buildAm4Slot(2, chain.AM4_NAM2_PLACE.page, true)
+    assert.equal(chain.am4SlotAllowed(f, [f], true, true), false, 'the way out lets NAM 2 through to a VP4')
+    assert.equal(chain.am4SlotAllowed(f, [f], true), true)
+    /* Through a computer: the same, by the VP4's own slug. */
+    const base = [{ page: 0x42, name: 'Reverb', slug: 'reverb', family: 'reverb' }]
+    assert.deepEqual(names(own.am4NamInPalette(base, 'am4', true)), ['NAM', 'NAM 2'])
+    assert.deepEqual(names(own.am4NamInPalette(base, 'vp4am4', true)), ['NAM'])
+    /* The wire a VP4 is driven by says so. */
+    assert.match(readFileSync(new URL('../mobile/src/lib/bleWire.js', import.meta.url), 'utf8'), /createBleWireFor\(\{ \.\.\.opts, unit: 'am4', oneNam: true,/)
+  })
 }
+
