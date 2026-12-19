@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-19",
+      "version": "3.0.30",
+      "lines": [
+        "VP4: Edit chain and Quick build offer one NAM block, since a VP4 has one. NAM 2 is no longer in its list of blocks to add."
+      ]
+    },
+    {
       "date": "2026-12-18",
       "version": "3.0.27",
       "lines": [

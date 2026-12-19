@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-19",
+    "day": "19 December 2026",
+    "version": "3.0.30",
+    "lines": [
+      {
+        "text": "VP4: Edit chain and Quick build offer one NAM block, since a VP4 has one. NAM 2 is no longer in its list of blocks to add.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-18",
     "day": "18 December 2026",
     "version": "3.0.27",

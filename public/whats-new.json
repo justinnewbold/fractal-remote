@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-19",
+      "day": "19 December 2026",
+      "version": "3.0.30",
+      "lines": [
+        {
+          "text": "VP4: Edit chain and Quick build offer one NAM block, since a VP4 has one. NAM 2 is no longer in its list of blocks to add.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-18",
       "day": "18 December 2026",
       "version": "3.0.27",
@@ -180,21 +191,6 @@
         {
           "text": "In the demo, Settings → My rig → Bluetooth adapters shows what to buy for Bluetooth, how it plugs in, and where to buy each part.",
           "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-12-05",
-      "day": "5 December 2026",
-      "version": "2.7.0",
-      "lines": [
-        {
-          "text": "In a setlist, tapping a song now switches to the scene and tempo you chose for it under Set up each song, the same as Next and Previous do.",
-          "only": null
-        },
-        {
-          "text": "On an iPhone or iPad, Restart now is back: when a new version is ready, tap it and the app refreshes itself in a second. You no longer need to close the app to take a new version.",
-          "only": "ios"
         }
       ]
     }

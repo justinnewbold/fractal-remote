@@ -609,7 +609,7 @@ export const ownEditOf = (edit, level) => (level === true && edit?.withNam ? edi
  * read, nothing short goes at all. Anything else is logged and dropped.
  * 'sent', 'refused' or 'failed' (the adapter would not take it).
  */
-export function am4Sender(send, log = () => {}, learned = () => null, placed = () => null, saving = () => null, slotting = () => null, naming = () => null, newBlocks = () => false, capturing = () => null, placesNam = () => false, leveling = () => null) {
+export function am4Sender(send, log = () => {}, learned = () => null, placed = () => null, saving = () => null, slotting = () => null, naming = () => null, newBlocks = () => false, capturing = () => null, placesNam = () => false, leveling = () => null, oneNam = false) {
   return (bytes) => {
     const sysex = Array.isArray(bytes) && bytes[0] === 0xf0
     /* A block a newer firmware brought (fractal-sysex AM4_NEW_BLOCKS: the NAM Player) is sent nothing for an account it is not open to, whatever the lists below say. */
@@ -643,7 +643,7 @@ export function am4Sender(send, log = () => {}, learned = () => null, placed = (
         ? saveAllowed(bytes, MODELS.am4, saving())
         : nameShaped(bytes, MODELS.am4)
           ? nameAllowed(bytes, naming())
-          : am4Allowed(bytes) || am4EditAllowed(bytes, placed()) || am4SlotAllowed(bytes, slotting(), placesNam() === true)
+          : am4Allowed(bytes) || am4EditAllowed(bytes, placed()) || am4SlotAllowed(bytes, slotting(), placesNam() === true, oneNam)
       : am4ShortAllowed(bytes, learned())
     if (!ok) {
       log(`refused to send the AM4 ${toHex(bytes)}: it is not one of the messages the AM4 is ever sent`)
@@ -865,7 +865,7 @@ export function swapModel(bytes, from, to) {
 
 function vp4AsAm4Wire(opts) {
   const send = opts.send
-  const inner = createBleWireFor({ ...opts, unit: 'am4', send: (bytes) => send(swapModel(bytes, MODELS.am4, VP4_MODEL)) })
+  const inner = createBleWireFor({ ...opts, unit: 'am4', oneNam: true, send: (bytes) => send(swapModel(bytes, MODELS.am4, VP4_MODEL)) })
   const fix = (res, path) => {
     if (path !== '/device/detect' || !res || typeof res !== 'object') return res
     return { ...res, capabilities: { ...(res.capabilities || {}), shownAs: 'VP4', likeAm4: true } }
@@ -884,7 +884,7 @@ export function createBleWire(opts = {}) {
   return createBleWireFor(opts)
 }
 
-function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, fm9Nam, sawFm9Nam, backups, am4Level } = {}) {
+function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remember, onForeign, edit, reader, namKnobs, save, captures, chain, liveGrid, blockOrder, io, live, tunerAsks, chainEditor, editTools, looper, unitClick, modifiers, cabs, footswitches, am4Nam, am4NamKnobs, am4NamAdd, fm9Nam, sawFm9Nam, backups, am4Level, oneNam = false } = {}) {
   /* A VP4 is sent presets and scenes by plain MIDI, and nothing this file sends: its own wire, with its own one way out. */
   if (unit === 'vp4') return createVp4Wire({ send, clock, log, onForeign, nameOf: modelName })
   const spec = SPEC[unit]
@@ -1176,7 +1176,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * (gen3Sender).
    */
   const sendFrame = am4
-    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null))
+    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null), oneNam)
     : gen3Sender(send, say, model, () => (editOn() ? editHeld() : null), () => (readerOn() && readerOpen !== null && Array.isArray(editPlaced) && editPlaced.includes(readerOpen) ? readerOpen : null), namOn, () => (saveOn() ? savingSlot : null), () => (captureOn() ? capturing : null), orderOr(() => (chainOn() ? chainHand.now() : null)), () => (namesOn() ? namingFrame : null), () => (looperOn() || clickOn() || modsOn() || fcOn() ? toolsInHand() : null), isLooperBlock, isSetupBlock, () => (backupsOn() ? loadHand : null))
 
   const handlers = new Set()
@@ -5421,7 +5421,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const at = moves
     const slot = body?.col
     const code = body?.blockId
-    const out = buildAm4Slot(slot, code, am4NamAddOn())
+    const out = buildAm4Slot(slot, code, am4NamAddOn(), oneNam)
     if (!out) throw badInput(Number.isInteger(slot) && slot >= 1 && slot <= AM4_SLOTS ? `Block ${code} is not one the app places on the AM4.` : `The AM4 has no slot ${slot}.`)
     const what = code === 0 ? `slot ${slot} emptied` : `${am4Named(code)} into slot ${slot}`
     chainSeen(what)
@@ -6962,7 +6962,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     }
     /* The chain read as a grid and changed from here, only where it is open to this account (chainOn): his alone so far. Nobody else is ever answered, and a wire made without `chain` answers these as it always did, "not over Bluetooth". */
     if (chainOn()) {
-      if (method === 'GET' && path === '/blocks') return editRoute(async () => (am4 ? am4Palette(am4NamAddOn()).map((b) => ({ ...b })) : gen3Palette()))
+      if (method === 'GET' && path === '/blocks') return editRoute(async () => (am4 ? am4Palette(am4NamAddOn(), oneNam).map((b) => ({ ...b })) : gen3Palette()))
       if (method === 'GET' && path === '/preset/grid') return editRoute(() => (am4 ? am4Grid() : gen3Grid(opts?.onProgress, opts?.kept === true && chainEditorOn() ? PLACED_FRESH_MS : STRUCTURE_FRESH_MS)))
       if (method === 'PUT' && path === '/preset/grid/cell') return editRoute(() => (am4 ? am4PlaceSlot(body) : gen3PlaceCell(body)))
       if (method === 'POST' && path === '/preset/grid/cable' && !am4) return editRoute(() => gen3Cable(body))
