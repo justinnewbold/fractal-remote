@@ -84,10 +84,10 @@ function Parts({ parts, across }) {
     )
   )
 }
-function Picture({ view, place }) {
+function Picture({ view, place, tall = 56 }) {
   const { across, parts } = pictureOf(view, place)
   return (
-    <View accessible={false} style={{ height: 56, alignSelf: 'stretch', gap: 3, flexDirection: across ? 'row' : 'column' }}>
+    <View accessible={false} style={{ height: tall, alignSelf: 'stretch', gap: 3, flexDirection: across ? 'row' : 'column' }}>
       <Parts parts={parts} across={across} />
     </View>
   )
@@ -150,7 +150,9 @@ export default function PlayViewButton() {
    * bottom ones", 19 December 2026, an iPhone and an iPhone Duo).
    */
   const [gridWide, setGridWide] = useState(0)
-  const across = wraps && gridWide ? Math.max(2, Math.floor((gridWide + space.sm) / (140 + space.sm))) : 0
+  /* Smaller where they wrap, so a half of a Duo opened takes three across and every view is in sight ("Can we optimize for the duo?", 19 December 2026). */
+  const LEAST = 100
+  const across = wraps && gridWide ? Math.max(2, Math.floor((gridWide + space.sm) / (LEAST + space.sm))) : 0
   const tileWide = across ? Math.floor((gridWide - space.sm * (across - 1)) / across) : 0
   const source = loadSource(sync)
   const count = loadCount(sync)
@@ -166,8 +168,8 @@ export default function PlayViewButton() {
         <View style={{ gap: space.md }}>
           <View onLayout={wraps ? (e) => setGridWide(Math.floor(e.nativeEvent.layout.width)) : undefined} style={wraps ? [ROW, { flexWrap: 'wrap', alignItems: 'flex-start' }] : ROW}>
             {views.map((v) => (
-              <Pick key={v} on={v === view} label={viewWord(v, place)} least={wraps ? 140 : 0} width={tileWide} onPress={() => saveView(v, posture, sync, room)}>
-                <Picture view={v} place={place} />
+              <Pick key={v} on={v === view} label={viewWord(v, place)} least={wraps ? LEAST : 0} width={tileWide} onPress={() => saveView(v, posture, sync, room)}>
+                <Picture view={v} place={place} tall={wraps ? 32 : 56} />
               </Pick>
             ))}
           </View>
