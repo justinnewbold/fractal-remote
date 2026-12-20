@@ -1295,9 +1295,11 @@ export function run(test) {
     }
   })
 
-  test('Email me about big updates: off unless turned on, on the account page, and on the privacy page', async () => {
+  test('Email me about updates: off unless turned on, on the account page, and on the privacy page', async () => {
     const w = await import('../mobile/src/lib/newsWords.js')
-    assert.equal(w.NEWS_ROW, 'Email me about big updates')
+    assert.equal(w.NEWS_ROW, 'Email me about updates')
+    /* Not "big", and no count of emails a year (20 December 2026). */
+    for (const said of [w.NEWS_ROW, w.newsLine(true), w.newsLine(false)]) assert.doesNotMatch(said, /big|a year|few/i)
     assert.match(w.newsLine(true), /link to stop them/)
     assert.match(w.newsLine(false), /^Off\./)
     const sw = read('mobile/src/components/NewsSwitch.js')

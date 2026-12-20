@@ -1196,7 +1196,7 @@ export default function Settings({
             {note ? <Note>{note}</Note> : null}
             {error ? <Note tone="fault">{error}</Note> : null}
 
-            {/* Emails about big updates: off unless the account turns them on (components/NewsSwitch). Only for an account the server vouches for. */}
+            {/* Emails about updates: off unless the account turns them on (components/NewsSwitch). Only for an account the server vouches for. */}
             {signedInAs ? <NewsSwitch /> : null}
 
             {/* Busy while it goes: with no signal it can take a couple of
