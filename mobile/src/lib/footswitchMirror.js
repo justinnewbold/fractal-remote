@@ -25,7 +25,7 @@
  * Imports nothing, so a test runs it as it is.
  */
 export const LAYOUTS = Object.freeze({ unit: 'The unit’s switches', fc6: 'FC-6', fc12: 'FC-12' })
-const ROWS = Object.freeze({ am4: [4], vp4: [4], fm3: [3], fm9: [3, 3, 3], fc6: [6], fc12: [6, 6] })
+const ROWS = Object.freeze({ am4: [4], vp4: [4], vp4am4: [4], fm3: [3], fm9: [3, 3, 3], fc6: [6], fc12: [6, 6] })
 
 /** The layouts a unit can be shown as, by its slug (shared/device-slug). */
 export function layoutsFor(slug) {
@@ -40,7 +40,8 @@ export function rowsFor(slug, layout) {
   const offered = layoutsFor(slug)
   if (!offered.length) return []
   const pick = offered.includes(layout) ? layout : offered[0]
-  return [...(pick === 'unit' ? ROWS[slug] : ROWS[pick])]
+  /* A unit with no rows of its own here is drawn with none, never a throw: a VP4 driven as an AM4 ('vp4am4') once had no row and closed the app. */
+  return [...((pick === 'unit' ? ROWS[slug] : ROWS[pick]) ?? [])]
 }
 
 export const switchCount = (rows) => rows.reduce((a, b) => a + b, 0)

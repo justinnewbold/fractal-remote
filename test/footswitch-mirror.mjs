@@ -22,6 +22,19 @@ export function run(test) {
     assert.equal(m.switchCount([3, 3, 3]), 9)
   })
 
+  test('footswitch mirror: a VP4 driven as an AM4 has its four switches, and no unit the layouts offer throws', async () => {
+    const m = await import('../mobile/src/lib/footswitchMirror.js')
+    /* His VP4 (slug vp4am4) closed the app when this view was picked: its layout was offered and had no rows. */
+    assert.deepEqual(m.rowsFor('vp4am4', 'unit'), [4])
+    for (const slug of ['am4', 'vp4', 'vp4am4', 'fm3', 'fm9', 'axefxiii', 'axefxii', 'nonsense', undefined]) {
+      for (const layout of ['unit', 'fc6', 'fc12', null]) {
+        const rows = m.rowsFor(slug, layout)
+        assert.ok(Array.isArray(rows), `${slug} ${layout}`)
+        if (m.layoutsFor(slug).length) assert.ok(rows.length > 0, `${slug} ${layout} is offered, so it has switches`)
+      }
+    }
+  })
+
   test('footswitch mirror: pages of scenes then effects, as many as there are switches, scenes only on a VP4', async () => {
     const m = await import('../mobile/src/lib/footswitchMirror.js')
     const fm3 = m.pagesFor({ count: 3, scenes: 8, effects: 5 })
