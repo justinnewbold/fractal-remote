@@ -12,7 +12,7 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-19",
     "day": "19 December 2026",
-    "version": "3.0.33",
+    "version": "3.0.34",
     "lines": [
       {
         "text": "VP4 through a computer or Raspberry Pi: the computer's own window calls it a VP4, as the phone does, where it said AM4.",

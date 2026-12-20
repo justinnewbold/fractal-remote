@@ -17,7 +17,10 @@ export function run(test) {
     const { readFileSync } = await import('node:fs')
     const src = readFileSync(new URL('../mobile/src/components/PlayViewButton.js', import.meta.url), 'utf8')
     /* From a basis of nought each name was measured a letter wide, and the rows grew off a Duo's sheet (19 December 2026). */
-    assert.match(src, /\.\.\.\(grow \? \(least \? \{ flexGrow: 1, flexShrink: 1, flexBasis: least \} : \{ flex: 1 \}\) : null\)/)
+    assert.match(src, /\.\.\.\(width \? \{ width \} : grow \? \(least \? \{ flexGrow: 1, flexShrink: 1, flexBasis: least \} : \{ flex: 1 \}\) : null\)/)
+    assert.match(src, /flexWrap: 'wrap', alignItems: 'flex-start'/, 'a picture is stretched to the tallest in its row')
+    assert.match(src, /width=\{tileWide\}/, 'the wrapping pictures are not a fixed width')
+    assert.match(src, /<Text numberOfLines=\{2\}/, 'a picture’s name can grow without end')
     assert.doesNotMatch(src, /flex: grow \? 1 : undefined/)
   })
   test('play view: each way of holding the device keeps its own view, and is offered only what it can draw', async () => {

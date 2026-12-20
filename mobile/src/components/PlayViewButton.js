@@ -93,7 +93,7 @@ function Picture({ view, place }) {
   )
 }
 
-function Pick({ on, label, onPress, children, grow = true, least = 0 }) {
+function Pick({ on, label, onPress, children, grow = true, least = 0, width = 0 }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -110,8 +110,8 @@ function Pick({ on, label, onPress, children, grow = true, least = 0 }) {
          * and every picture in the row took that height, so on an iPhone Duo opened only a row
          * and a half of the views fitted and the rest were off the sheet (19 December 2026).
          */
-        ...(grow ? (least ? { flexGrow: 1, flexShrink: 1, flexBasis: least } : { flex: 1 }) : null),
-        minWidth: least || undefined,
+        ...(width ? { width } : grow ? (least ? { flexGrow: 1, flexShrink: 1, flexBasis: least } : { flex: 1 }) : null),
+        minWidth: width ? undefined : least || undefined,
         minHeight: TAP,
         alignItems: 'center',
         justifyContent: 'center',
@@ -125,7 +125,7 @@ function Pick({ on, label, onPress, children, grow = true, least = 0 }) {
       })}
     >
       {children}
-      <Text style={{ color: on ? color.signal : color.silk, fontSize: font.micro, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
+      <Text numberOfLines={2} style={{ color: on ? color.signal : color.silk, fontSize: font.micro, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
     </Pressable>
   )
 }
@@ -143,6 +143,15 @@ export default function PlayViewButton() {
   const views = viewsFor(posture, room)
   /* Six pictures do not fit one row of a sheet, so the row wraps on a big screen; a phone's four stay in one row. */
   const wraps = views.length > 4
+  /*
+   * WHERE IT WRAPS, EACH PICTURE IS A FIXED WIDTH, worked out from the row's own measured width,
+   * and the row does not stretch a picture to the tallest one in it. Left to flex, the pictures
+   * came out several times their height and only the first row could be seen ("I can't see the
+   * bottom ones", 19 December 2026, an iPhone and an iPhone Duo).
+   */
+  const [gridWide, setGridWide] = useState(0)
+  const across = wraps && gridWide ? Math.max(2, Math.floor((gridWide + space.sm) / (140 + space.sm))) : 0
+  const tileWide = across ? Math.floor((gridWide - space.sm * (across - 1)) / across) : 0
   const source = loadSource(sync)
   const count = loadCount(sync)
   const place = loadPlace(sync)
@@ -155,9 +164,9 @@ export default function PlayViewButton() {
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)} title={VIEW_TITLE} note={VIEW_NOTE(deviceNoun())}>
         <View style={{ gap: space.md }}>
-          <View style={wraps ? [ROW, { flexWrap: 'wrap' }] : ROW}>
+          <View onLayout={wraps ? (e) => setGridWide(Math.floor(e.nativeEvent.layout.width)) : undefined} style={wraps ? [ROW, { flexWrap: 'wrap', alignItems: 'flex-start' }] : ROW}>
             {views.map((v) => (
-              <Pick key={v} on={v === view} label={viewWord(v, place)} least={wraps ? 140 : 0} onPress={() => saveView(v, posture, sync, room)}>
+              <Pick key={v} on={v === view} label={viewWord(v, place)} least={wraps ? 140 : 0} width={tileWide} onPress={() => saveView(v, posture, sync, room)}>
                 <Picture view={v} place={place} />
               </Pick>
             ))}
