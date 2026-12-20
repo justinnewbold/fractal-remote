@@ -46,7 +46,7 @@ export default function NewsSwitch() {
             setFailed(true)
             return
           }
-          logDebug('app', kept ? 'emails about big updates: on' : 'emails about big updates: off')
+          logDebug('app', kept ? 'emails about updates: on' : 'emails about updates: off')
           setOn(kept)
         }}
       />

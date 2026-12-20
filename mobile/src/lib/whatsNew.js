@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-20",
+    "day": "20 December 2026",
+    "version": "3.0.36",
+    "lines": [
+      {
+        "text": "Settings → Account: the email switch is now Email me about updates.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-19",
     "day": "19 December 2026",
     "version": "3.0.34",
