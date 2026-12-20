@@ -331,7 +331,8 @@ export function unitStateOf({ status, device, reason = null }) {
  */
 export function describePill({ demo = false, role, link, status, device, reason = null, macName = null, demoName = '' }) {
   const remote = role === 'remote'
-  const unit = demo ? demoName || '' : device?.short || device?.name || ''
+  /* The unit's own name (a VP4 driven as an AM4 says shownAs 'VP4'), as lib/shownName gives it; written out here, since this file is run on a bench with no stand-in for that one. */
+  const unit = demo ? demoName || '' : device?.capabilities?.shownAs || device?.short || device?.name || ''
   const unitState = demo ? 'unknown' : unitStateOf({ status, device, reason })
   /* Away from the relay the computer is here: the computer's own window, its Wi-Fi page, and the moment before the role is known. */
   const tone = remote ? toneOfRemote(link) : 'good'

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { shownName } from './lib/shownName.js'
 import TopBar from './components/TopBar'
 import { ChangeLog } from './components/ChangeLog'
 import Diagnostics from './components/Diagnostics'
@@ -2598,13 +2599,13 @@ export default function App() {
   const PAIR_TITLE = pairName()
   const pairSaid =
     link.role === 'mac' && !isDemo()
-      ? [describeLink(link).note || 'Phone remote off', status === 'live' ? `${device?.short || device?.name || 'Unit'} · connected` : 'No unit'].join(' · ')
+      ? [describeLink(link).note || 'Phone remote off', status === 'live' ? `${shownName(device) || 'Unit'} · connected` : 'No unit'].join(' · ')
       : pairLine({
           demo: isDemo(),
           demoName: isDemo() ? unitByKey(demoUnit()).name : '',
           link: shownLink.link,
           unitState: unitStateOf({ status, device, reason: faultReason }),
-          unit: device?.short || device?.name || ''
+          unit: shownName(device)
         })
   /* Done, on every page of Settings: straight back to Play, from any depth (components/SetupHead). */
   const leaveSettings = () => {
@@ -6079,7 +6080,7 @@ export default function App() {
           setSheetBack(null)
         }}
         title="Amp and pedal names"
-        note={device?.short || device?.name || null}
+        note={shownName(device) || null}
         tall
       >
         {sheet === 'gear' ? <GearNames /> : null}

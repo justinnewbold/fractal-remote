@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { shownName } from '../lib/shownName.js'
 import { createPortal, flushSync } from 'react-dom'
 import { isDemo, liveMeters, setChannel, setMetersWanted, vp4Capabilities, vp4Here } from '../lib/forgefx'
 import { stageKey } from '../../shared/device-slug.mjs'
@@ -1486,7 +1487,7 @@ export default function Gig({
       {tunerOn && device?.gen ? (
         device.gen !== 3 ? (
           <p className="gig-note">
-            Your {device.short || device.name || 'unit'} stays on the screen it&rsquo;s on &mdash; the
+            Your {shownName(device) || 'unit'} stays on the screen it&rsquo;s on &mdash; the
             app reads its tuner without switching the unit into tuner mode. Nothing is wrong.
           </p>
         ) : null
