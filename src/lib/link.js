@@ -29,6 +29,7 @@
  * place those facts are gathered, and it imports the device module lazily
  * because that module is not importable outside a browser.
  */
+import { shownName } from './shownName.js'
 import {
   restoreSession,
   currentAccount,
@@ -331,7 +332,7 @@ export function unitStateOf({ status, device, reason = null }) {
  */
 export function describePill({ demo = false, role, link, status, device, reason = null, macName = null, demoName = '' }) {
   const remote = role === 'remote'
-  const unit = demo ? demoName || '' : device?.short || device?.name || ''
+  const unit = demo ? demoName || '' : shownName(device)
   const unitState = demo ? 'unknown' : unitStateOf({ status, device, reason })
   /* Away from the relay the computer is here: the computer's own window, its Wi-Fi page, and the moment before the role is known. */
   const tone = remote ? toneOfRemote(link) : 'good'

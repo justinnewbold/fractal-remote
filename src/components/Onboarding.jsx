@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { shownName } from '../lib/shownName.js'
 
 import { CHAIN, D1, D2, D2B, D3, D4, D5 } from '../../shared/onboarding.mjs'
 import { firmwareOf } from '../../shared/firmware.mjs'
@@ -113,7 +114,7 @@ export default function Onboarding({
   }
 
   const found = status === 'live' && !!device
-  const unitName = device?.short || device?.name || null
+  const unitName = shownName(device) || null
   /*
    * "Something else has the USB port" is a different screen from "nothing is
    * plugged in", and telling them apart is most of the value here. A computer

@@ -15,6 +15,21 @@ const VP4_STRUCTURE = H(`f0 00 01 74 14 01 4e 01 00 00 1f 00 00 00 40 01 01 00 0
 const VP4_FLANGER_OFF = H('f0 00 01 74 14 01 52 00 03 00 01 00 00 00 04 00 00 00 10 03 78 2f f7')
 
 export function run(test) {
+  test('the computer\'s window calls a VP4 driven as an AM4 a VP4, and its rules still read it as an AM4', async () => {
+    const { describePill } = await import('../src/lib/link.js')
+    const { shownName } = await import('../src/lib/shownName.js')
+    const { isVp4 } = await import('../shared/vp4-safety.mjs')
+    const device = { short: 'AM4', name: 'AM4', capabilities: { likeAm4: true, shownAs: 'VP4' } }
+    /* "Why would the window at the top of the VP4 say AM4??" (19 December 2026) */
+    assert.equal(describePill({ role: 'mac', link: 'connected', status: 'live', device }).unit, 'VP4')
+    assert.equal(shownName(device), 'VP4')
+    assert.equal(shownName({ short: 'AM4' }), 'AM4', 'a real AM4 is still an AM4')
+    assert.equal(isVp4(device), false, 'the VP4\'s plain limits must not come back')
+    const { readFileSync } = await import('node:fs')
+    for (const f of ['../src/App.jsx', '../src/components/Gig.jsx', '../src/components/Onboarding.jsx', '../src/lib/link.js']) {
+      assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /shownName\(device\)/, `${f} does not show the unit's own name`)
+    }
+  })
   test('a VP4 as an AM4: its own structure answer, model byte swapped, is read by the AM4’s own reader with its check byte right', async () => {
     const { swapModel } = await import('../mobile/src/lib/bleWire.js')
     const sx = await import('../mobile/src/lib/fractal-sysex.mjs')
