@@ -6609,7 +6609,7 @@ export default function App() {
                 here: link.role === 'remote' || link.role === 'wifi' ? 'phone' : 'computer',
                 demo: isDemo(),
                 unit: {
-                  name: isDemo() ? unitByKey(demoUnit()).name : shownName(device) || null,
+                  name: isDemo() ? unitByKey(demoUnit()).name : device?.short || device?.name || null,
                   firmware: firmwareOf(device),
                   /* As the top bar's pill says it (link.js unitStateOf), so the bar and the cards agree. */
                   state: unitStateOf({ status, device, reason: faultReason })

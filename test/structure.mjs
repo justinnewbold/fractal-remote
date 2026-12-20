@@ -6885,7 +6885,7 @@ export function run(test) {
       for (const head of heads) assert.ok(text.includes(head), `the ${end}’s Settings does not draw ${head}`)
     }
     /* My rig's line is the same sentence at both ends, from the same function, over the link as the top bar shows it. */
-    assert.match(flatWeb, /const pairSaid = link\.role === 'mac' && !isDemo\(\) \? \[describeLink\(link\)\.note \|\| 'Phone remote off', [^\]]+\]\.join\(' · '\) : pairLine\(\{ demo: isDemo\(\), demoName: isDemo\(\) \? unitByKey\(demoUnit\(\)\)\.name : '', link: shownLink\.link, unitState: unitStateOf\(\{ status, device, reason: faultReason \}\), unit: device\?\.short \|\| device\?\.name \|\| '' \}\)/, 'the browser’s My rig line is not the phone’s, or the computer app lost its own')
+    assert.match(flatWeb, /const pairSaid = link\.role === 'mac' && !isDemo\(\) \? \[describeLink\(link\)\.note \|\| 'Phone remote off', [^\]]+\]\.join\(' · '\) : pairLine\(\{ demo: isDemo\(\), demoName: isDemo\(\) \? unitByKey\(demoUnit\(\)\)\.name : '', link: shownLink\.link, unitState: unitStateOf\(\{ status, device, reason: faultReason \}\), unit: shownName\(device\) \}\)/, 'the browser’s My rig line is not the phone’s, or the computer app lost its own')
     assert.match(flatPhone, /: pairLine\(\{ demo, demoName: DEMO_UNITS\.find\(\(u\) => u\.key === unit\)\?\.name, link, unitState, unit: deviceName \}\)/, 'the phone’s My rig line is not from the shared file')
     assert.match(flatWeb, /const PAIR_TITLE = pairName\(\)/, 'the browser’s row is not named for the device it is on')
     assert.match(web, /get link\(\) \{\s*return pairName\(\)\s*\}/, 'the browser’s page is not named for the device it is on, when it is drawn')

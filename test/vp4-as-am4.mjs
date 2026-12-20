@@ -16,17 +16,18 @@ const VP4_FLANGER_OFF = H('f0 00 01 74 14 01 52 00 03 00 01 00 00 00 04 00 00 00
 
 export function run(test) {
   test('the computer\'s window calls a VP4 driven as an AM4 a VP4, and its rules still read it as an AM4', async () => {
+    const { readFileSync } = await import('node:fs')
     const { describePill } = await import('../src/lib/link.js')
     const { shownName } = await import('../src/lib/shownName.js')
     const { isVp4 } = await import('../shared/vp4-safety.mjs')
+    assert.match(readFileSync(new URL('../src/lib/link.js', import.meta.url), 'utf8'), /device\?\.capabilities\?\.shownAs \|\| device\?\.short/)
     const device = { short: 'AM4', name: 'AM4', capabilities: { likeAm4: true, shownAs: 'VP4' } }
     /* "Why would the window at the top of the VP4 say AM4??" (19 December 2026) */
     assert.equal(describePill({ role: 'mac', link: 'connected', status: 'live', device }).unit, 'VP4')
     assert.equal(shownName(device), 'VP4')
     assert.equal(shownName({ short: 'AM4' }), 'AM4', 'a real AM4 is still an AM4')
     assert.equal(isVp4(device), false, 'the VP4\'s plain limits must not come back')
-    const { readFileSync } = await import('node:fs')
-    for (const f of ['../src/App.jsx', '../src/components/Gig.jsx', '../src/components/Onboarding.jsx', '../src/lib/link.js']) {
+    for (const f of ['../src/App.jsx', '../src/components/Gig.jsx', '../src/components/Onboarding.jsx']) {
       assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /shownName\(device\)/, `${f} does not show the unit's own name`)
     }
   })
@@ -98,6 +99,7 @@ export function run(test) {
     assert.equal(isAm4Like('am4'), true)
     assert.equal(isAm4Like('vp4'), false, 'a plain VP4 is not driven by the AM4’s messages')
     const { isVp4 } = await import('../shared/vp4-safety.mjs')
+    assert.match(readFileSync(new URL('../src/lib/link.js', import.meta.url), 'utf8'), /device\?\.capabilities\?\.shownAs \|\| device\?\.short/)
     assert.equal(isVp4('vp4am4'), false, 'none of the plain VP4’s limits fall on it')
     const { am4VolumeWay, am4VolumeShut } = await import('../mobile/src/lib/am4Volume.js')
     assert.equal(am4VolumeWay({ slug: 'vp4am4', open: true, demo: false, bluetooth: false, older: false }), 'computer', 'its volume through a computer')
