@@ -20,6 +20,10 @@ export function run(test) {
     assert.match(src, /\.\.\.\(width \? \{ width \} : grow \? \(least \? \{ flexGrow: 1, flexShrink: 1, flexBasis: least \} : \{ flex: 1 \}\) : null\)/)
     assert.match(src, /flexWrap: 'wrap', alignItems: 'flex-start'/, 'a picture is stretched to the tallest in its row')
     assert.match(src, /width=\{tileWide\}/, 'the wrapping pictures are not a fixed width')
+    /* Three across in half an opened iPhone Duo (about 358 points of row), so every view is in sight. */
+    assert.match(src, /const LEAST = 100\n/)
+    assert.equal(Math.max(2, Math.floor((358 + 8) / (100 + 8))), 3)
+    assert.match(src, /tall=\{wraps \? 32 : 56\}/, 'a wrapping picture is as tall as a phone row’s')
     assert.match(src, /<Text numberOfLines=\{2\}/, 'a picture’s name can grow without end')
     assert.doesNotMatch(src, /flex: grow \? 1 : undefined/)
   })
