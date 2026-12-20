@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-19",
     "day": "19 December 2026",
-    "version": "3.0.30",
+    "version": "3.0.32",
     "lines": [
+      {
+        "text": "VP4 through a computer or Raspberry Pi: the computer's own window now reads the VP4 the way the phone does, so a save from the phone is picked up and its NAM block and knobs show there too.",
+        "only": null
+      },
       {
         "text": "VP4: Edit chain and Quick build offer one NAM block, since a VP4 has one. NAM 2 is no longer in its list of blocks to add.",
         "only": null

@@ -13,6 +13,13 @@ const store = () => {
 
 /* Play's views: preset tiles on Play, and the round View button (mobile/src/lib/playView.js). */
 export function run(test) {
+  test('play view: the View sheet\'s pictures start at their least width in a row that wraps, never at nought', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('../mobile/src/components/PlayViewButton.js', import.meta.url), 'utf8')
+    /* From a basis of nought each name was measured a letter wide, and the rows grew off a Duo's sheet (19 December 2026). */
+    assert.match(src, /\.\.\.\(grow \? \(least \? \{ flexGrow: 1, flexShrink: 1, flexBasis: least \} : \{ flex: 1 \}\) : null\)/)
+    assert.doesNotMatch(src, /flex: grow \? 1 : undefined/)
+  })
   test('play view: each way of holding the device keeps its own view, and is offered only what it can draw', async () => {
     const v = await import('../mobile/src/lib/playView.js')
     assert.equal(v.postureOf({ wide: false, across: 390, tall: 700 }), 'phone')
