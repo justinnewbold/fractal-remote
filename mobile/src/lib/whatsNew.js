@@ -15,7 +15,7 @@ export const WHATS_NEW = [
     "version": "3.0.34",
     "lines": [
       {
-        "text": "VP4 through a computer or Raspberry Pi: the computer's own window calls it a VP4, as the phone does, where it said AM4.",
+        "text": "VP4 through a computer or Raspberry Pi: the computer's own window always names the exact unit connected, VP4 included.",
         "only": null
       },
       {
