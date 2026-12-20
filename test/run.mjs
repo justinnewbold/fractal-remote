@@ -18387,6 +18387,10 @@ test('the computer app carries the device server that drives a VP4 as an AM4, an
   assert.match(main, /\/vp4\/as-am4`/)
   assert.match(main, /hostAt = \{ port, name \}\n  \/\*[^\n]*\*\/\n  toldVp4AsAm4 = null/, 'a device server started again is not told again')
   assert.match(main, /askLook = later\(async \(\) => \{\n    await tellVp4AsAm4\(\)/)
+  /* Said before the page opens, and a page that read the unit first is loaded again: his Pi 3's page stayed on the plain VP4 and never picked up a phone's save (19 December 2026). */
+  assert.match(main, /await tellVp4AsAm4\(\)\n  \/\/ A window somebody opened from the tray before there was a server to show\.\n  const blank = win[^\n]*\n  if \(windowAtLaunch \|\| wantWindow\) openWindow\(\)/, 'the VP4 way is not said before the page opens')
+  assert.match(main, /toldVp4AsAm4 = on\n[\s\S]{0,800}?win\.webContents\.getURL\(\)\.startsWith\(where\.local\)\) \{\n[^\n]*\n        win\.webContents\.reload\(\)/, 'a page that read the unit before is not loaded again')
+  assert.match(main, /if \(!hostAt\?\.port \|\| \(!VP4_FOR_EVERYONE && !updateRules\)\) return/, 'telling waits for the update rules even when it does not need them')
   assert.match(readSrc(new URL('../licences/MODIFICATIONS.md', import.meta.url), 'utf8'), /\| Drive a VP4 as an AM4 when the computer app says so/)
 })
 

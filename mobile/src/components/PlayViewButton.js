@@ -104,7 +104,13 @@ function Pick({ on, label, onPress, children, grow = true, least = 0 }) {
         onPress()
       }}
       style={({ pressed }) => ({
-        flex: grow ? 1 : undefined,
+        /*
+         * In a row that wraps, each picture starts at its least width (flexBasis), never at
+         * nought: from a basis of nought its name was measured a letter wide, a letter a line,
+         * and every picture in the row took that height, so on an iPhone Duo opened only a row
+         * and a half of the views fitted and the rest were off the sheet (19 December 2026).
+         */
+        ...(grow ? (least ? { flexGrow: 1, flexShrink: 1, flexBasis: least } : { flex: 1 }) : null),
         minWidth: least || undefined,
         minHeight: TAP,
         alignItems: 'center',

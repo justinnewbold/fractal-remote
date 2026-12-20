@@ -890,7 +890,7 @@ function noteWakes() {
 let toldVp4AsAm4 = null
 const VP4_FOR_EVERYONE = true
 async function tellVp4AsAm4() {
-  if (!updateRules || !hostAt?.port) return
+  if (!hostAt?.port || (!VP4_FOR_EVERYONE && !updateRules)) return
   const on = VP4_FOR_EVERYONE || updateRules.isOwnerAccount(accountId) === true
   if (toldVp4AsAm4 === on) return
   try {
@@ -902,6 +902,17 @@ async function tellVp4AsAm4() {
     if (res?.ok !== false) {
       toldVp4AsAm4 = on
       console.error(`[vp4] the device server drives a VP4 ${on ? 'as an AM4' : 'as a VP4'}`)
+      /*
+       * A PAGE ALREADY LOADED READ THE UNIT BEFORE THIS, and a page reads it once: it went on
+       * calling a VP4 a plain VP4, with no knobs, no NAM block, and every save a phone parked
+       * under the VP4-as-AM4 drawer never picked up (Justin's Raspberry Pi 3, 19 December 2026).
+       * So it is loaded again, and reads the unit as the device server now drives it. At launch
+       * this is said before the page opens, so nothing is reloaded then.
+       */
+      if (win && !win.isDestroyed() && where?.local && win.webContents.getURL().startsWith(where.local)) {
+        console.error('[vp4] the page read the unit before that: loading it again')
+        win.webContents.reload()
+      }
     }
   } catch (err) {
     console.error('[vp4] could not tell the device server how to drive a VP4:', err?.message || err)
@@ -2884,6 +2895,8 @@ app.whenReady().then(async () => {
       return
     }
   }
+  /* How to drive a VP4, said before the page opens and reads the unit (tellVp4AsAm4). */
+  await tellVp4AsAm4()
   // A window somebody opened from the tray before there was a server to show.
   const blank = win && !win.isDestroyed() && !win.webContents.getURL().startsWith(where.local)
   if (windowAtLaunch || wantWindow) openWindow()
