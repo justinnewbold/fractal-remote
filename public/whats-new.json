@@ -3,8 +3,12 @@
     {
       "date": "2026-12-20",
       "day": "20 December 2026",
-      "version": "3.0.36",
+      "version": "3.0.37",
       "lines": [
+        {
+          "text": "VP4: Edit shows knobs on the NAM block only for now. On other blocks the knobs could land on the wrong setting, so those blocks keep their on and off and channels until their knobs are confirmed.",
+          "only": null
+        },
         {
           "text": "Settings → Account: the email switch is now Email me about updates.",
           "only": null

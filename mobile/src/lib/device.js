@@ -29,6 +29,7 @@ import { logDebug } from './debugLog'
 import { tapTime } from './tapTimes'
 import { chainFromZero, withGridEdit } from './chainShape'
 import { deviceSlug } from './device-slug'
+import { vp4KnobsHeld } from './vp4Knobs'
 import { withMarkTwo } from './slots'
 import { markTwoSettled } from './markTwo'
 import { AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
@@ -425,8 +426,9 @@ export async function presetBlocks() {
   /* A namer names; it never drops or adds a block. One that answered anything else is not listened to. */
   const out = Array.isArray(named) && named.length === marked.length ? named : marked
   sayNewBlocks(out)
-  return out
+  return vp4KnobsHeld(out, chainCaps)
 }
+
 
 /*
  * THE CHAIN WITH EVERY BLOCK'S PLACE, OVER BLUETOOTH OR A USB CABLE, WHILE
