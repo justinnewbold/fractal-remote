@@ -15,6 +15,19 @@ const VP4_STRUCTURE = H(`f0 00 01 74 14 01 4e 01 00 00 1f 00 00 00 40 01 01 00 0
 const VP4_FLANGER_OFF = H('f0 00 01 74 14 01 52 00 03 00 01 00 00 00 04 00 00 00 10 03 78 2f f7')
 
 export function run(test) {
+  test('a VP4 driven as an AM4 has knobs on its NAM block only, and every block keeps its on and off', async () => {
+    const { vp4KnobsHeld, VP4_KNOB_BLOCKS } = await import('../mobile/src/lib/vp4Knobs.js')
+    const chain = [{ effectId: 46, slug: 'compressor' }, { effectId: 0xd1, slug: 'nam' }, { effectId: 70, slug: 'delay' }, { effectId: 0xd2, slug: 'nam' }]
+    /* "Issues using edit" (20 December 2026): a VP4's Compressor knobs landed elsewhere. */
+    const held = vp4KnobsHeld(chain, { likeAm4: true, shownAs: 'VP4' })
+    assert.deepEqual(held.map((b) => b.knobs), [false, undefined, false, undefined])
+    assert.equal(held.length, chain.length, 'no block is dropped')
+    assert.deepEqual(VP4_KNOB_BLOCKS, [0xd1, 0xd2])
+    assert.equal(vp4KnobsHeld(chain, { gen: 1 }), chain, 'a real AM4 is untouched')
+    assert.equal(vp4KnobsHeld(chain, null), chain)
+    const src = readFileSync(new URL('../mobile/src/lib/device.js', import.meta.url), 'utf8')
+    assert.match(src, /return vp4KnobsHeld\(out, chainCaps\)\n\}/, 'the chain read does not hold a VP4\'s knobs')
+  })
   test('the computer\'s window calls a VP4 driven as an AM4 a VP4, and its rules still read it as an AM4', async () => {
     const { readFileSync } = await import('node:fs')
     const { describePill } = await import('../src/lib/link.js')
