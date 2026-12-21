@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { sceneTileName } from '../lib/sceneTileName'
 import { Pressable, Text, View, useWindowDimensions } from 'react-native'
 import { foldColumns } from '../lib/duoStack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -257,7 +258,7 @@ export default function StageView({
                       <Tile
                         key={i}
                         caption={String(i + 1)}
-                        label={sceneNames[i] || ''}
+                        label={sceneTileName(sceneNames, i)}
                         bar
                         fill={tint.fill}
                         ink={tint.ink}
@@ -337,7 +338,7 @@ export default function StageView({
                 <Tile
                   key={i}
                   caption={String(i + 1)}
-                  label={sceneNames[i] || ''}
+                  label={sceneTileName(sceneNames, i)}
                   bar
                   fill={tint.fill}
                   ink={tint.ink}

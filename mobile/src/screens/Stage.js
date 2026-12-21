@@ -100,6 +100,7 @@ import editIcon from '../../assets/icons/edit.png'
 import tempoIcon from '../../assets/icons/tempo.png'
 import tunerIcon from '../../assets/icons/tuner.png'
 import { sceneColor } from '../lib/sceneColors'
+import { sceneTileName } from '../lib/sceneTileName'
 import { presetTag } from '../lib/colourPage'
 import { tagEdge } from '../components/PresetTag'
 import { shortBlock } from '../lib/shortName'
@@ -271,6 +272,7 @@ const noDevice = (fault, where) => (where && NO_DEVICE.test(String(fault)) ? nul
  * button within reach of a stage tap is a hazard, and saving to a slot is
  * refused by the Mac anyway.
  */
+
 export default function Stage({
   onOpenPresets,
   onOpenSetlists,
@@ -1227,8 +1229,7 @@ export default function Stage({
   const sceneNameSize = useMemo(() => {
     const sizes = []
     for (let i = 0; i < (scenes.hasScenes ? scenes.count : 0); i++) {
-      const name = sceneNames[i]
-      if (!name) continue
+      const name = sceneTileName(sceneNames, i)
       const told = sceneFits[i]
       if (told?.name !== name || told.size == null) return null
       sizes.push(told.size > 0 ? { size: told.size, fits: true } : { size: 0, fits: false })
@@ -1888,7 +1889,7 @@ export default function Stage({
     for (let i = pg.from; i < pg.to; i++) {
       if (pg.kind === 'scenes') {
         const hue = sceneColor(i, preset?.number)
-        out.push({ caption: String(i + 1), label: sceneNames[i] || `Scene ${i + 1}`, fill: hue.fill, ink: hue.ink, on: i === scene, onPress: () => writeScene(i) })
+        out.push({ caption: String(i + 1), label: sceneTileName(sceneNames, i), fill: hue.fill, ink: hue.ink, on: i === scene, onPress: () => writeScene(i) })
       } else {
         const block = blocks[i]
         const hue = blockColor(block.slug)
@@ -2187,7 +2188,7 @@ export default function Stage({
                   <Tile
                     key={i}
                     caption={String(i + 1)}
-                    label={sceneNames[i] || ''}
+                    label={sceneTileName(sceneNames, i)}
                     /* The rule under the name, from his mockup of this screen.
                        Scenes wear one; the chain tiles below do not, which is
                        how he drew them. */

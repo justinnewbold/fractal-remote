@@ -14194,6 +14194,43 @@ export function run(test) {
    * to a unit that keeps to each rule: ONLY 0x60 EVER LEAVES, over the wire
    * or to the computer, and no record goes twice.
    */
+  test('a capture the unit refuses part-way is sent once more by itself, into the same slot, and a second refusal is said', async () => {
+    /* His VP4 through the Pi 3, 20 December 2026: refused at message 75 of 130, kept when sent again by hand. */
+    const { sendCapture, refusedPartWay } = await import('../mobile/src/lib/captureSend.js')
+    const refusal = () => Object.assign(new Error('the unit refused the capture at message 75 of 130 (it answered 1). Slot 004 may hold part of a capture now.'), { status: 502, partial: true })
+    assert.equal(refusedPartWay(refusal()), true)
+    assert.equal(refusedPartWay(new Error('The computer didn’t answer.')), false)
+    const c = await capturesLine()
+    for (const times of [1, 2]) {
+      let refused = 0
+      const slots = []
+      const logs = []
+      const go = sendCapture({
+        text: c.text('Refused Once', 5, true),
+        named: { name: 'Refused Once', fallback: 'Capture 7' },
+        slot: 3,
+        install: (slot, words, how) => {
+          slots.push(slot)
+          if (refused < times) {
+            refused++
+            throw refusal()
+          }
+          return c.asks(`/nam/slots/${slot}`, { method: 'POST', body: { words, replace: how.replace } })
+        },
+        log: (l) => logs.push(l)
+      })
+      if (times === 1) {
+        const got = await go
+        assert.deepEqual(slots, [3, 3], 'the second send did not go to the same slot')
+        assert.ok(logs.some((l) => /sending it once more/.test(l)))
+        assert.notEqual(got?.ok, false, 'a capture kept on its second send was said as not sent')
+      } else {
+        await assert.rejects(go, /refused the capture at message/, 'a second refusal was not said')
+        assert.equal(slots.length, 2, 'a refused capture was sent more than once more')
+      }
+    }
+  })
+
   test('one capture into one slot: 0x60 and nothing else, with the file’s hash and then without, until the unit keeps one; an older computer app; a unit slow to file; a try that stopped part-way', async () => {
     const { sendCapture, heldAlready, CAPTURE_WAYS, captureOrder, factsSaid } = await import('../mobile/src/lib/captureSend.js')
     const { namRecordTravels } = await import('../mobile/src/lib/nam-travel.js')

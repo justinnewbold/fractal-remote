@@ -4361,7 +4361,7 @@ export function run(test) {
 
     /* A unit with no scene names gets numbers, not a broken screen. */
     assert.match(device, /return clean\.some\(\(n\) => n\) \? clean : \[\]/)
-    assert.match(stage, /label=\{sceneNames\[i\] \|\| ''\}/, 'the tile stopped drawing the name')
+    assert.match(stage, /label=\{sceneTileName\(sceneNames, i\)\}/, 'the tile stopped drawing the name')
   })
 
   test('Previous and Next sit where a thumb rests, not where the eye reads', () => {

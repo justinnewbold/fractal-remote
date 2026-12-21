@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native'
 
 import { color, font, radius, space, TAP } from '../lib/theme'
-import { blockCatalog, clearCell, gridCells, placeBlock, setCable } from '../lib/device'
-import { beginChainWrite, endChainWrite, followPresetAfterChainWrite, getState, refreshBlocks, unitOnPreset, useRig } from '../lib/rig'
+import { blockCatalog, clearCell, gridCells, placeBlock, setCable, setPresetName } from '../lib/device'
+import { beginChainWrite, endChainWrite, followPresetAfterChainWrite, getState, notePresetName, refreshBlocks, unitOnPreset, useRig } from '../lib/rig'
 import { logDebug } from '../lib/debugLog'
 import { gridShape } from '../lib/grid-plan'
 import { UNDO_STALE, runPlan, stepWords } from '../lib/split-chain'
@@ -11,7 +11,7 @@ import { blockColor } from '../lib/blockColors'
 import { blockIconOwn } from '../lib/blockIcons'
 import { shortName } from '../lib/shortName'
 import { ownCellNameHere, ownPaletteHere } from '../lib/ownBlocksHere'
-import { NAME_PRESET, NAME_PRESET_SUB, takeQuickBuildAsk } from '../lib/quickBuild'
+import { NAME_PRESET, NAME_PRESET_SUB, autoName, takeQuickBuildAsk } from '../lib/quickBuild'
 import { addStarterHere, adoptUnlinkedHere, keepPaletteHere, roomForStarterHere, useStarterChains } from '../lib/starterChainsHere'
 import {
   BACK_TO_PLAY,
@@ -632,6 +632,17 @@ export default function QuickBuild({ bare, caps, chain, pending = false, saves =
     const read = rowAsRead(plan, after, ownCellNameHere)
     if (read) logDebug('chain', 'quick build', read)
     const undo = undoSteps(plan, tried)
+    /* An unnamed preset is named after its number once blocks have landed in it (lib/quickBuild autoName); Name this preset on the card still renames it. */
+    const auto = onRename && on === 'same' && !landed.unread && landed.landed.some((p) => !p.end) ? autoName(getState().preset?.name, n) : null
+    if (auto) {
+      try {
+        await setPresetName(auto)
+        notePresetName(auto)
+        logDebug('chain', 'quick build', `named the preset “${auto}”, since it had no name`)
+      } catch (err) {
+        logDebug('chain', 'quick build', `could not name the preset “${auto}”: ${err?.message || err}`)
+      }
+    }
     if (!alive.current) return
     setBusy(null)
     setDone({
