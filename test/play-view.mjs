@@ -23,7 +23,12 @@ export function run(test) {
     /* Three across in half an opened iPhone Duo (about 358 points of row), so every view is in sight. */
     assert.match(src, /const LEAST = 100\n/)
     assert.equal(Math.max(2, Math.floor((358 + 8) / (100 + 8))), 3)
-    assert.match(src, /tall=\{wraps \? 32 : 56\}/, 'a wrapping picture is as tall as a phone row’s')
+    assert.match(src, /tall=\{wraps \? 84 : 72\}/, 'the small phones are not drawn at their size')
+    /* Each picture is a small phone with Play's parts in it (20 December 2026): squares for tiles, numbered scenes, round switches, the button row. */
+    assert.match(src, /aspectRatio: across \? 1\.6 : 0\.56/)
+    assert.match(src, /<Squares key=\{part\} part=\{part\} flex=\{flex\} numbered=\{part === 'scenes'\} \/>/)
+    assert.match(src, /part === 'switches' \? \(\s*<Switches key=\{part\} flex=\{flex\} \/>/)
+    assert.match(src, /\{view === 'setlist' \? \(/, 'Setlist’s picture does not show its song’s name')
     assert.match(src, /<Text numberOfLines=\{2\}/, 'a picture’s name can grow without end')
     assert.doesNotMatch(src, /flex: grow \? 1 : undefined/)
   })
