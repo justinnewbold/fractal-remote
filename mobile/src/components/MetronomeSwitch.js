@@ -26,6 +26,8 @@ const sentence = (t) => (/[.!?]$/.test(t) ? t : `${t}.`)
  * rest, where the page scrolls.
  */
 const ROOM_FOR_CHOICES = 600
+/* The sound as one switch, where its choices are only No sound and this device. */
+const SOUND_TOGGLE = Object.freeze({ on: 'Metronome sound: on', off: 'Metronome sound: off' })
 
 /**
  * THE METRONOME, ON AND OFF, IN THE VOLUME POP-UP.
@@ -150,9 +152,25 @@ export default function MetronomeSwitch({ compact = false, lines }) {
           ) : null}
         </View>
       ) : null}
-      <Press label={setting.on ? 'Metronome on' : 'Metronome off'} tone="live" on={setting.on} height={TAP} onPress={toggle} />
+      <Press label={setting.on ? 'Metronome on' : 'Metronome off'} tone="ok" on={setting.on} height={TAP} onPress={toggle} />
       {choices ? (
         <>
+          {/*
+            ONE SWITCH WHERE THERE ARE TWO CHOICES (No sound and this device: over Bluetooth, an AM4, a
+            unit whose click the app cannot switch): "make it so that the metronome sound off is just a
+            tap button on off like the other two buttons on the screen" (20 December 2026). Where the
+            unit's click can be switched too, the row of choices stays.
+          */}
+          {sounds.length === 2 ? (
+            <Press
+              label={lit && lit !== sounds[0].key ? SOUND_TOGGLE.on : SOUND_TOGGLE.off}
+              tone="ok"
+              on={!!lit && lit !== sounds[0].key}
+              height={TAP}
+              onPress={() => pickSound(lit && lit !== sounds[0].key ? sounds[0].key : sounds[1].key)}
+            />
+          ) : (
+          <>
           <Text accessibilityRole="header" style={{ color: color.silkFaint, fontSize: font.micro, letterSpacing: 1.5 }}>
             {SOUND_WORDS.section.toUpperCase()}
           </Text>
@@ -162,7 +180,7 @@ export default function MetronomeSwitch({ compact = false, lines }) {
               <Press
                 key={c.key}
                 label={c.label}
-                tone="live"
+                tone="ok"
                 on={c.key === lit}
                 grow
                 fit
@@ -173,7 +191,9 @@ export default function MetronomeSwitch({ compact = false, lines }) {
               />
             ))}
           </View>
-          <Press label={choice.on ? EDGE_WORDS.on : EDGE_WORDS.off} tone="live" on={choice.on} height={TAP} onPress={() => setEdgeFlash(!choice.on)} />
+          </>
+          )}
+          <Press label={choice.on ? EDGE_WORDS.on : EDGE_WORDS.off} tone="ok" on={choice.on} height={TAP} onPress={() => setEdgeFlash(!choice.on)} />
         </>
       ) : null}
       {compact && said ? (

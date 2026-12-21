@@ -230,41 +230,39 @@ export function run(test) {
     assert.ok(d.words.includes('Clicks out loud on this phone, with no flash.'), JSON.stringify(d.words))
   })
 
-  test('metronome choices: where the unit’s own click cannot be switched the row is Off and the device, and the device is lit whatever place is kept', async () => {
+  test('metronome choices: where the unit’s own click cannot be switched the sound is one switch, Metronome sound on or off, on whatever place is kept', async () => {
+    /* "make it so that the metronome sound off is just a tap button on off like the other two buttons on the screen" (20 December 2026). */
     const b = await bench()
     Object.assign(b.world, { setting: { on: true, where: 'unit', watch: false }, choice: { offered: true, on: true, quiet: false }, bluetooth: true })
     let d = b.draw()
-    assert.deepEqual(d.sounds.map((s) => s.props.label), ['Off', 'Phone'])
-    assert.deepEqual(d.lit, ['Phone'], 'nothing is lit over Bluetooth with Unit kept, though the device is what clicks')
-    await d.sounds[0].props.onPress()
+    assert.equal(d.row, null, 'two choices are still drawn as a row')
+    const sw = () => d.buttons.find((x) => /^Metronome sound: /.test(x.props.label))
+    assert.equal(sw().props.label, 'Metronome sound: on', 'the device clicks over Bluetooth with Unit kept, and the switch does not say so')
+    assert.equal(sw().props.on, true)
+    assert.equal(sw().props.tone, 'ok', 'the switch is not the metronome’s green')
+    await sw().props.onPress()
     assert.deepEqual(b.world.asked.at(-1), ['setMetronomeSound', 'none', 'fm3', { bluetooth: true, demo: false }, { start: true }])
     assert.ok(d.words.some((w) => /^Over Bluetooth/.test(w)), 'why the unit is not offered is no longer said')
-    /*
-     * Off over Bluetooth silences the device and nothing else: the app
-     * cannot switch the unit's own click from there, so a unit that was
-     * clicking still is. The line says whose sound is off, and what to do
-     * about the unit, rather than "No sound" over a click in the speakers.
-     */
+    /* Off over Bluetooth silences the device and nothing else, and says so. */
     Object.assign(b.world, { setting: { on: true, where: 'phone', watch: false }, choice: { offered: true, on: true, quiet: true } })
     d = b.draw()
-    assert.deepEqual(d.lit, ['Off'])
+    assert.equal(sw().props.label, 'Metronome sound: off')
+    assert.equal(sw().props.on, false)
     assert.ok(
       d.words.includes('No sound from this phone. The edge of the screen lights on every beat. The app can’t switch the unit’s own click from here: if the unit is clicking, switch its Metronome off on the unit.'),
       `Off over Bluetooth: ${JSON.stringify(d.words)}`
     )
-    Object.assign(b.world, { setting: { on: true, where: 'unit', watch: false }, choice: { offered: true, on: true, quiet: false } })
-    /* In the demo the link is not Bluetooth, whatever the device has kept: the demo is why. */
+    /* Tapped off, it turns the device's own click on. In the demo the link is not Bluetooth, whatever the device has kept. */
     Object.assign(b.world, { demo: true })
     d = b.draw()
-    await d.sounds[1].props.onPress()
+    await sw().props.onPress()
     assert.deepEqual(b.world.asked.at(-1), ['setMetronomeSound', 'phone', 'fm3', { bluetooth: false, demo: true }, { start: true }])
-    /* And Off there is plain No sound: the demo's unit makes none to warn about. */
-    Object.assign(b.world, { setting: { on: true, where: 'phone', watch: false }, choice: { offered: true, on: true, quiet: true } })
     assert.ok(b.draw().words.includes('No sound. The edge of the screen lights on every beat.'))
-    Object.assign(b.world, { setting: { on: true, where: 'unit', watch: false }, choice: { offered: true, on: true, quiet: false } })
-    /* An AM4 through the computer: the same two. */
-    Object.assign(b.world, { demo: false, bluetooth: false, slug: 'am4' })
-    assert.deepEqual(b.draw().sounds.map((s) => s.props.label), ['Off', 'Phone'])
+    /* An AM4 through the computer: the same one switch. */
+    Object.assign(b.world, { demo: false, bluetooth: false, slug: 'am4', setting: { on: true, where: 'unit', watch: false }, choice: { offered: true, on: true, quiet: false } })
+    d = b.draw()
+    assert.equal(d.row, null)
+    assert.ok(sw(), 'an AM4 has no sound switch')
   })
 
   test('metronome choices: with the metronome off, a sound picked in the pop-up starts it, Off included; the flash’s switch never does; and the line says it is off and what starting gives', async () => {

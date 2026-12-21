@@ -12,8 +12,24 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-20",
     "day": "20 December 2026",
-    "version": "3.0.37",
+    "version": "3.0.38",
     "lines": [
+      {
+        "text": "A scene with no name now says Scene 1, Scene 2 and so on on its tile, in full size, not just a small number.",
+        "only": null
+      },
+      {
+        "text": "Quick build names a preset that has no name after its number, like Preset 101. Name this preset still renames it.",
+        "only": null
+      },
+      {
+        "text": "TONE3000: a capture the unit refuses part-way is sent once more by itself.",
+        "only": null
+      },
+      {
+        "text": "Volume pop-up: double tap the slider to put the volume back to 0 dB. The metronome's buttons light green when on, the color the screen flashes, and where the only choices are no sound or the device's own click, the sound is one switch: Metronome sound on or off.",
+        "only": null
+      },
       {
         "text": "VP4: Edit shows knobs on the NAM block only for now. On other blocks the knobs could land on the wrong setting, so those blocks keep their on and off and channels until their knobs are confirmed.",
         "only": null

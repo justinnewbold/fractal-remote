@@ -226,6 +226,7 @@ export function run(test) {
       '../lib/feedback',
       '../lib/relay-rules',
       '../lib/sceneColors',
+      '../lib/sceneTileName',
       '../lib/songNotes',
       '../lib/stageView',
       '../lib/theme',

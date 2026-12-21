@@ -802,7 +802,8 @@ export async function run(test) {
   test('play holds: the names are written from three places and no more, and Edit’s copy and rename are as they were', () => {
     /* A call, not the definition, a mock's method or a route: `setSceneName(` with nothing before it. */
     const callers = phoneFiles().filter((f) => /(?<![.\w])set(?:Scene|Preset)Name\(/.test(code(read(`mobile/src/${f}`)).replace(/export const set(?:Scene|Preset)Name = /g, '')))
-    assert.deepEqual(callers, ['components/PresetHold.js', 'components/RenamePreset.js', 'components/SceneHold.js'], 'a name is written from somewhere new')
+    /* And Quick build, which names a preset with no name after its number (20 December 2026). */
+    assert.deepEqual(callers, ['components/PresetHold.js', 'components/QuickBuild.js', 'components/RenamePreset.js', 'components/SceneHold.js'], 'a name is written from somewhere new')
     assert.ok(/(?<![.\w])setSceneName\(/.test(code(read('mobile/src/components/SceneHold.js'))) && !/(?<![.\w])setPresetName\(/.test(code(read('mobile/src/components/SceneHold.js'))))
     assert.ok(/(?<![.\w])setPresetName\(/.test(code(read('mobile/src/components/PresetHold.js'))) && !/(?<![.\w])setSceneName\(/.test(code(read('mobile/src/components/PresetHold.js'))))
 

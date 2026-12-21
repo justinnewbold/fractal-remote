@@ -212,6 +212,11 @@ export async function captureToSlot({ id, name, again = null, find, send, log = 
  *   older computer app, which puts the name XORed in). A send that fails throws the sender's own failure, with
  *   `way` added: which way was going.
  */
+/** How long a refused send waits before it is sent once more. */
+export const REFUSED_AGAIN_MS = 800
+/** A send the unit refused part-way through its messages (the device's own wire and the computer app both say so in these words). */
+export const refusedPartWay = (err) => typeof err?.message === 'string' && /refused the capture at message \d+ of \d+/i.test(err.message)
+
 export async function sendCapture({ text, named, slot, replace = false, sentBefore = false, order = null, install, log = () => {}, onNext = () => {} }) {
   const plain = namRecord(text, named)
   if (!plain.ok) return { ok: false, why: plain.why }
@@ -248,7 +253,20 @@ export async function sendCapture({ text, named, slot, replace = false, sentBefo
     const over = replace && tries === 0
     let next
     try {
-      next = heard(await install(slot, r.words, { replace: over, way: i, second: tries > 0 }))
+      try {
+        next = heard(await install(slot, r.words, { replace: over, way: i, second: tries > 0 }))
+      } catch (first) {
+        /*
+         * A REFUSAL PART-WAY IS SENT ONCE MORE, by itself. His VP4 through the Pi 3 refused at message
+         * 75 of 130, and at 130 of 130, and each time the same capture sent again a moment later was
+         * kept (20 December 2026). The slot reads empty again after a refusal (nothing was filed), so
+         * the same send goes over the same slot. Once only, and never for anything else that failed.
+         */
+        if (!refusedPartWay(first)) throw first
+        log(`the unit refused it part-way (${first.message}); sending it once more`)
+        await new Promise((go) => setTimeout(go, REFUSED_AGAIN_MS))
+        next = heard(await install(slot, r.words, { replace: over, way: i, second: tries > 0 }))
+      }
     } catch (err) {
       /* The slot holds it: the try before was kept, and filed after both looks at the slot. Nothing more was sent. */
       if (tries === 0 && sentBefore === true && heldAlready(err, plain.name)) {

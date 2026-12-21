@@ -43,3 +43,15 @@ export const takeQuickBuildAsk = (now = Date.now()) => {
 /** On Quick build's result card: straight to Edit's Rename, so a preset just built out of an empty one gets its name without a hunt through More. */
 export const NAME_PRESET = 'Name this preset'
 export const NAME_PRESET_SUB = 'And its scenes'
+
+/*
+ * THE NAME A QUICK BUILD GIVES A PRESET THAT HAS NONE: "Preset 101", by its number. "When a quick
+ * build is created auto name the preset PRESET (number) if it's not named during the quick build"
+ * (Justin, 20 December 2026). Only a preset with no name, or the unit's word for none ("Empty",
+ * "<EMPTY>"); a name the player gave is never written over. Null where there is nothing to do.
+ */
+export function autoName(name, number) {
+  if (!Number.isInteger(number) || number < 0) return null
+  const was = String(name ?? '').trim()
+  return !was || /^<?\s*empty\s*>?$/i.test(was) ? `Preset ${number}` : null
+}

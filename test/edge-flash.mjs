@@ -249,17 +249,17 @@ export function run(test) {
     /* Only for an account offered them, never in the tempo box, and only where the pop-up has the room. */
     assert.match(sw, /const choice = useEdgeFlash\(\)/)
     assert.match(sw, /const choices = !compact && choice\.offered && tall >= ROOM_FOR_CHOICES/)
-    assert.match(sw, /\{choices \? \( <> <Text accessibilityRole="header"[^>]*> \{SOUND_WORDS\.section\.toUpperCase\(\)\} <\/Text>/, 'the row is drawn for an account it is not offered to, or has no heading')
+    assert.match(sw, /\{choices \? \( <> (\{ ?\} )?\{sounds\.length === 2 \? \( <Press label=\{lit && lit !== sounds\[0\]\.key \? SOUND_TOGGLE\.on : SOUND_TOGGLE\.off\} tone="ok"[\s\S]*?\/> \) : \( <> <Text accessibilityRole="header"[^>]*> \{SOUND_WORDS\.section\.toUpperCase\(\)\} <\/Text>/, 'the row is drawn for an account it is not offered to, or has no heading')
     /* One row of the app’s own buttons: words, the picked one lit and said selected, each fitted at one size. */
     assert.match(
       sw,
-      /<View accessibilityRole="radiogroup" accessibilityLabel=\{SOUND_WORDS\.section\} style=\{\{ flexDirection: 'row', gap: space\.sm \}\}> \{sounds\.map\(\(c\) => \( <Press key=\{c\.key\} label=\{c\.label\} tone="live" on=\{c\.key === lit\} grow fit fitWith=\{sounds\.filter\(\(o\) => o\.key !== c\.key\)\.map\(\(o\) => o\.label\)\} height=\{TAP\} accessibilityLabel=\{SOUND_WORDS\.said\(c\.label\)\} onPress=\{\(\) => pickSound\(c\.key\)\} \/> \)\)\} <\/View>/
+      /<View accessibilityRole="radiogroup" accessibilityLabel=\{SOUND_WORDS\.section\} style=\{\{ flexDirection: 'row', gap: space\.sm \}\}> \{sounds\.map\(\(c\) => \( <Press key=\{c\.key\} label=\{c\.label\} tone="ok" on=\{c\.key === lit\} grow fit fitWith=\{sounds\.filter\(\(o\) => o\.key !== c\.key\)\.map\(\(o\) => o\.label\)\} height=\{TAP\} accessibilityLabel=\{SOUND_WORDS\.said\(c\.label\)\} onPress=\{\(\) => pickSound\(c\.key\)\} \/> \)\)\} <\/View>/
     )
     assert.match(sw, /const sounds = soundChoices\(places\)/)
     assert.match(sw, /const places = placesFor\(unitCan\.can\)/)
     assert.match(sw, /const lit = soundLit\(\{ quiet: choice\.quiet, places, lit: \(key\) => placeLit\(setting, key, unitCan\.can\) \}\)/)
     /* The flash’s own switch under it, the one Settings draws. */
-    assert.match(sw, /<Press label=\{choice\.on \? EDGE_WORDS\.on : EDGE_WORDS\.off\} tone="live" on=\{choice\.on\} height=\{TAP\} onPress=\{\(\) => setEdgeFlash\(!choice\.on\)\} \/> <\/> \) : null\}/)
+    assert.match(sw, /<Press label=\{choice\.on \? EDGE_WORDS\.on : EDGE_WORDS\.off\} tone="ok" on=\{choice\.on\} height=\{TAP\} onPress=\{\(\) => setEdgeFlash\(!choice\.on\)\} \/> <\/> \) : null\}/)
     /* A pick goes through the one picker, with the same "here" the switch writes the unit with. */
     /* And in the pop-up a pick starts the metronome (report 8be38966); on Settings, below, it does not. */
     assert.match(sw, /const answer = await setMetronomeSound\(key, slug, clickHere, \{ start: true \}\)/)

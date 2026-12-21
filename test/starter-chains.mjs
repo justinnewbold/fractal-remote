@@ -979,7 +979,8 @@ export function run(test) {
 
   test('the screens reach the unit through five calls of lib/device only, and never ask about the wire', () => {
     const files = ['mobile/src/components/QuickBuild.js', 'mobile/src/components/StarterChains.js', 'mobile/src/lib/quickBuild.js', 'mobile/src/lib/useQuickBuild.js', 'mobile/src/lib/starterChainsHere.js']
-    const allowed = ['blockCatalog', 'clearCell', 'gridCells', 'placeBlock', 'setCable']
+    /* And setPresetName, for the name a Quick build gives a preset with none (20 December 2026): a name, never the chain. */
+    const allowed = ['blockCatalog', 'clearCell', 'gridCells', 'placeBlock', 'setCable', 'setPresetName']
     for (const f of files) {
       const src = code(read(f))
       assert.ok(!/viaBle|overBluetooth|bluetoothWire|via\s*===|'bluetooth'/.test(src), `${f} asks which wire it is on`)
@@ -991,7 +992,7 @@ export function run(test) {
       assert.ok(!/from '\.\/device'/.test(src), `${f} reaches lib/device another way`)
     }
     const qb = code(read('mobile/src/components/QuickBuild.js'))
-    assert.match(qb, /import \{ blockCatalog, clearCell, gridCells, placeBlock, setCable \} from '\.\.\/lib\/device'/)
+    assert.match(qb, /import \{ blockCatalog, clearCell, gridCells, placeBlock, setCable, setPresetName \} from '\.\.\/lib\/device'/)
     assert.match(qb, /runPlan\(plan\.steps, wire\(plan, n, gone\)\)/, 'the build runs the plan through split-chain’s runPlan')
     assert.match(qb, /beginChainWrite\(\)[\s\S]*runPlan\(plan\.steps[\s\S]*endChainWrite\(\{ refresh: false \}\)[\s\S]*refreshBlocks\(\{ quiet: true \}\)[\s\S]*gridCells\(\{ onProgress: toldFor\(3\) \}\)[\s\S]*whatLanded\(/, 'guarded, read back, then said')
     assert.match(qb, /const before = await where\(d\.n\)[\s\S]*text: before === 'moved' \? UNDO_STALE : READ_FAILED/, 'an Undo on another preset is refused')
