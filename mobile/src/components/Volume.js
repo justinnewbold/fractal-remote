@@ -25,6 +25,11 @@ import {
 import { tick } from '../lib/feedback'
 import { logDebug } from '../lib/debugLog'
 import Press from './Press'
+
+/* What a tap on the slider is, and how close two make a double tap. */
+const TAP_SLOP = 8
+const TAP_MS = 300
+const DOUBLE_TAP_MS = 350
 import MetronomeSwitch from './MetronomeSwitch'
 import { at as tint } from '../lib/vivid'
 
@@ -405,12 +410,15 @@ export default function Volume({ blocks, open, onClose, onError }) {
   /* And which level it was (settle's `turn`), for an AM4: a drag begun on one preset's level sends nothing once that level has been dropped. */
   const dragTurn = useRef(0)
 
+  /* A tap is a touch that hardly moved and was quick; two inside DOUBLE_TAP_MS put the volume back to 0 dB ("Make it so double tapping the middle slider knob reset the volume to zero", 20 December 2026). */
+  const tapAt = useRef({ down: 0, last: 0 })
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
+        tapAt.current.down = Date.now()
         from.current = level.current
         dragTurn.current = settle.current.turn
         setDragging(true)
@@ -433,8 +441,16 @@ export default function Volume({ blocks, open, onClose, onError }) {
         /* Save is told as the level is sent (see the press, below). */
         noteEdited()
       },
-      onPanResponderRelease: () => {
+      onPanResponderRelease: (_, gesture = {}) => {
         setDragging(false)
+        const now = Date.now()
+        const tapped = Math.abs(gesture.dx) < TAP_SLOP && Math.abs(gesture.dy) < TAP_SLOP && now - tapAt.current.down < TAP_MS
+        if (tapped && now - tapAt.current.last < DOUBLE_TAP_MS) {
+          tapAt.current.last = 0
+          toZero()
+          return
+        }
+        tapAt.current.last = tapped ? now : 0
         landDrag()
       },
       onPanResponderTerminate: () => {
@@ -464,6 +480,20 @@ export default function Volume({ blocks, open, onClose, onError }) {
    * read from the render: whichever render's landing is called, it is the
    * same landing.
    */
+  /* Back to 0 dB, sent and landed as the end of a drag is; an AM4's by its own rule (am4Dragged), never from a level that is not known. Read off the refs, as the writer is: the touch handler is made once. */
+  function toZero() {
+    const { param: p } = live.current
+    if (!p || typeof level.current !== 'number' || p.min > 0 || p.max < 0) return
+    if (own.current.am4 && dragTurn.current !== settle.current.turn) return
+    const zero = own.current.am4 ? am4Dragged(p, level.current, 0) : 0
+    if (zero === null) return
+    tick()
+    show(zero)
+    writer.current.send(zero)
+    noteEdited()
+    landDrag()
+  }
+
   const land = async () => {
     const { param: p, eid: block, present, onError: say } = live.current
     const v = level.current

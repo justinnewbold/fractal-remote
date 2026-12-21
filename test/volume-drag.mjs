@@ -347,6 +347,30 @@ export function run(test) {
     assert.deepEqual(b.said(), [], 'the log says the chain has not been read')
   })
 
+  test('volume: two quick taps on the slider put the level back to 0 dB, sent and confirmed; one tap sends nothing new', async () => {
+    const b = await bench()
+    await b.open(OUTPUT)
+    const slider = b.slider()
+    slider.props.onPanResponderGrant()
+    slider.props.onPanResponderMove({}, { dx: 30 })
+    slider.props.onPanResponderRelease({}, { dx: 30, dy: 0 })
+    await b.wait(20)
+    await b.draw({ blocks: OUTPUT, open: true })
+    b.H.log.length = 0
+    const tap = () => {
+      const now = b.slider()
+      now.props.onPanResponderGrant()
+      now.props.onPanResponderRelease({}, { dx: 0, dy: 0 })
+    }
+    tap()
+    await b.wait(20)
+    assert.deepEqual(b.sent().filter((l) => l[0] === 'write' && l[2] !== 10), [], 'one tap moved the level')
+    tap()
+    await b.wait(20)
+    assert.deepEqual(b.errors, [])
+    assert.deepEqual(b.sent().slice(-2), [['write', 46, 0], ['confirmed', 46, 0]], 'a double tap did not put the volume back to 0 dB')
+  })
+
   test('volume: the thumb can come off before the screen has drawn the last value, and a drag that is taken away lands as one let go does', async () => {
     const b = await bench()
     await b.open(OUTPUT)

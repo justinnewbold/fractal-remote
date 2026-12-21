@@ -168,7 +168,8 @@ export default function Press({
   /* The words alone in a colour of their own while the button is LIT: a picked Axe-Fx III tab, whose name goes round the colours (components/CycleName useCycleInk). Never while disabled. */
   inkOn = null
 }) {
-  const accent = tone === 'signal' ? color.signal : tone === 'live' ? color.live : color.silk
+  /* `ok`: the metronome's green, the colour the edge of the screen flashes on the beat (components/MetronomeBeat). */
+  const accent = tone === 'signal' ? color.signal : tone === 'live' ? color.live : tone === 'ok' ? color.ok : color.silk
   const ink = on ? color.onSignal : disabled ? color.silkFaint : color.silk
   const wordInk = inkColor && !on && !disabled ? inkColor : ink
   /*

@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-20",
     "day": "20 December 2026",
-    "version": "3.0.37",
+    "version": "3.0.38",
     "lines": [
+      {
+        "text": "Volume pop-up: double tap the slider to put the volume back to 0 dB. The metronome's buttons light green when on, the color the screen flashes, and where the only choices are no sound or the device's own click, the sound is one switch: Metronome sound on or off.",
+        "only": null
+      },
       {
         "text": "VP4: Edit shows knobs on the NAM block only for now. On other blocks the knobs could land on the wrong setting, so those blocks keep their on and off and channels until their knobs are confirmed.",
         "only": null
