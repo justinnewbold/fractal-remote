@@ -37,6 +37,7 @@ import {
 } from '../lib/playView'
 import { usePlayPosture } from '../lib/usePlayViews'
 import { GlassDisc } from './Glass'
+import { at as tint } from '../lib/vivid'
 import Sheet from './Sheet'
 
 /*
@@ -70,25 +71,84 @@ function Glyph({ ink }) {
   )
 }
 
-/* The parts of Play in each view's picture: presets amber, scenes the live blue, pedals the Bluetooth blue. */
+/*
+ * EACH VIEW'S PICTURE IS A SMALL PHONE WITH PLAY DRAWN IN IT, part by part, so the picture looks like
+ * the screen it gives: "improve the visualization of what the presets will look like ... it's very
+ * confusing and doesn't give you much info" (Justin, 20 December 2026). The preset tiles are small
+ * amber squares, the scenes a two by two grid of numbered squares, the pedals squares in their blue,
+ * the footswitch mirror round switches, Setlist the song's name big over its scenes, and the row of
+ * buttons Play keeps along the bottom. Drawn, never a screenshot: it is the same on every unit and
+ * every screen, and changes with the rules (lib/playView pictureOf says what each view holds and in
+ * what order).
+ */
 const PART = { presets: () => color.signal, scenes: () => color.live, pedals: () => color.ble, switches: () => color.ok }
-/* The parts as lib/playView pictureOf says: one over the other, or side by side (a big screen's three), where a part that is a list of parts is a column of them. The tiles' place (under the scenes and pedals) is in pictureOf too. */
-function Parts({ parts, across }) {
+/* How a part is laid out in the small phone: rows of how many squares. */
+const GRID = { presets: [4], scenes: [2, 2], pedals: [2, 2] }
+function Squares({ part, flex, numbered = false }) {
+  const rows = part === 'presets' && flex >= 3 ? [3, 3, 3] : GRID[part] || [2, 2]
+  let n = 0
+  return (
+    <View style={{ flex, gap: 2 }}>
+      {rows.map((across, r) => (
+        <View key={r} style={{ flex: 1, flexDirection: 'row', gap: 2 }}>
+          {Array.from({ length: across }, (_, c) => {
+            n += 1
+            return (
+              <View key={c} style={{ flex: 1, borderRadius: 2, backgroundColor: PART[part](), alignItems: 'center', justifyContent: 'center' }}>
+                {numbered ? <Text style={{ color: color.onSignal, fontSize: 7, fontWeight: '800' }}>{n}</Text> : null}
+              </View>
+            )
+          })}
+        </View>
+      ))}
+    </View>
+  )
+}
+function Switches({ flex }) {
+  return (
+    <View style={{ flex, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' }}>
+      {[0, 1, 2, 3].map((k) => (
+        <View key={k} style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: PART.switches(), backgroundColor: k === 0 ? PART.switches() : 'transparent' }} />
+      ))}
+    </View>
+  )
+}
+function Parts({ parts }) {
   return parts.map(([part, flex], i) =>
     Array.isArray(part) ? (
       <View key={i} style={{ flex, gap: 3 }}>
-        <Parts parts={part} across={false} />
+        <Parts parts={part} />
       </View>
+    ) : part === 'switches' ? (
+      <Switches key={part} flex={flex} />
     ) : (
-      <View key={part} style={{ flex, borderRadius: 3, backgroundColor: PART[part]() }} />
+      <Squares key={part} part={part} flex={flex} numbered={part === 'scenes'} />
     )
   )
 }
 function Picture({ view, place, tall = 56 }) {
   const { across, parts } = pictureOf(view, place)
+  const ink = tint(color.silk, 0.35)
   return (
-    <View accessible={false} style={{ height: tall, alignSelf: 'stretch', gap: 3, flexDirection: across ? 'row' : 'column' }}>
-      <Parts parts={parts} across={across} />
+    <View accessible={false} style={{ height: tall, alignSelf: 'center', aspectRatio: across ? 1.6 : 0.56, borderRadius: 6, borderWidth: 1, borderColor: tint(color.silk, 0.25), backgroundColor: color.chassis, padding: 3, gap: 3 }}>
+      {/* The top bar. */}
+      <View style={{ height: 3, borderRadius: 1.5, backgroundColor: ink }} />
+      {/* Setlist: the song's name big, and what is next. */}
+      {view === 'setlist' ? (
+        <View style={{ gap: 2 }}>
+          <View style={{ height: 7, borderRadius: 2, backgroundColor: tint(color.silk, 0.6) }} />
+          <View style={{ height: 3, width: '60%', borderRadius: 1.5, backgroundColor: ink }} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1, gap: 3, flexDirection: across ? 'row' : 'column' }}>
+        <Parts parts={parts} />
+      </View>
+      {/* Previous, Tuner, Edit, Tap, Next. */}
+      <View style={{ height: 4, flexDirection: 'row', gap: 2 }}>
+        {[0, 1, 2].map((k) => (
+          <View key={k} style={{ flex: 1, borderRadius: 2, backgroundColor: ink }} />
+        ))}
+      </View>
     </View>
   )
 }
@@ -169,7 +229,7 @@ export default function PlayViewButton() {
           <View onLayout={wraps ? (e) => setGridWide(Math.floor(e.nativeEvent.layout.width)) : undefined} style={wraps ? [ROW, { flexWrap: 'wrap', alignItems: 'flex-start' }] : ROW}>
             {views.map((v) => (
               <Pick key={v} on={v === view} label={viewWord(v, place)} least={wraps ? LEAST : 0} width={tileWide} onPress={() => saveView(v, posture, sync, room)}>
-                <Picture view={v} place={place} tall={wraps ? 32 : 56} />
+                <Picture view={v} place={place} tall={wraps ? 84 : 72} />
               </Pick>
             ))}
           </View>
