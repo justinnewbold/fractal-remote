@@ -16059,7 +16059,7 @@ export function run(test) {
     const raw = read('mobile/src/components/TopBar.js')
     const bar = withoutComments(raw).replace(/\s+/g, ' ')
     /* Beside the pill, before it; only for somebody signed in here, never in the demo, and out of the way while Save needs the room. */
-    assert.match(bar, /const photo = useProfilePhoto\(\) [\s\S]{0,900}?const showPhoto = Boolean\(onOpenAccount\) && avatarShown\(\{ demo, account: photo \}\) && !canSave && Math\.max\(pillNeeds, whereNeeds\) <= besidePhoto/, 'the photo shows in the demo, signed out, beside Save, or beside words it cuts')
+    assert.match(bar, /const photo = useProfilePhoto\(\) [\s\S]{0,1500}?const showPhoto = !rail && Boolean\(onOpenAccount\) && avatarShown\(\{ demo, account: photo \}\) && !canSave && Math\.max\(pillNeeds, whereNeeds\) <= besidePhoto/, 'the photo shows in the demo, signed out, beside Save, or beside words it cuts')
     assert.match(bar, /\{showPhoto \? \( <Pressable accessibilityRole="button" accessibilityLabel="Your account" accessibilityHint="Your name, photo and password" hitSlop=\{\{ top: 10, bottom: 10, left: 14, right: 6 \}\} onPress=\{\(\) => \{ tick\(\) onOpenAccount\(\) \}\} > <Avatar uri=\{photo\.uri\} size=\{PHOTO\} \/> <\/Pressable> \) : null\}/, 'the photo is not its own button, named Your account, opening the account')
     assert.ok(raw.indexOf('<Avatar ') > raw.indexOf('v${APP_VERSION}') && raw.indexOf('<Avatar ') < raw.indexOf('{pill.status}'), 'the photo is not between the version and the pill')
     /* A thumb's 44 each way, and the pill keeps the overlap it reaches into. */
@@ -16123,7 +16123,7 @@ export function run(test) {
     /* (Less `leadKeeps`, what the two sides' buttons keep on a big screen's bar: 0 on every phone held upright, test/two-sides.mjs.) */
     assert.match(bar, /const besidePhoto = across - stripLeft - stripRight - 2 \* space\.lg - 3 \* space\.md - PHOTO - 22 - \(hasOutput \? space\.md \+ 24 : 0\) - \(viewHere \? space\.md \+ 24 : 0\) - leadKeeps /, 'the bar no longer works out what the row leaves the pill beside the photo')
     assert.match(bar, /const showPhoto = [^\n]*&& !canSave && Math\.max\(pillNeeds, whereNeeds\) <= besidePhoto/, 'the photo shows beside Save, or beside words it cuts')
-    assert.match(bar, /leadWide = 0, onPlay = false \}\)/, 'the bar keeps room for the two sides’ buttons on a window that has none')
+    assert.match(bar, /leadWide = 0, onPlay = false, rail: railAsked = null \}\)/, 'the bar keeps room for the two sides’ buttons on a window that has none')
     assert.match(bar, /const leadKeeps = Math\.max\(0, \(Number\(leadWide\) \|\| 0\) - space\.lg\) /)
     const shows = (across, status, unit, withSpeaker, scale = 1, where = '', strip = 0) => {
       const letter = 0.602 * font.small * scale

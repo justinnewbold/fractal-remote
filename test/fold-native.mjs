@@ -418,7 +418,8 @@ export function run(test) {
       }
     }
     walk(fileURLToPath(new URL('../mobile/src/', import.meta.url)))
-    assert.deepEqual(users, ['src/lib/foldSensor.js'], 'something on screen reads the fold sensor before it has been seen right on a Duo')
+    /* And lib/barEdgeHere, the side the Duo keeps its side bar on, for the top bar's side column (21 December 2026, Justin's word): the one reading drawn from. */
+    assert.deepEqual(users, ['src/lib/barEdgeHere.js', 'src/lib/foldSensor.js'], 'something on screen reads the fold sensor before it has been seen right on a Duo')
   })
 
   test('on a build without the module, the sensor is nothing at all, and says nothing', async () => {

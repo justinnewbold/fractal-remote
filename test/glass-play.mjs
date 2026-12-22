@@ -94,10 +94,10 @@ export function run(test) {
     assert.equal((raw.match(/<BlurView\b/g) || []).length, 1, 'the top bar has more than one blur, or none')
     assert.match(bar, /<BlurView accessibilityLiveRegion="polite" intensity=\{40\} tint=\{isDark\(\) \? 'dark' : 'light'\} experimentalBlurMethod="dimezisBlurView" style=\{\[\{/, 'the bar’s blur lost a prop it is pinned to')
     /* Its own style first, and over it only the slimmer padding of a phone held on its side (`slim`, test/two-sides.mjs). */
-    assert.match(bar, /zIndex: 3 \}, slim \? SLIM : null\]\} >/, 'something other than the slim padding is laid over the bar’s style')
+    assert.match(bar, /zIndex: 3 \}, slim \? SLIM : null, rail \? railStyle\(rail, railWide\) : null\]\} >/, 'something other than the slim padding, and the Duo’s side column, is laid over the bar’s style')
     assert.match(bar, /const SLIM = \{ paddingVertical: space\.xs \}/)
     /* The bar's own style: from the blur to where the slim padding is laid over it. */
-    const style = bar.slice(bar.indexOf('<BlurView'), bar.indexOf('}, slim ? SLIM : null]}', bar.indexOf('<BlurView'))).trim()
+    const style = bar.slice(bar.indexOf('<BlurView'), bar.indexOf('}, slim ? SLIM : null, rail ? railStyle(rail, railWide) : null]}', bar.indexOf('<BlurView'))).trim()
     assert.match(style, /borderBottomWidth: 1, borderBottomColor: color\.glassRim, backgroundColor: classic\(\) \? at\(color\.panel, 0\.55\) : color\.glassBar, zIndex: 3$/, 'the bar is not the frosted bar over its soft rim (the panel at 0.55 in Classic, as it was), or its zIndex moved')
     assert.doesNotMatch(style, /boxShadow|elevation|shadow/, 'the bar casts a shadow: it is the top of the screen, not a float')
     assert.doesNotMatch(style.replace('classic() ? at(color.panel, 0.55) :', ''), /at\(color\.panel, 0\.55\)/, 'the bar is drawn from the panel again outside Classic, so the Sunlight look cannot make it solid')

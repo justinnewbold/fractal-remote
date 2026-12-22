@@ -3,6 +3,7 @@ import './src/lib/thisDevice'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ActivityIndicator, Alert, AppState, Appearance, BackHandler, Linking, ScrollView, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { useBarSide } from './src/lib/barEdgeHere'
 import { StatusBar } from 'expo-status-bar'
 
 import { color, font, space, isDark, loadGlassStyle, loadMode, setSystemDark, themeVersion, watchTheme } from './src/lib/theme'
@@ -1497,6 +1498,9 @@ export default function App() {
    * or on a build without it. See lib/foldSensor.
    */
   useEffect(() => logFoldChanges(), [])
+  /* On an iPhone Duo, the top bar's buttons go down the system's side strip, under its clock and battery (lib/barEdge). */
+  /* App draws its own SafeAreaProvider, so the strip's width is read inside it, by the bar (TopBar `rail`). */
+  const barSide = useBarSide()
 
   /* Bluetooth (beta), picked up from last time. First, so that a phone left
      on Bluetooth starts on Bluetooth; one read of the phone's own storage. */
@@ -2109,6 +2113,8 @@ export default function App() {
               leadWide={sideLeadWide}
               /* The round View button is Play's (components/PlayViewButton). */
               onPlay={screen === 'stage'}
+              /* On an iPhone Duo, down the side strip in place of across the top (lib/barEdge). */
+              rail={barSide}
             />
             <DemoUnit open={pickUnit} onClose={() => setPickUnit(false)} />
             <LiveUnit

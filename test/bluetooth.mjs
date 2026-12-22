@@ -12431,7 +12431,7 @@ export function run(test) {
     const bar = flat('mobile/src/components/TopBar.js')
     /* And, since 6 November 2026, the Bluetooth page for a USB cable's Use a Bluetooth adapter instead (onBluetoothPage, App's gate). */
     /* And, since 7 November 2026, the account's photo beside the pill (onOpenAccount, App's openAccount). */
-    assert.match(bar, /export default function TopBar\(\{ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false \}\)/)
+    assert.match(bar, /export default function TopBar\(\{ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null \}\)/)
     const ble = bar.slice(bar.indexOf('function Which('), bar.indexOf('function Saved('))
     /* `quiet` since 7 November 2026: Connect again, its own button too. */
     assert.match(ble, /function Which\(\{ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null \}\)/)
@@ -26437,6 +26437,8 @@ export function run(test) {
   test('Play’s note, run: a footswitch picked as the adapter keeps its own line and Use a different adapter, never Fix it step by step', async () => {
     const gear = await import('../mobile/src/lib/bluetooth-gear.js')
     const { Which, DIFFERENT_ADAPTER } = await runPieces('mobile/src/components/TopBar.js', ['const DIFFERENT_ADAPTER', 'function Which('], {
+      /* The bar as a column on an iPhone Duo (TopBar useHang): not one here. */
+      useHang: () => null,
       Pressable: 'Pressable',
       Text: 'Text',
       View: 'View',

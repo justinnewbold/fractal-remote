@@ -213,3 +213,20 @@ export function logFoldChanges({ log = logDebug, now = Date.now, later = setTime
     sub?.remove?.()
   }
 }
+
+/**
+ * Every reading as it comes, checked, and the one now at once: for the side column of an iPhone Duo
+ * (lib/barEdge), which needs which side iOS keeps its own side bar on. Returns the way to stop.
+ */
+export function onFoldReading(f) {
+  const mod = sensor()
+  if (!mod || mod.compiledIn !== true || mod.available !== true) return () => {}
+  let sub = null
+  try {
+    sub = mod.addListener?.(FOLD_EVENT, (raw) => f(foldReading(raw)))
+    f(foldReading(mod.now?.()))
+  } catch {
+    /* Nothing to read: no side column. */
+  }
+  return () => sub?.remove?.()
+}
