@@ -36,6 +36,7 @@ import DemoUnit from './src/components/DemoUnit'
 import LiveUnit from './src/components/LiveUnit'
 import MetronomeBeat from './src/components/MetronomeBeat'
 import SavedToast from './src/components/SavedToast'
+import RailIcon from './src/components/RailIcon'
 import { useUnitMetronome } from './src/lib/metronome'
 import Settings from './src/screens/Settings'
 import EdgeBack from './src/components/EdgeBack'
@@ -1087,7 +1088,17 @@ export default function App() {
     if (which === 'play') return sideTool === BLOCK ? undefined : setSideFull(true)
     return sideTool === 'tuner' ? writeTuner(false) : sideTool === BLOCK ? closeBlock() : closeSide()
   }
-  const sideLead = !wide ? null : twoSidesUp ? (
+  /* On an iPhone Duo, the side the system keeps its strip on: the top bar's buttons go down it (lib/barEdge). App draws its own SafeAreaProvider, so the strip's width is read inside it, by the bar (TopBar `rail`). */
+  const barSide = useBarSide()
+  /* With two sides up on the iPhone Duo, the sides' buttons go down the side strip as round icons: what goes beside Play, Full screen or Split View, and Swap where the line has no handle. Not three across and not one over the other, which keep their row. */
+  const railSides = Boolean(barSide) && twoSidesUp && !thirdUp && !stacked
+  const sideLead = !wide ? null : railSides ? (
+    <>
+      <RailIcon kind="pick" label={`Choose what goes beside Play`} onPress={() => setSideList('tool')} />
+      {sideFull ? <RailIcon kind="split" label="Show Split View" onPress={() => setSideFull(false)} /> : sideTool === BLOCK ? null : <RailIcon kind="full" label="Fill the screen" onPress={() => setSideFull(true)} />}
+      {sideHandle && !sideFull ? null : <RailIcon kind="swap" label="Swap the two sides" onPress={swapSides} />}
+    </>
+  ) : twoSidesUp ? (
     <SidesLead frame={sidesFrame} tool={sideTool} full={sideFull} playOnRight={playOnRight} big={big} onName={setSideList} onSwap={swapSides} onFull={setSideFull} handle={sideHandle} share={sideShare} three={thirdUp ? third : null} onAdd={thirdCanOpen ? openThirdList : null} onThird={openThirdList} stacked={stacked} />
   ) : low ? (
     screen === 'stage' && playHeadUp ? (
@@ -1096,8 +1107,18 @@ export default function App() {
   ) : playOnScreen ? (
     <>
       {/* Stage view's way in on a big screen, before Two sides: one press from Play, where the name of a tool sits once a side fills the window. */}
-      {stageViewAllowed ? <Press label={STAGE_VIEW_NAME} height={36} labelSize={font.small} onPress={() => setScreen(STAGE_VIEW)} accessibilityLabel="Open Stage view" style={{ paddingHorizontal: space.sm, paddingVertical: 2 }} /> : null}
-      <SidesLead big onTwo={sideKept ? () => openTool(sideKept) : () => setSideList('play')} />
+      {/* Down the iPhone Duo's side strip, round icons: the words were cut off there (components/RailIcon). */}
+      {barSide ? (
+        <>
+          {stageViewAllowed ? <RailIcon kind="stage" label="Open Stage view" onPress={() => setScreen(STAGE_VIEW)} /> : null}
+          <RailIcon kind="split" label="Show Split View" onPress={sideKept ? () => openTool(sideKept) : () => setSideList('play')} />
+        </>
+      ) : (
+        <>
+          {stageViewAllowed ? <Press label={STAGE_VIEW_NAME} height={36} labelSize={font.small} onPress={() => setScreen(STAGE_VIEW)} accessibilityLabel="Open Stage view" style={{ paddingHorizontal: space.sm, paddingVertical: 2 }} /> : null}
+          <SidesLead big onTwo={sideKept ? () => openTool(sideKept) : () => setSideList('play')} />
+        </>
+      )}
     </>
   ) : null
   /* How far along the bar those buttons reach on a big screen (lib/twoSides leadReach), which the bar takes out of the room it offers the account's photo. Nothing on a phone on its side, where the photo gives way to them altogether. */
@@ -1499,8 +1520,6 @@ export default function App() {
    */
   useEffect(() => logFoldChanges(), [])
   /* On an iPhone Duo, the top bar's buttons go down the system's side strip, under its clock and battery (lib/barEdge). */
-  /* App draws its own SafeAreaProvider, so the strip's width is read inside it, by the bar (TopBar `rail`). */
-  const barSide = useBarSide()
 
   /* Bluetooth (beta), picked up from last time. First, so that a phone left
      on Bluetooth starts on Bluetooth; one read of the phone's own storage. */
@@ -2116,7 +2135,7 @@ export default function App() {
               /* On an iPhone Duo, down the side strip in place of across the top (lib/barEdge). */
               rail={barSide}
               /* Play alone on the opened Duo: Stage view and Split View go down the strip too. */
-              railLead={!twoSidesUp && !low && playOnScreen}
+              railLead={(!twoSidesUp && !low && playOnScreen) || railSides}
             />
             <DemoUnit open={pickUnit} onClose={() => setPickUnit(false)} />
             <LiveUnit

@@ -1698,7 +1698,7 @@ export function run(test) {
         "What's live",
         'AM4 check',
         /* Last: "Move the Play Screen section down to the bottom of the list." */
-        '# Play screen',
+        '# Appearance',
         'Tiles & scenes',
         /* "A section where a user can edit the colors": beside the other choices about how Play looks, as on the phone. */
         'Colors'
@@ -1706,7 +1706,7 @@ export function run(test) {
       `Settings opens on ${rows.length} rows: ${rows.join(', ')}`
     )
     /* Light or dark on the front, inside Play screen, as on the phone. */
-    assert.match(front, /<SetupGroup title="Play screen"[\s\S]{0,800}<Theme \/>\s*<\/div>\s*<\/SetupGroup>/, 'light and dark are not inside Play screen on the front of Settings')
+    assert.match(front, /<SetupGroup title="Appearance"[\s\S]{0,800}<Theme \/>\s*<\/div>\s*<\/SetupGroup>/, 'light and dark are not inside Play screen on the front of Settings')
     /* And Stop the looper is with the fixes, under Troubleshooting, after Fixes and before This preset. */
     const trouble = setup.slice(setup.indexOf("setupPage === 'help' ? ("), setup.indexOf("setupPage === '", setup.indexOf("setupPage === 'help' ? (") + 5))
     assert.ok(trouble.indexOf('title="Stop the looper"') > trouble.indexOf('key="fixes"') && trouble.indexOf('title="Stop the looper"') < trouble.indexOf('key="preset-check"'), 'Stop the looper is not with the fixes under Troubleshooting')
@@ -6242,7 +6242,7 @@ export function run(test) {
    */
   test('the browser’s Settings has a Colours row under Play screen, and the page it opens', () => {
     const front = src.slice(src.indexOf('setup-account-card'), src.indexOf("setupPage === 'appearance' ? ("))
-    const play = front.slice(front.indexOf('<SetupGroup title="Play screen"'))
+    const play = front.slice(front.indexOf('<SetupGroup title="Appearance"'))
     assert.ok(play.length > 200, 'the Play screen section moved; this check reads it')
     assert.match(
       play,
@@ -6806,7 +6806,7 @@ export function run(test) {
     assert.match(phone, /accessibilityLabel=\{open \|\| !hint \? title : `\$\{title\}, \$\{hint\}`\}/)
     /* Every heading on the browser's front list is a section; the one small capital heading left is the Axiom switch's, which never folds. */
     const front = src.slice(src.indexOf('setup-account-card'), src.indexOf("setupPage === 'appearance' ? ("))
-    assert.deepEqual([...front.matchAll(/<SetupGroup title="([^"]+)"/g)].map((m) => m[1]), ['My rig', 'Help', 'About', 'Developer', 'Play screen'])
+    assert.deepEqual([...front.matchAll(/<SetupGroup title="([^"]+)"/g)].map((m) => m[1]), ['My rig', 'Help', 'About', 'Developer', 'Appearance'])
     assert.deepEqual([...front.matchAll(/className="silk-label setup-group([^"]*)"/g)].map((m) => m[1]), [' axiom-heading'], 'a heading on the front list does not fold')
     /* No unit's name under the word Settings: the phone does not show one. */
     assert.ok(!/<Sheet\s+open=\{sheet === 'settings'\}[\s\S]{0,900}?\bnote=/.test(src.slice(src.indexOf("open={sheet === 'settings'}") - 40, src.indexOf("open={sheet === 'settings'}") + 900)), 'the unit’s name is back under the word Settings')
@@ -6879,8 +6879,8 @@ export function run(test) {
     const flatWeb = web.replace(/\s+/g, ' ')
     const flatPhone = phone.replace(/\s+/g, ' ')
     for (const [end, text, heads] of [
-      ['browser', flatWeb, ['<SetupGroup title="My rig" hint={pairSaid}>', '<SetupGroup title="Help" hint={HELP_HINT}>', '<SetupGroup title="Developer" hint={DEVELOPER_HINT_BROWSER}', '<SetupGroup title="Play screen" hint={PLAY_SCREEN_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', '{ACCOUNT_LINE}', '<SetupRow key="link" title={PAIR_TITLE} status={pairSaid}']],
-      ['phone', flatPhone, ['<Group title="My rig" hint={pairStatus}>', '<Group title="Help" hint={HELP_HINT}>', '<Group title="Developer" hint={DEVELOPER_HINT}>', '<Group title="Play screen" hint={PLAY_SCREEN_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', ': ACCOUNT_LINE}', '<SetupRow title={PAIR_TITLE} status={pairStatus}']]
+      ['browser', flatWeb, ['<SetupGroup title="My rig" hint={pairSaid}>', '<SetupGroup title="Help" hint={HELP_HINT}>', '<SetupGroup title="Developer" hint={DEVELOPER_HINT_BROWSER}', '<SetupGroup title="Appearance" hint={PLAY_SCREEN_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', '{ACCOUNT_LINE}', '<SetupRow key="link" title={PAIR_TITLE} status={pairSaid}']],
+      ['phone', flatPhone, ['<Group title="My rig" hint={pairStatus}>', '<Group title="Help" hint={HELP_HINT}>', '<Group title="Developer" hint={DEVELOPER_HINT}>', '<Group title="Appearance" hint={PLAY_SCREEN_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', ': ACCOUNT_LINE}', '<SetupRow title={PAIR_TITLE} status={pairStatus}']]
     ]) {
       for (const head of heads) assert.ok(text.includes(head), `the ${end}’s Settings does not draw ${head}`)
     }

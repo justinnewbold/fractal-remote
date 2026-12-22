@@ -6355,7 +6355,7 @@ export default function App() {
               </SetupGroup>
             ) : null}
             {/* Last: "Move the Play Screen section down to the bottom of the list." */}
-            <SetupGroup title="Play screen" hint={PLAY_SCREEN_HINT}>
+            <SetupGroup title="Appearance" hint={PLAY_SCREEN_HINT}>
               <div className="setup-rows">
                 <SetupRow key="appearance" title="Tiles & scenes" status="Tile size, effect pictures, scene layout" onClick={() => setSetupPage('appearance')} />
                 {/* "Let's make the colors match better", and choose your own. */}

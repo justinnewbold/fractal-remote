@@ -25,6 +25,7 @@ import ColourSheet from '../components/ColourSheet'
 import Sheet from '../components/Sheet'
 import Toast, { useStillNews } from '../components/Toast'
 import { tagEdge } from '../components/PresetTag'
+import { useDoneLeft } from '../lib/doneSide'
 
 const face = Platform.select(mono)
 
@@ -104,6 +105,7 @@ const STRIDE = ROW + GAP
  * left here; the list was never changed for it.
  */
 export default function Presets({ onBack, stay = false }) {
+  const doneLeft = useDoneLeft()
   const preset = useRig(ofPreset)
   const caps = useRig(ofCaps)
   const device = useRig(ofSlug)
@@ -450,13 +452,15 @@ export default function Presets({ onBack, stay = false }) {
           gap: space.md
         }}
       >
+        {/* Done by the screen's edge with this side on the left of Split View (lib/doneSide). */}
+        {doneLeft ? <Press label="Done" height={40} onPress={onBack} /> : null}
         <Text accessibilityRole="header" style={{ color: color.silk, fontSize: font.title, fontWeight: '700' }}>
           Presets
         </Text>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           {/* Not on a VP4: there are no names to read (VP4_NO_NAMES below), and a Refresh that reads nothing looks broken. */}
           {noNames ? null : <Press label={refreshing ? 'Reading…' : 'Refresh'} height={40} onPress={refreshNow} />}
-          <Press label="Done" height={40} onPress={onBack} />
+          {doneLeft ? null : <Press label="Done" height={40} onPress={onBack} />}
         </View>
       </View>
 

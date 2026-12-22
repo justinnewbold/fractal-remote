@@ -4506,7 +4506,7 @@ export function run(test) {
     assert.match(settings, /\{open \? <View style=\{\{ gap: 0, paddingLeft: space\.sm \}\}>\{children\}<\/View> : null\}/, 'a closed group still draws its rows')
     assert.match(settings, /<Group title="My rig" hint=\{pairStatus\}>/)
     assert.match(settings, /<Group title="About" hint=\{updates\.phase === 'ready' \? 'Update ready' : `v\$\{APP_VERSION\}`\}>/, 'an update waiting is folded away unseen')
-    for (const g of ['My rig', 'Help', 'About', 'Developer', 'Play screen']) {
+    for (const g of ['My rig', 'Help', 'About', 'Developer', 'Appearance']) {
       assert.match(settings, new RegExp(`<Group title="${g}" hint=`), `${g} has nothing to say while it is closed`)
     }
   })
@@ -11620,7 +11620,7 @@ export function run(test) {
      * Auto"; changed on purpose, so a reviewer looking for it finds it.
      */
     assert.match(pasted, /Appearance\. On iPhone, Auto \(Settings, under Play screen\), which is the\s+default, now follows the phone's own light or dark setting\./, 'the 1.87.11 notes do not say Auto now follows the iPhone’s light or dark setting, or where Auto is')
-    assert.match(read('mobile/src/screens/Settings.js').replace(/\s+/g, ' '), /<Group title="Play screen"[^>]*>[\s\S]{0,600}<Appearance \/>/, 'Auto is no longer under Play screen in Settings, and the notes say it is')
+    assert.match(read('mobile/src/screens/Settings.js').replace(/\s+/g, ' '), /<Group title="Appearance"[^>]*>[\s\S]{0,600}<Appearance \/>/, 'Auto is no longer under Play screen in Settings, and the notes say it is')
     assert.ok(whatsNew.split('\n').some((l) => /^• On iPhone, Appearance set to Auto now follows your phone's light or dark setting\.$/.test(l)), 'What’s New does not say Auto follows the iPhone')
     assert.ok(!/Appearance|On iPhone/.test(play), 'the Play release notes carry the iPhone-only Appearance line')
 
@@ -12754,7 +12754,7 @@ export function run(test) {
       'Testing',
       /* A page of its own since its list was drawn in the app (14 November 2026). */
       /* "Move the Play Screen section down to the bottom of the list." */
-      '# Play screen',
+      '# Appearance',
       'Tiles & scenes',
       /* "A section where a user can edit the colors": beside the other choices about how Play looks. */
       'Colors'
@@ -18218,7 +18218,7 @@ export function run(test) {
        about how the thing on the stand looks. */
     const settings = read('mobile/src/screens/Settings.js')
     /* On the front of Settings now, under Play screen: one tap, not a page. */
-    assert.match(settings, /<Group title="Play screen"[^>]*>[\s\S]{0,600}<Appearance \/>/, 'there is nowhere to choose a theme')
+    assert.match(settings, /<Group title="Appearance"[^>]*>[\s\S]{0,600}<Appearance \/>/, 'there is nowhere to choose a theme')
     assert.match(settings, /setMode\(m, sync\)/, 'choosing a theme does not remember it')
 
     theme.setMode('auto')
@@ -26302,7 +26302,7 @@ export function run(test) {
   test('Settings has a Colours row under Play screen, and the page it opens', () => {
     const settings = read('mobile/src/screens/Settings.js')
     const front = settings.slice(settings.indexOf('{page === null ? ('), settings.indexOf("{page === 'account' ? ("))
-    const play = front.slice(front.indexOf('<Group title="Play screen"'))
+    const play = front.slice(front.indexOf('<Group title="Appearance"'))
     /* Between Tiles & scenes and the Auto / Light / Dark buttons, as the plan put it. */
     assert.match(
       play,

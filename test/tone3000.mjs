@@ -430,7 +430,7 @@ export function run(test) {
     assert.match(settings, /\{page === 'tone3000' \? \( <> \{head\('TONE3000', 'back'\)\} <Tone3000Test \/> <\/> \) : null\}/, 'the TONE3000 page is not drawn once, for every account')
     assert.equal((settings.match(/setPage\(\s*['"`]tone3000['"`]\s*\)/g) || []).length, 1)
     /* Opened from the front of Settings, a card of its own under Amp & pedal names, for every account (9 December 2026: "take the tone 3000 card out of my developer list and put that in the main settings menu ... live for all customers"), and not from his Developer rows. */
-    const rows = settings.slice(settings.indexOf('<Group title="Developer" hint={DEVELOPER_HINT}>'), settings.indexOf('<Group title="Play screen"'))
+    const rows = settings.slice(settings.indexOf('<Group title="Developer" hint={DEVELOPER_HINT}>'), settings.indexOf('<Group title="Appearance"'))
     assert.ok(!rows.includes("setPage('tone3000')"), 'the TONE3000 page is still one of his Developer rows')
     const front = settings.slice(settings.indexOf('<SetupRow title="Amp & pedal names"'), settings.indexOf('<Group title="My rig"'))
     assert.match(front, /<GlassCard clip bare> <SetupRow title=\{T3K_FRONT_TITLE\} status=\{T3K_FRONT_LINE\} onPress=\{\(\) => setPage\('tone3000'\)\} \/> <\/GlassCard>/, 'the TONE3000 page is not opened from the front of Settings')

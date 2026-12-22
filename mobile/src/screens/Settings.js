@@ -1119,7 +1119,7 @@ export default function Settings({
           ) : null}
 
           {/* Last: "Move the Play Screen section down to the bottom of the list." */}
-          <Group title="Play screen" hint={PLAY_SCREEN_HINT}>
+          <Group title="Appearance" hint={PLAY_SCREEN_HINT}>
             <SetupRow
               title="Tiles & scenes"
               status="Tile size, effect pictures, scene layout"
