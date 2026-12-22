@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-21",
+      "day": "21 December 2026",
+      "version": "3.0.40",
+      "lines": [
+        {
+          "text": "A save now shows a big Saved card with a tick in the middle of the screen, which goes away by itself.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-20",
       "day": "20 December 2026",
       "version": "3.0.38",
@@ -191,29 +202,6 @@
         },
         {
           "text": "Add the first NAM block on the FM9 or in FM9-Edit. After that the app offers NAM in its own lists too. Through a computer, update the computer app first.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-12-09",
-      "day": "9 December 2026",
-      "version": "2.7.10",
-      "lines": [
-        {
-          "text": "When a Raspberry Pi has an update ready and hasn’t put it in yet, Settings → Phone & computer now says what it is waiting for. If it says somebody is using it and nobody is, Update anyway puts the update in.",
-          "only": null
-        },
-        {
-          "text": "On an iPhone or iPad, a fix for Bluetooth not finding your adapter after the app has refreshed itself for a new version.",
-          "only": "ios"
-        },
-        {
-          "text": "While a capture is being sent, the card shows how long is left, the percent and the bar, without the count of parts.",
-          "only": null
-        },
-        {
-          "text": "TONE3000 has its own button in Settings, right under Amp & pedal names: search captures, preview them and send one to your unit without holding a NAM pedal first. The NAM & TONE3000 how-to is now in Help.",
           "only": null
         }
       ]

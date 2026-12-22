@@ -171,7 +171,8 @@ async function phoneSaveOnABench({ slug = 'vp4', demo = false } = {}) {
     /* The save's words and the automatic backup's switch (lib/backups, lib/useBackups): off here, so the request is the one it always was. */
     'backups.mjs': 'export const savedWords = (slot) => `Saved to slot ${slot}.`\nexport const useAutoBackup = () => false\n',
     'rest.mjs': 'export const font = {}\nexport const logDebug = () => {}\nexport default function Stub() { return null }\n',
-    'slots.mjs': read('src/lib/slots.js')
+    'slots.mjs': read('src/lib/slots.js'),
+    'savedToast.mjs': read('mobile/src/lib/savedToast.js')
   }
   let src = transformSync(read('mobile/src/components/SaveToSlot.js'), { loader: 'jsx', jsx: 'transform', jsxFactory: 'h', jsxFragment: 'Frag', format: 'esm' }).code
   const swaps = [
@@ -191,7 +192,9 @@ async function phoneSaveOnABench({ slug = 'vp4', demo = false } = {}) {
     ['from "../lib/slots"', "from './slots.mjs'"],
     ['from "../lib/rig"', "from './rig.mjs'"],
     ['from "./Note"', "from './rest.mjs'"],
-    ['from "./Press"', "from './rest.mjs'"]
+    ['from "./Press"', "from './rest.mjs'"],
+    /* The saved card (lib/savedToast): the real file, which imports nothing. */
+    ['from "../lib/savedToast"', "from './savedToast.mjs'"]
   ]
   for (const [from, to] of swaps) src = src.replaceAll(from, to)
   const left = [...src.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]).filter((m) => !m.endsWith('.mjs'))
