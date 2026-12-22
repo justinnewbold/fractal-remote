@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-21",
+    "day": "21 December 2026",
+    "version": "3.0.40",
+    "lines": [
+      {
+        "text": "A save now shows a big Saved card with a tick in the middle of the screen, which goes away by itself.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-20",
     "day": "20 December 2026",
     "version": "3.0.38",

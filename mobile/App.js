@@ -34,6 +34,7 @@ import { watchStoreVersion } from './src/lib/storeVersion'
 import DemoUnit from './src/components/DemoUnit'
 import LiveUnit from './src/components/LiveUnit'
 import MetronomeBeat from './src/components/MetronomeBeat'
+import SavedToast from './src/components/SavedToast'
 import { useUnitMetronome } from './src/lib/metronome'
 import Settings from './src/screens/Settings'
 import EdgeBack from './src/components/EdgeBack'
@@ -2549,6 +2550,8 @@ export default function App() {
         )}
         {/* The metronome's beat, over everything and pressing nothing. */}
         <MetronomeBeat bpm={rigBpm} />
+        {/* A save that landed, in a card over the middle of the screen (lib/savedToast). */}
+        <SavedToast />
       </SafeAreaView>
     </SafeAreaProvider>
   )

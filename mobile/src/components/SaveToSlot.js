@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { showSaved } from '../lib/savedToast'
 
 import { font } from '../lib/theme'
 import { logDebug } from '../lib/debugLog'
@@ -59,6 +60,11 @@ export function useSaveToSlot() {
   const [picked, setPicked] = useState(false)
   /* The save in flight, so Cancel can reach it. */
   const job = useRef(null)
+
+  /* A save that landed is shown in a card over the middle of the screen too (lib/savedToast). */
+  useEffect(() => {
+    if (said?.done) showSaved(said.text)
+  }, [said])
 
   /* A good answer goes on its own; a problem stays until it is put away. */
   useEffect(() => {
