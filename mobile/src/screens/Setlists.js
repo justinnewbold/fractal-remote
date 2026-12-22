@@ -38,6 +38,7 @@ import SongSetup from '../components/SongSetup'
 import { tagEdge } from '../components/PresetTag'
 import { classic, glassCard } from '../lib/glass'
 import { presetTag } from '../lib/colourPage'
+import { useDoneLeft } from '../lib/doneSide'
 
 const face = Platform.select(mono)
 
@@ -75,6 +76,7 @@ const ofSlug = (s) => s.deviceSlug
  * so the two ends have something to match on when the account syncs them.
  */
 export default function Setlists({ onBack, notes = false }) {
+  const doneLeft = useDoneLeft()
   const preset = useRig(ofPreset)
   const caps = useRig(ofCaps)
   const device = useRig(ofSlug)
@@ -290,7 +292,9 @@ export default function Setlists({ onBack, notes = false }) {
         keyboardShouldPersistTaps="handled"
         scrollEnabled={!held}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: doneLeft ? 'flex-start' : 'space-between', gap: space.md }}>
+          {/* Done by the screen's edge with this side on the left of Split View (lib/doneSide). */}
+          {doneLeft ? <Press label="Done" height={40} onPress={onBack} /> : null}
           <View style={{ flexShrink: 1 }}>
             <Text accessibilityRole="header" style={{ color: color.silk, fontSize: font.title, fontWeight: '700' }}>
               Setlist
@@ -299,7 +303,7 @@ export default function Setlists({ onBack, notes = false }) {
               What Previous and Next step through
             </Text>
           </View>
-          <Press label="Done" height={40} onPress={onBack} />
+          {doneLeft ? null : <Press label="Done" height={40} onPress={onBack} />}
         </View>
 
         {/* --------------------------------------------------------- source */}

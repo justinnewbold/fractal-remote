@@ -27,6 +27,7 @@ import {
   songNow
 } from '../lib/songNotes'
 import Press from './Press'
+import { useDoneLeft } from '../lib/doneSide'
 
 /*
  * A SONG'S NOTES, ON SCREEN (lib/songNotes has the rules and says where
@@ -184,13 +185,15 @@ export function NotesPage({ style }) {
 
 /** NOTES AS THE TOOL BESIDE PLAY: its own title and Done over the page, as Setlists and All presets have theirs. */
 export function NotesSide({ onBack }) {
+  const doneLeft = useDoneLeft()
   return (
     <View style={{ flex: 1, padding: space.lg, gap: space.md, backgroundColor: color.chassis }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: doneLeft ? 'flex-start' : 'space-between', gap: space.md }}>
+        {doneLeft ? <Press label="Done" height={40} onPress={onBack} /> : null}
         <Text accessibilityRole="header" style={{ color: color.silk, fontSize: font.title, fontWeight: '700' }}>
           {NOTES_NAME}
         </Text>
-        <Press label="Done" height={40} onPress={onBack} />
+        {doneLeft ? null : <Press label="Done" height={40} onPress={onBack} />}
       </View>
       <NotesPage />
     </View>

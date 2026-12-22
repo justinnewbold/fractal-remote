@@ -278,7 +278,8 @@ export function run(test) {
     assert.match(app, /screen: stageViewUp \? 'stage' : screen, shareCard/)
     assert.match(app, /\{playOnScreen \|\| stageViewUp \? null : <UpdateReady /)
     /* Every other way in is one of those two: nothing else sets the screen to it. */
-    assert.equal(app.split('setScreen(STAGE_VIEW)').length - 1, 2)
+    /* The top bar's word, Settings' row, and the round icon down the iPhone Duo's strip (components/RailIcon). */
+    assert.equal(app.split('setScreen(STAGE_VIEW)').length - 1, 3)
   })
 
   test('a song’s notes are kept by unit, setlist and slot, cleaned, and cleared by writing nothing', async () => {

@@ -1,4 +1,5 @@
 import { cloneElement, useEffect, useRef } from 'react'
+import { DoneLeft } from '../lib/doneSide'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color, space } from '../lib/theme'
@@ -155,7 +156,7 @@ export default function Sides({
   )
   const other = tool ? (
     <View key="side" style={upDown ? tall(stack?.tool) : [beside ? { width: widths.tool } : { flex: 1 }, beside ? DIVIDED[playOnRight ? 'left' : 'right'] : null]}>
-      <View style={{ flex: 1 }}>{side}</View>
+      <View style={{ flex: 1 }}><DoneLeft.Provider value={beside && playOnRight}>{side}</DoneLeft.Provider></View>
     </View>
   ) : null
   /* The third side's own list: what it may hold, and its way out. Drawn over all the sides, with two up (Add a side) or three. */

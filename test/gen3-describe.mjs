@@ -376,7 +376,7 @@ export function run(test) {
     assert.equal((settings.match(/<BlockReader\b/g) || []).length, 1)
     const testing = settings.slice(settings.indexOf("head('Testing', 'back')"), settings.indexOf("page === 'footswitches'"))
     assert.match(testing, /<BlockReader \/>/, 'the block reader is not on the Developer’s Testing page')
-    const group = settings.slice(settings.indexOf('{isAdmin(account?.id) ? ('), settings.indexOf('<Group title="Play screen"'))
+    const group = settings.slice(settings.indexOf('{isAdmin(account?.id) ? ('), settings.indexOf('<Group title="Appearance"'))
     assert.match(group, /setPage\('testing'\)/, 'the Testing page is opened from somewhere other than his account’s Developer rows')
     assert.equal((settings.match(/setPage\('testing'\)/g) || []).length, 1)
     /* The wire answers it for his account alone: the same word that gives his account every unit. */
