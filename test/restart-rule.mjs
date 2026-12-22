@@ -150,7 +150,7 @@ export async function run(test) {
     assert.ok(!/close the app/i.test(card))
     /* Over Play only while the rig is not connected, as always: Restart now never comes up under a thumb mid-song. */
     const app = flat(read('mobile/App.js'))
-    assert.match(app, /const readyOverPlay = playOnScreen && link\.link !== 'connected'/)
+    assert.match(app, /const readyOverPlay = playOnScreen && \(link\.link !== 'connected' \|\| readyStays\)/)
     assert.match(app, /\{readyOverPlay \? <UpdateReady over onWhatsNew=\{openWhatsNew\} \/> : null\}/)
     /* Settings → About → Updates: a tap restarts into it, everywhere, and a restart that failed says so there. */
     const settings = flat(read('mobile/src/screens/Settings.js'))

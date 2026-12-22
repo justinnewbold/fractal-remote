@@ -13830,7 +13830,7 @@ export function run(test) {
     const inside = app.slice(app.indexOf('<EdgeBack onBack={backFrom}>'), app.indexOf('</EdgeBack>'))
     assert.match(inside, /\{readyOverPlay \? <UpdateReady over onWhatsNew=\{openWhatsNew\} \/> : null\}/, 'the note does not float over the play screen')
     /* Never over a connected rig, where a download can land mid-song and Restart now would come up under a thumb. */
-    assert.match(app, /const readyOverPlay = playOnScreen && link\.link !== 'connected'\n/, 'the note floats over the play screen while it is steering a rig')
+    assert.match(app, /const readyOverPlay = playOnScreen && \(link\.link !== 'connected' \|\| readyStays\)\n/, 'the note floats over the play screen while it is steering a rig')
     assert.ok(inside.indexOf('<UpdateReady over ') > inside.indexOf('<Stage'), 'the note is drawn under the play screen rather than over it')
 
     /* One card at a time: the yielding toast stands aside while the fault or the advice is up. */

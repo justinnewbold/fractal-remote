@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-22",
+    "day": "22 December 2026",
+    "version": "3.0.44",
+    "lines": [
+      {
+        "text": "The card that offers Restart now for a new version stays up for five seconds after your unit connects, instead of vanishing at once.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-21",
     "day": "21 December 2026",
     "version": "3.0.43",
