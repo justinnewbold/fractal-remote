@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-22",
     "day": "22 December 2026",
-    "version": "3.0.44",
+    "version": "3.0.45",
     "lines": [
+      {
+        "text": "iPhone Duo: the buttons down the side strip are bigger, and your unit is a round button like the rest.",
+        "only": "ios"
+      },
       {
         "text": "The card that offers Restart now for a new version stays up for five seconds after your unit connects, instead of vanishing at once.",
         "only": null

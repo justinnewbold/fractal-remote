@@ -38,12 +38,27 @@ function Drawing({ kind, ink }) {
   )
 }
 
+/* How much bigger a bar button is in the strip than on the bar: a round of 45, about the size of iOS's own there ("make the iPhone duo icons ... a little bit bigger", Justin, 22 December 2026). */
+const BIGGER = 1.5
+export const RAIL_ROUND = DISC * BIGGER
+
+/** A top bar button drawn bigger in the strip, taking the room it is drawn in; on the bar (`rail` null), just the button. */
+export function InRail({ rail = null, children }) {
+  if (!rail) return children
+  return (
+    <View style={{ width: RAIL_ROUND, height: RAIL_ROUND, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ transform: [{ scale: BIGGER }] }}>{children}</View>
+    </View>
+  )
+}
+
 export default function RailIcon({ kind, label, onPress }) {
   return (
+    <InRail rail>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={10}
+      hitSlop={4}
       onPress={() => {
         tick()
         onPress?.()
@@ -53,5 +68,6 @@ export default function RailIcon({ kind, label, onPress }) {
       <View style={{ position: 'absolute', left: (BOX - DISC) / 2, top: (BOX - DISC) / 2, width: DISC, height: DISC, borderRadius: DISC / 2, borderWidth: 1, borderColor: color.rule, backgroundColor: color.panel }} />
       <Drawing kind={kind} ink={color.silkDim} />
     </Pressable>
+    </InRail>
   )
 }
