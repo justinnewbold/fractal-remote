@@ -984,8 +984,8 @@ export function run(test) {
     assert.match(app, /\) : low \? \(\s*screen === 'stage' && playHeadUp \? \(\s*<PlayHead onOpenPresets=\{demo \|\| link\.link === 'connected' \? \(\) => setScreen\('presets'\) : null\} onOpenSetlists=\{\(\) => setScreen\('setlists'\)\} \/>\s*\) : null\s*\) : playOnScreen \? \(/, 'the preset in the bar does not open what Play’s own does, or is drawn off a phone on its side')
     assert.match(app, /onOpenAccount=\{low && sideLead \? null : openAccount\}/)
     /* The bar: something on its left in the version's place, and less padding, only when App says. */
-    assert.match(bar, /onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null \}\)/)
-    assert.match(bar, /\{lead \? \(\s*<View style=\{LEAD_ROW\}>\s*\{leadKeepsVersion \? \(/)
+    assert.match(bar, /onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false \}\)/)
+    assert.match(bar, /\) : lead \? \(\s*<View style=\{LEAD_ROW\}>\s*\{leadKeepsVersion \? \(/)
     assert.match(bar, /const LEAD_ROW = \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space\.md \}\n/)
     /* The two sides' buttons there: the names for the list, Swap between them, Full or Two sides; a block's knobs never fill the window. Every line a big screen changes is behind `big`, so with it false this is what #850 drew. */
     assert.match(lead, /if \(!tool\) \{\s*if \(!big\) return null\n/, 'Play alone on a phone on its side has something in the bar from the sides')

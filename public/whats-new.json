@@ -3,10 +3,10 @@
     {
       "date": "2026-12-21",
       "day": "21 December 2026",
-      "version": "3.0.41",
+      "version": "3.0.42",
       "lines": [
         {
-          "text": "iPhone Duo: the top bar's buttons go down the side strip under the clock and battery, so Play gets the whole height.",
+          "text": "iPhone Duo: the top bar's buttons go down the side strip under the clock and battery, so Play gets the whole height. Opened up too, with Stage view and Split View there.",
           "only": "ios"
         },
         {

@@ -2115,6 +2115,8 @@ export default function App() {
               onPlay={screen === 'stage'}
               /* On an iPhone Duo, down the side strip in place of across the top (lib/barEdge). */
               rail={barSide}
+              /* Play alone on the opened Duo: Stage view and Split View go down the strip too. */
+              railLead={!twoSidesUp && !low && playOnScreen}
             />
             <DemoUnit open={pickUnit} onClose={() => setPickUnit(false)} />
             <LiveUnit

@@ -18,7 +18,7 @@ export function run(test) {
     assert.equal(railOn('right', 20), null, 'a strip too narrow for a button')
     assert.equal(railOn(null, 84), null)
     const bar = read('mobile/src/components/TopBar.js')
-    assert.match(bar, /const rail = railAsked && railWide >= 44 && !lead \? railAsked : null/)
+    assert.match(bar, /const rail = railAsked && railWide >= 44 && \(!lead \|\| railLead\) \? railAsked : null/)
     assert.match(bar, /slim \? SLIM : null, rail \? railStyle\(rail, railWide\) : null\]\}/)
     assert.match(bar, /const showPhoto = !rail && /)
     assert.match(bar, /function Notes\(\{ rail, children \}\) \{\s*return rail \? <View pointerEvents="box-none" style=\{railNotes\(rail\)\}>\{children\}<\/View> : children/, 'a note still hangs under a bar that is a column')
