@@ -44,6 +44,8 @@ async function db() {
   }
   return client
 }
+/* The problem notes' own table goes through the same client, with no session behind it (lib/problemNotes). */
+export const shareDb = db
 /* Insert only, and nothing read back: the table lets nobody read it with this key. */
 async function insert(record) {
   return (await db()).from('gear_reports').insert(record)
@@ -95,6 +97,9 @@ const subscribe = (fn) => {
   watchers.add(fn)
   return () => watchers.delete(fn)
 }
+/** Whether the Yes on this device names problems (lib/problemNotes), and hearing when the answer changes. */
+export const sharingProblems = () => sharer.problemsOn()
+export const onSharing = subscribe
 const readOn = () => sharing(answer)
 /** Whether sharing is on, for the Settings row. Off until storage has answered. */
 export const useSharing = () => useSyncExternalStore(subscribe, readOn, readOn)

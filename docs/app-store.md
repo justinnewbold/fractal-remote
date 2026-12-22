@@ -609,10 +609,22 @@ nothing sends one yet.
 is *capable* of sending, not what it usually sends. Declaring it and being able
 to point at a policy that explains it is the strong position.
 
+### What went wrong: the problem notes (22 December 2026)
+
+Under the same Yes as the gear notes, once it was given to words that name
+problems (a Yes from before is asked once more): once a day, and again when
+something new goes wrong, the kinds of problem the app ran into and how many
+times (public.problem_notes, lib/problem-rules, anonymous, kept 90 days).
+Never the log. **Neither store's form changes.** Apple: Other Diagnostic Data
+is declared for App Functionality and Analytics, and Crash Data for App
+Functionality, which is Apple's purpose for minimizing crashes. Google:
+Diagnostics (optional; App functionality, Analytics) and Crash logs (App
+functionality) are both declared.
+
 ### What works: the gear notes (26 October 2026)
 
 "Help make Fractal Remote better?" asks once, Yes, share or No thanks, and is
-off unless Yes (Settings → Troubleshooting → Share what gear works changes it).
+off unless Yes (Settings → Troubleshooting → Share gear and problems, called Share what gear works until 22 December 2026, changes it).
 When on, a phone or tablet sends one short note when a unit connects: the
 unit, and its firmware when it connects through a computer (none can be read
 over Bluetooth or a USB cable), whether it went through a computer, Bluetooth

@@ -46,6 +46,7 @@ import Onboarding from './src/screens/Onboarding'
 import GearShareNotice from './src/components/GearShareNotice'
 import HowConnect from './src/components/HowConnect'
 import { setSharing, shareQuestionDue, startGearShare } from './src/lib/gearShare'
+import { startProblemNotes } from './src/lib/problemNotes'
 import { howConnectAnswered, howConnectShown, noteLink, readHowConnect, useHowConnectOwed } from './src/lib/howConnect'
 import { startBluetoothSeen } from './src/lib/bluetoothSeen'
 import { NOT_AFFILIATED } from './src/lib/affiliation'
@@ -252,6 +253,8 @@ export default function App() {
     startGearShare()
     /* And the account server told, once, that this account has connected over Bluetooth (lib/bluetoothSeen), so the setup emails leave it alone. */
     startBluetoothSeen()
+    /* And what goes wrong, counted, where somebody said Yes to it (lib/problemNotes). */
+    startProblemNotes()
   }, [])
   const [screen, setScreen] = useState('stage')
   /*
