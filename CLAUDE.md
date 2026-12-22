@@ -772,6 +772,17 @@ testing anymore. Android. It's all production now"). So:
   (docs/wear/README.md step 13). Sent once Android 3.0 is LIVE on Google
   Play, never while the Android build is in Google's review.
 
+**Apple signing was renewed on 22 December 2026.** The Apple Distribution
+Certificate this app shares with Rig Remote (BXRC693K8J) ran out that day at
+22:24 UTC. Rig Remote's ios-credentials run went first and made the new one,
+XDXFWUZ5CT (serial AB4019FC761499AE94C5826894231B8, runs to 22 December 2027
+22:37 UTC); this repository's ios-credentials.yml (run 51190390962, from
+main) then reused it and remade the app's and the watch's App Store profiles,
+both to 22 December 2027. Nothing was revoked and no Expo build was run. The
+next iPhone build can be signed as it is. The next renewal is due on that
+date: run Rig Remote's first, then this one, never both at once, and never
+revoke from a script (the certificate is shared).
+
 **Keep count in docs/expo-builds.md.** "Keep track, that should leave us with
 13 builds left for this month." Every build started gets a row there with
 what it was for, and the line under each month says how many are left.
