@@ -31,6 +31,7 @@ import { LookUndo } from './src/components/Colours'
 import { CablePlugIn } from './src/components/CablePlugIn'
 import { watchCables } from './src/lib/cablePlugIn'
 import { watchForUpdates } from './src/lib/updates'
+import { useReadyStays } from './src/lib/readyStaysHere'
 import { watchStoreVersion } from './src/lib/storeVersion'
 import DemoUnit from './src/components/DemoUnit'
 import LiveUnit from './src/components/LiveUnit'
@@ -1208,8 +1209,10 @@ export default function App() {
    * Restart now would come up where the preset button is, under a thumb on
    * its way to it. There it waits: the app takes the version by itself after
    * a break (lib/update-rule.js), and Settings offers the restart meanwhile.
+   * One already up as the rig connects stays five seconds more (lib/readyStays).
    */
-  const readyOverPlay = playOnScreen && link.link !== 'connected'
+  const readyStays = useReadyStays({ onPlay: screen === 'stage', connected: link.link === 'connected' })
+  const readyOverPlay = playOnScreen && (link.link !== 'connected' || readyStays)
   /*
    * THE FIFTEEN SECONDS, counted from when this stretch of looking began —
    * not from the last change of link.link, which during the flip was never

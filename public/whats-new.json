@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-22",
+      "day": "22 December 2026",
+      "version": "3.0.44",
+      "lines": [
+        {
+          "text": "The card that offers Restart now for a new version stays up for five seconds after your unit connects, instead of vanishing at once.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-21",
       "day": "21 December 2026",
       "version": "3.0.43",
@@ -199,25 +210,6 @@
         },
         {
           "text": "In the demo, or with no unit that plays captures connected, TONE3000’s Preview and Get now say what they need instead of failing.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-12-10",
-      "day": "10 December 2026",
-      "version": "2.7.11",
-      "lines": [
-        {
-          "text": "NAM on the FM9, with FM9 firmware 13.00: a NAM block in your preset shows on Play as a pedal you can switch, with its knobs in Edit.",
-          "only": null
-        },
-        {
-          "text": "On an FM9, hold the NAM pedal for TONE3000 to search, preview and get captures, or tap Capture in Edit to pick one already on the unit.",
-          "only": null
-        },
-        {
-          "text": "Add the first NAM block on the FM9 or in FM9-Edit. After that the app offers NAM in its own lists too. Through a computer, update the computer app first.",
           "only": null
         }
       ]
