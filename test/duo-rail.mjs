@@ -22,6 +22,9 @@ export function run(test) {
     assert.match(bar, /slim \? SLIM : null, rail \? railStyle\(rail, railWide\) : null\]\}/)
     assert.match(bar, /const showPhoto = !rail && /)
     assert.match(bar, /function Notes\(\{ rail, children \}\) \{\s*return rail \? <View pointerEvents="box-none" style=\{railNotes\(rail\)\}>\{children\}<\/View> : children/, 'a note still hangs under a bar that is a column')
+    /* The unit is a round like the rest, by the pill's own button, and the three buttons are drawn bigger there (22 December 2026). */
+    assert.match(read('mobile/src/components/RailUnit.js'), /return cloneElement\(\s*children,/)
+    assert.equal((bar.match(/<InRail rail=\{rail\}>/g) || []).length, 3)
     const app = read('mobile/App.js')
     assert.match(app, /const barSide = useBarSide\(\)/)
     assert.match(app, /rail=\{barSide\}/)

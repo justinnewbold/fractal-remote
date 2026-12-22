@@ -37,6 +37,8 @@ import { deviceNoun } from '../lib/device-word'
 import Avatar from './Avatar'
 import CycleName from './CycleName'
 import PlayViewButton from './PlayViewButton'
+import { InRail } from './RailIcon'
+import { InStrip, RoundWords } from './RailUnit'
 import { usePlayViews } from '../lib/usePlayViews'
 import { useProfilePhoto } from '../lib/accountPhoto'
 import { avatarShown } from '../lib/profile-photo'
@@ -90,7 +92,9 @@ const railStyle = (side, wide) => ({
   justifyContent: 'flex-end',
   alignItems: 'center',
   gap: space.md,
-  paddingHorizontal: 2,
+  /* iOS stands its clock and battery 6 points toward the page from the strip's middle (his pictures), so these stand under them. */
+  paddingLeft: side === 'left' ? 14 : 2,
+  paddingRight: side === 'left' ? 2 : 14,
   paddingVertical: space.lg,
   borderBottomWidth: 0,
   backgroundColor: 'transparent'
@@ -101,10 +105,6 @@ const railNotes = (side) => ({ position: 'absolute', top: 0, height: 0, width: 3
 /* The notes under the bar as they always were, or beside the column (`railNotes`). */
 function Notes({ rail, children }) {
   return rail ? <View pointerEvents="box-none" style={railNotes(rail)}>{children}</View> : children
-}
-/* In the Duo's strip the pill is held to the strip's width, so its words wrap or are cut there and it never runs off the screen (his picture, 21 December 2026). */
-function InStrip({ rail, children }) {
-  return rail ? <View style={{ alignSelf: 'stretch', alignItems: 'center', overflow: 'hidden' }}>{children}</View> : children
 }
 const LEAD_ROW = { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }
 
@@ -498,7 +498,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
       {/* Out of the way while Save needs the room; it is in Settings too. */}
       {lead && rail ? (
         /* Down the Duo's strip: the buttons one over the other, and the version left to Settings. */
-        <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', gap: space.sm }}>{lead}</View>
+        <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', gap: space.md }}>{lead}</View>
       ) : lead ? (
         /* A row, so what App puts here is as tall as it is and takes the slack across, as the version did. On a big screen the version is still first in it, as wide as its words. */
         <View style={LEAD_ROW}>
@@ -563,7 +563,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         unit never Live. `flexShrink` so that on a narrow phone it gives way,
         a line at a time, after the version has.
       */}
-      <InStrip rail={rail}>
+      <InStrip rail={rail} face={<RoundWords pill={pill} hue={pillHue} lamp={demo ? null : unitLamp} mark={!demo && wireless ? <BluetoothMark state={unitLamp} /> : null} />}>
       <Pressable
         onPress={() =>
           fire(`press the unit (${[pill.status, pill.unit, pill.where].filter(Boolean).join(', ')})`, () => {
@@ -614,7 +614,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         })}
       >
         {/* Held inside the pill on a narrow phone: the unit's name gives way (an ellipsis), never the edge of the pill. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 0, maxWidth: '100%', flexShrink: 1, ...(rail ? { flexWrap: 'wrap', justifyContent: 'center', gap: 2 } : null) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 0, maxWidth: '100%', flexShrink: 1 }}>
           <Text numberOfLines={1} style={{ flexShrink: 0, color: pillHue, fontSize: font.small, fontFamily: face, fontWeight: '700' }}>
             {pill.status}
           </Text>
@@ -626,12 +626,9 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           ) : null}
         </View>
         {/* Always two lines, so the bar is one height whatever has been heard: a space where there is nothing to say (No computer). */}
-        {/* Not in the Duo's strip, which is too narrow for the computer's name: Which unit says it. */}
-        {rail ? null : (
-          <Text numberOfLines={1} style={{ maxWidth: '100%', color: color.silkDim, fontSize: font.micro }}>
-            {pill.where || '\u00a0'}
-          </Text>
-        )}
+        <Text numberOfLines={1} style={{ maxWidth: '100%', color: color.silkDim, fontSize: font.micro }}>
+          {pill.where || '\u00a0'}
+        </Text>
       </Pressable>
       </InStrip>
 
@@ -772,6 +769,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
       ) : null}
 
       {hasOutput ? (
+        <InRail rail={rail}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Volume"
@@ -791,9 +789,10 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
             style={{ width: 24, height: 24, tintColor: color.silkDim }}
           />
         </Pressable>
+        </InRail>
       ) : null}
 
-      {viewHere ? <PlayViewButton /> : null}
+      {viewHere ? <InRail rail={rail}><PlayViewButton /></InRail> : null}
 
       {/*
         The gear is a picture now, and it is his own.
@@ -812,6 +811,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         in, for the same reason every other picture here is — see
         mobile/assets/icons. The speaker beside it is one too now, the browser's shape.
       */}
+      <InRail rail={rail}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Connection and setup"
@@ -834,6 +834,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           style={{ width: 22, height: 22, tintColor: color.silk }}
         />
       </Pressable>
+      </InRail>
 
       {/*
         The volume opens from here now rather than from the stage screen, which

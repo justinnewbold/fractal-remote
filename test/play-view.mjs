@@ -150,7 +150,7 @@ export function run(test) {
     assert.match(flat('mobile/src/lib/usePlayViews.js'), /export const usePlayViews = \(\) => \{ const his = useBluetoothAdmin\(\) return PLAY_VIEWS_FOR_EVERYONE \|\| his \}/)
     const bar = flat('mobile/src/components/TopBar.js')
     assert.match(bar, /const viewHere = Boolean\(onPlay\) && views /, 'the View button is drawn off Play, or for an account the views are not open to')
-    assert.ok(bar.indexOf('accessibilityLabel="Volume"') < bar.indexOf('{viewHere ? <PlayViewButton /> : null}'), 'the View button is before the speaker')
+    assert.ok(bar.indexOf('accessibilityLabel="Volume"') < bar.indexOf('{viewHere ? <InRail rail={rail}><PlayViewButton /></InRail> : null}'), 'the View button is before the speaker')
     assert.ok(bar.indexOf('{viewHere ? <PlayViewButton /> : null}') < bar.indexOf('accessibilityLabel="Connection and setup"'), 'the View button is after the gear')
     assert.match(bar, /const PHOTO = 30 /, 'the photo is not the size of the round of glass behind the speaker and the gear')
     assert.match(flat('mobile/src/components/PlayViewButton.js'), /<GlassDisc size=\{30\} box=\{BOX\} \/>/, 'the View button is not the speaker\'s round of glass')
