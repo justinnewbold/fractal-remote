@@ -102,9 +102,13 @@ const railNotes = (side) => ({ position: 'absolute', top: 0, height: 0, width: 3
 function Notes({ rail, children }) {
   return rail ? <View pointerEvents="box-none" style={railNotes(rail)}>{children}</View> : children
 }
+/* In the Duo's strip the pill is held to the strip's width, so its words wrap or are cut there and it never runs off the screen (his picture, 21 December 2026). */
+function InStrip({ rail, children }) {
+  return rail ? <View style={{ alignSelf: 'stretch', alignItems: 'center', overflow: 'hidden' }}>{children}</View> : children
+}
 const LEAD_ROW = { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }
 
-export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null }) {
+export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false }) {
   const unit = useRig(ofDeviceName)
   const unitState = useRig(ofUnitState)
   const blocks = useRig(ofAllBlocks)
@@ -400,7 +404,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
    */
   const railWide = railAsked === 'right' ? stripRight : railAsked === 'left' ? stripLeft : 0
   /* Not while the bar carries the two sides' names or Play's preset (`lead`): those need a row, and the bar keeps it. */
-  const rail = railAsked && railWide >= 44 && !lead ? railAsked : null
+  const rail = railAsked && railWide >= 44 && (!lead || railLead) ? railAsked : null
   const letter = 0.602 * font.small * (fontScale || 1)
   const pillNeeds = 2 + 2 * space.sm + (String(pill.status || '').length + String(pill.unit || '').length) * letter + (demo ? 0 : 2 * space.sm + 10)
   /* And its second line, where the computer is ("on Justins MacBook Pro"), in the system font at micro: 0.56 of a letter errs wide, so a long name moves the photo aside rather than being cut by it. */
@@ -492,7 +496,10 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         row that can give.
       */}
       {/* Out of the way while Save needs the room; it is in Settings too. */}
-      {lead ? (
+      {lead && rail ? (
+        /* Down the Duo's strip: the buttons one over the other, and the version left to Settings. */
+        <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', gap: space.sm }}>{lead}</View>
+      ) : lead ? (
         /* A row, so what App puts here is as tall as it is and takes the slack across, as the version did. On a big screen the version is still first in it, as wide as its words. */
         <View style={LEAD_ROW}>
           {leadKeepsVersion ? (
@@ -556,6 +563,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         unit never Live. `flexShrink` so that on a narrow phone it gives way,
         a line at a time, after the version has.
       */}
+      <InStrip rail={rail}>
       <Pressable
         onPress={() =>
           fire(`press the unit (${[pill.status, pill.unit, pill.where].filter(Boolean).join(', ')})`, () => {
@@ -618,10 +626,14 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           ) : null}
         </View>
         {/* Always two lines, so the bar is one height whatever has been heard: a space where there is nothing to say (No computer). */}
-        <Text numberOfLines={1} style={{ maxWidth: '100%', color: color.silkDim, fontSize: font.micro }}>
-          {pill.where || '\u00a0'}
-        </Text>
+        {/* Not in the Duo's strip, which is too narrow for the computer's name: Which unit says it. */}
+        {rail ? null : (
+          <Text numberOfLines={1} style={{ maxWidth: '100%', color: color.silkDim, fontSize: font.micro }}>
+            {pill.where || '\u00a0'}
+          </Text>
+        )}
       </Pressable>
+      </InStrip>
 
       {/*
        * THE WAY OUT OF THE DEMO AND INTO THE PAID APP, and until now there

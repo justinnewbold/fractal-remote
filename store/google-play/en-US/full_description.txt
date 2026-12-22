@@ -17,6 +17,8 @@ WHAT IT DOES
 • Open a block and change its real parameters on real knobs, then save
 • Tuner, with the note and how far off you are
 • Tap tempo, with the tempo on the button
+• NAM captures: browse TONE3000, preview a capture and send it to your Axe-Fx III, FM9 or AM4
+• Quick build: fill an empty preset with the blocks you pick, joined up and ready to play
 • Setlists and starred presets, kept with your account across devices
 • Colors that can match your Fractal unit (Settings → Play screen → Colors), so you find things by looking
 

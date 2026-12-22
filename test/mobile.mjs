@@ -16123,7 +16123,7 @@ export function run(test) {
     /* (Less `leadKeeps`, what the two sides' buttons keep on a big screen's bar: 0 on every phone held upright, test/two-sides.mjs.) */
     assert.match(bar, /const besidePhoto = across - stripLeft - stripRight - 2 \* space\.lg - 3 \* space\.md - PHOTO - 22 - \(hasOutput \? space\.md \+ 24 : 0\) - \(viewHere \? space\.md \+ 24 : 0\) - leadKeeps /, 'the bar no longer works out what the row leaves the pill beside the photo')
     assert.match(bar, /const showPhoto = [^\n]*&& !canSave && Math\.max\(pillNeeds, whereNeeds\) <= besidePhoto/, 'the photo shows beside Save, or beside words it cuts')
-    assert.match(bar, /leadWide = 0, onPlay = false, rail: railAsked = null \}\)/, 'the bar keeps room for the two sides’ buttons on a window that has none')
+    assert.match(bar, /leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false \}\)/, 'the bar keeps room for the two sides’ buttons on a window that has none')
     assert.match(bar, /const leadKeeps = Math\.max\(0, \(Number\(leadWide\) \|\| 0\) - space\.lg\) /)
     const shows = (across, status, unit, withSpeaker, scale = 1, where = '', strip = 0) => {
       const letter = 0.602 * font.small * scale
