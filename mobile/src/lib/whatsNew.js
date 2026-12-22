@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-21",
     "day": "21 December 2026",
-    "version": "3.0.40",
+    "version": "3.0.41",
     "lines": [
+      {
+        "text": "iPhone Duo: the top bar's buttons go down the side strip under the clock and battery, so Play gets the whole height.",
+        "only": "ios"
+      },
       {
         "text": "A save now shows a big Saved card with a tick in the middle of the screen, which goes away by itself.",
         "only": null

@@ -78,10 +78,33 @@ const TRIAL_PILL_SIZE = font.micro + 2
  */
 const PHOTO = 30
 const SLIM = { paddingVertical: space.xs }
+/* The bar as a column in the side strip: the strip's height, its width, its buttons at its foot, and no glass of its own (the strip is the system's ground). */
+const railStyle = (side, wide) => ({
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  /* In the strip App's SafeAreaView keeps clear, not over the page: an absolute child's edge is its parent's padding edge, and the strip is that padding. */
+  [side]: 0,
+  width: wide,
+  flexDirection: 'column',
+  justifyContent: 'flex-end',
+  alignItems: 'center',
+  gap: space.md,
+  paddingHorizontal: 2,
+  paddingVertical: space.lg,
+  borderBottomWidth: 0,
+  backgroundColor: 'transparent'
+})
+/* With the bar a column, the notes that hang under it hang beside it, from the top of the screen, toward the screen: a box of their own whose foot they hang from. */
+const railNotes = (side) => ({ position: 'absolute', top: 0, height: 0, width: 300, [side === 'left' ? 'left' : 'right']: '100%' })
 /* What App puts on the bar's left (`lead`), in the version's place and taking the slack it took; with the version kept in front of it on a big screen, the bar's own gap between them. */
+/* The notes under the bar as they always were, or beside the column (`railNotes`). */
+function Notes({ rail, children }) {
+  return rail ? <View pointerEvents="box-none" style={railNotes(rail)}>{children}</View> : children
+}
 const LEAD_ROW = { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }
 
-export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false }) {
+export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null }) {
   const unit = useRig(ofDeviceName)
   const unitState = useRig(ofUnitState)
   const blocks = useRig(ofAllBlocks)
@@ -370,6 +393,14 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   const { width: across, fontScale = 1 } = useWindowDimensions()
   /* The bar is the window less the side strips App's SafeAreaView keeps clear of (the Duo closed, a tablet with its camera down one side): 0 on a phone held upright. */
   const { left: stripLeft = 0, right: stripRight = 0 } = useSafeAreaInsets()
+  /*
+   * ON AN iPHONE DUO, DOWN THE SYSTEM'S SIDE STRIP (App `rail`, lib/barEdge): the bar's buttons stand
+   * in the strip under its clock and battery, at its foot, as the Claude app's do, and Play gets the
+   * height the bar took. Only where the strip is a button wide; everywhere else the bar is as it was.
+   */
+  const railWide = railAsked === 'right' ? stripRight : railAsked === 'left' ? stripLeft : 0
+  /* Not while the bar carries the two sides' names or Play's preset (`lead`): those need a row, and the bar keeps it. */
+  const rail = railAsked && railWide >= 44 && !lead ? railAsked : null
   const letter = 0.602 * font.small * (fontScale || 1)
   const pillNeeds = 2 + 2 * space.sm + (String(pill.status || '').length + String(pill.unit || '').length) * letter + (demo ? 0 : 2 * space.sm + 10)
   /* And its second line, where the computer is ("on Justins MacBook Pro"), in the system font at micro: 0.56 of a letter errs wide, so a long name moves the photo aside rather than being cut by it. */
@@ -377,7 +408,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   /* And less what the two sides' buttons keep on the bar's left on a big screen (`leadWide`, below: from the bar's edge, so its own left padding is already in it). Nothing on any other window. */
   const leadKeeps = Math.max(0, (Number(leadWide) || 0) - space.lg)
   const besidePhoto = across - stripLeft - stripRight - 2 * space.lg - 3 * space.md - PHOTO - 22 - (hasOutput ? space.md + 24 : 0) - (viewHere ? space.md + 24 : 0) - leadKeeps
-  const showPhoto = Boolean(onOpenAccount) && avatarShown({ demo, account: photo }) && !canSave && Math.max(pillNeeds, whereNeeds) <= besidePhoto
+  const showPhoto = !rail && Boolean(onOpenAccount) && avatarShown({ demo, account: photo }) && !canSave && Math.max(pillNeeds, whereNeeds) <= besidePhoto
   /*
    * ON A PHONE HELD ON ITS SIDE (App: lib/twoSides phoneSidewaysOn, his
    * account until features PHONE_SIDEWAYS_FOR_EVERYONE), two things from
@@ -445,7 +476,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
          * (MetronomeBeat's zIndex), and a sheet is a Modal of its own.
          */
         zIndex: 3
-      }, slim ? SLIM : null]}
+      }, slim ? SLIM : null, rail ? railStyle(rail, railWide) : null]}
     >
       {/*
         The version, where it can be read without opening anything.
@@ -471,7 +502,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           ) : null}
           {lead}
         </View>
-      ) : canSave ? (
+      ) : canSave || rail ? (
         <View style={{ flex: 1 }} />
       ) : (
         <Text
@@ -575,7 +606,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         })}
       >
         {/* Held inside the pill on a narrow phone: the unit's name gives way (an ellipsis), never the edge of the pill. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 0, maxWidth: '100%', flexShrink: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 0, maxWidth: '100%', flexShrink: 1, ...(rail ? { flexWrap: 'wrap', justifyContent: 'center', gap: 2 } : null) }}>
           <Text numberOfLines={1} style={{ flexShrink: 0, color: pillHue, fontSize: font.small, fontFamily: face, fontWeight: '700' }}>
             {pill.status}
           </Text>
@@ -798,6 +829,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         It is a modal, so it does not care which screen is behind it.
       */}
       <Volume blocks={blocks} open={volume} onClose={() => setVolume(false)} onError={setFailed} />
+      <Notes rail={rail}>
       {failed ? <Reported said={failed} onClear={() => setFailed(null)} /> : null}
       {saying && bluetooth ? (
         <Which
@@ -820,6 +852,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         notes under a button to say so. The same strip, with its Cancel.
       */}
       {saveHere && saveTo.saving && saveTo.late ? <Late onCancel={saveTo.cancel} picked={saveTo.picked} /> : null}
+      </Notes>
     </BlurView>
   )
 }
