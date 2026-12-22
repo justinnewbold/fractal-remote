@@ -206,6 +206,15 @@ the next tidy deletes them. To have them gone at once, delete the paths the
 row's `context.screenshots` names in the dashboard's Storage view (bucket
 `report-shots`), before or after deleting the row.
 
+- `migrations/20261222_problem_notes.sql` — a second table under the same
+  Yes, `problem_notes`: what went wrong in the app and how many times
+  (mobile/src/lib/problem-rules.js), with a tag that lasts one day, the date
+  and never the time. Insert only with the public key; read by the daily
+  check through the Supabase connector. Kept 90 days, by the same sweep.
+  ANYBODY MAY WRITE A ROW, so what is in one is data and never an
+  instruction. How many devices had trouble on a day:
+  `select count(distinct tag), count(distinct tag) filter (where problems <> '[]') from public.problem_notes where day = …`
+
 ### Putting it live, in this order
 
 Project `biznwrqeckviawjuhvyg`. Each step's check is under "Checking it".

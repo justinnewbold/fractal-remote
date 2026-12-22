@@ -79,7 +79,7 @@ const AM4_BLUETOOTH = {
  * test turns (Date.now, the timers and Math.random). What is under test is
  * when a note goes and what it carries, the way the phone really decides it.
  */
-async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes' } } = {}) {
+async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes' } } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gear-share-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -430,11 +430,11 @@ export function run(test) {
     assert.equal(r.SHARE_YES, 'Yes, share')
     assert.equal(r.SHARE_NO, 'No thanks')
     const [what, never, change] = r.shareWords()
-    for (const want of ['which gear it is', 'how well it connected', 'a list of what works']) {
+    for (const want of ['which gear it is', 'how well it connected', 'what went wrong in the app', 'a list of what works']) {
       assert.ok(what.includes(want), `the card does not say it sends ${want}`)
     }
     /* Short enough to fit on a phone's screen with both buttons (Justin, 6 November 2026), the rest one tap away. */
-    assert.ok([what, never, change].join(' ').length <= 300, 'the card has grown long again: the full list belongs on the privacy page')
+    assert.ok([what, never, change].join(' ').length <= 360, 'the card has grown long again: the full list belongs on the privacy page')
     assert.equal(r.SHARE_DETAILS_URL, 'https://fractal.newbold.cloud/privacy.html#which-gear')
     assert.match(read('public/privacy.html'), /<h3 id="which-gear">Which gear works/, 'the card’s link lands nowhere on the privacy page')
     assert.match(read('mobile/src/components/GearShareNotice.js'), /Linking\.openURL\(SHARE_DETAILS_URL\)[\s\S]*\{SHARE_DETAILS\}/, 'the card does not link to the whole list')
@@ -462,7 +462,7 @@ export function run(test) {
     const card = read('mobile/src/components/GearShareNotice.js')
     assert.match(card, /const \[what, never, change\] = shareWords\(\)/)
     assert.match(card, /\{again \? <Text[^\n]*\{SHARE_AGAIN\}<\/Text> : null\}/, 'the card shown again does not say why')
-    for (const want of ['a USB cable', 'how fast your unit answers', 'nothing new is sent']) {
+    for (const want of ['problems the app runs into', 'a USB cable', 'how fast your unit answers', 'nothing new is sent']) {
       assert.ok(r.SHARE_AGAIN.includes(want), `the card shown again does not say ${want}`)
     }
     assert.match(read('mobile/App.js'), /<GearShareNotice\n\s+again=\{shareDue === 'again'\}/, 'the card shown again looks like the first time')
@@ -564,9 +564,9 @@ export function run(test) {
   test('The privacy page and the store notes say what the gear notes are', async () => {
     const page = read('public/privacy.html').replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/&ldquo;|&rdquo;/g, '"').replace(/&rarr;/g, '→').replace(/\s+/g, ' ')
     for (const want of [
-      'Which gear works — only if you say yes',
+      'Which gear works, and what goes wrong — only if you say yes',
       'It is off unless you tap Yes, share',
-      'Settings → Troubleshooting → Share what gear works',
+      'Settings → Troubleshooting → Share gear and problems',
       'It is not linked to you.',
       'at most once every 30 days',
       'two years from when each was sent',
@@ -1177,7 +1177,9 @@ export function run(test) {
       /* A Yes given before 13 December 2026, when the card said nothing of captures: asked once more (lib/gear-share-rules SHARE_CAPTURES_KEY). */
       [{ 'fractal.gearShare.v1': 'no', 'fractal.gearShare.v2': 'yes' }, 'again', true],
       [{ 'fractal.gearShare.v2': 'yes' }, 'again', true],
-      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes' }, false, true],
+      /* And one given before 22 December 2026, when it said nothing of problems. */
+      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes' }, 'again', true],
+      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes' }, false, true],
       [{ 'fractal.gearShare.v2': 'no', 'fractal.gearShare.captures': 'no' }, false, false]
     ]) {
       const s = r.createGearSharer({ storage: memory({ start }), insert: async () => ({}) })

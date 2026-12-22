@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-22",
     "day": "22 December 2026",
-    "version": "3.0.45",
+    "version": "3.0.46",
     "lines": [
+      {
+        "text": "Only if you say yes: the app can count what goes wrong in it and share the counts, so problems get fixed without you reporting them. Not linked to you, and never your log. If you said yes before, it asks you once more. Settings → Troubleshooting → Share gear and problems.",
+        "only": null
+      },
       {
         "text": "iPhone Duo: the buttons down the side strip are bigger, and your unit is a round button like the rest.",
         "only": "ios"

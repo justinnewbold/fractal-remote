@@ -49,7 +49,7 @@
   <body>
     <main>
       <h1>Privacy</h1>
-      <p class="when">Fractal Remote · last updated 13 December 2026</p>
+      <p class="when">Fractal Remote · last updated 22 December 2026</p>
 
       <p class="lead">
         <strong>This app collects as little as it can.</strong> Your phone talks to your unit
@@ -222,13 +222,13 @@
         under <em>Unlocking the full version</em>.
       </p>
 
-      <h3 id="which-gear">Which gear works — only if you say yes</h3>
+      <h3 id="which-gear">Which gear works, and what goes wrong — only if you say yes</h3>
       <p>
         So we can put together a list of the units, computers and Bluetooth adapters that work with
-        Fractal Remote, the phone and tablet app asks once, &ldquo;Help make Fractal Remote
+        Fractal Remote, and fix what goes wrong without anybody having to report it, the phone and tablet app asks once, &ldquo;Help make Fractal Remote
         better?&rdquo;, with two buttons: Yes, share and No thanks. <strong>It is off unless you tap
         Yes, share</strong>, and you can turn it on or off any time in Settings &rarr; Troubleshooting
-        &rarr; Share what gear works. The computer app and the website never send it.
+        &rarr; Share gear and problems. The computer app and the website never send it.
       </p>
       <p>
         When it is on and your unit connects, the app sends one short note: which unit it is, and its
@@ -261,6 +261,25 @@
         or the file. The same kind of note from the same unit goes at most once a minute. If you said
         yes before 13 December 2026, when the question said nothing of captures, the app asks you once
         more, and sends no capture note until you answer.
+      </p>
+      <p>
+        And when it is on, the app counts what goes wrong in it and sends the counts: once a day when
+        you use it, even if nothing went wrong, and again that day if something new does. The note
+        says which kinds of problem there were (such as a tap that did not reach the unit, a save that
+        failed, a setting that did not take, a question the unit did not answer, a connection that
+        dropped, or a crash) and how many times, with the app&rsquo;s own words for the problem.
+        Before it goes, the app takes out of those words anything in quotes, numbers, web and email
+        addresses, and the names it knows of your preset, scenes, computers and adapter; for a crash
+        they also name the part of the app&rsquo;s own code it stopped in. It also says which unit it
+        was, how it was connected, the Bluetooth adapter&rsquo;s or cable&rsquo;s name as above, which
+        system your phone or tablet runs and its version, its make and model on Android, and the
+        app&rsquo;s and the computer app&rsquo;s versions. <strong>It is never the log itself</strong>,
+        which leaves your device only when you press Send. So that several notes from one day count
+        as one device, each carries a random tag the app makes up for that day and then throws away;
+        nothing joins one day to the next. They are stored with the date and not the time, and deleted
+        after 90 days. The builder goes through them each day with the help of an AI assistant (Claude, from
+        Anthropic). If you said yes before 22 December 2026, when the question said nothing of
+        problems, the app asks you once more, and counts and sends none of this until you answer.
       </p>
       <p>
         <strong>It is not linked to you.</strong> The note has no account, no email address, no name
@@ -441,8 +460,8 @@
         <li><strong>No advertising, no analytics kit, and no tracking of any kind.</strong> There
           is no analytics kit in this app, no advertising identifier, and no third-party tracking
           code. Nothing tells anybody which screens you open, what you press or how long you play
-          (the one note about your gear, described under <em>Which gear works</em>, is sent only if you
-          say yes, and names nobody):
+          (the notes about your gear and what went wrong, described under <em>Which gear works, and what goes wrong</em>, are sent only if you
+          say yes, and name nobody):
           the debug log described above stays on your phone or computer unless you send it with a
           report. What is counted names nobody, and these counts are what the App Store's privacy
           label means by Analytics. The builder's own pages, described below, count how many
@@ -540,8 +559,8 @@
           kept, so it is not shown again unless they pay again.</li>
         <li><strong>Messages</strong> — the bug reports and suggestions described above, with their
           screenshots, and a link to a report&rsquo;s video for its week, in his email.</li>
-        <li><strong>What works</strong> — the notes about gear described under <em>Which gear
-          works</em>, added up by unit, by computer system, Bluetooth adapter or USB cable, and by
+        <li><strong>What works</strong> — the notes about gear described under <em>Which gear works,
+          and what goes wrong</em>, added up by unit, by computer system, Bluetooth adapter or USB cable, and by
           whether the unit answered, with how long it took to connect and, through a computer, how
           quickly a tap was answered. Nothing in them names anybody.</li>
         <li><strong>Paid but no computer yet</strong> — each account with the full version that no
@@ -562,7 +581,7 @@
         the marks on Sales described above, and each day's totals on How many people, which are
         numbers that name nobody. Nothing else new is
         recorded for these pages: no screens, no buttons, no time spent in the app. Two pages read something more: What works reads the notes about
-        gear that only people who said yes send, described under <em>Which gear works</em>, and Free
+        gear that only people who said yes send, described under <em>Which gear works, and what goes wrong</em>, and Free
         trials reads the trial records described under <em>The free trial</em>. To help somebody who cannot sign in, he can
         also send their address a new confirmation or password-reset email, or mark the address as
         confirmed by hand.
@@ -622,6 +641,7 @@
           be sure, then deleted, and the email of each with them.</li>
         <li><strong>The notes about which gear works, and about captures</strong> — two years from when each was sent,
           then deleted. The list on your device of what it has sent keeps each entry for 30 days.</li>
+        <li><strong>The notes about what went wrong</strong> — 90 days, then deleted.</li>
         <li><strong>How a computer app&rsquo;s update is going</strong> — until that computer has not been heard from for 90 days.</li>
         <li><strong>Whether you asked for news emails</strong> — with the account, until you change it or delete the account.</li>
         <li><strong>Screenshots added to a report</strong> — the stored copy is deleted a week after it
