@@ -772,6 +772,10 @@ testing anymore. Android. It's all production now"). So:
   (docs/wear/README.md step 13). Sent once Android 3.0 is LIVE on Google
   Play, never while the Android build is in Google's review.
 
+**Reviews: a row in Settings since 3.0.50 (23 December 2026), and the stores' own stars waiting for the next build.** "Seems like we're hardly getting any reviews" (five ratings in the US App Store that day, none showing on Google Play; nothing had ever asked), then "Yes, let's set those up please". Settings → About → Rate Fractal Remote opens the review page of this device's store. The pop-up is expo-store-review, docs/pending/store-review.patch (android and ios lines move): it rides with the next build pair, never one of its own. Its JavaScript is merged and asleep without the package (lib/reviews, lib/review-rules): after a save lands, with a real unit connected on four different days and nothing tapped for four seconds, and not again for 120 days. NEVER A CARD OF THE APP'S OWN that asks for a review, or "are you enjoying it?" first (Apple 5.6.1), and nothing given for one. TestFlight never shows it.
+
+**A computer that drops off: since 3.0.49 (23 December 2026) it says how it has been doing.** His VP4 on the Pi 3: a minute of two to twelve second answers, a file write among them, then nothing for half a minute, and the Pi's own socket made again (the server's log, 15:20:46 UTC); the phone's never broke. WHY IS NOT KNOWN: the Pi out of breath or its Wi-Fi. ForgeFX a3ae6ca keeps a quarter of an hour of health and answers GET /pulse; the phone asks after a bad spell (lib/pulse, lib/pulse-rules) and logs "[computer] raspberry pi 3: it struggled: …". READ THAT LINE FIRST in his next log. The relay's heartbeat on a computer is 12 s, not 25. It needs the computer app from 3.0.49; an older one says it cannot say.
+
 **Apple signing was renewed on 22 December 2026.** The Apple Distribution
 Certificate this app shares with Rig Remote (BXRC693K8J) ran out that day at
 22:24 UTC. Rig Remote's ios-credentials run went first and made the new one,

@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-23",
     "day": "23 December 2026",
-    "version": "3.0.49",
+    "version": "3.0.50",
     "lines": [
+      {
+        "text": "Settings → About has Rate Fractal Remote, which opens the app's page in your store so you can leave a review.",
+        "only": null
+      },
       {
         "text": "A computer or Raspberry Pi that loses its internet connection comes back to the app sooner. Needs the newest computer app.",
         "only": null
