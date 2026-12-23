@@ -110,12 +110,12 @@ export function run(test) {
   })
 
   test('log fixes (B1): a real small phone on its side is still judged too narrow, and the rest is as it was', async () => {
-    /* An iPhone 13 mini held on its side: 812×375, a frame 700 across. As before: narrow, said once, held upright. */
-    const mini = await turnsAt({ screen: { width: 812, height: 375 }, win: { width: 812, height: 375 }, frame: { width: 700, height: 300 } })
+    /* The smallest iPhone held on its side: 568×320. Narrow, said once, held upright. (A mini and an SE turn since 22 December 2026.) */
+    const mini = await turnsAt({ screen: { width: 568, height: 320 }, win: { width: 568, height: 320 }, frame: { width: 568, height: 250 } })
     assert.equal(mini.said.filter((l) => NARROW.test(l)).length, 1, 'a small phone on its side is no longer judged too narrow')
     assert.deepEqual(mini.asked, ['upright'])
     /* An Android phone on its side, the same. */
-    const droid = await turnsAt({ os: 'android', screen: { width: 780, height: 360 }, win: { width: 780, height: 360 }, frame: { width: 700, height: 252 } })
+    const droid = await turnsAt({ os: 'android', screen: { width: 640, height: 360 }, win: { width: 640, height: 360 }, frame: { width: 568, height: 252 } })
     assert.equal(droid.said.filter((l) => NARROW.test(l)).length, 1)
     /* The Duo closed (466×678, window the same) upright: a phone, asked upright, nothing judged. */
     const closed = await turnsAt({ screen: { width: 466, height: 678 }, win: { width: 466, height: 678 }, frame: { width: 466, height: 600 } })

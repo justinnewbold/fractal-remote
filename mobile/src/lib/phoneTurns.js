@@ -29,8 +29,9 @@
  * every page, Play among them.
  *
  * AND ONLY ON A PHONE LONG ENOUGH TO SPLIT (`fitsSideways`). A phone whose
- * screen would be under SIDEWAYS_AT across on its side (an iPhone SE, a 13
- * mini, a small Android) would not split in two there: it would show Play
+ * screen would be under SIDEWAYS_AT across on its side (the first, smallest
+ * iPhones, a very small Android; an SE and a mini turn since 22 December
+ * 2026) would not split in two there: it would show Play
  * stretched, which is the screen he objected to ("instead of just stretching
  * everything"). Such a phone stays upright. What it would have across is
  * worked out while it is upright (`sidewaysAcross`), and checked against the
@@ -49,7 +50,7 @@
 /** The short side, in points, from which a screen is a tablet's (shared/device-word.mjs TABLET_SIDE; plugins/withTabletTurns writes the same number into Android). A test holds the three together. */
 export const TABLET_SIDE = 600
 /** The frame width from which a phone on its side splits in two (lib/twoSides SIDEWAYS_AT). A test holds the two together. */
-export const SIDEWAYS_AT = 720
+export const SIDEWAYS_AT = 640
 /** An iPhone's top inset over this is a notch or an island, which it keeps down BOTH sides when it is turned; at or under it, it is the clock's bar alone, which goes away. */
 export const NOTCH_OVER = 24
 /** An Android phone's bottom inset from this is its three buttons, which move to the side when it is turned; under it, it is the swipe bar, which stays underneath. */

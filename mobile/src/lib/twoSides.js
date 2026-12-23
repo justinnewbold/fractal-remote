@@ -129,16 +129,15 @@ export function twoSidesOn({ width, height, left = 0, right = 0 } = {}, was = fa
  * a second row of them.
  *
  *   wide     at least SIDEWAYS_AT across, so each half is at least
- *            SIDE_LEAST: an iPhone 17 on its side is about 734 (852 less 59
- *            down each side), a Pro Max 832; an iPhone SE (667) and a 13
- *            mini (712) are under it and stay one screen.
+ *            SIDEWAYS_LEAST: an iPhone 17 on its side is about 734 (852 less
+ *            59 down each side), a Pro Max 832, a 13 mini 712, an SE 667.
  *   low      UNDER SIDES_TALL. That is what makes it a phone on its side
  *            and nothing else: a tablet, a Fold and the Duo opened are at
  *            or over that line and keep twoSidesOn's answer, untouched.
  *   tall     at least SIDEWAYS_LOW down, under which two halves of tiles
  *            are not worth drawing (a phone in a small split window).
  *   sideways wider than tall, as twoSidesOn has it, and
- *   room     each HALF OF THE FRAME at least SIDE_LEAST. Not twoSidesOn's
+ *   room     each HALF OF THE FRAME at least SIDEWAYS_LEAST. Not twoSidesOn's
  *            sides, which are cut where a fold is (the middle of the whole
  *            screen, `left` and `right` counted): a phone has no fold, and
  *            an Android phone on its side keeps its camera clear down one
@@ -153,8 +152,19 @@ export function twoSidesOn({ width, height, left = 0, right = 0 } = {}, was = fa
  * twoSidesOn said no.
  */
 
-/** From this frame width (points), a phone on its side splits in two: twice the least a side may be. */
-export const SIDEWAYS_AT = 720
+/*
+ * THE LEAST A HALF MAY BE ON A PHONE ON ITS SIDE. It was SIDE_LEAST (360), so
+ * a phone needed 720 across, and three kinds of iPhone never turned at all: a
+ * mini (712), an SE (667), and A BIG ONE WITH DISPLAY ZOOM ON, which is a mini
+ * to the app: a 15 Pro Max on Larger Text has about 710. "on my iPhone 15 Pro
+ * Max it doesn't work ... maybe we can release it for all phones so they can
+ * all turn sideways?" (Justin, 22 December 2026.) 320 is the width of the
+ * smallest phone every screen of the app is drawn for upright, and an SE's
+ * halves are 333. A tablet's and a fold's sides keep SIDE_LEAST.
+ */
+export const SIDEWAYS_LEAST = 320
+/** From this frame width (points), a phone on its side splits in two: twice the least a half may be there. */
+export const SIDEWAYS_AT = 640
 /** And only from this frame height. */
 export const SIDEWAYS_LOW = 250
 
@@ -172,7 +182,7 @@ export function phoneSidewaysOn({ width, height, left = 0, right = 0 } = {}, was
   const low = h < (was ? SIDES_TALL + LETS_GO : SIDES_TALL)
   const tall = past(h, SIDEWAYS_LOW, was)
   const sideways = past(w, h, was)
-  const room = past(w / 2, SIDE_LEAST, was)
+  const room = past(w / 2, SIDEWAYS_LEAST, was)
   return wide && low && tall && sideways && room
 }
 
