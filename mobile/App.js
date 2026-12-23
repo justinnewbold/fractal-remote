@@ -48,6 +48,7 @@ import HowConnect from './src/components/HowConnect'
 import { setSharing, shareQuestionDue, startGearShare } from './src/lib/gearShare'
 import { startProblemNotes } from './src/lib/problemNotes'
 import { startPulse } from './src/lib/pulse'
+import { startReviews } from './src/lib/reviews'
 import { howConnectAnswered, howConnectShown, noteLink, readHowConnect, useHowConnectOwed } from './src/lib/howConnect'
 import { startBluetoothSeen } from './src/lib/bluetoothSeen'
 import { NOT_AFFILIATED } from './src/lib/affiliation'
@@ -258,6 +259,8 @@ export default function App() {
     startProblemNotes()
     /* And a computer that had a bad spell is asked how it has been doing, for the log (lib/pulse). */
     startPulse()
+    /* And the store's own review stars, after a save, on a copy that has the part (lib/reviews). */
+    startReviews()
   }, [])
   const [screen, setScreen] = useState('stage')
   /*

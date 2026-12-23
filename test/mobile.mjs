@@ -5123,6 +5123,8 @@ export function run(test) {
       ['src/lib/ways-in.js', /Google Play/, 'the browser’s list of routes; nothing on the phone imports it'],
       /* "A newer version is on Google Play", the store's page and its button: each looked up by the platform passed in. */
       ['src/lib/store-rule.js', /Google Play|play\.google\.com/, 'storeNote: picked by the platform storeVersion.js passes, Platform.OS'],
+      /* Settings → About → Rate Fractal Remote (23 December 2026): the row's line and the page, each picked by the os Settings and lib/reviews pass, Platform.OS; test/reviews.mjs asks the iPhone's line. */
+      ['src/lib/review-rules.js', /^Leave a review on Google Play$|^https:\/\/play\.google\.com\//, 'rateLine and REVIEW_PAGE: picked by Platform.OS'],
       /* Settings → Siri's links page for Android, the os === 'android' page, which Settings asks for with Platform.OS. */
       ['src/lib/siri-help.js', /^There are no voice commands on Android yet\.|Android cuts the connection while the app is in the background/, 'siriPage: the Android page alone, picked by the os Settings passes, Platform.OS'],
       /* A Wear OS watch's set-up lines (lib/wearHere WEAR_SETUP, 11 December 2026): drawn only where Settings' watch page asks onWear(), Platform.OS === 'android'. */
@@ -14599,7 +14601,8 @@ export function run(test) {
 
     /* Nothing that needs a build. */
     const deps = JSON.parse(read('mobile/package.json')).dependencies
-    for (const pkg of ['expo-application', 'expo-store-review', 'react-native-device-info']) assert.ok(!deps[pkg], `${pkg} is a new package, and a new build`)
+    /* expo-store-review was on this list until 23 December 2026: it is agreed for the next build, and test/reviews.mjs keeps it off main until its patch goes in. */
+    for (const pkg of ['expo-application', 'react-native-device-info']) assert.ok(!deps[pkg], `${pkg} is a new package, and a new build`)
   })
 
   test('a new version number does not cost a build', async () => {

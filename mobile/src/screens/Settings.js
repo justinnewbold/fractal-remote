@@ -163,6 +163,8 @@ import { useBackups } from '../lib/useBackups'
 import { useQuickBuild } from '../lib/useQuickBuild'
 import { useStarterChains } from '../lib/starterChainsHere'
 import { STARTERS_TITLE, startersStatus } from '../lib/starter-chains'
+import { RATE_ROW, rateLine } from '../lib/review-rules'
+import { openReviewPage } from '../lib/reviews'
 
 /* "Phone & computer", or "iPad & computer" on an iPad (device-word.mjs). Read
    once: App.js says which device this is before this file is loaded. */
@@ -1091,6 +1093,8 @@ export default function Settings({
               status="Questions, problems, a person"
               onPress={() => Linking.openURL(SUPPORT_URL)}
             />
+            {/* The app's own review page in this device's store (lib/review-rules): nothing had ever asked. */}
+            <SetupRow title={RATE_ROW} status={rateLine(Platform.OS)} onPress={openReviewPage} />
             {/* What was left on the About page: the version, Fractal Audio's sentence, where help comes from, privacy and licenses. */}
             <SetupRow title="The small print" status={SMALL_PRINT_LINE} onPress={() => setPage('about')} />
           </Group>

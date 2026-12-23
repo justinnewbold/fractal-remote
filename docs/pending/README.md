@@ -30,8 +30,21 @@ those must still pass the other.
 
 | Patch | What it does | Moves |
 |---|---|---|
+| `store-review.patch` | Adds expo-store-review, so each store's own review stars can come up after a save | **android and ios** (the watch line does not move) |
 
-Nothing is waiting now. midi-on-main, purpose-strings and wear-link (11
+**store-review** (23 December 2026). "Seems like we're hardly getting any
+reviews", and, offered a button now and the stars pop-up in the next build,
+"Yes, let's set those up please" (Justin). One package, expo-store-review
+57.0.3 (Expo's own; no plugin, nothing in app.json, no permission, collects
+nothing). The code that uses it is already in the app and asks nothing on a
+copy without it (mobile/src/lib/reviews.js; when it asks is
+lib/review-rules.js). It is not worth a build of its own: it rides with the
+next one. Only a real phone from a store can show it: TestFlight never does,
+by Apple's rule, and each store decides whether the stars come up at all.
+The build's review notes should say the app asks for a review with Apple's
+own pop-up, after a save.
+
+The last three before it: midi-on-main, purpose-strings and wear-link (11
 December 2026) were applied on 12 December 2026, in that order, in the
 release-day pull request for store version 3.0.0, and their files and
 next-store.json deleted in the same change. That build pair (12 December
