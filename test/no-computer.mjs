@@ -781,7 +781,7 @@ export function run(test) {
     const advice = card.slice(0, card.indexOf('</Toast>'))
     assert.match(
       advice,
-      /<Note tone="warn" onDismiss=\{\(\) => onPutAway\?\.\(\)\}> \{noComputer \? \( <NoComputerWords email=\{noComputer\.email\} \/> \) : \( <> Can’t reach your computer\. Open the Fractal Remote app on the computer, and check the computer is awake\. <\/> \)\} <\/Note>/,
+      /<Note tone="warn" onDismiss=\{\(\) => onPutAway\?\.\(\)\}> \{noComputer \? \( <NoComputerWords email=\{noComputer\.email\} \/> \) : \( <> Can’t reach your computer\. Open the Fractal Remote app on the computer, and check the computer is awake\. If it was working a moment ago, give it a minute: it comes back by itself\. <\/> \)\} <\/Note>/,
       'the play screen says the new words without a definite no, or lost today’s'
     )
     assert.match(advice, /<Press label="Look for the computer again" height=\{44\} onPress=\{\(\) => onLookAgain\?\.\(\)\} \/>/, 'Look for the computer again went')

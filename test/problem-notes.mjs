@@ -33,6 +33,7 @@ export function run(test) {
       ['request-failed', line('wire', 'GET /preset/blocks failed', 'midi port not open'), 'relay.js', "logDebug('wire', `${method} ${path} failed`"],
       ['tap-not-sent', line('wire', 'POST /scene not sent — the link could not carry it before its deadline'), 'relay.js', "'the link could not carry it before its deadline'"],
       ['join-failed', line('link', 'join failed after 25s', 'timed out'), 'link.js', "logDebug('link', `join failed after ${"],
+      ['computer-struggled', line('computer', 'pedalboard: it struggled: weak Wi-Fi', ''), 'pulse-rules.js', '`it struggled: ${'],
       ['connection-broke', line('relay', 'socket closed after an error', '1006 (Connection reset)'), 'relay.js', "logDebug('relay', 'socket closed after an error'"],
       ['chain-unread', line('chain', 'the chain could not be read — buttons kept from the last read', 'late'), 'rig.js', "'the chain could not be read — buttons kept from the last read'"],
       ['chain-change-failed', line('chain', 'join row 3, column 1', 'failed — no'), 'chain-move.js', 'log(`join ${joinSaid(j)}`, `failed — ${failed}`)'],

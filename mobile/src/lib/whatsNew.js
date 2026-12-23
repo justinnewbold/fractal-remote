@@ -10,6 +10,21 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-23",
+    "day": "23 December 2026",
+    "version": "3.0.49",
+    "lines": [
+      {
+        "text": "A computer or Raspberry Pi that loses its internet connection comes back to the app sooner. Needs the newest computer app.",
+        "only": null
+      },
+      {
+        "text": "After a bad spell with the computer, the app's log says how the computer was doing: short of memory, short of power, or weak Wi-Fi.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-22",
     "day": "22 December 2026",
     "version": "3.0.48",
