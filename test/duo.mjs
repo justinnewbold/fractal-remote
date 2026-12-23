@@ -1258,7 +1258,9 @@ export function run(test) {
     /* The six buttons: at the end of the page under the line, in the fixed strip from it, never both. */
     assert.match(stage, /\{shape\.footFixed \? null : <PlayFoot \{\.\.\.footing\} \/>\}\s*(\{\s*\}\s*)*<\/ScrollView>/, 'the buttons are not at the end of the page under the line')
     assert.match(stage, /<\/ScrollView>\s*(\{\s*\}\s*)*\{shape\.footFixed \? \(\s*<View[\s\S]{0,700}?<PlayFoot \{\.\.\.footing\} \/>/, 'the buttons are not in a strip under the page from the line')
-    assert.equal(stage.match(/<PlayFoot /g).length, 2)
+    /* Those two, and Laptop mode's own row of the same buttons (components/LaptopView). */
+    assert.equal(stage.match(/<PlayFoot /g).length, 3)
+    assert.match(stage, /foot=\{<PlayFoot \{\.\.\.footing\} lined short=\{false\} foot=\{LAPTOP_FOOT\} \/>\}/)
     /* The whole names only from the line, and the fold only on the spread layout. */
     assert.equal(stage.match(/full=\{shape\.names \? pedalName\((block|looperHere)\) : undefined\}/g).length, 2)
     assert.equal(stage.match(/\bfull=/g).length, 2)

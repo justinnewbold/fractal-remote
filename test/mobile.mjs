@@ -12001,7 +12001,7 @@ export function run(test) {
     /* Off a real VP4: on one, no computer app can work its looper, so the pedal says neither (test/vp4-safety.mjs). */
     assert.match(looper, /topLeft=\{vp4Looper \? looperState : 'Rec'\}\s*\n\s*topRight=\{vp4Looper \? undefined : 'Play'\}\s*\n\s*pair=\{!vp4Looper\}\n/, 'the looper’s Rec and Play are not in their own corners as one phrase')
     assert.ok(!/Rec · Play/.test(stage), 'the whole phrase is back in one corner, on the picture')
-    const effects = stage.slice(stage.indexOf('blocks.map((block) =>'), stage.indexOf('{looperTile ?'))
+    const effects = stage.slice(stage.indexOf('blocks.map((block) =>'), stage.indexOf('const looperPedal = looperTile ?'))
     assert.ok(effects.length > 0, 'the effect tiles are not where this test reads them')
     assert.ok(!/\n\s*pair\n/.test(effects), 'an effect’s On waits for its channel letter')
   })
@@ -12129,7 +12129,7 @@ export function run(test) {
     const stage = read('mobile/src/screens/Stage.js')
     /* Through Play's shape (lib/playShape), which is the layout's own sceneColsFor under 621 points of row: test/duo.mjs holds that. */
     assert.match(stage, /const sceneLayout = loadSceneLayout\(sync\)\n[\s\S]{0,1200}const shape = playShape\(pageRow\(playWidth, space\.lg\), SIZES\.indexOf\(size\), sceneLayout, shapeWas\.current, inSide\)\n[\s\S]{0,600}const sceneCols = shape\.sceneCols\n/, 'the phone ignores the choice')
-    assert.match(stage, /sceneOrderFor\(sceneLayout, scenes\.count, loadSceneOrder\(sync\)\)\.map\(\(i\) => \{/, 'the phone draws the scenes in their own order whatever was chosen')
+    assert.match(stage, /sceneOrderFor\(sceneLayout, laptop \? \(scenesAll\.hasScenes \? scenesAll\.count : 0\) : scenes\.count, loadSceneOrder\(sync\)\)\.map\(\(i\) => \{/, 'the phone draws the scenes in their own order whatever was chosen')
     assert.match(stage, /caption=\{String\(i \+ 1\)\}[\s\S]{0,600}onPress=\{\(\) => writeScene\(i\)\}/, 'a moved tile no longer picks its own scene')
     /* Through `sceneAcross` and `laneRow`, which are sceneCols and row themselves on every Play but the lined-up one. */
     assert.match(stage, /const sceneAcross = lined \? plan\.sceneCols : sceneCols\n/, 'the phone draws scenes at the size step’s width regardless')
@@ -12492,8 +12492,8 @@ export function run(test) {
     assert.match(tile, /backgroundColor: on \? at\(lit, 0\.8\) : hue/, 'the rule is not the tile’s own colour')
 
     const stage = read('mobile/src/screens/Stage.js')
-    const scenes = stage.slice(stage.indexOf('<Label>Scenes</Label>'), stage.indexOf('blocks.map'))
-    const chain = stage.slice(stage.indexOf('blocks.map'))
+    const scenes = stage.slice(stage.indexOf('const sceneTiles = '), stage.indexOf('blocks.map'))
+    const chain = stage.slice(stage.indexOf('blocks.map'), stage.indexOf('const presetHead = '))
     assert.match(scenes, /\n\s+bar\n/, 'the scene tiles lost their rule')
     assert.ok(!/\n\s+bar\n/.test(chain), 'the chain tiles have a rule his mockup does not draw')
   })
@@ -25504,7 +25504,7 @@ export function run(test) {
        time." One more tile, counted by the fit, that opens the buttons. */
     assert.match(stage, /const looperTile = !chainNow\.elsewhere && !!looperHere/, 'the looper pedal is drawn over the last song')
     assert.match(stage, /const tiles = blocks\.length \+ \(looperTile \? 1 : 0\)/, 'the fit does not count the looper pedal')
-    assert.match(stage, /\{looperTile \? \(\s*<Tile\s+key="looper"[\s\S]{0,600}?onPress=\{\(\) => setLooping\(true\)\}/, 'the looper is not a pedal in the chain, or tapping it does not open its buttons')
+    assert.match(stage, /const looperPedal = looperTile \? \(\s*<Tile\s+key="looper"[\s\S]{0,600}?onPress=\{\(\) => setLooping\(true\)\}/, 'the looper is not a pedal in the chain, or tapping it does not open its buttons')
     assert.ok(!/<Press label="Looper"/.test(stage), 'the looper still has its own button under the chain')
     assert.match(stage, /const ofAllBlocks = \(s\) => s\.allBlocks/, 'the looper line reads the stage tiles, which leave the looper out')
   })
@@ -26626,8 +26626,8 @@ export function run(test) {
     assert.match(tile, /const off = isDark\(\) \? OFF_GREY\.dark : OFF_GREY\.light/, 'the Light page has no grey of its own')
     /* Play passes `effect` to its pedals and its looper, and not to its scenes. */
     const stage = read('mobile/src/screens/Stage.js')
-    const scenes = stage.slice(stage.indexOf('sceneOrderFor(sceneLayout'), stage.indexOf('{/* ---------------------------------------------------------- blocks */}'))
-    const pedals = stage.slice(stage.indexOf('{/* ---------------------------------------------------------- blocks */}'), stage.indexOf('{/* ------------------------------------------------------------ foot */}'))
+    const scenes = stage.slice(stage.indexOf('sceneOrderFor(sceneLayout'), stage.indexOf('const pedalTiles = '))
+    const pedals = stage.slice(stage.indexOf('const pedalTiles = '), stage.indexOf('const presetHead = '))
     assert.ok(scenes.length > 100 && pedals.length > 100, 'Play moved; this check reads it')
     assert.ok(!/\beffect\b\s/.test(scenes.replace(/\/\*[\s\S]*?\*\//g, '')), 'a scene that is not live is drawn as a switched-off effect')
     assert.equal((pedals.match(/^\s+effect$/gm) || []).length, 2, 'the pedals and the looper do not go grey when off')

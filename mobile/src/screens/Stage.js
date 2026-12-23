@@ -62,6 +62,8 @@ import { sheetsUp } from '../lib/sheetsUp'
 import { usePopNow } from '../lib/usePopNow'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
 import StageView from '../components/StageView'
+import LaptopView from '../components/LaptopView'
+import { LAPTOP_FOOT } from '../lib/duoLaptop'
 import { setlistOn } from '../lib/songNotes'
 import {
   arrivedCurrent,
@@ -376,6 +378,8 @@ export default function Stage({
   songNotes = false,
   /* Stage view across a fold (App: his account, the Duo extra 'stageSpread'; components/StageView `spread`). */
   stageSpread = false,
+  /* Stage view with the Duo half folded like a laptop (App: his account, the Duo extra 'laptop'; components/LaptopView): the words on the screen that faces you, the tiles and Play's buttons on the one that lies flat. */
+  laptop = false,
   /*
    * THE COMPUTERS ON THE ACCOUNT, from App (link.js's own word for them):
    * every one that answered, the units on them, the one driven, and a pick
@@ -1913,6 +1917,135 @@ export default function Stage({
     return out
   })()
 
+  /*
+   * PLAY'S OWN TILES: every scene, every pedal and the looper, made once
+   * here and drawn in the page below; or, with the iPhone Duo standing like a
+   * laptop, on its bottom screen at the size that screen gives them
+   * (`laptop`; components/LaptopView). One of each, so a tap, a hold, a
+   * colour or a word can never be one thing on Play and another there.
+   */
+  const sceneTiles = sceneOrderFor(sceneLayout, laptop ? (scenesAll.hasScenes ? scenesAll.count : 0) : scenes.count, loadSceneOrder(sync)).map((i) => {
+    /* This preset's own colour where it has one ("Just this
+       preset"), then yours for every preset, then the look's. */
+    const hue = sceneColor(i, preset?.number)
+    return (
+      <Tile
+        key={i}
+        caption={String(i + 1)}
+        label={sceneTileName(sceneNames, i)}
+        /* The rule under the name, from his mockup of this screen.
+           Scenes wear one; the chain tiles below do not, which is
+           how he drew them. */
+        bar
+        fill={hue.fill}
+        ink={hue.ink}
+        picked={hue.picked}
+        on={i === scene}
+        height={sceneHigh}
+        haptic={thud}
+        onPress={() => writeScene(i)}
+        /* Held, for an account it is open to: this scene's menu, and no switch (lib/playHolds). */
+        onLongPress={sceneHolds ? () => holdScene(i) : undefined}
+        /* Amber round the live one, as in the browser: every scene
+           can be the same red now, and so can an AM4's drive. */
+        ring
+        /* Two lines, a size down, at every width: "Scene names
+           cut short." Wrapping fixes it for everyone, hold or no
+           hold: a name is never something to hold a scene for. */
+        wrap
+        /* As big as its tile has room for: "the text is bigger on
+           screens that allow it, and if there's more scenes like on
+           an FM3, the text can shrink" (lib/name-fit). */
+        fit
+        fitCap={sceneNameSize}
+        onFit={(size, name) => noteSceneFit(i, size, name)}
+        style={{ width: sceneWide }}
+      />
+    )
+  })
+  const pedalTiles = blocks.map((block) => {
+    const hue = blockColor(block.slug)
+    /* Named here rather than inline: the word the unit uses for this is
+       not a word anybody says out loud, and it has no business sitting
+       next to the text that gets drawn. */
+    /* Read ahead of the switch, on or off not said yet: dim and no
+       word, so the ones that are on light up rather than half of
+       them flipping from On to Off. */
+    /* And every pedal of a real VP4 the player has not tapped: nothing
+       reads a VP4's on/off (lib/vp4-safety VP4_ON_OFF_UNKNOWN). Its
+       tap still goes — it turns the effect off first. */
+    /* On an AM4 the amp's pedal is its boost (lib/am4-boost): Boost on, Boost
+       off, Amp off while the amp itself is off in this scene, and no word
+       until the unit has said, with a dashed edge. Lit for Boost on only.
+       The word is always seen (Tile mustSay). Its tap is rig.tapBoost,
+       which sends the boost and never a bypass; the amp's own on and off
+       is on its page in Edit. */
+    const boost = pedalBoost(pedalUnit(device, lastUnit), block, boostKept, boostKey())
+    const unread = boost === BOOST.unknown || boost === BOOST.other
+    const unknown = boost ? unread : (chainNow.outline || vp4Here()) && typeof block.bypassed !== 'boolean'
+    const engaged = boost ? boost === BOOST.on : !unknown && !block.bypassed
+    const state = boost ? boostWord(boost) || '\u00a0' : unknown ? '\u00a0' : engaged ? 'On' : 'Off'
+    return (
+      <Tile
+        key={idOf(block)}
+        label={shortBlock(block)}
+        /* The whole name from 550 points of row, where it fits; the three letters otherwise, as always. */
+        full={shape.names ? pedalName(block) : undefined}
+        nameSize={pedalWords}
+        icon={showIcons ? blockIcon(block.slug) : undefined}
+        iconOwn={showIcons ? blockIconOwn(block.slug) : undefined}
+        topLeft={state}
+        topRight={block.channel || undefined}
+        mustSay={!!boost}
+        saysLeft={boost ? boostLabel(boost) : undefined}
+        unread={!!boost && unread}
+        fill={hue.fill}
+        ink={hue.ink}
+        picked={hue.picked}
+        on={engaged}
+        /* A switch: grey when off, if that is the choice in Settings → Colours. */
+        effect
+        height={pedalHigh}
+        /* A pedal read ahead of the switch, whose on or off the unit
+           has not said yet: a tap would be a guess, so it waits. */
+        onPress={() => {
+          if (chainNow.outline && typeof block.bypassed !== 'boolean') return
+          if (boost) tapBoost(idOf(block))
+          else writeBypass(idOf(block), !block.bypassed)
+        }}
+        /* Not on the outline: a channel waits for the chain read. */
+        onLongPress={
+          channels?.length > 1 && !chainNow.outline
+            ? () => (knobsHere ? holdForKnobs(idOf(block)) : setPicking(picking === idOf(block) ? null : idOf(block)))
+            : undefined
+        }
+        style={{ width: pedalWide }}
+      />
+    )
+  })
+  const looperPedal = looperTile ? (
+    <Tile
+      key="looper"
+      label={shortBlock(looperHere)}
+      icon={showIcons ? blockIcon('looper') : undefined}
+      topLeft={vp4Looper ? looperState : 'Rec'}
+      topRight={vp4Looper ? undefined : 'Play'}
+      pair={!vp4Looper}
+      fill={looperHue.fill}
+      ink={looperHue.ink}
+      picked={looperHue.picked}
+      on={vp4Looper ? looperHere.bypassed === false : !looperHere.bypassed}
+      effect
+      height={pedalHigh}
+      onPress={() => setLooping(true)}
+      onLongPress={() => setLooping(true)}
+      /* "Looper" from 550 points of row, as the other pedals spell theirs. */
+      full={shape.names ? pedalName(looperHere) : undefined}
+      nameSize={pedalWords}
+      style={{ width: pedalWide }}
+    />
+  ) : null
+
   const presetHead = (
         <View style={{ gap: space.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -2180,45 +2313,7 @@ export default function Stage({
             >
               {/* Drawn in the layout's order, but each tile is still its own
                   scene: "5" says 5, wears 5's colour and selects scene 5. */}
-              {sceneOrderFor(sceneLayout, scenes.count, loadSceneOrder(sync)).map((i) => {
-                /* This preset's own colour where it has one ("Just this
-                   preset"), then yours for every preset, then the look's. */
-                const hue = sceneColor(i, preset?.number)
-                return (
-                  <Tile
-                    key={i}
-                    caption={String(i + 1)}
-                    label={sceneTileName(sceneNames, i)}
-                    /* The rule under the name, from his mockup of this screen.
-                       Scenes wear one; the chain tiles below do not, which is
-                       how he drew them. */
-                    bar
-                    fill={hue.fill}
-                    ink={hue.ink}
-                    picked={hue.picked}
-                    on={i === scene}
-                    height={sceneHigh}
-                    haptic={thud}
-                    onPress={() => writeScene(i)}
-                    /* Held, for an account it is open to: this scene's menu, and no switch (lib/playHolds). */
-                    onLongPress={sceneHolds ? () => holdScene(i) : undefined}
-                    /* Amber round the live one, as in the browser: every scene
-                       can be the same red now, and so can an AM4's drive. */
-                    ring
-                    /* Two lines, a size down, at every width: "Scene names
-                       cut short." Wrapping fixes it for everyone, hold or no
-                       hold: a name is never something to hold a scene for. */
-                    wrap
-                    /* As big as its tile has room for: "the text is bigger on
-                       screens that allow it, and if there's more scenes like on
-                       an FM3, the text can shrink" (lib/name-fit). */
-                    fit
-                    fitCap={sceneNameSize}
-                    onFit={(size, name) => noteSceneFit(i, size, name)}
-                    style={{ width: sceneWide }}
-                  />
-                )
-              })}
+              {sceneTiles}
             </View>
           </View>
         ) : null}
@@ -2324,66 +2419,7 @@ export default function Stage({
                   overlay={!!held}
                 />
               </View>
-            ) : blocks.map((block) => {
-              const hue = blockColor(block.slug)
-              /* Named here rather than inline: the word the unit uses for this is
-                 not a word anybody says out loud, and it has no business sitting
-                 next to the text that gets drawn. */
-              /* Read ahead of the switch, on or off not said yet: dim and no
-                 word, so the ones that are on light up rather than half of
-                 them flipping from On to Off. */
-              /* And every pedal of a real VP4 the player has not tapped: nothing
-                 reads a VP4's on/off (lib/vp4-safety VP4_ON_OFF_UNKNOWN). Its
-                 tap still goes — it turns the effect off first. */
-              /* On an AM4 the amp's pedal is its boost (lib/am4-boost): Boost on, Boost
-                 off, Amp off while the amp itself is off in this scene, and no word
-                 until the unit has said, with a dashed edge. Lit for Boost on only.
-                 The word is always seen (Tile mustSay). Its tap is rig.tapBoost,
-                 which sends the boost and never a bypass; the amp's own on and off
-                 is on its page in Edit. */
-              const boost = pedalBoost(pedalUnit(device, lastUnit), block, boostKept, boostKey())
-              const unread = boost === BOOST.unknown || boost === BOOST.other
-              const unknown = boost ? unread : (chainNow.outline || vp4Here()) && typeof block.bypassed !== 'boolean'
-              const engaged = boost ? boost === BOOST.on : !unknown && !block.bypassed
-              const state = boost ? boostWord(boost) || '\u00a0' : unknown ? '\u00a0' : engaged ? 'On' : 'Off'
-              return (
-                <Tile
-                  key={idOf(block)}
-                  label={shortBlock(block)}
-                  /* The whole name from 550 points of row, where it fits; the three letters otherwise, as always. */
-                  full={shape.names ? pedalName(block) : undefined}
-                  nameSize={pedalWords}
-                  icon={showIcons ? blockIcon(block.slug) : undefined}
-                  iconOwn={showIcons ? blockIconOwn(block.slug) : undefined}
-                  topLeft={state}
-                  topRight={block.channel || undefined}
-                  mustSay={!!boost}
-                  saysLeft={boost ? boostLabel(boost) : undefined}
-                  unread={!!boost && unread}
-                  fill={hue.fill}
-                  ink={hue.ink}
-                  picked={hue.picked}
-                  on={engaged}
-                  /* A switch: grey when off, if that is the choice in Settings → Colours. */
-                  effect
-                  height={pedalHigh}
-                  /* A pedal read ahead of the switch, whose on or off the unit
-                     has not said yet: a tap would be a guess, so it waits. */
-                  onPress={() => {
-                    if (chainNow.outline && typeof block.bypassed !== 'boolean') return
-                    if (boost) tapBoost(idOf(block))
-                    else writeBypass(idOf(block), !block.bypassed)
-                  }}
-                  /* Not on the outline: a channel waits for the chain read. */
-                  onLongPress={
-                    channels?.length > 1 && !chainNow.outline
-                      ? () => (knobsHere ? holdForKnobs(idOf(block)) : setPicking(picking === idOf(block) ? null : idOf(block)))
-                      : undefined
-                  }
-                  style={{ width: pedalWide }}
-                />
-              )
-            })}
+            ) : pedalTiles}
             {/*
               The Looper's pedal. Not an on/off switch like the others — see
               STAGE_HIDDEN, which still keeps the looper out of the on/off
@@ -2398,28 +2434,7 @@ export default function Stage({
               sat on top of Play. They are one phrase, so they are a pair:
               where either has no room beside the picture, neither is drawn.
             */}
-            {looperTile ? (
-              <Tile
-                key="looper"
-                label={shortBlock(looperHere)}
-                icon={showIcons ? blockIcon('looper') : undefined}
-                topLeft={vp4Looper ? looperState : 'Rec'}
-                topRight={vp4Looper ? undefined : 'Play'}
-                pair={!vp4Looper}
-                fill={looperHue.fill}
-                ink={looperHue.ink}
-                picked={looperHue.picked}
-                on={vp4Looper ? looperHere.bypassed === false : !looperHere.bypassed}
-                effect
-                height={pedalHigh}
-                onPress={() => setLooping(true)}
-                onLongPress={() => setLooping(true)}
-                /* "Looper" from 550 points of row, as the other pedals spell theirs. */
-                full={shape.names ? pedalName(looperHere) : undefined}
-                nameSize={pedalWords}
-                style={{ width: pedalWide }}
-              />
-            ) : null}
+            {looperPedal}
           </View>
           </ChainFrame>
           {/* Why a real VP4's pedals say nothing until tapped. Always there on
@@ -2744,7 +2759,33 @@ export default function Stage({
         tiles and the Tuner button send them, and the Tuner button only
         where this unit has one, by the rule the button below uses.
       */}
-      {stageView ? (
+      {/* And with the Duo standing like a laptop, drawn for its two screens instead: Play's own tiles and Play's own row of buttons on the flat one. */}
+      {stageView && laptop ? (
+        <LaptopView
+          presetName={presetSays}
+          presetSlot={presetSlot || ''}
+          presetNumber={preset?.number ?? null}
+          scene={scenesAll.hasScenes ? scene : null}
+          sceneNames={sceneNames}
+          sceneCount={scenesAll.hasScenes ? scenesAll.count : 0}
+          canNext={nextAt !== null}
+          ahead={ahead}
+          setlist={setlistOn(source, lists) !== null}
+          bpm={bpm}
+          tunerOn={tunerOn}
+          tuning={tuning}
+          down={down}
+          dim={DOWN_DIM}
+          notes={songNotes && setlistOn(source, lists) !== null}
+          scenes={sceneTiles}
+          pedals={chainNow.elsewhere ? [] : looperPedal ? [...pedalTiles, looperPedal] : pedalTiles}
+          says={chainNow.elsewhere || chain !== 'ok' ? chainHeading(chain) : vp4Here() && overBluetooth(caps) ? VP4_OVER_BLUETOOTH : CHAIN_EMPTY}
+          foot={<PlayFoot {...footing} lined short={false} foot={LAPTOP_FOOT} />}
+          onOpenPresets={onOpenPresets}
+          onDone={onCloseStageView}
+        />
+      ) : null}
+      {stageView && !laptop ? (
         <StageView
           presetName={presetSays}
           presetSlot={presetSlot || ''}

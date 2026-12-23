@@ -111,7 +111,9 @@ export const DUO_EXTRAS = [
   /* The three of 17 December 2026 (lib/duoStack): "Yes, build all three", of their pictures. */
   { name: 'stack', label: 'Duo: top and bottom', sub: 'Opened with the fold across the middle, Play is on the top screen and what goes beside it on the bottom.' },
   { name: 'editSpread', label: 'Duo: Edit on both screens', sub: 'Edit filling the Duo opened: the chain and the block on one screen, its knobs on the other.' },
-  { name: 'stageSpread', label: 'Duo: Stage view on both screens', sub: 'The preset, the scene and what’s next on one screen, the scenes and Previous and Next on the other.' }
+  { name: 'stageSpread', label: 'Duo: Stage view on both screens', sub: 'The preset, the scene and what’s next on one screen, the scenes and Previous and Next on the other.' },
+  /* Laptop mode, 23 December 2026 (lib/duoLaptop). */
+  { name: 'laptop', label: 'Duo: Laptop mode', sub: 'Half folded and standing up, Play shows the preset, scene and what’s next on the screen facing you, and the scenes, pedals and buttons on the one lying flat.' }
 ]
 
 const keyOf = (name) => (name === 'open' ? DUO_EXTRAS_KEY : `${DUO_EXTRAS_KEY}.${name}`)

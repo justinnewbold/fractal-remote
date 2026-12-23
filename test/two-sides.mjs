@@ -237,7 +237,7 @@ export function run(test) {
     /* On: into the side. Off: the side closes. Its side gone: off, unless the window shrank. */
     assert.match(app, /if \(!tunerOn\) \{\s*if \(screen === 'tuner'\) setScreen\(tunerGivesBack\(tunerLent\.current\)\)\s*return\s*\}/)
     assert.match(app, /tunerGoes\(\{ allowed: sidesAllowed, wide, screen \}\) === 'side'\) \{\s*tunerLent\.current = sideUnder\(screen, \{ blockLent: blockLent\.current \}\)\s*setScreen\('tuner'\)\s*\}/)
-    assert.match(app, /if \(tunerStops\(\{ was, now: screen, tunerOn \}\)\) writeTuner\(false\)/)
+    assert.match(app, /if \(tunerStops\(\{ was, now: screen, tunerOn \}\) && !\(laptopIs\.current\.up && screen === STAGE_VIEW\)\) writeTuner\(false\)/)
     /* Folded: what the tuner borrowed comes back when the window widens, never the tuner itself. */
     assert.match(app, /shrunk\.current = sideUnder\(to\.keep, \{ tunerLent: tunerLent\.current, blockLent: blockLent\.current \}\)/)
     /* The tuner is a screen only in a side: anywhere else, Play, and it goes off. */

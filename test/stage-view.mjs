@@ -191,7 +191,7 @@ export function run(test) {
   test('Stage view is Play’s own screen: every press is Play’s, nothing new is asked of the unit, and the tuner is a strip that goes off with the view', () => {
     const stage = flat(read('mobile/src/screens/Stage.js'))
     /* Drawn by Play over itself, only while App says so, with Play's own step, scene and tuner calls and Play's own landings. */
-    const at = stage.indexOf('{stageView ? ( <StageView ')
+    const at = stage.indexOf('{stageView && !laptop ? ( <StageView ')
     assert.ok(at > 0, 'Play does not draw Stage view, or draws it when it is not asked for')
     const tag = stage.slice(at, stage.indexOf('/>', at))
     for (const prop of [
@@ -442,6 +442,8 @@ export function run(test) {
       'mobile/App.js',
       /* The Duo's Gig side draws the Notes page itself (his account, lib/duoExtras). */
       'mobile/src/components/DuoSides.js',
+      /* And so does Laptop mode, on the screen facing the player (lib/duoLaptop). */
+      'mobile/src/components/LaptopView.js',
       'mobile/src/components/SongNotes.js',
       'mobile/src/components/SongSetup.js',
       'mobile/src/components/StageView.js',

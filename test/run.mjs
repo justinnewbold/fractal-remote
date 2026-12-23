@@ -6966,6 +6966,8 @@ blockLevelRule(test)
 const { run: tidyEdit } = await import('./tidy-edit.mjs')
 tidyEdit(test)
 console.log('\nStage view and a song’s notes: Play read from a stand, his account only')
+const { run: duoLaptop } = await import('./duo-laptop.mjs')
+duoLaptop(test)
 const { run: stageView } = await import('./stage-view.mjs')
 stageView(test)
 

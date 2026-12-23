@@ -71,8 +71,8 @@ export async function run(test) {
     assert.match(set, /const duoMine = useBluetoothAdmin\(\) && Platform\.OS === 'ios' && deviceKind\(\) !== 'ipad'/)
     assert.match(set, /\{duoMine \? <Choice on=\{duoExtras\} label=\{DUO_EXTRAS_LABEL\}/)
   })
-  test('duo extras: each of the eight has a switch of its own, on until switched off, and the first is the old switch', () => {
-    assert.deepEqual(d.DUO_EXTRAS.map((x) => x.name), ['open', 'sheets', 'settings', 'gig', 'tiles', 'stack', 'editSpread', 'stageSpread'])
+  test('duo extras: each of the nine has a switch of its own, on until switched off, and the first is the old switch', () => {
+    assert.deepEqual(d.DUO_EXTRAS.map((x) => x.name), ['open', 'sheets', 'settings', 'gig', 'tiles', 'stack', 'editSpread', 'stageSpread', 'laptop'])
     for (const x of d.DUO_EXTRAS) assert.ok(x.label && x.sub, `${x.name} has no words`)
     const s = box()
     for (const x of d.DUO_EXTRAS) assert.equal(d.loadDuoExtra(x.name, s), true)
