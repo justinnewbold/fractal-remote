@@ -504,3 +504,10 @@ All paths are in `/home/user/fr-editg3` (main is at 1.89.74, with #826 and #827 
 | 10. The list's conditions | C |
 | 11. Unsaved edits lost by Next | G |
 | 12. Two wording fixes | "Usually" for iPad Split View; the wider side is the one away from the strip |
+
+## The Duo half folded like a laptop
+
+Built 23 December 2026 (his account, the Duo extra "Laptop mode"):
+duo-laptop-mode.png, drawn from the app's own component at his Duo's numbers.
+Top screen to read, bottom screen to press. The rules are in
+mobile/src/lib/duoLaptop.js.

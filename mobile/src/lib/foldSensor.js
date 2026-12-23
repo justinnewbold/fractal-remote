@@ -9,11 +9,12 @@ import { logDebug } from './debugLog'
  * On an iPhone Duo with a build that has the module, the Swift reports the
  * hinge (shut, partly or fully open, and its angle), where the fold runs,
  * what covers the screen (the cameras), the app's own window and which side
- * the system's side bar takes. NOTHING IN THE APP DRAWS FROM IT YET: Play
- * measures itself and takes the fold to be the middle of its window. This
- * file only writes a line in the debug log when the shape changes, so the
- * logs that come back from a real Duo show what it reports before anything
- * leans on it. What does lean on it comes later, by update, which is why the
+ * the system's side bar takes. Play itself still measures its own window and
+ * takes the fold to be the middle of it. TWO THINGS LEAN ON THE SENSOR
+ * (`onFoldReading`), each after logs from a real Duo had shown it right: the
+ * top bar's side (lib/barEdgeHere) and Laptop mode (lib/duoLaptopHere).
+ * Everything else this file does is a line in the debug log when the shape
+ * changes. What leans on it comes by update, which is why the
  * reading's shape is frozen here and in test/fold-native.mjs now: the Swift
  * cannot change until the next build. The contract is written out in
  * FractalFoldModule.swift.

@@ -135,6 +135,8 @@ import { noteTouchAt, setDuoHalves } from './src/lib/duoHalf'
 import { GigSide, TilesSide } from './src/components/DuoSides'
 import DuoSettings from './src/components/DuoSettings'
 import { duoOpenedHere, duoUprightHere, stackHere } from './src/lib/duoHere'
+import { LAPTOP_REST, laptopNext } from './src/lib/duoLaptop'
+import { useLaptopFold } from './src/lib/duoLaptopHere'
 import { TunerSide } from './src/components/Tuner'
 import { PLAY_ON_RIGHT, keepPlayOnRight, readPlayOnRight } from './src/lib/sidesKeep'
 import Paywall from './src/screens/Paywall'
@@ -988,11 +990,14 @@ export default function App() {
       setScreen('tuner')
     }
   }, [tunerOn, wide, screen, sidesAllowed])
+  /* What the Duo's fold has done to the screen (lib/duoLaptop laptopNext, asked below). */
+  const laptopIs = useRef(LAPTOP_REST)
   const screenWas = useRef(screen)
   useEffect(() => {
     const was = screenWas.current
     screenWas.current = screen
-    if (tunerStops({ was, now: screen, tunerOn })) writeTuner(false)
+    /* Not as the Duo is propped up with the tuner on: Laptop mode has the tuner on its top screen (below). */
+    if (tunerStops({ was, now: screen, tunerOn }) && !(laptopIs.current.up && screen === STAGE_VIEW)) writeTuner(false)
   }, [screen])
   /* Never the big pop-up while two sides can show: the tuner is in its side (docs/two-sides, critic 3). */
   const tunerBeside = wide || (twoSidesUp && sideTool === 'tuner')
@@ -1348,6 +1353,20 @@ export default function App() {
    */
   const turnsInApp = auth === 'in' && seenWalk === true && !askHow && !askShare && !buying
   /*
+   * LAPTOP MODE (lib/duoLaptop; components/LaptopView): the iPhone Duo half
+   * folded and standing up, his account and the Duo extra 'laptop'. It is
+   * Stage view, opened by the fold and drawn for the two screens, so what is
+   * beside Play is put away while it stands and comes back when the phone is
+   * opened flat. Decided while drawing, as a shrinking window is (above), so
+   * no frame of the wrong screen is ever drawn.
+   */
+  const laptopFold = useLaptopFold(sidesAdmin && stageViewAllowed && loadDuoExtra('laptop', sync))
+  const laptopUp = laptopFold && duoUprightHere(frame || {})
+  const laptopGoes = laptopNext({ was: laptopIs.current, up: laptopUp, view: STAGE_VIEW, screen, tool: twoSidesUp ? sideTool : null, lent: tunerLent.current, full: sideFull, ready: turnsInApp && !settling, held: blockAt !== null, wide })
+  laptopIs.current = laptopGoes.next
+  if (laptopGoes.keep) shrunk.current = laptopGoes.keep
+  if (laptopGoes.screen && laptopGoes.screen !== screen) setScreen(laptopGoes.screen)
+  /*
    * Where the pill on the bar goes, named once, so the tap and what a screen
    * reader says it does cannot disagree (TopBar unitGoes). Which unit only
    * while the link is up: over a link that is down its rows switch to
@@ -1527,7 +1546,8 @@ export default function App() {
   /*
    * THE FOLD SENSOR, written to the debug log and nothing else: on an iPhone
    * Duo, a line each time the hinge, the fold or the window changes shape.
-   * Nothing on screen reads it yet. Nothing at all on Android, in the browser
+   * What reads it on screen is the top bar's side (lib/barEdgeHere) and
+   * Laptop mode (lib/duoLaptopHere). Nothing at all on Android, in the browser
    * or on a build without it. See lib/foldSensor.
    */
   useEffect(() => logFoldChanges(), [])
@@ -2494,6 +2514,8 @@ export default function App() {
                 low={low}
                 /* Stage view across the Duo's fold (his account, the Duo extra 'stageSpread'; lib/duoStack). */
                 stageSpread={sidesAdmin && loadDuoExtra('stageSpread', sync)}
+                /* And the same view drawn for the Duo standing half folded like a laptop (`laptopUp`, above). */
+                laptop={laptopUp}
                 /* Where holding a block opens its knobs, and the block whose knobs are open where the scenes were, for as long as that is their place (Derek's panel, above). */
                 holdOpens={holdOpens}
                 knobsAt={blockKept && screen === 'stage' ? blockAt : null}
