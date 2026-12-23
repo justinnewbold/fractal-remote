@@ -87,6 +87,14 @@ export default function SidesLead({
   share = null
 }) {
   const { fontScale = 1 } = useWindowDimensions()
+  /*
+   * A SMALL PHONE ON ITS SIDE KEEPS THE BIG SCREEN'S TWO RULES (22 December
+   * 2026, when phones under 720 across began to split: a mini, an SE, a big
+   * iPhone with Display Zoom on). Past Swap an SE has some fifty points once
+   * the pill, the speaker and Settings have theirs, so a side's buttons move
+   * to before Swap when they do not fit, and Swap stops short of the pill.
+   */
+  const tight = big || (Number(frame?.width) || 0) < TIGHT_UNDER
   /* Where this row starts along the bar, past the version: measured on a big screen, nothing before it on a phone. */
   const [at, setAt] = useState(big ? VERSION_ROOM : 0)
   /* How much of the bar is left past Swap, measured on a big screen. */
@@ -94,7 +102,7 @@ export default function SidesLead({
   /* How wide this row is, measured on a big screen: what the bar gives it, beside the photo, the pill, Save, the speaker and Settings. */
   const [row, setRow] = useState(null)
   /* Measured on every shape of this row, so Swap is on the line from the frame a tool opens in. */
-  const measured = big
+  const measured = tight
     ? {
         onLayout: (e) => {
           setAt(Math.round(e.nativeEvent.layout.x))
@@ -162,7 +170,7 @@ export default function SidesLead({
   const line = playOnRight ? widths.tool : widths.play
   const reach = Math.max(0, line - space.lg - (big ? at : 0) - SWAP_WIDE / 2 - space.sm)
   /* And on a big screen never past what the bar gives this row: with the tuner's column on the far side and Save up beside the pill, Swap stops short of the line sooner than it is drawn under the pill. */
-  const first = big && row !== null ? Math.min(reach, Math.max(0, row - SWAP_WIDE - space.sm)) : reach
+  const first = tight && row !== null ? Math.min(reach, Math.max(0, row - SWAP_WIDE - space.sm)) : reach
   const fills = big ? fullSays(widths.tool) : SIDEWAYS_FULL
   const toolSide = [
     toolName,
@@ -180,7 +188,7 @@ export default function SidesLead({
   const afterSays = playOnRight ? [`${TOOL_NAMES.play} ▾`] : [`${name} ▾`, knobs ? null : fills]
   /* And Add a side with them, where it is offered and the tool's buttons are the ones past Swap. */
   const afterAll = onAdd && !playOnRight ? [...afterSays, THIRD_WORDS.add] : afterSays
-  const moved = big && rest !== null && !chipsFit({ room: rest, labels: afterAll, letter: LETTER * font.small * (fontScale || 1), pad: CHIP_ROUND, gap: space.sm })
+  const moved = tight && rest !== null && !chipsFit({ room: rest, labels: afterAll, letter: LETTER * font.small * (fontScale || 1), pad: CHIP_ROUND, gap: space.sm })
   return (
     <View style={ROW} {...measured}>
       <View style={[moved ? HALF_APART : HALF, { width: first }]}>
@@ -192,7 +200,7 @@ export default function SidesLead({
       ) : (
         <Press label={SIDE_WORDS.swap} height={HIGH} labelSize={font.small} onPress={onSwap} accessibilityLabel="Swap the two sides" style={[CHIP, { width: SWAP_WIDE }]} />
       )}
-      {big ? (
+      {tight ? (
         /* All the bar has left past Swap, measured, so the buttons there are moved before they are cut. */
         <View style={REST_ALL} onLayout={(e) => setRest(Math.round(e.nativeEvent.layout.width))}>
           {moved ? null : after}
@@ -204,6 +212,8 @@ export default function SidesLead({
   )
 }
 
+/* A phone on its side with less than this across is a small one (what every phone needed to split until 22 December 2026). */
+const TIGHT_UNDER = 720
 /* Under a thumb's 44 on purpose: the bar is 48, and Press reaches 44 by its own hit slop. */
 const HIGH = 36
 const CHIP = { paddingHorizontal: space.sm, paddingVertical: 2 }

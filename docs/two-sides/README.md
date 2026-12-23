@@ -221,8 +221,8 @@ docs/two-sides/
 
 **Where**
 
-- A phone held on its side whose screen is wide enough for two halves of an iPhone each: an iPhone 17 and bigger, most Android phones. An iPhone SE or mini on its side stays one screen.
-- It goes by the size of the room under the top bar, never by the kind of device (`phoneSidewaysOn` in mobile/src/lib/twoSides.js): at least 720 across, wider than tall, and under the height where a tablet starts. A tablet, a Fold and the Duo keep the big-screen rule, untouched.
+- A phone held on its side whose screen is wide enough for two halves of an iPhone each: every iPhone from the SE up (a big one with Display Zoom on counts as a small one), and almost every Android phone.
+- It goes by the size of the room under the top bar, never by the kind of device (`phoneSidewaysOn` in mobile/src/lib/twoSides.js): at least 640 across (720 until 22 December 2026, which kept a mini, an SE and a zoomed Pro Max upright), wider than tall, and under the height where a tablet starts. A tablet, a Fold and the Duo keep the big-screen rule, untouched.
 - His account first, behind `PHONE_SIDEWAYS_FOR_EVERYONE` in mobile/src/lib/features.js. Everybody else's Play on a phone on its side is what it was.
 
 **Play on its own (pictures 01 and 05)**

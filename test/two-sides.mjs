@@ -782,11 +782,12 @@ export function run(test) {
    * (Justin, on an iPhone 17 Pro Max on its side). Its own answer beside
    * twoSidesOn, his account until features PHONE_SIDEWAYS_FOR_EVERYONE.
    */
-  test('a phone held on its side is its own answer: the big iPhones and the 17, never a phone upright, a small phone, a tablet or the Duo, whose own answer does not move', async () => {
+  test('a phone held on its side is its own answer: every iPhone the app is made for, never a phone upright, the very smallest, a tablet or the Duo, whose own answer does not move', async () => {
     const r = await rules()
     const side = (w, h, insets) => r.phoneSidewaysOn(frameOf(w, h, insets))
-    assert.equal(r.SIDEWAYS_AT, 2 * r.SIDE_LEAST, 'a phone on its side splits under two sides of the least a side may be')
-    /* On its side, wide enough for two halves of at least SIDE_LEAST. */
+    assert.equal(r.SIDEWAYS_AT, 2 * r.SIDEWAYS_LEAST, 'a phone on its side splits under two halves of the least a half may be')
+    assert.deepEqual([r.SIDEWAYS_LEAST, r.SIDE_LEAST], [320, 360], 'a tablet’s sides moved with a phone’s')
+    /* On its side, wide enough for two halves of at least SIDEWAYS_LEAST. */
     assert.equal(side(956, 440, { left: 62, right: 62 }), true, 'an iPhone 17 Pro Max on its side')
     assert.equal(side(932, 430, { left: 59, right: 59 }), true, 'an iPhone 16 Plus on its side')
     assert.equal(side(852, 393, { left: 59, right: 59 }), true, 'an iPhone 17 on its side')
@@ -798,17 +799,17 @@ export function run(test) {
      * An Android phone on its side keeps its camera clear down ONE side, and
      * that is no fold: it splits down the middle of its own frame (App.js
      * `sidesFrame`), so a 780-point phone with 748 across is two halves of
-     * 374. Cut where a fold would be, one side came out 358 and it did not
-     * split at all. Its three buttons down the other side leave it 700, and
-     * that is one screen.
+     * 374. Its three buttons down the other side leave it 700, two of 350.
      */
     assert.equal(side(780, 360, { left: 32 }), true, 'a 780-point Android phone on its side, its camera down one side')
     assert.equal(side(780, 360, { right: 32 }), true, 'the same phone turned the other way')
-    assert.equal(side(780, 360, { left: 32, right: 48 }), false, 'the same phone with three buttons down its other side: 700 across')
+    assert.equal(side(780, 360, { left: 32, right: 48 }), true, 'the same phone with three buttons down its other side: 700 across')
     assert.match(code(read('mobile/App.js')), /const sidesFrame = useMemo\(\(\) => \(low && frame \? \{ \.\.\.frame, left: 0, right: 0 \} : frame\), \[low, frame\]\)/, 'the line between a phone’s two sides is put where a fold would be')
-    /* Too narrow for two halves: one screen, as today. */
-    assert.equal(side(812, 375, { left: 50, right: 50 }), false, 'an iPhone 13 mini on its side: 712 across')
-    assert.equal(side(667, 375), false, 'an iPhone SE on its side')
+    /* The small ones, and a big one with Display Zoom on, which is a small one to the app (22 December 2026: his 15 Pro Max did not turn). */
+    assert.equal(side(812, 375, { left: 50, right: 50 }), true, 'an iPhone 13 mini on its side: 712 across')
+    assert.equal(side(812, 375, { left: 51, right: 51 }), true, 'a 15 Pro Max on Larger Text on its side')
+    assert.equal(side(667, 375), true, 'an iPhone SE on its side')
+    /* Too narrow for two halves: one screen. */
     assert.equal(side(568, 320), false, 'the smallest iPhone on its side')
     /* Held upright: never. */
     for (const [w, h] of [
@@ -871,7 +872,7 @@ export function run(test) {
       for (let h = 200; h <= 1100; h += 20) {
         const f = { width: w, height: h }
         assert.ok(!(r.twoSidesOn(f) && r.phoneSidewaysOn(f)), `${w} by ${h} is a big screen and a phone on its side at once`)
-        if (r.phoneSidewaysOn(f)) assert.ok(w > h && w / 2 >= r.SIDE_LEAST && h < r.SIDES_TALL, `${w} by ${h} is no phone on its side`)
+        if (r.phoneSidewaysOn(f)) assert.ok(w > h && w / 2 >= r.SIDEWAYS_LEAST && h < r.SIDES_TALL, `${w} by ${h} is no phone on its side`)
       }
     }
     /* Holding a block there is the channel pop-up: App asks holdGoes with the big-screen answer, never this one. */
@@ -989,13 +990,15 @@ export function run(test) {
     assert.match(bar, /const LEAD_ROW = \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space\.md \}\n/)
     /* The two sides' buttons there: the names for the list, Swap between them, Full or Two sides; a block's knobs never fill the window. Every line a big screen changes is behind `big`, so with it false this is what #850 drew. */
     assert.match(lead, /if \(!tool\) \{\s*if \(!big\) return null\n/, 'Play alone on a phone on its side has something in the bar from the sides')
-    assert.match(lead, /const measured = big\s*\? \{\s*onLayout: \(e\) => \{\s*setAt\(Math\.round\(e\.nativeEvent\.layout\.x\)\)\s*setRow\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\s*\}\s*\}\s*: null\n/, 'a phone on its side measures its row, which nothing is in front of')
+    assert.match(lead, /const measured = tight\s*\? \{\s*onLayout: \(e\) => \{\s*setAt\(Math\.round\(e\.nativeEvent\.layout\.x\)\)\s*setRow\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\s*\}\s*\}\s*: null\n/, 'a small phone on its side, or a big screen, does not measure its row')
     assert.match(lead, /const reach = Math\.max\(0, line - space\.lg - \(big \? at : 0\) - SWAP_WIDE \/ 2 - space\.sm\)\n/, 'Swap is off the line between the sides on a phone on its side')
-    assert.match(lead, /const first = big && row !== null \? Math\.min\(reach, Math\.max\(0, row - SWAP_WIDE - space\.sm\)\) : reach\n/, 'Swap can be drawn under the pill on a big screen, or is held short of the line on a phone on its side')
+    assert.match(lead, /const first = tight && row !== null \? Math\.min\(reach, Math\.max\(0, row - SWAP_WIDE - space\.sm\)\) : reach\n/, 'Swap can be drawn under the pill on a big screen, or is held short of the line on a big phone on its side')
+    assert.match(lead, /const tight = big \|\| \(Number\(frame\?\.width\) \|\| 0\) < TIGHT_UNDER\n/, 'a small phone on its side cuts its buttons, or a big one moved')
+    assert.match(lead, /^const TIGHT_UNDER = 720$/m)
     assert.match(lead, /const fills = big \? fullSays\(widths\.tool\) : SIDEWAYS_FULL\n/, 'a phone on its side says more than Full, which its bar has no room for')
     assert.match(lead, /knobs \? null : <Press key="full" label=\{fills\}/)
-    assert.match(lead, /const moved = big && rest !== null && !chipsFit\(/)
-    assert.match(lead, /\{big \? \(\s*<View style=\{REST_ALL\} onLayout=\{\(e\) => setRest\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\}>\s*\{moved \? null : after\}\s*<\/View>\s*\) : \(\s*<View style=\{REST\}>\{after\}<\/View>\s*\)\}/)
+    assert.match(lead, /const moved = tight && rest !== null && !chipsFit\(/)
+    assert.match(lead, /\{tight \? \(\s*<View style=\{REST_ALL\} onLayout=\{\(e\) => setRest\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\}>\s*\{moved \? null : after\}\s*<\/View>\s*\) : \(\s*<View style=\{REST\}>\{after\}<\/View>\s*\)\}/)
     assert.match(lead, /const REST = \{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space\.sm \}\n/)
     assert.match(lead, /<Press label=\{SIDE_WORDS\.two\}[^\n]*onPress=\{\(\) => onFull\?\.\(false\)\}/)
     assert.match(lead, /<Press label=\{SIDE_WORDS\.swap\}[^\n]*onPress=\{onSwap\}/)

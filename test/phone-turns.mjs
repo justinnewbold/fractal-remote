@@ -126,15 +126,18 @@ const IPHONES = [
   ['an iPhone 16 Plus', 430, 932, 59, 34, 814, true],
   ['an iPhone 17', 393, 852, 59, 34, 734, true],
   ['an iPhone 16e', 390, 844, 47, 34, 750, true],
-  ['an iPhone 13 mini', 375, 812, 50, 34, 712, false],
+  ['an iPhone 13 mini', 375, 812, 50, 34, 712, true],
+  /* Display Zoom makes a big iPhone a small one to the app (22 December 2026). */
+  ['a 15 Pro Max with Larger Text on', 375, 812, 51, 30, 710, true],
   ['an iPhone 8 Plus', 414, 736, 20, 0, 736, true],
-  ['an iPhone SE', 375, 667, 20, 0, 667, false]
+  ['an iPhone SE', 375, 667, 20, 0, 667, true],
+  ['the smallest iPhone', 320, 568, 20, 0, 568, false]
 ]
 const ANDROIDS = [
   ['a Pixel 8, swiping', 411.43, 914.29, 38, 24, 876.29, true],
   ['a Pixel 8, three buttons', 411.43, 914.29, 38, 48, 828.29, true],
   ['a 780-point Galaxy, swiping', 360, 780, 32, 16, 748, true],
-  ['a 780-point Galaxy, three buttons', 360, 780, 32, 48, 700, false],
+  ['a 780-point Galaxy, three buttons', 360, 780, 32, 48, 700, true],
   ['an 800-point Galaxy, three buttons', 360, 800, 32, 48, 720, true],
   ['a small 640-point phone', 360, 640, 24, 48, 568, false]
 ]
@@ -272,9 +275,9 @@ export function run(test) {
      * the phone is on its side) and under the line. The height is never
      * asked: the keyboard takes it, upright as well as on its side.
      */
-    assert.equal(r.tooNarrow({ frame: { width: 700, height: 252 }, short: 360 }), true, 'a 780-point Galaxy with three buttons, on its side')
-    assert.equal(r.tooNarrow({ frame: { width: 719.9, height: 300 }, short: 375 }), true)
-    assert.equal(r.tooNarrow({ frame: { width: 720, height: 300 }, short: 360 }), false)
+    assert.equal(r.tooNarrow({ frame: { width: 568, height: 252 }, short: 360 }), true, 'a small 640-point phone, on its side')
+    assert.equal(r.tooNarrow({ frame: { width: 639.9, height: 300 }, short: 375 }), true)
+    assert.equal(r.tooNarrow({ frame: { width: 640, height: 300 }, short: 360 }), false)
     assert.equal(r.tooNarrow({ frame: { width: 832, height: 332 }, short: 440 }), false)
     assert.equal(r.tooNarrow({ frame: { width: 832, height: 60 }, short: 440 }), false, 'the keyboard up on a big phone on its side is taken for a small phone')
     assert.equal(r.tooNarrow({ frame: { width: 440, height: 800 }, short: 440 }), false, 'a phone held upright is taken for one too narrow on its side')
