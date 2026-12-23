@@ -2717,7 +2717,7 @@ export default function Stage({
           ) : (
             <>
               Can’t reach your computer. Open the Fractal Remote app on the computer, and check the computer is
-              awake.
+              awake. If it was working a moment ago, give it a minute: it comes back by itself.
             </>
           )}
         </Note>

@@ -47,6 +47,7 @@ import GearShareNotice from './src/components/GearShareNotice'
 import HowConnect from './src/components/HowConnect'
 import { setSharing, shareQuestionDue, startGearShare } from './src/lib/gearShare'
 import { startProblemNotes } from './src/lib/problemNotes'
+import { startPulse } from './src/lib/pulse'
 import { howConnectAnswered, howConnectShown, noteLink, readHowConnect, useHowConnectOwed } from './src/lib/howConnect'
 import { startBluetoothSeen } from './src/lib/bluetoothSeen'
 import { NOT_AFFILIATED } from './src/lib/affiliation'
@@ -255,6 +256,8 @@ export default function App() {
     startBluetoothSeen()
     /* And what goes wrong, counted, where somebody said Yes to it (lib/problemNotes). */
     startProblemNotes()
+    /* And a computer that had a bad spell is asked how it has been doing, for the log (lib/pulse). */
+    startPulse()
   }, [])
   const [screen, setScreen] = useState('stage')
   /*

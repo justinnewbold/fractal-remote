@@ -46,6 +46,7 @@ export const KINDS = [
   { kind: 'request-failed', source: 'wire', is: (e) => / failed$/.test(e.message) && !/^unsupported$/i.test(e.detail), said: (e) => `${route(e.message)}: ${e.detail}` },
   { kind: 'tap-not-sent', source: 'wire', is: has(/ not sent(?: again)? — the link could not carry it before its deadline$/), said: () => 'the link could not carry it in time' },
   { kind: 'join-failed', source: 'link', is: has(/^join failed after /), said: (e) => e.detail },
+  { kind: 'computer-struggled', source: 'computer', is: has(/: it struggled: /), said: (e) => e.message.replace(/^.*?: it struggled: /, '') },
   { kind: 'connection-broke', source: 'relay', is: has(/^socket closed after an error/), said: (e) => e.detail },
   { kind: 'chain-unread', source: 'chain', is: has(/^the chain could not be read/), said: (e) => e.detail },
   { kind: 'chain-change-failed', source: 'chain', is: failedIn(/^(join|move)/), said: (e) => e.detail },
