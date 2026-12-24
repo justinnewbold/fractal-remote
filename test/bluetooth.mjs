@@ -3013,6 +3013,37 @@ export function run(test) {
     assert.match(wire, /const answersItself = \(m\) => !am4 && Array\.isArray\(m\) && m\[4\] === model && \(\(\(m\[5\] === FN\.BYPASS \|\| m\[5\] === FN\.CHANNEL\) && m\.length === 11 && m\[8\] !== 0x7f\) \|\| \(m\[5\] === FN\.TEMPO && m\.length === 10 && !\(m\[6\] === 0x7f && m\[7\] === 0x7f\)\)\)/)
   })
 
+  test('a block’s on and off and its channel are done when the unit answers with the set itself, and waited out where nothing answers or MIDI Thru is on', async () => {
+    const took = async (t, path, body) => {
+      const began = t.clock.now()
+      await t.post(path, body)
+      return t.clock.now() - began
+    }
+    for (const unit of ['fm3', 'fm9', 'axefx3']) {
+      const t = await onTheLine(unit, { publishedChannel: true, delay: 46 })
+      /* The way is learned first, with its own reads. */
+      await t.get('/scene')
+      await t.post('/preset/blocks/58/channel', { channel: 'B' })
+      const off = await took(t, '/preset/blocks/58/bypass', { bypassed: true })
+      assert.ok(off >= 46 && off < 90, `${unit}: switched off in ${off} ms, answered in 46`)
+      const to = await took(t, '/preset/blocks/58/channel', { channel: 'C' })
+      assert.ok(to >= 46 && to < 90, `${unit}: the channel in ${to} ms, answered in 46`)
+      assert.equal(t.wire.counts().echoes, 0)
+
+      const mute = await onTheLine(unit, { setsAnswered: false, delay: 46 })
+      await mute.get('/scene')
+      const waited = await took(mute, '/preset/blocks/58/bypass', { bypassed: true })
+      assert.ok(waited >= 120, `${unit}: a unit that said nothing was waited for ${waited} ms`)
+
+      /* With a question echoed on this connection, the first copy may be the phone's own. */
+      const thru = await onTheLine(unit, { thru: true })
+      await thru.get('/scene')
+      assert.ok(thru.wire.counts().echoes > 0)
+      const held = await took(thru, '/preset/blocks/58/bypass', { bypassed: true })
+      assert.ok(held >= 120, `${unit}: with MIDI Thru on, done after ${held} ms on what may be an echo`)
+    }
+  })
+
   test('a preset with no blocks: the unit’s answer is the question’s own bytes, and is read as an empty chain, MIDI Thru on or off', async () => {
     /*
      * A customer's FM3, 13 November 2026: the same preset, twice, "no answer

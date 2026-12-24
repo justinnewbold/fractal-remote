@@ -2023,6 +2023,17 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
        * is not counted for it; its copies of the questions are, as ever, and
        * they alone ring the alarm.
        */
+      /*
+       * AND IT ENDS THE WAIT OF THE TAP THAT SENT IT (`ownAnswer`: a block's
+       * on and off, and its channel, each seen on a unit). The line was held
+       * the whole of WAIT.watch for a refusal that could no longer come: in a
+       * customer's log every such tap took 124 ms, with the unit answering in
+       * about 46. Not where a question has come back on this connection
+       * (questionEchoes): with a plug in THRU the first copy may be the
+       * phone's own, with the unit's refusal still behind it. A unit that
+       * answers nothing, or with another value, is waited out as before.
+       */
+      if (ownEcho && copy === 1 && questionEchoes === 0 && job?.opts.ownAnswer === true && answersItself(f)) return end(job, null)
       if (ownEcho && copy === 1 && answersItself(f)) return
       echoes++
       /* Only a copy of a question goes toward the alarm and the empty-preset rule (questionEchoes): another unit's question (askAround), or one of this unit's own. */
@@ -3567,7 +3578,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   async function trialChannel(eid, c, before) {
     const from = before === undefined ? await channelNow(eid) : before
     let moved = movedFrom(from, c)
-    const p = await fire(buildSetChannel(model, eid, c), `block ${eid} to ${CH[c]}`)
+    const p = await fire(buildSetChannel(model, eid, c), `block ${eid} to ${CH[c]}`, { ownAnswer: true })
     if (rejected(p) && aboutTheBlock(p.rejected)) throw refusedBy(p.rejected)
     if (!rejected(p)) {
       const now = await channelNow(eid)
@@ -3587,7 +3598,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   async function changeChannel(eid, c) {
     const way = wayFor('channel')
     if (way) {
-      const r = await fire(way === 'published' ? buildSetChannel(model, eid, c) : buildSetChannelEdit(model, eid, c), `block ${eid} to ${CH[c]}`)
+      const r = await fire(way === 'published' ? buildSetChannel(model, eid, c) : buildSetChannelEdit(model, eid, c), `block ${eid} to ${CH[c]}`, { ownAnswer: true })
       if (!rejected(r)) return
       if (ways.channel !== 'auto' || aboutTheBlock(r.rejected)) throw refusedBy(r.rejected)
       forget('channel')
@@ -3763,7 +3774,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   async function gen3WriteBypass(eid, bypassed) {
     switchable(blockNumber(eid))
-    const r = await fire(buildSetBypass(model, eid, bypassed === true), `block ${eid} ${bypassed === true ? 'off' : 'on'}`)
+    const r = await fire(buildSetBypass(model, eid, bypassed === true), `block ${eid} ${bypassed === true ? 'off' : 'on'}`, { ownAnswer: true })
     forgetEdits(eid)
     /* This phone's own switch is announced here: the footswitch watch starts its record again rather than announce it twice. */
     blockWatch.sig = null
@@ -7430,7 +7441,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   const wayWords = (w) => (w === 'published' ? 'the published way worked' : w === 'edit' ? 'FM3-Edit’s way worked' : 'sent; the unit did not say whether it took')
 
   async function changeChannelBy(way, eid, c) {
-    const r = await fire(way === 'published' ? buildSetChannel(model, eid, c) : buildSetChannelEdit(model, eid, c), `block ${eid} to ${CH[c]}`)
+    const r = await fire(way === 'published' ? buildSetChannel(model, eid, c) : buildSetChannelEdit(model, eid, c), `block ${eid} to ${CH[c]}`, { ownAnswer: true })
     if (rejected(r)) throw refusedBy(r.rejected)
   }
   async function tempoBy(way, bpm) {
