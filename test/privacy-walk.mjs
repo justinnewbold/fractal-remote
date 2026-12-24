@@ -26,7 +26,7 @@ export function run(test) {
     assert.match(trial, /Up to two emails may go/, 'the trial section does not say there may be two emails')
     assert.match(trial, /on the trial's last day/, 'the last-day email is not said')
     /* nudgePlan answers 'ask', never 'extend', for an iPhone or iPad trial: the first email's own sentence has to say so, not a later one. */
-    assert.match(trial, /on the trial's last day: if the app has not connected to a unit yet and the trial was not started on an iPhone or iPad, it says a week was added to the trial; otherwise it asks how it is going/, 'the last-day email is said to add a week to a trial that never connected, iPhone or not')
+    assert.match(trial, /on the trial's last day: if the app has not connected to a unit yet and the trial was not started on an iPhone or iPad, it says a week was added to the trial; otherwise it asks how it is going and, for a trial started on an iPhone or iPad, says to reply if you would like a week more\./, 'the last-day email is said to add a week to a trial that never connected, iPhone or not, or its offer is not said')
     assert.match(trial, /a week or more after the trial has ended, only if the app did connect to a unit and you have not bought/, 'the follow-up email is not said, or not who gets it')
     assert.match(trial, /At most one week is added by itself to an account, with either email, and never to a trial started on an iPhone or iPad/, 'the one automatic week, and never on an iPhone or iPad, is not said')
     assert.match(trial, /when each of those emails went or was refused/, 'the record of each email is not said')
@@ -42,6 +42,8 @@ export function run(test) {
     /* "never to a trial started on an iPhone or iPad" is true only while FOLLOW_ON_IOS is false, and the last day never extends one. */
     assert.equal(r.FOLLOW_ON_IOS, false, 'an iPhone trial can now get the follow-up week: the privacy page says it never does')
     assert.equal(r.nudgePlan({ platform: 'ios', connected: false, endsAt: 10 * 3600e3, now: 0 }), 'ask')
+    /* And which trials are told to reply for one. */
+    assert.deepEqual(['ios', 'android', 'web', 'computer'].filter(r.nudgeOffers), ['ios'])
     /* "a week or more after", and one automatic week an account. */
     assert.equal(r.FOLLOW_AFTER_MS, 7 * 24 * 3600e3)
     assert.equal(r.followPlan({ platform: 'android', connected: true, endsAt: 0, autoExtendedAt: -1, now: 8 * 24 * 3600e3 }), 'none')

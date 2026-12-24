@@ -36,6 +36,7 @@ import {
   extraDaysOk,
   followPlan,
   keptTrial,
+  nudgeOffers,
   nudgePlan,
   trialLive
 } from '../shared/trial-rule.mjs'
@@ -168,6 +169,9 @@ export function run(test) {
     for (const platform of ['android', 'web', 'computer']) assert.equal(lastDayOf({ platform }), 'extend', `${platform}`)
     /* Apple's 3.1.1: the trial is the "7-Day Trial" item, so never a week by itself there. The email asks. */
     assert.equal(lastDayOf({ platform: 'ios' }), 'ask', 'an iPhone or iPad’s trial was extended by itself')
+    /* And that email offers the week for a reply: only there, since every other trial is given its own. */
+    assert.equal(nudgeOffers('ios'), true)
+    for (const other of ['android', 'web', 'computer', 'tv', '', null, undefined]) assert.equal(nudgeOffers(other), false, `${other}`)
     /* Connected a unit: they have tried it, so the email asks. */
     assert.equal(lastDayOf({ connected: true }), 'ask')
     assert.equal(lastDayOf({ platform: 'ios', connected: true }), 'ask')
@@ -205,7 +209,7 @@ export function run(test) {
     for (const ok of [1, 7, TRIAL_EXTRA_MOST]) assert.equal(extraDaysOk(ok), true)
     for (const bad of [0, -1, TRIAL_EXTRA_MOST + 1, 1.5, '7', null, undefined, NaN]) assert.equal(extraDaysOk(bad), false, `${bad} days`)
     /* The server's functions import the same rule (the copies are made by sync:rules, and a test holds them to the source). */
-    assert.match(read('supabase/functions/trial-nudge/index.ts'), /import \{ TRIAL_EXTRA_DAYS, followPlan, nudgePlan \} from '\.\.\/_shared\/trial-rule\.mjs'/)
+    assert.match(read('supabase/functions/trial-nudge/index.ts'), /import \{ TRIAL_EXTRA_DAYS, followPlan, nudgeOffers, nudgePlan \} from '\.\.\/_shared\/trial-rule\.mjs'/)
   })
 
   test('trial email: an extension reaches the device, and nothing but the server’s answer makes a trial longer', () => {
@@ -261,14 +265,18 @@ export function run(test) {
     assert.match(ann.text, /I’ve added 7 more days to your trial/)
     assert.match(ann.text, /no card needed/)
     assert.doesNotMatch(ann.text, /like more time/, 'the email that gave a week offers more')
-    for (const asked of [bob, cat]) {
-      /* Nobody is approved by hand any more (11 December 2026): no email offers more time for a reply. */
-      assert.doesNotMatch(asked.text, /more time/, 'the asking email still offers more time for a reply')
-      assert.doesNotMatch(asked.text, /added|more days/, 'an email says days were added that were not')
-    }
+    /*
+     * BOB'S IS AN iPHONE'S TRIAL, which is never given a week by itself, so
+     * his email offers one for a reply ("Yes add that to the email", 24
+     * December 2026). Cat's gets the follow-up's week without asking, so
+     * hers offers nothing. Neither says days were added: none were.
+     */
+    assert.match(bob.text, /\nWant 7 more days to keep trying it\? Just reply and I’ll add them\.\n/, 'an iPhone or iPad’s last-day email does not offer the week')
+    assert.doesNotMatch(cat.text, /more days|more time|just reply/i, 'a trial that gets its week by itself is told to ask for it')
+    for (const asked of [bob, cat]) assert.doesNotMatch(asked.text, /I’ve added|was added/, 'an email says days were added that were not')
     /* Replies come to Justin; each real send says which email and whose account, so asked twice it is still one. */
     for (const s of run.sent) assert.equal(s.body.reply_to, 'justinnewbold@gmail.com')
-    assert.deepEqual(run.sent.map((s) => s.headers['Idempotency-Key']), [`trial-nudge/extend/${ANN}`, `trial-nudge/ask/${BOB}`, `trial-nudge/ask/${CAT}`])
+    assert.deepEqual(run.sent.map((s) => s.headers['Idempotency-Key']), [`trial-nudge/extend/${ANN}`, `trial-nudge/offer/${BOB}`, `trial-nudge/ask/${CAT}`])
     assert.ok(!run.logged.some((l) => l.includes('@')), 'an address in the log')
 
     /* Not claimed (the switch turned off mid-run, another run got there, they bought): no week, no email. */
@@ -276,6 +284,12 @@ export function run(test) {
     assert.deepEqual(lost.said, { sending: true, extend: 0, ask: 0, follow: 0, refused: 0, skipped: 3, stopped: null })
     assert.deepEqual(lost.of('extend_trial'), [], 'somebody unclaimed was given a week')
     assert.equal(lost.sent.length, 0)
+
+    /* A week already added and still to be said is said as added, on an iPhone's trial too, never swapped for the offer of one. */
+    const owed = await nudge({ due: [{ ...lastDay()[1], ends_at: iso(Date.now() + 7 * DAY_MS), auto_extended_at: iso(Date.now() - 3600000) }] })
+    assert.equal(owed.sent.length, 1)
+    assert.match(owed.sent[0].body.text, /I’ve added 7 more days to your trial/)
+    assert.doesNotMatch(owed.sent[0].body.text, /Want 7 more days/)
 
     /* A row the rule gives no email (ended since the list was read, or days left) is never claimed. */
     const none = await nudge({ due: [{ ...lastDay()[0], ends_at: iso(Date.now() + 3 * DAY_MS) }, { ...lastDay()[0], ends_at: iso(Date.now() - 1000) }] })
@@ -339,6 +353,7 @@ export function run(test) {
       assert.deepEqual(run.said, { ok: true, sent: 3 })
       assert.deepEqual(run.sent.map((s) => s.body.to), [['justinnewbold@gmail.com'], ['justinnewbold@gmail.com'], ['justinnewbold@gmail.com']], 'a sample went somewhere else')
       assert.deepEqual(run.sent.map((s) => s.body.subject), ['[Sample] 7 more days of Fractal Remote, on me', '[Sample] How is Fractal Remote going?', '[Sample] 7 more days of Fractal Remote, on me'])
+      assert.match(run.sent[1].body.text, /Want 7 more days to keep trying it\?/, 'the asking sample leaves out the one line an iPhone’s has and the other has not')
       assert.match(run.sent[2].body.text, /Your free trial of Fractal Remote ended a little while ago/, 'the third sample is not the follow-up')
       assert.ok(run.sent.every((s) => !('Idempotency-Key' in s.headers)), 'a second sample in a day would be swallowed')
       assert.ok(!run.calls.some((c) => c.rpc), 'a sample read or wrote the database')
@@ -394,6 +409,11 @@ export function run(test) {
         'You’re getting this because ann@example.com started a free trial of Fractal Remote. I’ll send one more at most.'
       ].join('\n')
     )
+    /* The iPhone and iPad one: the asking email word for word, and the one line more, right after "It comes straight to me." */
+    const offer = mod.nudgeEmail('offer', 'ann@example.com')
+    assert.equal(offer.subject, ask.subject)
+    assert.equal(offer.text, ask.text.replace('It comes straight to me.\n', 'It comes straight to me.\n\nWant 7 more days to keep trying it? Just reply and I’ll add them.\n'))
+    assert.match(mod.nudgeEmail('offer', 'a@b.cd', 5).text, /Want 5 more days to keep trying it\?/)
     const follow = mod.nudgeEmail('follow', 'ann@example.com')
     assert.equal(follow.subject, '7 more days of Fractal Remote, on me')
     assert.equal(
@@ -418,7 +438,7 @@ export function run(test) {
     assert.match(mod.nudgeEmail('follow', 'a@b.cd', 5).text, /I’ve added 5 more days\./)
     assert.doesNotMatch(ask.text, /only email|more time/)
     assert.doesNotMatch(follow.text, /only email|more time|beta|Beta/)
-    for (const e of [extend, ask, follow]) {
+    for (const e of [extend, ask, offer, follow]) {
       /* No VP4, no unit named, no price, no day or date (a last day is "nearly over" in every time zone), no dashes for commas. */
       assert.doesNotMatch(`${e.subject} ${e.text}`, /VP4|AM4|FM3|FM9|Axe-Fx|\$|tomorrow|today|Monday|—| - /)
       assert.ok(e.text.split(/\s+/).length < 130, 'the trial email has grown long')
@@ -557,6 +577,7 @@ export function run(test) {
     assert.equal(trialNudgeCard({ ok: true, enabled: false }).title, 'Trial email: off')
     assert.equal(trialNudgeCard({ ok: true, enabled: true }).title, 'Trial email: on')
     assert.equal(trialNudgeCard({ ok: true }).on, false, 'a server that did not say is read as on')
+    assert.match(trialNudgeCard({ ok: true }).line, /Never by itself on an iPhone or iPad: that email says to reply for 7 more days, and you give them with the button on their trial\.$/)
     assert.equal(trialNudgeCard({ ok: false, message: 'Unknown action.' }), null)
     assert.equal(trialNudgeCard(null), null)
     for (const words of [TRIAL_NUDGE_TURN_ON, trialNudgeCard({ ok: true }).line, trialExtendAsk('a@b.c')]) assert.doesNotMatch(words, /this phone|VP4|—/)
