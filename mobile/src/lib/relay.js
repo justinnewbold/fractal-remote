@@ -541,6 +541,21 @@ export async function noteBluetoothConnected() {
 }
 
 /**
+ * What a running free trial is being tried with, told to the account server
+ * (lib/trialGear): the unit, how it is connected, and the adapter's name.
+ * True when it was kept, false when the server says there is no trial
+ * running on this account, null when it could not be asked.
+ */
+export async function noteTrialGear({ unit, via, adapter } = {}) {
+  try {
+    const { data, error } = await supabase().rpc('note_trial_gear', { unit_name: unit, how: via, adapter_name: adapter || null })
+    return error || typeof data !== 'boolean' ? null : data
+  } catch {
+    return null
+  }
+}
+
+/**
  * EMAILS ABOUT BIG UPDATES (Settings → Account; supabase/migrations/
  * 20261213_captures_and_news.sql). Whether the account signed in asked for
  * them: true, false, or null where the server could not be asked. Off unless

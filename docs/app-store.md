@@ -605,6 +605,18 @@ which already lists Analytics: no change on either. Every news email needs a
 working unsubscribe link and a postal address in it (the US's CAN-SPAM law);
 nothing sends one yet.
 
+**24 December 2026: what a free trial is being tried with.** While a trial
+runs, the phone app tells the account server the unit, how it is connected
+and the adapter's name, and Developer → Trials shows them with the
+account's name (supabase/migrations/20261224_trial_gear.sql). Linked to the
+account, not tracking, for helping somebody who writes in: the same kind of
+thing as the Bluetooth date of 1 November, so it is under rows that are
+there already, Usage Data → Product Interaction (linked, App Functionality)
+on Apple's label and App activity → App interactions (Required, App
+functionality) on Google's form. Nothing to change on either. The privacy
+page says it under *The free trial*. It is never put beside the gear or
+problem notes, which name nobody.
+
 **Why the log is declared even though it is opt-in:** Apple asks what the app
 is *capable* of sending, not what it usually sends. Declaring it and being able
 to point at a policy that explains it is the strong position.

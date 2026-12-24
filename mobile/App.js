@@ -49,6 +49,7 @@ import { setSharing, shareQuestionDue, startGearShare } from './src/lib/gearShar
 import { startProblemNotes } from './src/lib/problemNotes'
 import { startPulse } from './src/lib/pulse'
 import { startReviews } from './src/lib/reviews'
+import { startTrialGear } from './src/lib/trialGear'
 import { howConnectAnswered, howConnectShown, noteLink, readHowConnect, useHowConnectOwed } from './src/lib/howConnect'
 import { startBluetoothSeen } from './src/lib/bluetoothSeen'
 import { NOT_AFFILIATED } from './src/lib/affiliation'
@@ -263,6 +264,8 @@ export default function App() {
     startPulse()
     /* And the store's own review stars, after a save, on a copy that has the part (lib/reviews). */
     startReviews()
+    /* And while a free trial runs, which unit and adapter it is being tried with, told to the account server (lib/trialGear). */
+    startTrialGear()
   }, [])
   const [screen, setScreen] = useState('stage')
   /*

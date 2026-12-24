@@ -467,6 +467,14 @@ function trialCountRows(all, now) {
  * whose account has not got the full version carries `extend`, which is what
  * the page draws its Give 7 more days button under. From an older server
  * none of it is there, and the rows read exactly as they did.
+ *
+ * AND WHO IT IS, AND WHAT THEY ARE TRYING IT WITH (24 December 2026): "Yes
+ * build the trial to show the unit and Bluetooth adapter. Also add their
+ * names if they have them entered on their profile." The name on the account
+ * on a line of its own, then the unit, how it is connected and the adapter,
+ * the latest first (owner_trials, 20261224_trial_gear.sql). The phone says
+ * the gear itself while the trial runs, so a trial from before that, or one
+ * whose app has not been opened since, has none.
  */
 
 /** How many days the Trials page's button gives. The email's own week is the same (shared/trial-rule.mjs TRIAL_EXTRA_DAYS; a test holds the two equal). */
@@ -477,10 +485,33 @@ export const TRIAL_EXTEND_LABEL = `Give ${TRIAL_EXTEND_DAYS} more days`
 
 const trialExtended = (t) => (Number(t?.extended_days) || 0) > 0
 
-/** What is known of one trial beyond its dates, as sentences: " Never connected a unit. Emailed on Nov 13, 2026." or nothing. */
+/** How many of a trial's units and adapters its row says, the latest first. */
+const TRIAL_GEAR_SHOWN = 3
+
+/** One unit and how it is connected: "FM9 over Bluetooth, WIDI Master", "AM4 on a USB cable", "FM3 through a computer". */
+function trialGearWords(g) {
+  if (typeof g?.unit !== 'string' || !g.unit) return null
+  if (g.via === 'computer') return `${g.unit} through a computer`
+  if (g.via !== 'bluetooth' && g.via !== 'usb') return null
+  /* An iPhone says "WIDI Master Bluetooth" for the adapter an Android phone calls "WIDI Master"; and a unit's own cable is named after the unit. */
+  const name = String(g.adapter || '').replace(/\s+Bluetooth$/i, '').trim()
+  return `${g.unit} ${g.via === 'usb' ? 'on a USB cable' : 'over Bluetooth'}${name && name !== g.unit ? `, ${name}` : ''}`
+}
+const trialGear = (t) => [...new Set((Array.isArray(t?.gear) ? t.gear : []).map(trialGearWords).filter(Boolean))]
+
+/** The lines over a trial's own words: the name on the account, then each unit it has been tried with. '' for neither. */
+export function trialWho(t) {
+  const name = typeof t?.name === 'string' ? t.name.trim() : ''
+  const gear = trialGear(t)
+  const more = gear.length - TRIAL_GEAR_SHOWN
+  const lines = [name, ...gear.slice(0, TRIAL_GEAR_SHOWN), more > 0 ? `and ${more} more` : ''].filter(Boolean)
+  return lines.length ? `${lines.join('\n')}\n` : ''
+}
+
+/** What is known of one trial beyond its dates, as sentences: " Never connected a unit. Emailed on Nov 13, 2026." or nothing. The unit itself, where it is known, is trialWho's. */
 export function trialNotes(t) {
   const notes = []
-  if (t?.connected === true) notes.push('Connected a unit.')
+  if (t?.connected === true) notes.push(...(trialGear(t).length ? [] : ['Connected a unit.']))
   else if (t?.connected === false) notes.push('Never connected a unit.')
   if (t?.nudged_at) notes.push(t.nudge_kind === 'refused' ? `The trial email was refused on ${dayOf(t.nudged_at)}.` : `Emailed on ${dayOf(t.nudged_at)}.`)
   if (trialExtended(t)) {
@@ -494,7 +525,7 @@ export function trialNotes(t) {
 /** A row of the Trials page for one trial: its words, who it is, and whether the button is drawn under it. */
 const trialRow = (t, value) => ({
   label: t.email || 'An account',
-  value: `${value}${trialNotes(t)}`,
+  value: `${trialWho(t)}${value}${trialNotes(t)}`,
   ...(t.email ? { email: t.email, extend: !t.converted } : {})
 })
 

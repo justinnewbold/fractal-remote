@@ -1011,6 +1011,12 @@ emails themselves **off until** he has read the sample and turned them on:
   that leaves out a trial that has had the follow-up, and an `owner_trials`
   with `followed_at` and `follow_kind`. `extend_trial` and the schedule are
   unchanged. Service_role only.
+- `migrations/20261224_trial_gear.sql` — what a running trial is being tried
+  with: `trial_gear` (the unit, `bluetooth`, `usb` or `computer`, and the
+  adapter's name, six at most an account, gone with the account), the one
+  call a phone may make (`note_trial_gear`, for its own account only, and
+  only kept while its trial runs), and an `owner_trials` with `name` and
+  `gear`. grant-access passes rows on as they come, so no redeploy.
 - `functions/trial-nudge/` — reads the switch; off, it only counts, and
   sends and extends nothing; on, for each trial ending within a day it claims
   the email in the database, adds the week if one is owed, and sends through
