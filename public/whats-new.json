@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-24",
+      "day": "24 December 2026",
+      "version": "3.0.53",
+      "lines": [
+        {
+          "text": "FM3, FM9 and Axe-Fx III over Bluetooth: switching a block on or off and changing its channel finish sooner. The app moves on the moment the unit answers.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-23",
       "day": "23 December 2026",
       "version": "3.0.52",
@@ -192,33 +203,6 @@
         {
           "text": "If you share what gear works, the app now also notes when you get or play a NAM capture (never which capture), and asks you once more before it does.",
           "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-12-12",
-      "day": "12 December 2026",
-      "version": "3.0.3",
-      "lines": [
-        {
-          "text": "Axe-Fx III Mark II and Turbo: the app now reaches all 1,024 presets, not only 0 to 511. With the unit connected, switch it on in Settings → My rig → Axe-Fx III presets, or load any preset from 512 up on the unit and it switches on by itself. Update the computer app too if you use one.",
-          "only": null
-        },
-        {
-          "text": "The quick preset numbers over the preset list now go the way each unit’s own editor has them: every 16 on an AM4, every 64 on an FM3 or FM9, every 128 on an Axe-Fx III. Where they don’t all fit on the screen, slide the row sideways.",
-          "only": null
-        },
-        {
-          "text": "Over Bluetooth on an FM3, FM9 or Axe-Fx III: when the unit stops answering after it had been working, the app says so within seconds, and offers Fix it step by step when nothing at all is coming back. It used to say the unit was still answering for up to a minute.",
-          "only": null
-        },
-        {
-          "text": "From version 3.0.0 of the app, on an iPhone or iPad: the fix for Bluetooth not finding your adapter after the app refreshes itself is built into the app, so it is there from the first time you open it.",
-          "only": "ios"
-        },
-        {
-          "text": "From version 3.0.0 of the app: Fractal Remote works with a Wear OS watch paired with your phone. Scenes, pedals, presets, tempo and the tuner are on your wrist, through the app on your phone. The watch app is a separate download for the watch, and comes out after 3.0.0 does.",
-          "only": "android"
         }
       ]
     }

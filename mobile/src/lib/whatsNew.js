@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-24",
+    "day": "24 December 2026",
+    "version": "3.0.53",
+    "lines": [
+      {
+        "text": "FM3, FM9 and Axe-Fx III over Bluetooth: switching a block on or off and changing its channel finish sooner. The app moves on the moment the unit answers.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-23",
     "day": "23 December 2026",
     "version": "3.0.52",
