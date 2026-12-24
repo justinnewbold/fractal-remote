@@ -984,7 +984,10 @@ extension written down. And since 11 December 2026 a second email, the
 follow-up ("I don't wanna have to manually approve people"): somebody who
 connected a unit and has not bought, a week after the trial ended (and no
 more than a month), gets a week more by itself and one email saying so.
-Nobody asks for more time by reply any more. One automatic week an account,
+And since 24 December 2026 the last-day email offers a week for a reply on
+an iPhone or iPad's trial, which is never given one by itself ("Yes add
+that to the email"); Justin gives it with **Give 7 more days**. Every other
+trial gets its week without asking. One automatic week an account,
 ever, whichever email gave it. Never by itself on an iPhone or iPad's trial
 while `FOLLOW_ON_IOS` in shared/trial-rule.mjs is false (Apple's 3.1.1, and
 Justin's call). The pieces, none of them live until Justin says so, and the
@@ -1037,14 +1040,14 @@ runs every case):
 | The trial | The email | The trial's end |
 | --- | --- | --- |
 | never connected a unit, started on Android, the website or the computer app | "I've added 7 more days", no card needed | 7 days later (`extend_trial`, `auto`, once per account) |
-| started on an iPhone or iPad, connected or not | asks how it is going | unchanged |
-| has connected a unit (a computer app seen signed in, or the phone's own note that a unit answered over Bluetooth) | the same asking email | unchanged |
+| started on an iPhone or iPad, connected or not | asks how it is going, and "Want 7 more days to keep trying it? Just reply and I'll add them." (`nudgeOffers`) | unchanged, until he taps Give 7 more days |
+| has connected a unit (a computer app seen signed in, or the phone's own note that a unit answered over Bluetooth) | the asking email, without the offer | unchanged |
 | has connected a unit, not bought, ended 7 to 30 days ago, never had an automatic week, not an iPhone or iPad | the follow-up (`followPlan`): "I've added 7 more days" | 7 days from now (`extend_trial`, `auto`) |
 
 An iPhone or iPad's trial is never extended by itself: Apple's guideline
 3.1.1 allows a free trial in an app that is not a subscription only as an
 item named for its length, and that item is the "7-Day Trial". More time
-there is Justin's button. The follow-up leaves an iPhone or iPad's trial out
+there is Justin's button, and the email says to reply for it. The follow-up leaves an iPhone or iPad's trial out
 too, while `FOLLOW_ON_IOS` is false: one constant, his call.
 
 **What moves a trial's end** is `extend_trial` and nothing else, and only

@@ -10,8 +10,10 @@
  * Then the follow-up (11 December 2026): "I don't wanna have to manually
  * approve people." Somebody who connected a unit and has not bought a week
  * after the trial ended gets a week more by itself, and one email saying so.
- * One automatic week an account, ever, whichever email gave it; and no email
- * asks for a reply to get more time.
+ * One automatic week an account, ever, whichever email gave it.
+ *
+ * And an iPhone or iPad's last-day email offers the week for a reply (24
+ * December 2026), because nothing there adds one by itself.
  *
  * WHICH EMAIL IS THE SHARED RULE'S, NOT THIS FILE'S: nudgePlan and followPlan
  * in ../_shared/trial-rule.mjs (shared/trial-rule.mjs is the source; a test
@@ -19,6 +21,8 @@
  *
  *   on the last day, never connected,     a week is added (extend_trial,
  *   not an iPhone or iPad                 'auto'), and the email says so
+ *   on the last day, an iPhone or iPad    the email asks how it is going, and
+ *                                         offers a week for a reply (nudgeOffers)
  *   on the last day, otherwise            the email asks how it is going
  *   ended 7 to 30 days ago, connected,    a week is added, and the follow-up
  *   not bought, no automatic week yet     says so
@@ -64,7 +68,8 @@
  *
  * And one more caller: grant-access, with the service-role key Supabase
  * gives every function here, may ask for 'sample' and nothing else: all
- * three emails, marked [Sample], to the reply address, which is Justin's own
+ * three emails (the asking one as an iPhone or iPad's trial gets it: the
+ * other word for word, and one line more), marked [Sample], to the reply address, which is Justin's own
  * inbox. That is how he reads the words before turning the email on. It
  * touches nothing in the database, with the switch on or off.
  *
@@ -75,7 +80,7 @@
  *   SETUP_FROM       optional; noreply@newbold.cloud, which is verified
  *   SETUP_REPLY_TO   optional; where replies go, Justin's gmail by default
  */
-import { TRIAL_EXTRA_DAYS, followPlan, nudgePlan } from '../_shared/trial-rule.mjs'
+import { TRIAL_EXTRA_DAYS, followPlan, nudgeOffers, nudgePlan } from '../_shared/trial-rule.mjs'
 
 const RESEND = 'https://api.resend.com/emails'
 const DEFAULT_FROM = 'Fractal Remote <noreply@newbold.cloud>'
@@ -150,18 +155,19 @@ async function hookSecret(): Promise<string | null> {
 
 /* -------------------------------------------------------------- the words */
 
-/** Which email: 'extend' says a week was added on the last day, 'ask' asks how it is going, 'follow' says a week was added after the trial ended. */
-export type Kind = 'ask' | 'extend' | 'follow'
+/** Which email: 'extend' says a week was added on the last day, 'ask' asks how it is going, 'offer' asks and offers a week for a reply, 'follow' says a week was added after the trial ended. */
+export type Kind = 'ask' | 'offer' | 'extend' | 'follow'
 
 /**
- * THE THREE EMAILS, every word fixed here. The only thing from outside is the
+ * THE EMAILS, every word fixed here. The only thing from outside is the
  * address, which is the account's own and is only ever escaped into it.
  *
  * Short, and in Justin's own voice: a question, not a pitch. No price, no
  * button, no unit named (the email cannot tell which they have), and never
  * a day of the week or a date: a trial's last day is "nearly over" in every
- * time zone. `days` is the week 'extend' and 'follow' say was added. None of
- * them offers more time for a reply: nobody is approved by hand.
+ * time zone. `days` is the week 'extend' and 'follow' say was added, and
+ * 'offer' says Justin will add for a reply. 'offer' is 'ask' word for word
+ * and one line more, and goes only where nothing is added by itself.
  */
 export function nudgeEmail(kind: Kind, email: string, days: number = TRIAL_EXTRA_DAYS): { subject: string; text: string; html: string } {
   const who = String(email || '').trim()
@@ -183,15 +189,18 @@ export function nudgeEmail(kind: Kind, email: string, days: number = TRIAL_EXTRA
             why: `You’re getting this because ${who} started a free trial of Fractal Remote. It’s the only email I’ll send about your trial.`
           }
         : {
+            /* 'ask' and 'offer' */
             subject: 'How is Fractal Remote going?',
             opening: 'Thanks for trying Fractal Remote. Your free trial is nearly over, and I wanted to ask how it’s going.',
             middle: 'Is it doing what you hoped? Did anything stop you, or was something confusing?',
             ask: 'Reply to this email and tell me. It comes straight to me.',
+            ...(kind === 'offer' ? { offer: `Want ${days} more days to keep trying it? Just reply and I’ll add them.` } : {}),
             why: `You’re getting this because ${who} started a free trial of Fractal Remote. I’ll send one more at most.`
           }
   const { subject, opening, middle, ask, why } = words
+  const offer = 'offer' in words ? words.offer : null
 
-  const text = ['Hi,', '', opening, '', middle, '', ask, '', 'Justin', 'Fractal Remote', '', '--', why].join('\n')
+  const text = ['Hi,', '', opening, '', middle, '', ask, '', ...(offer ? [offer, ''] : []), 'Justin', 'Fractal Remote', '', '--', why].join('\n')
 
   const p = (t: string, style = 'margin:0 0 16px') => `<p style="${style}">${esc(t)}</p>`
   const html = `
@@ -199,7 +208,8 @@ export function nudgeEmail(kind: Kind, email: string, days: number = TRIAL_EXTRA
       ${p('Hi,')}
       ${p(opening)}
       ${p(middle)}
-      ${p(ask)}
+      ${p(ask)}${offer ? `
+      ${p(offer)}` : ''}
       ${p('Justin', 'margin:0')}
       ${p('Fractal Remote', 'margin:0 0 24px;color:#5f6670')}
       ${p(why, 'margin:0;color:#8b9099;font-size:13px')}
@@ -330,7 +340,7 @@ Deno.serve(async (req: Request) => {
     if (!key) return json({ ok: false, why: 'not configured' })
     const to = env('SETUP_REPLY_TO') || DEFAULT_REPLY_TO
     const sent = []
-    for (const kind of ['extend', 'ask', 'follow'] as Kind[]) sent.push(await send(key, to, kind, { sample: true }))
+    for (const kind of ['extend', 'offer', 'follow'] as Kind[]) sent.push(await send(key, to, kind, { sample: true }))
     return json({ ok: sent.every((s) => s.ok), sent: sent.filter((s) => s.ok).length })
   }
 
@@ -372,7 +382,7 @@ Deno.serve(async (req: Request) => {
         done.skipped += 1
         continue
       }
-      let kind: Kind = plan === 'ask' ? 'ask' : 'extend'
+      let kind: 'ask' | 'extend' = plan === 'ask' ? 'ask' : 'extend'
       /* Claimed first: the row says it went before it goes, so nothing is ever sent twice, and nobody unclaimed is given a week. */
       if ((await rpc('claim_trial_nudge', { uid: id, which: kind })) !== true) {
         done.skipped += 1
@@ -408,7 +418,8 @@ Deno.serve(async (req: Request) => {
       }
       if (sentOne) await pause(GAP_MS)
       sentOne = true
-      const out = await send(key, to, kind, { account: id })
+      /* The offer is this email's words and nothing more: the database keeps it as 'ask', and it is counted as one. */
+      const out = await send(key, to, kind === 'ask' && nudgeOffers(String(row?.platform || '')) ? 'offer' : kind, { account: id })
       if (out.ok) {
         done[kind] += 1
         continue

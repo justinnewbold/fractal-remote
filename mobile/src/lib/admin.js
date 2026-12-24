@@ -566,7 +566,7 @@ export function trialNudgeCard(answer) {
   return {
     on,
     title: `Trial email: ${on ? 'on' : 'off'}`,
-    line: `One email on a trial’s last day, asking how it’s going; somebody who never connected a unit gets ${TRIAL_EXTEND_DAYS} more days with it. And one a week after a trial ends, to somebody who connected a unit and hasn’t bought: ${TRIAL_EXTEND_DAYS} more days, by itself. Never by itself on an iPhone or iPad.`
+    line: `One email on a trial’s last day, asking how it’s going; somebody who never connected a unit gets ${TRIAL_EXTEND_DAYS} more days with it. And one a week after a trial ends, to somebody who connected a unit and hasn’t bought: ${TRIAL_EXTEND_DAYS} more days, by itself. Never by itself on an iPhone or iPad: that email says to reply for ${TRIAL_EXTEND_DAYS} more days, and you give them with the button on their trial.`
   }
 }
 

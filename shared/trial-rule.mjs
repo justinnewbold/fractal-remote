@@ -200,9 +200,11 @@ export function trialStart({ bought = false, had = false, deviceTaken = false, s
  * (followPlan): somebody who DID connect a unit and has not bought a week
  * after the trial ended gets a week more by itself, and one email saying so.
  * "I don't wanna have to manually approve people" (Justin, 11 December
- * 2026): no email asks for a reply to get more time any more. One automatic
+ * 2026): what can be given by itself is. One automatic
  * week an account, ever, whichever email gave it. Justin can also give any
- * trial more days from his Developer page. The database holds the limits
+ * trial more days from his Developer page, and since 24 December 2026 an
+ * iPhone or iPad's last-day email offers them for a reply (nudgeOffers),
+ * because nothing there adds any by itself. The database holds the limits
  * (20261125_trial_extensions.sql, 20261211_trial_follow.sql); which email
  * goes is decided here, so a test runs every case and
  * supabase/functions/trial-nudge only does what this says.
@@ -219,6 +221,18 @@ export const NUDGE_WITHIN_MS = DAY_MS
 
 /** A week added by a run whose email then did not go is still said as "added" for this long. After it, the email only asks. */
 export const NUDGE_TELL_MS = 2 * DAY_MS
+
+/**
+ * WHETHER A LAST-DAY EMAIL THAT ASKS ALSO OFFERS MORE TIME FOR A REPLY: "Want
+ * 7 more days to keep trying it? Just reply and I'll add them." Only on an
+ * iPhone or iPad's trial, which is never given a week by itself (nudgePlan
+ * says why) and would otherwise be the one trial nobody is ever offered more
+ * of. Justin adds them with the button on his Trials page. ("Does the final
+ * day email ask them if they want 7 more days to reply? Since Apple can't be
+ * automatic?" and "Yes add that to the email", 24 December 2026.) Every other
+ * trial gets its week without asking.
+ */
+export const nudgeOffers = (platform) => platform === 'ios'
 
 /** A number of days an extension may add: a whole number from 1 to TRIAL_EXTRA_MOST. */
 export const extraDaysOk = (days) => Number.isInteger(days) && days >= 1 && days <= TRIAL_EXTRA_MOST
