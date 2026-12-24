@@ -1107,14 +1107,17 @@ export default function App() {
   const barSide = useBarSide()
   /* With two sides up on the iPhone Duo, the sides' buttons go down the side strip as round icons: what goes beside Play, Full screen or Split View, and Swap where the line has no handle. Not three across and not one over the other, which keep their row. */
   const railSides = Boolean(barSide) && twoSidesUp && !thirdUp && !stacked
-  const sideLead = !wide ? null : railSides ? (
+  /* One over the other (the Duo held upright): the same round icons on the top bar, where the words ran under the unit's pill, and Play's preset after them (screens/Stage `stacked`, lib/playHead). */
+  const stackSides = stacked && twoSidesUp
+  const sideLead = !wide ? null : railSides || stackSides ? (
     <>
-      <RailIcon kind="pick" label={`Choose what goes beside Play`} onPress={() => setSideList('tool')} />
-      {sideFull ? <RailIcon kind="split" label="Show Split View" onPress={() => setSideFull(false)} /> : sideTool === BLOCK ? null : <RailIcon kind="full" label="Fill the screen" onPress={() => setSideFull(true)} />}
-      {sideHandle && !sideFull ? null : <RailIcon kind="swap" label="Swap the two sides" onPress={swapSides} />}
+      <RailIcon bar={stackSides} kind="pick" label={`Choose what goes beside Play`} onPress={() => setSideList('tool')} />
+      {sideFull ? <RailIcon bar={stackSides} kind="split" label="Show Split View" onPress={() => setSideFull(false)} /> : sideTool === BLOCK ? null : <RailIcon bar={stackSides} kind="full" label="Fill the screen" onPress={() => setSideFull(true)} />}
+      {sideHandle && !sideFull ? null : <RailIcon bar={stackSides} kind="swap" label="Swap the two sides" onPress={swapSides} />}
+      {stackSides && !sideFull ? <PlayHead onOpenPresets={demo || link.link === 'connected' ? () => setScreen('presets') : null} /> : null}
     </>
   ) : twoSidesUp ? (
-    <SidesLead frame={sidesFrame} tool={sideTool} full={sideFull} playOnRight={playOnRight} big={big} onName={setSideList} onSwap={swapSides} onFull={setSideFull} handle={sideHandle} share={sideShare} three={thirdUp ? third : null} onAdd={thirdCanOpen ? openThirdList : null} onThird={openThirdList} stacked={stacked} />
+    <SidesLead frame={sidesFrame} tool={sideTool} full={sideFull} playOnRight={playOnRight} big={big} onName={setSideList} onSwap={swapSides} onFull={setSideFull} handle={sideHandle} share={sideShare} three={thirdUp ? third : null} onAdd={thirdCanOpen ? openThirdList : null} onThird={openThirdList} />
   ) : low ? (
     screen === 'stage' && playHeadUp ? (
       <PlayHead onOpenPresets={demo || link.link === 'connected' ? () => setScreen('presets') : null} onOpenSetlists={() => setScreen('setlists')} />
@@ -2160,7 +2163,7 @@ export default function App() {
               slim={low && (screen === 'stage' || twoSidesUp)}
               /* The two sides' names, Swap and Full screen or Two sides, wherever the window shows two; or, on a phone on its side, Play's own preset and Setlists where Play has sent them up. On a big screen the version stays in front of them, and the bar is told how far they reach. */
               lead={sideLead}
-              leadKeepsVersion={big}
+              leadKeepsVersion={big && !stackSides}
               leadWide={sideLeadWide}
               /* The round View button is Play's (components/PlayViewButton). */
               onPlay={screen === 'stage'}
@@ -2512,6 +2515,8 @@ export default function App() {
                 tunerBeside={tunerBeside}
                 /* A phone held on its side, for an account that is open to (above): two halves of square tiles. False everywhere else. */
                 low={low}
+                /* And one half of the Duo held upright, a tool on the other: laid out as an iPad's (Stage `stacked`). */
+                stacked={stackSides && playBeside}
                 /* Stage view across the Duo's fold (his account, the Duo extra 'stageSpread'; lib/duoStack). */
                 stageSpread={sidesAdmin && loadDuoExtra('stageSpread', sync)}
                 /* And the same view drawn for the Duo standing half folded like a laptop (`laptopUp`, above). */

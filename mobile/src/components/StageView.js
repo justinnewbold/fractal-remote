@@ -147,15 +147,17 @@ export default function StageView({
     </Pressable>
   )
 
+  /* Each of the four is sized to the room it has, so the phone's own text size is not laid on top of that: a notch over standard and the last one ran off its box. */
   const words = (
     <View style={{ flex: 1, minWidth: 0, gap: space.sm }}>
       <View style={{ height: wordsTall, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
         {presetSlot ? (
-          <Text numberOfLines={1} style={{ color: color.silkDim, fontSize: Math.max(font.small, Math.min(28, Math.round(share.slot * 0.7))), letterSpacing: 2, fontWeight: '600' }}>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ color: color.silkDim, fontSize: Math.max(font.small, Math.min(28, Math.round(share.slot * 0.7))), letterSpacing: 2, fontWeight: '600' }}>
             {presetSlot}
           </Text>
         ) : null}
         <Text
+          allowFontScaling={false}
           accessibilityRole="header"
           numberOfLines={2}
           adjustsFontSizeToFit
@@ -168,6 +170,7 @@ export default function StageView({
         {sceneSays ? (
           <View style={{ alignItems: 'center', gap: space.xs }}>
             <Text
+              allowFontScaling={false}
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.5}
@@ -182,7 +185,7 @@ export default function StageView({
           </View>
         ) : null}
         {next ? (
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} ellipsizeMode="tail" style={{ color: color.silkDim, fontSize: nextSize, fontWeight: '600', textAlign: 'center' }}>
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} ellipsizeMode="tail" style={{ color: color.silkDim, fontSize: nextSize, fontWeight: '600', textAlign: 'center' }}>
             {nextSays}
           </Text>
         ) : null}

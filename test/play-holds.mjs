@@ -616,7 +616,7 @@ export async function run(test) {
      * and the bar's button has no hold at all without one.
      */
     assert.ok(raw.includes("import { sayPlayHead, setPlayHeadHold } from '../lib/playHead'\n"))
-    assert.match(stage, /useEffect\(\(\) => \{ setPlayHeadHold\(headUp && presetHolds \? holdPreset : null\) return \(\) => setPlayHeadHold\(null\) \}, \[headUp, presetHolds\]\)/)
+    assert.match(stage, /useEffect\(\(\) => \{ setPlayHeadHold\(headOver && presetHolds \? holdPreset : null\) return \(\) => setPlayHeadHold\(null\) \}, \[headOver, presetHolds\]\)/)
     const bar = flat(read('mobile/src/components/PlayHead.js'))
     assert.match(bar, /const hold = usePlayHeadHold\(\) const head = usePlayHead\(\) if \(!head\) return null/)
     assert.match(bar, /disabled=\{!onOpenPresets\} onPress=\{onOpenPresets\} onLongPress=\{hold \|\| undefined\} accessibilityHint=\{hold \? PRESET_HOLD\.hint : undefined\}/)

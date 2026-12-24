@@ -215,3 +215,23 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
   const pedal = p ? least(p) : { cols: 0, held: false, size: NONE }
   return { beside: false, sceneCols: scene.cols, chainCols: pedal.cols, scene: size(scene.size), pedal: size(pedal.size), capped: scene.held || pedal.held, scrolls: true }
 }
+
+/** The least a tile's side may be in one half of the iPhone Duo held upright: a long chain, small, before the page scrolls. */
+export const HALF_LEAST = 52
+/** And the least a scene's width there with the pedals beside it: under it a word of its name is cut in two. */
+export const HALF_SCENE = 70
+
+/**
+ * The tiles in one half of the iPhone Duo held upright (screens/Stage
+ * `stacked`): as wide as a small iPad and about 270 points tall. An iPad's
+ * own shape, the scenes on the left and the pedals on the right, wherever
+ * that leaves a scene room for its name; with a long chain (sixteen pedals)
+ * the scenes in one row over the pedals, unless only the first fits without
+ * a scroll. `ask` is tilePlan's own.
+ */
+export function halfPlan(ask) {
+  const beside = tilePlan({ ...ask, least: HALF_LEAST, besideOnly: true })
+  if (beside?.beside && beside.scene.wide >= HALF_SCENE) return beside
+  const over = tilePlan({ ...ask, least: HALF_LEAST, stacked: true })
+  return over?.scrolls && beside && !beside.scrolls ? beside : over
+}

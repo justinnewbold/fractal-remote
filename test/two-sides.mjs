@@ -76,7 +76,7 @@ export function run(test) {
     const features = readFileSync(new URL('../mobile/src/lib/features.js', import.meta.url), 'utf8')
     assert.match(features, /export const PRESET_AT_BOTTOM_FOR_EVERYONE = false/)
     const stage = readFileSync(new URL('../mobile/src/screens/Stage.js', import.meta.url), 'utf8')
-    assert.ok(stage.includes('const presetAtBottom = presetPlaceOpen && !low && loadPresetBottom(sync)'), 'the bottom place is offered on a phone on its side, or to an account it is not open to')
+    assert.ok(stage.includes('const presetAtBottom = presetPlaceOpen && !low && !stacked && loadPresetBottom(sync)'), 'the bottom place is offered on a phone on its side, or to an account it is not open to')
     assert.ok(stage.includes('{presetAtBottom ? <View style={{ marginTop: tight ? space.md : space.lg }}>{presetHead}</View> : null}'))
     assert.ok(stage.indexOf('{presetAtBottom ? <View') < stage.indexOf('{shape.footFixed ? null : <PlayFoot {...footing} />}'), 'the preset is not just over Previous and Next')
     const settings = readFileSync(new URL('../mobile/src/screens/Settings.js', import.meta.url), 'utf8')
@@ -981,7 +981,7 @@ export function run(test) {
     assert.match(app, /tools=\{toolsOffered\}\s*onPick=\{openTool\}\s*list=\{sideList\}\s*onList=\{setSideList\}/)
     assert.match(app, /slim=\{low && \(screen === 'stage' \|\| twoSidesUp\)\}\s*lead=\{sideLead\}/)
     /* There the bar's left is the two sides' buttons, or Play's own preset and Setlists; and the account's photo gives way to them only there. */
-    assert.match(app, /const sideLead = !wide \? null : railSides \? \([\s\S]*?\) : twoSidesUp \? \(\s*<SidesLead frame=\{sidesFrame\} tool=\{sideTool\} full=\{sideFull\} playOnRight=\{playOnRight\} big=\{big\} onName=\{setSideList\} onSwap=\{swapSides\} onFull=\{setSideFull\} handle=\{sideHandle\} share=\{sideShare\} three=\{thirdUp \? third : null\} onAdd=\{thirdCanOpen \? openThirdList : null\} onThird=\{openThirdList\} stacked=\{stacked\} \/>\s*\) : low \? \(/, 'the bar carries the sides’ buttons on a window that shows one side')
+    assert.match(app, /const sideLead = !wide \? null : railSides \|\| stackSides \? \([\s\S]*?\) : twoSidesUp \? \(\s*<SidesLead frame=\{sidesFrame\} tool=\{sideTool\} full=\{sideFull\} playOnRight=\{playOnRight\} big=\{big\} onName=\{setSideList\} onSwap=\{swapSides\} onFull=\{setSideFull\} handle=\{sideHandle\} share=\{sideShare\} three=\{thirdUp \? third : null\} onAdd=\{thirdCanOpen \? openThirdList : null\} onThird=\{openThirdList\} \/>\s*\) : low \? \(/, 'the bar carries the sides’ buttons on a window that shows one side')
     assert.match(app, /\) : low \? \(\s*screen === 'stage' && playHeadUp \? \(\s*<PlayHead onOpenPresets=\{demo \|\| link\.link === 'connected' \? \(\) => setScreen\('presets'\) : null\} onOpenSetlists=\{\(\) => setScreen\('setlists'\)\} \/>\s*\) : null\s*\) : playOnScreen \? \(/, 'the preset in the bar does not open what Play’s own does, or is drawn off a phone on its side')
     assert.match(app, /onOpenAccount=\{low && sideLead \? null : openAccount\}/)
     /* The bar: something on its left in the version's place, and less padding, only when App says. */
@@ -1016,23 +1016,23 @@ export function run(test) {
     assert.match(stage, /if \(lined && short\) \{\s*return \(\s*<View style=\{FOOT_ROW\}>\s*\{shortOf\(previous, SHORT_PREVIOUS\)\}\s*\{shortOf\(tuner, \{ label: tunerOn \? 'Stop' : 'Tuner' \}\)\}\s*\{shortOf\(edit\)\}\s*\{shortOf\(tap\)\}\s*\{shortOf\(next\)\}/)
     assert.match(stage, /const shortOf = \(button, more\) => \(button \? cloneElement\(button, \{ \.\.\.SHORT, \.\.\.more, style: \[button\.props\.style, SHORT_PAD\] \}\) : null\)\n/, 'a short button is not the button itself with fewer things in it')
     /* The page, the halves and the strip: each its own, said after or over the one that was there. */
-    assert.match(stage, /\{\.\.\.\(low \? \{ contentContainerStyle: shape\.wide \? \[LOW_PAGE_WIDE, \{ paddingLeft: space\.lg \+ centre\.left, paddingRight: space\.lg \+ centre\.right \}\] : LOW_PAGE \} : null\)\}/)
+    assert.match(stage, /\{\.\.\.\(brief \? \{ contentContainerStyle: shape\.wide \? \[LOW_PAGE_WIDE, \{ paddingLeft: space\.lg \+ centre\.left, paddingRight: space\.lg \+ centre\.right \}\] : LOW_PAGE \} : null\)\}/)
     assert.match(stage, /\{\.\.\.\(low && !inSide && halves && fill \? \{ style: LANES_LOW \} : null\)\}/)
-    assert.match(stage, /\}, low \? LOW_STRIP : null\]\}/)
+    assert.match(stage, /\}, brief \? LOW_STRIP : null\]\}/)
     /* The preset's row: its own there, or none while it is up in the bar; everywhere else the block that was always drawn. */
     assert.match(stage, /\{low \? <View collapsable=\{false\} onLayout=\{\(e\) => setLowTop\(e\.nativeEvent\.layout\.y\)\} style=\{LOW_MARK\} \/> : null\}\s*\{low \? \(\s*headUp \? null : \(/)
     /* Since 3.0.12 the block is one const (presetHead), drawn at the top or, where the player chose it, at the bottom (lib/presetPlace). */
-    assert.match(stage, /\)\s*\) : presetAtBottom \? null : \(\s*presetHead\s*\)\}/, 'off a phone on its side, the preset is not the block it always was')
+    assert.match(stage, /\)\s*\) : presetAtBottom \|\| stacked \? null : \(\s*presetHead\s*\)\}/, 'off a phone on its side, the preset is not the block it always was')
     assert.match(stage, /const presetHead = \(\s*<View style=\{\{ gap: space\.sm \}\}>\s*<View style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' \}\}>\s*<Text style=\{\{ color: color\.silkFaint, fontSize: font\.micro, letterSpacing: 1\.5 \}\}>/, 'the preset’s block is not the block it always was')
     /* Said to the bar only while it is up there, and taken out when Play goes. */
-    assert.match(stage, /sayPlayHead\(\s*headUp\s*\?/)
+    assert.match(stage, /sayPlayHead\(\s*headOver\s*\?/)
     assert.match(stage, /useEffect\(\(\) => \(\) => sayPlayHead\(null\), \[\]\)\n/)
-    /* Nothing in Play reads a LOW_ size, the squares or the short buttons but behind `low` (or `short`, which only `low` sets). */
+    /* Nothing in Play reads a LOW_ size, the squares or the short buttons but behind `low` (or `short`, which only `low` sets), or in one half of the Duo held upright (`stacked`, test/duo-half.mjs; `brief` is either). */
     const body = stage.slice(stage.indexOf('export default function Stage('))
     for (const line of body.split('\n')) {
       if (!/\b(LOW_[A-Z_]+|lowFill|LANES_LOW|PRESET_HALVES|SETLISTS_IN_HALF|SHORT_PREVIOUS)\b/.test(line)) continue
       if (/^const [A-Z_]+ = /.test(line) || /^\s*const lowFill =$/.test(line)) continue
-      assert.match(line, /\blow\b|\bshort\b|lowTop|headTall|inSide \? PRESET_ROW : PRESET_HALVES|style=\{inSide \? SETLISTS_IN_HALF : LOW_PRESS\}|style=\{\[LOW_PRESET,|height=\{LOW_HEAD\}|room: viewport - lowTop|\{shortOf\(previous, SHORT_PREVIOUS\)\}/, `Play reads a phone-on-its-side size outside its branch: ${line.trim()}`)
+      assert.match(line, /\blow\b|\bshort\b|\bbrief\b|\bstacked\b|lowTop|headTall|inSide \? PRESET_ROW : PRESET_HALVES|style=\{inSide \? SETLISTS_IN_HALF : LOW_PRESS\}|style=\{\[LOW_PRESET,|height=\{LOW_HEAD\}|room: viewport - lowTop|\{shortOf\(previous, SHORT_PREVIOUS\)\}/, `Play reads a phone-on-its-side size outside its branch: ${line.trim()}`)
     }
   })
 
@@ -1111,7 +1111,7 @@ export function run(test) {
     assert.match(app, /\) : playOnScreen \? \(\s*<>\s*(?:\{\s*\}\s*)*\{barSide \? \([\s\S]*?\) : \(\s*<>\s*\{stageViewAllowed \? <Press label=\{STAGE_VIEW_NAME\} [^\n]* \/> : null\}\s*<SidesLead big onTwo=\{sideKept \? \(\) => openTool\(sideKept\) : \(\) => setSideList\('play'\)\} \/>\s*<\/>\s*\)\}\s*<\/>\s*\) : null\n/, 'Play alone on a big screen has no way to bring the other side back, or has it off Play')
     assert.match(app, /const playOnScreen = screen === 'stage' && !settling\n/)
     /* The version stays in front on a big screen, the bar is told how far the buttons reach, and the photo keeps its way in. */
-    assert.match(app, /lead=\{sideLead\}\s*leadKeepsVersion=\{big\}\s*leadWide=\{sideLeadWide\}/)
+    assert.match(app, /lead=\{sideLead\}\s*leadKeepsVersion=\{big && !stackSides\}\s*leadWide=\{sideLeadWide\}/)
     assert.match(app, /const sideLeadWide = big && sideLead \? leadReach\(\{ width: frame\?\.width, left: frame\?\.left, right: frame\?\.right, playOnRight, tool: twoSidesUp \? sideTool : null, full: sideFull, share: sideShare \}\) : 0\n/)
     assert.match(app, /onOpenAccount=\{low && sideLead \? null : openAccount\}/, 'the account’s photo is taken off a big screen’s bar, which has the room for it')
     /* The list closes with the window's second side, and a side's own list with that side; Play's list stays open over Play alone. */

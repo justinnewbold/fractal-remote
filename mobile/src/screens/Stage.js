@@ -41,7 +41,7 @@ import { setPlayHands } from '../lib/playHands'
 import { SIZES, loadFit, loadIcons, loadSceneLayout, loadSceneOrder, loadSize, sceneOrderFor } from '../lib/gigSize'
 import { PAGE_MAX, fitWide, foldInset, pageRow, playShape } from '../lib/playShape'
 import { linedName, linedOn, linedPlan, linedRowsTall, linedTile } from '../lib/linedPlay'
-import { bigTilesOn, gridWide, tilePlan } from '../lib/squarePlay'
+import { bigTilesOn, gridWide, halfPlan, tilePlan } from '../lib/squarePlay'
 import { foldSeam } from '../lib/foldSeam'
 import { sidewaysPlan } from '../lib/sidewaysPlay'
 import { sayPlayHead, setPlayHeadHold } from '../lib/playHead'
@@ -310,6 +310,18 @@ export default function Stage({
    * `low` branch beside the one that was there.
    */
   low = false,
+  /*
+   * ONE HALF OF THE iPHONE DUO HELD UPRIGHT (lib/duoStack; App's `stacked`,
+   * with a tool on the other half): "Need to make it more like an iPad view
+   * on the top type screen" (Justin, 23 December 2026, of a picture with the
+   * pedals cut off under two rows of buttons). A half there is as wide as a
+   * small iPad and about 330 points tall, so Play is an iPad's on its side:
+   * the scenes on the left, the pedals on the right, filling the room with
+   * nothing to scroll (lib/squarePlay halfPlan), the
+   * six buttons in one short row, and the preset's name up in the app's top
+   * bar (lib/playHead). False everywhere else.
+   */
+  stacked = false,
   /*
    * AND WHETHER ANYBODY CAN SEE IT. False while a tool fills the window and
    * Play is kept beside it at no width: then the quick tip, the colours line
@@ -689,7 +701,7 @@ export default function Stage({
   const playViews = usePlayViews()
   /* The preset's block at the bottom, over Previous and Next, where the player chose it (lib/presetPlace). Not on a phone on its side, whose preset row is its own. */
   const presetPlaceOpen = usePresetPlaceOpen()
-  const presetAtBottom = presetPlaceOpen && !low && loadPresetBottom(sync)
+  const presetAtBottom = presetPlaceOpen && !low && !stacked && loadPresetBottom(sync)
   /* The footswitch mirror's page, and what each switch is (lib/footswitchMirror): built below, once the scenes and blocks are known. */
   const [switchPage, setSwitchPage] = useState(0)
   /* Wider than tall or not, from Play's own width and height, as every shape of Play is (never the window, never the kind of device). Its height is measured further down, so it is kept here from the draw before and set again there when it moves. */
@@ -704,12 +716,14 @@ export default function Stage({
    */
   const viewFold = foldSeam({ os: Platform.OS, wide: shape.wide, inSide, across: playWidth, tall: playTall, left: insets.left, right: insets.right })
   const viewEdge = viewFold ? foldInset(insets.left, insets.right) : NO_FOLD
-  const viewRoom = { row: Math.max(0, pageRow(playWidth, space.lg) - viewEdge.left - viewEdge.right), fold: viewFold, low }
+  /* No room for presets as well in a short window: a phone on its side, or one half of the Duo held upright. */
+  const brief = low || stacked
+  const viewRoom = { row: Math.max(0, pageRow(playWidth, space.lg) - viewEdge.left - viewEdge.right), fold: viewFold, low: brief }
   /* The list on a fold, seen not to fit its scenes and pedals in the other half on these counts and this row (lib/playView listCramps, set below once the tiles are planned). */
   const [crampedAt, setCrampedAt] = useState(null)
   const crampAt = crampKey({ posture, row: viewRoom.row, scenes: sceneShape(caps).count, pedals: blocks.length })
-  const bigView = playViews && posture !== 'phone' ? bigDrawn(loadView(sync, posture, viewRoom), { posture, room: viewRoom, inSide, low, knobs: knobsAt !== null, cramped: crampedAt === crampAt }) : null
-  const view = playViews ? (bigView ? bigView.view : viewDrawn(loadView(sync, posture), { plain: posture === 'phone' && !inSide && !low, short: low })) : 'rig'
+  const bigView = playViews && posture !== 'phone' ? bigDrawn(loadView(sync, posture, viewRoom), { posture, room: viewRoom, inSide, low: brief, knobs: knobsAt !== null, cramped: crampedAt === crampAt }) : null
+  const view = playViews ? (bigView ? bigView.view : viewDrawn(loadView(sync, posture), { plain: posture === 'phone' && !inSide && !low, short: brief })) : 'rig'
   /* A preset list, or a column of preset tiles, down the side of the scenes and pedals: null in every view but the big screen's three. */
   const column = presetColumn(view)
   const scenesAll = sceneShape(caps)
@@ -941,8 +955,8 @@ export default function Stage({
   const viewKept = playViews && posture !== 'phone' ? loadView(sync, posture, viewRoom) : null
   const viewRow = Math.round(viewRoom.row)
   useEffect(
-    () => notePlayPosture(posture, shownFell ? presetSource : null, viewKept !== null ? { row: viewRow, fold: viewFold, low, kept: viewKept, drawn: view, why: bigView?.why ?? null } : null),
-    [posture, shownFell, presetSource, viewKept, viewRow, viewFold, low, view, bigView?.why]
+    () => notePlayPosture(posture, shownFell ? presetSource : null, viewKept !== null ? { row: viewRow, fold: viewFold, low: brief, kept: viewKept, drawn: view, why: bigView?.why ?? null } : null),
+    [posture, shownFell, presetSource, viewKept, viewRow, viewFold, brief, view, bigView?.why]
   )
   /*
    * PLAY LINED UP (lib/linedPlay), Justin's "A1": on a screen big both ways
@@ -1010,7 +1024,7 @@ export default function Stage({
   const sideWide = column && bigTiles && !inSide && viewport > 0 && lanesAt > 0 ? columnWidth({ view, row: fullRow, fold: viewRoom.fold, kept: loadListWidth(sync, posture) }) : 0
   const fillRow = sideWide > 0 ? Math.max(0, fullRow - sideWide - space.xl) : fullRow
   /* The page's own padding under the tiles: the ScrollView's paddingBottom, below, by the same two questions. */
-  const pageFoot = shape.wide ? (tight ? space.md : space.lg) : tight ? space.lg : space.xxl
+  const pageFoot = stacked ? LOW_GAP : shape.wide ? (tight ? space.md : space.lg) : tight ? space.lg : space.xxl
   /* The height from the top of the scenes' heading to the bottom of Play's page. */
   const fillRoom = viewport - lanesAt - pageFoot - underLanes
   /* The column's tiles: how many across, how tall, and whether they scroll in the column (lib/playView columnTiles). */
@@ -1055,7 +1069,7 @@ export default function Stage({
   const chainAlone = fitBlocks > 0 ? 0 : (tight ? space.md : space.lg) + (round.current.alone ?? LANE_HEAD)
   const fillOwn =
     bigTiles && viewport > 0 && lanesAt > 0
-      ? tilePlan({
+      ? (stacked ? halfPlan : tilePlan)({
           width: fillRow,
           room: fillRoom - chainAlone,
           scenes: scenes.hasScenes ? scenes.count : 0,
@@ -1108,6 +1122,8 @@ export default function Stage({
       : null
   const headUp = low && lowFill?.headUp === true
   headWas.current = headUp
+  /* The preset is in the app's top bar: there for the height on a phone on its side, and always in one half of the Duo held upright. */
+  const headOver = headUp || (stacked && awake)
   /*
    * A BLOCK'S KNOBS WHERE THE SCENES WERE (Derek's idea, `holdOpens` 'lane';
    * lib/twoSides panelLane). With the scenes and the blocks side by side, the
@@ -1293,9 +1309,9 @@ export default function Stage({
   const holdPreset = () => setPresetHeld(true)
   /* While the preset is up in the app's top bar (a phone on its side, `headUp`), the hold is that button's too: Play leaves its opener there (lib/playHead), and takes it back when the row comes down, the hold stops being offered, or Play goes. */
   useEffect(() => {
-    setPlayHeadHold(headUp && presetHolds ? holdPreset : null)
+    setPlayHeadHold(headOver && presetHolds ? holdPreset : null)
     return () => setPlayHeadHold(null)
-  }, [headUp, presetHolds])
+  }, [headOver, presetHolds])
 
   const channels = caps?.channelNames
   const slots = slotCount(caps)
@@ -1715,6 +1731,8 @@ export default function Stage({
    * list above, untouched.
    */
   if (low) Object.assign(footing, { lined: true, foot: LOW_HEAD, short: inSide })
+  /* In one half of the Duo held upright: all six in one short row, as a small iPad has them, Setlists among them since the preset is up in the top bar. */
+  if (stacked) Object.assign(footing, { oneRow: true, lined: false, foot: LOW_HEAD, snug: true })
 
   /*
    * THE PRESET'S ROW THERE, in the words Play's own button uses: its name,
@@ -1728,12 +1746,13 @@ export default function Stage({
   const presetUnder = [presetSlot, onOpenPresets ? ALL_PRESETS : null].filter(Boolean).join(' · ') || undefined
   useEffect(() => {
     sayPlayHead(
-      headUp
+      headOver
         ? {
             preset: presetSays,
             sub: presetUnder || '',
             edge: tagEdge(presetTag(preset?.number)) || null,
-            setlists: order ? sourceLabel(source, { favourites, lists }) : 'All',
+            /* No Setlists up there in the Duo's half: it is in Play's own row. */
+            setlists: stacked ? null : order ? sourceLabel(source, { favourites, lists }) : 'All',
             where: where || '',
             on: Boolean(order)
           }
@@ -1936,7 +1955,8 @@ export default function Stage({
         /* The rule under the name, from his mockup of this screen.
            Scenes wear one; the chain tiles below do not, which is
            how he drew them. */
-        bar
+        bar={!stacked}
+        snug={stacked}
         fill={hue.fill}
         ink={hue.ink}
         picked={hue.picked}
@@ -2180,7 +2200,7 @@ export default function Stage({
               }
         }
         /* On a phone held on its side, the same page with less over, under and between (LOW_GAP): said after the page's own, so it takes its place there and nowhere else. */
-        {...(low ? { contentContainerStyle: shape.wide ? [LOW_PAGE_WIDE, { paddingLeft: space.lg + centre.left, paddingRight: space.lg + centre.right }] : LOW_PAGE } : null)}
+        {...(brief ? { contentContainerStyle: shape.wide ? [LOW_PAGE_WIDE, { paddingLeft: space.lg + centre.left, paddingRight: space.lg + centre.right }] : LOW_PAGE } : null)}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => fire('pull down on Play', () => reload())} tintColor={color.silkDim} />
         }
@@ -2242,7 +2262,7 @@ export default function Stage({
               <SetlistsPress {...footing} grow={!inSide} height={LOW_HEAD} style={inSide ? SETLISTS_IN_HALF : LOW_PRESS} />
             </View>
           )
-        ) : presetAtBottom ? null : (
+        ) : presetAtBottom || stacked ? null : (
           presetHead
         )}
 
@@ -2518,7 +2538,7 @@ export default function Stage({
             boxShadow: color.glassTop,
             paddingTop: space.sm,
             paddingBottom: tight ? space.lg : space.xxl
-          }, low ? LOW_STRIP : null]}
+          }, brief ? LOW_STRIP : null]}
         >
           <View
             style={{
@@ -2863,6 +2883,8 @@ function PlayFoot({
   lined = false,
   /* In a half on a phone held on its side: each button's word alone (shortOf, below), so five fit a row about 350 across. */
   short = false,
+  /* In one half of the Duo held upright: each button no taller than `foot` with two lines in it, whatever the phone's text size (snugOf, below). */
+  snug = false,
   foot,
   dimmed,
   behind,
@@ -3031,17 +3053,18 @@ function PlayFoot({
    * way the lined-up halves once got theirs (LANE says how), and the halves
    * would come out unequal with the middle gap off the Duo's fold.
    */
+  const own = snug ? snugOf : (button) => button
   return oneRow ? (
     <View key="one-row" style={FOOT_ONE_ROW}>
       <View style={FOOT_HALF}>
-        {previous}
-        {setlists}
-        {tuner}
+        {own(previous)}
+        {own(setlists)}
+        {own(tuner, tunerOn ? STOP : null)}
       </View>
       <View style={FOOT_HALF}>
-        {edit}
-        {tap}
-        {next}
+        {own(edit)}
+        {own(tap)}
+        {own(next)}
       </View>
     </View>
   ) : (
@@ -3099,6 +3122,11 @@ const SHORT_PREVIOUS = { ...SHORT, label: 'Prev' }
 const SHORT_PAD = { paddingHorizontal: space.xs }
 /** One of Play's buttons with the word alone: itself, with SHORT (and `more`) laid over what it had. Nothing for a button this unit does not have. */
 const shortOf = (button, more) => (button ? cloneElement(button, { ...SHORT, ...more, style: [button.props.style, SHORT_PAD] }) : null)
+/** One of them with less over and under its words (PlayFoot `snug`). */
+const SNUG = { paddingVertical: 1, paddingHorizontal: space.xs }
+const snugOf = (button, more) => (button ? cloneElement(button, { ...more, style: [button.props.style, SNUG] }) : null)
+/* "Stop tuner" is wider than a sixth of that row. */
+const STOP = { label: 'Stop', accessibilityLabel: 'Stop tuner' }
 
 /* The spread layout's one row of buttons, in two halves with the gap between them in the middle. */
 const FOOT_ONE_ROW = { flexDirection: 'row', gap: space.sm }

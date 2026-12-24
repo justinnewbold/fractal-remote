@@ -204,8 +204,8 @@ export function run(test) {
     assert.ok(!/<BlurView\b|expo-blur/.test(read(FILES.stage)), 'Play has a blur of its own: on an older Android phone it costs every frame')
     assert.match(
       stage,
-      /* (Its own style first; over it, on a phone held on its side only, less padding over and under: `low`, test/two-sides.mjs.) */
-      /\{shape\.footFixed \? \( <View style=\{\[\{ borderTopWidth: StyleSheet\.hairlineWidth, borderTopColor: color\.glassRim, backgroundColor: color\.glassBar, boxShadow: color\.glassTop, paddingTop: space\.sm, paddingBottom: tight \? space\.lg : space\.xxl \}, low \? LOW_STRIP : null\]\} >/,
+      /* (Its own style first; over it, on a phone held on its side only, less padding over and under, and in one half of the Duo held upright: `brief`, test/two-sides.mjs.) */
+      /\{shape\.footFixed \? \( <View style=\{\[\{ borderTopWidth: StyleSheet\.hairlineWidth, borderTopColor: color\.glassRim, backgroundColor: color\.glassBar, boxShadow: color\.glassTop, paddingTop: space\.sm, paddingBottom: tight \? space\.lg : space\.xxl \}, brief \? LOW_STRIP : null\]\} >/,
       'the fixed strip is not the frosted bar under its rim with the light along its top, or gained a size or a padding'
     )
     /* NOT CONNECTED and the dropped tap: opaque over the tiles (a see-through one would fail over a white scene), with the light along the top. */

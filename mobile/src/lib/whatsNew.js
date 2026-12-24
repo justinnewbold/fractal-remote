@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-23",
     "day": "23 December 2026",
-    "version": "3.0.50",
+    "version": "3.0.52",
     "lines": [
+      {
+        "text": "Stage view: with bigger text turned on, the preset, scene and next song stay in their place instead of running over the buttons.",
+        "only": null
+      },
       {
         "text": "Settings → About has Rate Fractal Remote, which opens the app's page in your store so you can leave a review.",
         "only": null

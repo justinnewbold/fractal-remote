@@ -74,6 +74,8 @@ const WHOLE = new Map()
 const MEASURED = new Map()
 /* The rule under a scene's name and its gap (the bar, below): what a fitted name leaves room for. */
 const BAR = 5 + 3
+/* A tile with little height (`snug`, below): what is left round its words. */
+const SNUG = { paddingHorizontal: 3, paddingVertical: 1 }
 /* Which words a name is, as the twin lays them out one to a line. */
 const wordsOf = (name) => String(name || '').trim().split(/\s+/).filter(Boolean)
 
@@ -227,6 +229,15 @@ export default function Tile({
    * else, the tile is exactly what it was.
    */
   nameSize,
+  /*
+   * A SCENE'S TILE WHERE THERE IS LITTLE HEIGHT: one half of the iPhone Duo
+   * held upright (screens/Stage `stacked`), three rows of them some 70 points
+   * tall. Less round the words and no rule under them, and a long name may
+   * take a third line, a size smaller, so "Orange Normal Lead" is not
+   * "Orange Normal…" beside a scene that is. Without it the words were taller
+   * than the tile, and each grew and pushed the last row off.
+   */
+  snug = false,
   fill,
   ink,
   on = false,
@@ -273,9 +284,10 @@ export default function Tile({
           space: measure.space,
           line: measure.line,
           ref: NAME_REF,
-          width: tileWide - 2 * BORDER - 2 * space.sm,
-          height: height - 2 * BORDER - 2 * space.sm - (caption ? captionTall + 1 : 0) - (bar ? BAR : 0),
-          min: font.small
+          width: tileWide - 2 * BORDER - 2 * (snug ? SNUG.paddingHorizontal : space.sm),
+          height: height - 2 * BORDER - 2 * (snug ? SNUG.paddingVertical : space.sm) - (caption ? captionTall + 1 : 0) - (bar ? BAR : 0),
+          min: snug ? font.micro : font.small,
+          ...(snug ? { most: 3 } : null)
         })
       : null
   /*
@@ -581,6 +593,7 @@ export default function Tile({
           /* A tile with corners has them sitting in its top edge, so the
              middle can use the height the padding would have taken. */
           paddingVertical: cornered ? space.xs : space.sm,
+          ...(snug ? SNUG : null),
           borderRadius: radius.md,
           /* Two pixels, because the edge is doing real work when the tile is
              off — it is the only thing still naming the block. */
@@ -770,7 +783,7 @@ export default function Tile({
           </Text>
         ) : null}
         <Text
-          numberOfLines={drawnAt ? 2 : wrap ? 2 : 1}
+          numberOfLines={drawnAt && snug ? 3 : drawnAt ? 2 : wrap ? 2 : 1}
           style={{
             color: foreground,
             fontSize: drawnAt || nameSize || (wrap ? font.small : font.body),

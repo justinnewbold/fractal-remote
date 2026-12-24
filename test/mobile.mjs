@@ -12494,7 +12494,7 @@ export function run(test) {
     const stage = read('mobile/src/screens/Stage.js')
     const scenes = stage.slice(stage.indexOf('const sceneTiles = '), stage.indexOf('blocks.map'))
     const chain = stage.slice(stage.indexOf('blocks.map'), stage.indexOf('const presetHead = '))
-    assert.match(scenes, /\n\s+bar\n/, 'the scene tiles lost their rule')
+    assert.match(scenes, /\n\s+bar=\{!stacked\}\n/, 'the scene tiles lost their rule')
     assert.ok(!/\n\s+bar\n/.test(chain), 'the chain tiles have a rule his mockup does not draw')
   })
 
@@ -25471,7 +25471,7 @@ export function run(test) {
     const bare = (t) => t.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ')
     const tile = bare(read('mobile/src/components/Tile.js'))
     /* A fitted scene name (lib/name-fit, 25 October 2026) takes two lines too, at the size its tile has room for, never under the small size. */
-    assert.match(tile, /numberOfLines=\{drawnAt \? 2 : wrap \? 2 : 1\}/, 'a tile’s name cannot take a second line')
+    assert.match(tile, /numberOfLines=\{drawnAt && snug \? 3 : drawnAt \? 2 : wrap \? 2 : 1\}/, 'a tile’s name cannot take a second line')
     /* `nameSize` only on Play lined up (lib/linedPlay), and only on a pedal, which is never fitted. */
     assert.match(tile, /fontSize: drawnAt \|\| nameSize \|\| \(wrap \? font\.small : font\.body\)/, 'a two-line name is drawn at the size that only fits one')
 
