@@ -157,7 +157,7 @@ export function run(test) {
     assert.match(flat('mobile/App.js'), /onPlay=\{screen === 'stage'\}/)
     const stage = flat('mobile/src/screens/Stage.js')
     /* A big screen asks lib/playView bigDrawn (test/play-view-big.mjs); a phone's half is the phone's rule word for word, and an account the views are not open to is 'rig'. */
-    assert.match(stage, /const view = playViews \? \(bigView \? bigView\.view : viewDrawn\(loadView\(sync, posture\), \{ plain: posture === 'phone' && !inSide && !low, short: low \}\)\) : 'rig' /, 'an account the views are not open to is drawn a view')
+    assert.match(stage, /const view = playViews \? \(bigView \? bigView\.view : viewDrawn\(loadView\(sync, posture\), \{ plain: posture === 'phone' && !inSide && !low, short: brief \}\)\) : 'rig' /, 'an account the views are not open to is drawn a view')
     assert.match(stage, /const bigView = playViews && posture !== 'phone' \? bigDrawn\(/, 'a phone, or an account the views are not open to, is asked the big screen\'s rule')
     assert.match(stage, /const presetBlockDrawn = showsPresets\(view\) && presetTiles\.numbers\.length \? \( <View key="preset-tiles" onLayout=\{\(e\) => setPresetBlock\(e\.nativeEvent\.layout\.height\)\}> <PresetTiles /)
     assert.match(stage, /onPick=\{\(n\) => goTo\(n\)\}/, 'a preset tile does not load its preset the way Next does')

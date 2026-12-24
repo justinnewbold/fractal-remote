@@ -32,7 +32,8 @@ export default function PlayHead({ onOpenPresets = null, onOpenSetlists = null }
         accessibilityHint={hold ? PRESET_HOLD.hint : undefined}
         style={[PRESET, head.edge || null]}
       />
-      <Press
+      {/* None in one half of the Duo held upright: it is in Play's own row there (Stage `stacked`). */}
+      {head.setlists === null ? null : <Press
         caption="Setlists"
         label={head.setlists}
         sub={head.where || undefined}
@@ -43,7 +44,7 @@ export default function PlayHead({ onOpenPresets = null, onOpenSetlists = null }
         disabled={!onOpenSetlists}
         onPress={onOpenSetlists}
         style={SETLISTS}
-      />
+      />}
     </View>
   )
 }

@@ -53,7 +53,7 @@ export function run(test) {
       "export default { getItem: async (k) => b.m[k] ?? null, setItem: async (k, v) => void (b.m[k] = v) }",
       'export const requireOptionalNativeModule = () => b.part',
       "export const AppState = b.app\nexport const Platform = { OS: 'ios' }\nexport const Linking = { openURL: async (u) => void b.opened.push(u) }",
-      "export const logDebug = () => {}\nexport const onDebugLog = (fn) => void (b.hears = fn)\nexport const rigState = () => b.rig\nexport const PLAY_APP_LINK = 'market://x'"
+      "export const logDebug = () => {}\nexport const onDebugLog = (fn) => void (b.hears = fn)\nexport const getState = () => b.rig\nexport const PLAY_APP_LINK = 'market://x'"
     ].join('\n'))
     put('reviews.js', read('mobile/src/lib/reviews.js').replace(/from '(@react-native-async-storage\/async-storage|expo|react-native|\.\/debugLog|\.\/rig|\.\/store-rule)'/g, "from './stubs.js'").replace("'./review-rules'", "'./review-rules.js'").replace("'./savedToast'", "'./savedToast.js'").replace('setInterval(look, DAY_LOOK_MS)', ''))
     const at = (f) => pathToFileURL(join(dir, f)).href

@@ -1274,7 +1274,7 @@ export function run(test) {
      */
     const foot = stage.slice(stage.indexOf('function PlayFoot('), stage.indexOf('const FOOT_HALF'))
     const drawn = foot.slice(foot.indexOf('return oneRow ? (')).replace(/\s+/g, ' ')
-    assert.match(drawn, /^return oneRow \? \( <View key="one-row" style=\{FOOT_ONE_ROW\}> <View style=\{FOOT_HALF\}> \{previous\} \{setlists\} \{tuner\} <\/View> <View style=\{FOOT_HALF\}> \{edit\} \{tap\} \{next\} <\/View> <\/View> \)/, 'the spread layout does not put Previous and Next at its two ends')
+    assert.match(drawn, /^return oneRow \? \( <View key="one-row" style=\{FOOT_ONE_ROW\}> <View style=\{FOOT_HALF\}> \{own\(previous\)\} \{own\(setlists\)\} \{own\(tuner, tunerOn \? STOP : null\)\} <\/View> <View style=\{FOOT_HALF\}> \{own\(edit\)\} \{own\(tap\)\} \{own\(next\)\} <\/View> <\/View> \)/, 'the spread layout does not put Previous and Next at its two ends')
     assert.match(drawn, /: \( <View key="two-rows" style=\{\{ gap: space\.sm \}\}> <View style=\{FOOT_ROW\}> \{previous\} \{setlists\} \{next\} <\/View> <View style=\{FOOT_ROW\}> \{tuner\} \{edit\} \{tap\} <\/View> <\/View> \)/, 'under the line the six buttons are not Previous, Setlists, Next over Tuner, Edit, Tap')
     /* Setlists is one button in two places (the foot, and lined up the preset's row): SetlistsPress. */
     assert.match(foot, /const setlists = <SetlistsPress grow /, 'setlists is not the Setlists button')
@@ -1488,7 +1488,7 @@ export function run(test) {
     assert.match(tile, /\{full \? \(\s*<Text[\s\S]{0,400}onTextLayout=\{\(e\) => \{\s*const fits = laidWhole\(full, e\.nativeEvent\.lines\)/, 'the whole name is not measured, or is measured when there is none')
     assert.match(tile, /opacity: 0,\s*fontSize: nameSize \|\| font\.small,\s*fontWeight: '700',\s*letterSpacing: 0\.5,\s*textAlign: 'center'/, 'the twin is not laid out in the face the name is drawn in')
     /* A pedal is never fitted (scene names are, lib/name-fit), so for it this is still wrap ? 2 : 1. */
-    assert.match(tile, /numberOfLines=\{drawnAt \? 2 : wrap \? 2 : 1\}/)
+    assert.match(tile, /numberOfLines=\{drawnAt && snug \? 3 : drawnAt \? 2 : wrap \? 2 : 1\}/)
   })
   test('a pedal drawn again, at the next preset or back on Play, shows its whole name from its first frame where it was laid out whole before', async () => {
     /*

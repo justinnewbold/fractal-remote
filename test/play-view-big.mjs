@@ -283,14 +283,14 @@ export function run(test) {
 
   test('big views: Stage\'s wiring', () => {
     const stage = flat('mobile/src/screens/Stage.js')
-    assert.match(stage, /const bigView = playViews && posture !== 'phone' \? bigDrawn\(loadView\(sync, posture, viewRoom\), \{ posture, room: viewRoom, inSide, low, knobs: knobsAt !== null, cramped: crampedAt === crampAt \}\) : null /)
-    assert.match(stage, /const view = playViews \? \(bigView \? bigView\.view : viewDrawn\(loadView\(sync, posture\), \{ plain: posture === 'phone' && !inSide && !low, short: low \}\)\) : 'rig' /)
+    assert.match(stage, /const bigView = playViews && posture !== 'phone' \? bigDrawn\(loadView\(sync, posture, viewRoom\), \{ posture, room: viewRoom, inSide, low: brief, knobs: knobsAt !== null, cramped: crampedAt === crampAt \}\) : null /)
+    assert.match(stage, /const view = playViews \? \(bigView \? bigView\.view : viewDrawn\(loadView\(sync, posture\), \{ plain: posture === 'phone' && !inSide && !low, short: brief \}\)\) : 'rig' /)
     assert.match(stage, /const column = presetColumn\(view\) /)
     assert.match(stage, /const presetTiles = showsPresets\(view\) && !column \? tilesFor\(tileAsk\) : NO_TILES /, 'a block of tiles drawn beside a column of them')
     assert.match(stage, /const sideWide = column && bigTiles && !inSide && viewport > 0 && lanesAt > 0 \? columnWidth\(/)
     assert.match(stage, /const fillRow = sideWide > 0 \? Math\.max\(0, fullRow - sideWide - space\.xl\) : fullRow /)
     assert.match(stage, /seam: sideWide > 0 \? columnEven\(view\) : seam, besideOnly: sideWide > 0 && columnEven\(view\),/)
-    assert.equal(stage.split('tilePlan({').length - 1, 3, 'another tilePlan in Stage')
+    assert.equal(stage.match(/tilePlan\)?\(\{/g).length, 3, 'another tilePlan in Stage')
     /* The column is first in the lanes' row, before the scenes and the LaneStacks. */
     const lanes = stage.indexOf('onLayout={(e) => setLanesAt(e.nativeEvent.layout.y)}')
     const low = stage.indexOf('{...(low && !inSide && halves && fill ? { style: LANES_LOW } : null)}', lanes)
@@ -322,7 +322,7 @@ export function run(test) {
       lineOf('  const fillRow = ')
     ].join('\n')
     return lib().then((v) => {
-      const go = new Function('v', 'ctx', `const { bigDrawn, loadView, viewDrawn, presetColumn, columnWidth, loadListWidth } = v; const { playViews, posture, viewRoom, sync, inSide, low, knobsAt, bigTiles, viewport, lanesAt, pageRow, playWidth, space, fillEdge, crampedAt = null, crampAt = 'here' } = ctx; ${body}; return { view, column, fullRow, sideWide, fillRow }`)
+      const go = new Function('v', 'ctx', `const { bigDrawn, loadView, viewDrawn, presetColumn, columnWidth, loadListWidth } = v; const { playViews, posture, viewRoom, sync, inSide, low, brief = low, knobsAt, bigTiles, viewport, lanesAt, pageRow, playWidth, space, fillEdge, crampedAt = null, crampAt = 'here' } = ctx; ${body}; return { view, column, fullRow, sideWide, fillRow }`)
       const s = store()
       const base = { posture: 'wide', viewRoom: { row: 1148, fold: false, low: false }, sync: s, inSide: false, low: false, knobsAt: null, bigTiles: true, viewport: 900, lanesAt: 200, pageRow: (w) => w - 32, playWidth: 1180, space: { xl: 24, lg: 16 }, fillEdge: { left: 0, right: 0 } }
       v.saveView('three', 'wide', s, base.viewRoom)
@@ -461,7 +461,7 @@ export function run(test) {
     assert.match(said, /export function notePlayPosture\(posture, fell = null, more = null\)/)
     assert.match(said, /if \(Object\.keys\(next\)\.every\(\(k\) => now\[k\] === next\[k\]\)\) return/)
     const stage = flat('mobile/src/screens/Stage.js')
-    assert.match(stage, /notePlayPosture\(posture, shownFell \? presetSource : null, viewKept !== null \? \{ row: viewRow, fold: viewFold, low, kept: viewKept, drawn: view, why: bigView\?\.why \?\? null \} : null\)/)
+    assert.match(stage, /notePlayPosture\(posture, shownFell \? presetSource : null, viewKept !== null \? \{ row: viewRow, fold: viewFold, low: brief, kept: viewKept, drawn: view, why: bigView\?\.why \?\? null \} : null\)/)
   })
 
   test('big views: numbers held equal', async () => {

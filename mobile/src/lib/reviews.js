@@ -14,7 +14,7 @@ import { AppState, Linking, Platform } from 'react-native'
 
 import { logDebug, onDebugLog } from './debugLog'
 import { AFTER_SAVE_MS, REVIEW_KEY, REVIEW_PAGE, readKept, reviewDue, withDay } from './review-rules'
-import { rigState } from './rig'
+import { getState } from './rig'
 import { onSaved } from './savedToast'
 import { PLAY_APP_LINK } from './store-rule'
 
@@ -44,7 +44,7 @@ function stars() {
 
 /* A real unit answering, with the app in front: never the demo. */
 const playing = () => {
-  const rig = rigState()
+  const rig = getState()
   return AppState.currentState === 'active' && rig.unit === 'present' && rig.simulated !== true
 }
 

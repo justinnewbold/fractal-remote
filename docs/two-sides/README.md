@@ -511,3 +511,8 @@ Built 23 December 2026 (his account, the Duo extra "Laptop mode"):
 duo-laptop-mode.png, drawn from the app's own component at his Duo's numbers.
 Top screen to read, bottom screen to press. The rules are in
 mobile/src/lib/duoLaptop.js.
+
+The Duo held upright with a tool on the other half (3.0.52): duo-top-half.png,
+the whole app drawn at his Duo's size and text size
+(scripts/phone-in-browser/picture.mjs), All presets on the bottom on the left
+and Laptop mode on the right.

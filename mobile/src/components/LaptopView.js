@@ -83,6 +83,7 @@ export default function LaptopView({
   /* One line for the name with the tuner or the notes sharing the screen; and the colour under the scene's name is room the words do not have. */
   const oneLine = tunerOn || showNotes
   const share = stageShares({ height: Math.max(0, wordsTall - (sceneSays && hue ? RULE + space.xs : 0)), scene: !!sceneSays, next: !!next && !showNotes, slot: false, gap: space.xs })
+  /* The three are sized to the room they have, so the phone's own text size is not laid on top (`allowFontScaling`): a notch over standard, and "Next: TEST 3" was cut in half by the fold (Justin's Duo, 23 December 2026). */
   /* A name all in capitals runs wider than one that is not. */
   const nameSize = bigType({ text: presetName, width: inner, height: share.name, lines: oneLine ? 1 : 2, min: 20, max: 132, letter: /[a-z]/.test(presetName) ? 0.6 : 0.72 })
   const sceneSize = bigType({ text: sceneSays, width: inner, height: share.scene, lines: 1, min: 16, max: Math.max(16, Math.min(72, Math.round(nameSize * 0.7))) })
@@ -143,12 +144,13 @@ export default function LaptopView({
               accessibilityHint={onOpenPresets ? 'Opens all presets' : undefined}
               style={{ height: wordsTall, alignItems: 'center', justifyContent: 'center', gap: space.xs }}
             >
-              <Text numberOfLines={oneLine ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.5} ellipsizeMode="tail" style={{ color: color.silk, fontSize: nameSize, lineHeight: Math.round(nameSize * 1.12), fontWeight: '800', textAlign: 'center' }}>
+              <Text allowFontScaling={false} numberOfLines={oneLine ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.5} ellipsizeMode="tail" style={{ color: color.silk, fontSize: nameSize, lineHeight: Math.round(nameSize * 1.12), fontWeight: '800', textAlign: 'center' }}>
                 {presetName || '…'}
               </Text>
               {sceneSays ? (
                 <View style={{ alignItems: 'center', gap: space.xs }}>
                   <Text
+                    allowFontScaling={false}
                     numberOfLines={1}
                     adjustsFontSizeToFit
                     minimumFontScale={0.5}
@@ -162,7 +164,7 @@ export default function LaptopView({
                 </View>
               ) : null}
               {next && !showNotes ? (
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} ellipsizeMode="tail" style={{ color: color.silkDim, fontSize: nextSize, fontWeight: '600', textAlign: 'center' }}>
+                <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} ellipsizeMode="tail" style={{ color: color.silkDim, fontSize: nextSize, fontWeight: '600', textAlign: 'center' }}>
                   {nextSays}
                 </Text>
               ) : null}

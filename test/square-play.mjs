@@ -221,17 +221,17 @@ export function run(test) {
 
   test('filling the screen: Stage draws every tile at the plan’s own width and height on a big screen and as it always did everywhere else', () => {
     const stage = code(read('mobile/src/screens/Stage.js'))
-    assert.match(stage, /import \{ bigTilesOn, gridWide, tilePlan \} from '\.\.\/lib\/squarePlay'/)
+    assert.match(stage, /import \{ bigTilesOn, gridWide, halfPlan, tilePlan \} from '\.\.\/lib\/squarePlay'/)
     assert.match(stage, /const bigTiles = bigTilesOn\(\{ wide: shape\.wide, inSide \}\)\n/)
     /* Asked only once Play knows its height and where the scenes start; never on a phone held upright. */
-    assert.match(stage, /bigTiles && viewport > 0 && lanesAt > 0\s*\? tilePlan\(\{/)
+    assert.match(stage, /bigTiles && viewport > 0 && lanesAt > 0\s*\? \(stacked \? halfPlan : tilePlan\)\(\{/)
     /* Play's own plan, the pedals beside a block's knobs, and the scenes over the pedals there (laneAsk). */
-    assert.equal(stage.match(/tilePlan\(\{/g).length, 3, 'the tiles are planned somewhere else')
+    assert.equal(stage.match(/tilePlan\)?\(\{/g).length, 3, 'the tiles are planned somewhere else')
     /* Its numbers are Stage's own layout's: the heading and its gap, the gap between, the gap beside. */
     assert.match(stage, /const fillAsk = \{\s*gap: space\.sm,\s*head: LANE_HEAD \+ space\.sm,\s*between: tight \? space\.md : space\.lg,\s*beside: space\.xl,\s*chainHead: round\.current\.head \?\? LANE_HEAD \+ space\.sm,\s*chainFoot: vp4Says && round\.current\.foot != null \? round\.current\.foot \+ space\.sm : 0\s*\}/)
     assert.match(stage, /const LANES = \{ flexDirection: 'row', gap: space\.xl,/, 'the gap side by side is not the one the tiles were sized with')
     /* The room ends at the page's own padding, whichever of its two shapes the page has. */
-    assert.match(stage, /const pageFoot = shape\.wide \? \(tight \? space\.md : space\.lg\) : tight \? space\.lg : space\.xxl\n/)
+    assert.match(stage, /const pageFoot = stacked \? LOW_GAP : shape\.wide \? \(tight \? space\.md : space\.lg\) : tight \? space\.lg : space\.xxl\n/)
     assert.match(stage, /const fillRoom = viewport - lanesAt - pageFoot - underLanes\n/)
     assert.match(stage, /contentContainerStyle=\{\s*shape\.wide\s*\?\s*\{[^}]*paddingBottom: tight \? space\.md : space\.lg\s*\}\s*:\s*\{[^}]*paddingBottom: tight \? space\.lg : space\.xxl\s*\}\s*\}/, 'the page’s padding under the tiles is not the one their room was measured to')
     /* Each kind is drawn at its own size from the plan; a kind the plan has none of, as it always was. */
@@ -272,6 +272,6 @@ export function run(test) {
     assert.ok(lined.linedName({ height: 84, width: 176 }) <= lined.linedName({ height: 84, width: 84 }) + 1)
     /* The tile centres what is in it, both ways, whatever its shape; and a scene's name is fitted to the tile's own width and height (lib/name-fit), so it is never stretched either. */
     assert.match(tile, /minHeight: height,\s*alignItems: 'center',\s*justifyContent: 'center',/)
-    assert.match(tile, /width: tileWide - 2 \* BORDER - 2 \* space\.sm,\s*height: height - 2 \* BORDER - 2 \* space\.sm - \(caption \? captionTall \+ 1 : 0\) - \(bar \? BAR : 0\),/)
+    assert.match(tile, /width: tileWide - 2 \* BORDER - 2 \* \(snug \? SNUG\.paddingHorizontal : space\.sm\),\s*height: height - 2 \* BORDER - 2 \* \(snug \? SNUG\.paddingVertical : space\.sm\) - \(caption \? captionTall \+ 1 : 0\) - \(bar \? BAR : 0\),/)
   })
 }
