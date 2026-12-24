@@ -12,8 +12,16 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-24",
     "day": "24 December 2026",
-    "version": "3.0.53",
+    "version": "3.0.56",
     "lines": [
+      {
+        "text": "AM4 and VP4 over Bluetooth are quicker: scene names show right away, the pedals catch up in about half the time after a scene or preset change, and the tuner follows your string faster.",
+        "only": null
+      },
+      {
+        "text": "AM4 and VP4 over Bluetooth: a pedal tapped a few seconds after a new preset could get lost, and one tapped right after a scene change could end up lit the wrong way. Both fixed.",
+        "only": null
+      },
       {
         "text": "FM3, FM9 and Axe-Fx III over Bluetooth: switching a block on or off and changing its channel finish sooner. The app moves on the moment the unit answers.",
         "only": null

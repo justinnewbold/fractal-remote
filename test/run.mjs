@@ -7228,6 +7228,10 @@ console.log('\nEdit’s knobs follow the unit: the unit’s own report, a read e
 const { run: liveKnobs } = await import('./live-knobs.mjs')
 liveKnobs(test)
 
+console.log('\nAn AM4 over Bluetooth, quicker: its pedals asked close together, its scene names at once, and a second look the first few times')
+const { run: am4Quick } = await import('./am4-quick.mjs')
+am4Quick(test)
+
 test('both file kinds are listed and told apart', async () => {
   // A .syx goes back to the unit verbatim; a design re-validates first. Load
   // treating one as the other would either corrupt or silently no-op.

@@ -617,9 +617,9 @@ export const buildAm4TempoRead = () => am4Frame({ pidLow: AM4.TEMPO_LOW, pidHigh
  */
 export const buildAm4TunerCcRead = () => am4Frame({ pidLow: AM4.GLOBAL, pidHigh: AM4.TUNER_CC, action: AM4.READ_LONG })
 export const buildAm4MidiChannelRead = () => am4Frame({ pidLow: AM4.GLOBAL, pidHigh: AM4.MIDI_CHANNEL, action: AM4.READ_LONG })
-/** One of the tuner's four readings: 1 note, 2 frequency, 3 cents, 4 string. */
+/** One of the tuner's readings: 1 note, 2 frequency, 3 cents. (A fourth, the string, is drawn nowhere here and is not asked for.) */
 export function buildAm4TunerPoll(which) {
-  if (!Number.isInteger(which) || which < 1 || which > 4) throw new Error(`tuner reading ${which} is not 1..4`)
+  if (!Number.isInteger(which) || which < 1 || which > 3) throw new Error(`tuner reading ${which} is not 1..3`)
   return am4Frame({ pidLow: AM4.TUNER, pidHigh: which, action: AM4.POLL })
 }
 
@@ -701,7 +701,6 @@ export const AM4_ALLOWED = [
   { name: 'tuner note', fn: 0x01, pidLow: 0x0023, pidHigh: 0x0001, action: 0x0010, hdr4: 0, size: 18 },
   { name: 'tuner frequency', fn: 0x01, pidLow: 0x0023, pidHigh: 0x0002, action: 0x0010, hdr4: 0, size: 18 },
   { name: 'tuner cents', fn: 0x01, pidLow: 0x0023, pidHigh: 0x0003, action: 0x0010, hdr4: 0, size: 18 },
-  { name: 'tuner string', fn: 0x01, pidLow: 0x0023, pidHigh: 0x0004, action: 0x0010, hdr4: 0, size: 18 },
   { name: 'scene change', fn: 0x01, pidLow: 0x00ce, pidHigh: 0x000d, action: 0x0001, hdr4: 4, size: 23, value: { u32: [0, 3] } },
   { name: 'preset change', fn: 0x01, pidLow: 0x00ce, pidHigh: 0x000a, action: 0x0001, hdr4: 4, size: 23, value: { float: [0, 103], whole: true } },
   { name: 'block on/off', fn: 0x01, pidLow: 'block', pidHigh: 0x0003, action: 0x0001, hdr4: 4, size: 23, value: { float: [0, 1], whole: true } },
@@ -849,6 +848,15 @@ const headMatches = (f, request) => {
  * about and sent switches for.
  */
 const STRUCTURE_BYTES = 192
+/*
+ * AND THE LOADED PRESET'S FOUR SCENE NAMES ARE IN IT, 32 bytes each, after
+ * the preset's own name and before the slots. The computer app has read them
+ * there since 1.87.47 (forgefx am4.ts STRUCT_SCENE_NAME_OFFSETS: his AM4 on
+ * 078, "What's in the Box?", "Drifting", "Plexi Crunch", "Plexi Lead"), and a
+ * recording of VP4-Edit shows the same four in a VP4's. As they are now on
+ * the unit, a rename not yet saved included.
+ */
+const STRUCTURE_SCENES = [0x30, 0x50, 0x70, 0x90]
 /* The header, the 192 bytes as 220 septets in one stream, the checksum and F7. */
 const STRUCTURE_FRAME = 16 + Math.ceil((STRUCTURE_BYTES * 8) / 7) + 2
 export function parseAm4Structure(f) {
@@ -863,6 +871,7 @@ export function parseAm4Structure(f) {
     location: at,
     scene,
     name: asciiName(raw.slice(0x10, 0x30)),
+    sceneNames: STRUCTURE_SCENES.map((o) => asciiName(raw.slice(o, o + 32))),
     slots: [0xb0, 0xb4, 0xb8, 0xbc].map((o) => readU32le(raw, o)),
     checksumOk: checksumOk(f)
   }
@@ -1024,7 +1033,7 @@ export function am4ChannelSaid(a) {
 /** The channel for a connection that knows none yet: what the words say, else the factory 1. */
 export const am4ChannelFrom = (a) => am4ChannelSaid(a) ?? 1
 
-/** One tuner reading, as the float it is: a note index, Hz, cents or a string number. */
+/** One tuner reading, as the float it is: a note index, Hz or cents. */
 export function parseAm4TunerPoll(f, which) {
   if (!Array.isArray(f) || f.length !== 23 || !headMatches(f, buildAm4TunerPoll(which))) return null
   if (f[12] !== 0 || f[13] !== 0 || decode14(f[14], f[15]) !== 4 || f[22] !== 0xf7 || !checksumOk(f)) return null

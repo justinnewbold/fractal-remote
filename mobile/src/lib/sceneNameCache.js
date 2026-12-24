@@ -61,9 +61,9 @@ export async function sceneNamesKnown(owner, number) {
 /**
  * Write a slot's names down. Nothing is written for a slot with no names —
  * unless `blank` says the unit was read and its scenes really are unnamed.
- * Over Bluetooth an AM4's read is a whole stored preset, four seconds of the
- * line, and a slot answered with four blanks was read again after every
- * reconnect: "it doesn't have to constantly be rereading them once it reads
+ * Over Bluetooth an AM4's read was a whole stored preset until 3.0.56, four
+ * seconds of the line, and a slot answered with four blanks was read again
+ * after every reconnect: "it doesn't have to constantly be rereading them once it reads
  * them once."
  */
 export function rememberSceneNames(owner, number, names, { blank = false } = {}) {
