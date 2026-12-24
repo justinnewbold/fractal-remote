@@ -320,8 +320,6 @@ const ios = Platform.OS === 'ios'
  */
 /* The list's line about cabs, left out where a cab is picked by name from here (BluetoothLimits `cabsHere`). */
 const CAB_WITH_COMPUTER = 'On the FM3, FM9 and Axe-Fx III, a cab is chosen with the computer.'
-/* An AM4's own line: said on an AM4's page alone (BluetoothLimits), where it once sat on every unit's. */
-const AM4_SCENE_NAMES = 'On the AM4, scene names take a moment the first time a preset is seen.'
 /* What a computer still has alone on an FM3, FM9 or Axe-Fx III (lib/bluetooth computerHas `tapAlong`, `looperAtEnd`). */
 const COMPUTER_ALONE = 'The metronome’s Tap along, and adding a looper at the end of the chain in one tap, need the computer.'
 const DIFFERENT = [
@@ -329,7 +327,6 @@ const DIFFERENT = [
   'Footswitch changes may take a moment to show.',
   'About 30 feet of range.',
   'The adapter connects to one thing at a time.',
-  AM4_SCENE_NAMES,
   /* lib/gen3-edit: there is no cab state over Bluetooth, so a cab is not picked there. An AM4's is. */
   CAB_WITH_COMPUTER
   /* And last, what is not there at all: lib/editWords notOverBluetoothLine, by whether the volume button is (BluetoothLimits). */
@@ -1560,11 +1557,11 @@ export function BluetoothLimits() {
    * them there either ("it should be able to do everything that the Raspberry Pi can", 22 November 2026). `lacks` is the
    * list's last line's, with what no connection has on this unit taken as not missing, and `said` is whether a line of the
    * list is drawn: not the line that only modifiers need the computer where a computer attaches none, not the line about
-   * choosing a cab where one is picked from here or the unit is not one of the three, and an AM4's own line on an AM4 alone.
+   * choosing a cab where one is picked from here or the unit is not one of the three.
    */
   const theirs = computerHas(b.unit)
   const lacks = { volume: volume || !theirs.volume, looper: gone.looper || !theirs.looper, click: gone.click || !theirs.click, footswitches: gone.footswitches || !theirs.footswitches }
-  const said = (line) => !!line && !(cabsHere && line === CAB_WITH_COMPUTER) && !(line === EDITING_LINE_BOTH && !theirs.mods) && !(line === AM4_SCENE_NAMES && b.unit !== 'am4')
+  const said = (line) => !!line && !(cabsHere && line === CAB_WITH_COMPUTER) && !(line === EDITING_LINE_BOTH && !theirs.mods)
   return (
     <View style={{ gap: space.md }}>
       {/* A VP4's own: presets and scenes, and nothing heard back (lib/bleVp4.js). Its words are the same whatever the switch says. */}

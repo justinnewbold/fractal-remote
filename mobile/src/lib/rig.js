@@ -291,9 +291,6 @@ export function reset() {
   vp4Era += 1
   /* The presets on their way belong to the rig that was: see presetPresses. */
   presetPresses = []
-  clearTimeout(quietTimer)
-  quietTimer = null
-  pressedAt = 0
   echoes.clear()
   /* The unit that was, for startClean: the next one read is a first one. */
   realUnit = null
@@ -413,8 +410,6 @@ export function startClean({ header = false, unit = false } = {}) {
   namesRead = null
   following = null
   earlyNames = null
-  clearTimeout(quietTimer)
-  quietTimer = null
   tempoSetAt = 0
   taps = []
   unitBpm = null
@@ -1608,11 +1603,7 @@ async function readChainAndNames({ names = true } = {}) {
       markJudged(number)
       /* The chain this preset had, for the next time it is chosen. */
       keepChain(number)
-      if (copy !== 'stale' && !quick) {
-        /* An AM4's over Bluetooth hold the line for seconds: they wait for a quiet moment. */
-        if (bluetoothAm4()) namesWhenQuiet(number, copy)
-        else await refreshSceneNames(copy)
-      }
+      if (copy !== 'stale' && !quick) await refreshSceneNames(copy)
     }
   } finally {
     if (judging === number) {
@@ -2123,9 +2114,16 @@ export async function refreshScene() {
     /*
      * Some units hand the names over with the scene. A gen-3 does not — see
      * device.sceneNames, which is why the tiles were numbered squares.
+     *
+     * An AM4 over Bluetooth says which preset they are of as well (bleWire
+     * am4Scene). Put up only on that preset: a footswitch can have moved the
+     * unit on since the preset on screen was read. And kept on this device,
+     * so the tiles are named with the tap the next time it is chosen.
      */
-    if (Array.isArray(res?.names) && res.names.some((n) => (n || '').trim())) {
+    const of = Number.isInteger(res?.number) ? res.number : null
+    if (Array.isArray(res?.names) && res.names.some((n) => (n || '').trim()) && (of === null || of === state.preset?.number)) {
       set({ sceneNames: res.names })
+      if (of !== null) rememberSceneNames(device.nameOwner(slug), of, res.names)
     }
   } catch {
     // A unit that won't report its scene still gets buttons; it just starts on
@@ -2220,8 +2218,8 @@ async function namesOfLoaded(number, copy) {
   const loaded = await am4LoadedNames(number)
   if (loaded || state.preset?.number !== number) return loaded
   if (gone()) return null
-  /* An AM4 over Bluetooth has no summary to give: its names are read whole,
-     straight off the unit (lib/bleWire am4SceneNames). */
+  /* An AM4 over Bluetooth has no summary to give: it says the loaded
+     preset's names itself (lib/bleWire am4SceneNames). */
   if (!bluetoothAm4()) {
     const summary = await device.sceneNames(number)
     if (summary.length || state.preset?.number !== number) return summary
@@ -2276,7 +2274,7 @@ async function am4LoadedNames(number) {
 /* Whether the unit is reached over Bluetooth (beta): no computer, no computer's store.
    Read off the capabilities, as noteEdited does, so the bench can say so too. */
 const viaBluetooth = () => state.capabilities?.via === 'bluetooth'
-/* An AM4 over Bluetooth, whose names are slow to read. */
+/* An AM4 over Bluetooth or its USB cable: no summary to give, and no computer to have read it first. */
 const bluetoothAm4 = () => viaBluetooth() && isAm4Like(state.deviceSlug)
 
 /**
@@ -2290,9 +2288,7 @@ const bluetoothAm4 = () => viaBluetooth() && isAm4Like(state.deviceSlug)
 /*
  * One read of a preset's scene names at a time: a second pass over the same
  * preset (both out of the one chain read together, refreshBlocks handing the
- * second the first's promise) waits on the first instead of asking again. On
- * an AM4 a read is a whole stored preset, four seconds of the line over
- * Bluetooth, so two at once was eight.
+ * second the first's promise) waits on the first instead of asking again.
  */
 let namesRead = null
 export async function refreshSceneNames(copy) {
@@ -2465,40 +2461,6 @@ let following = null
  */
 let unnamedAt = null
 const visitKey = (number) => `${presetRun}:${unitEra}:${keyFor(number)}`
-
-/*
- * AN AM4'S SCENE NAMES OVER BLUETOOTH WAIT FOR A QUIET MOMENT.
- *
- * Reading them is the whole stored preset, about four seconds of the line,
- * and nothing else is sent to an AM4 while it comes — so a press made then
- * waits for the end of it. Straight after landing on a preset is exactly when
- * the next press comes: in his log, two taps and a Next within three seconds
- * of the song changing. So the first read of a preset's names waits until
- * nothing has been pressed for AM4_NAMES_QUIET_MS, and is dropped if the
- * preset changes first. Refresh names does not wait: it was asked for.
- */
-export const AM4_NAMES_QUIET_MS = 5000
-let pressedAt = 0
-let quietTimer = null
-const pressed = () => {
-  pressedAt = Date.now()
-}
-
-function namesWhenQuiet(number, copy) {
-  clearTimeout(quietTimer)
-  const check = () => {
-    quietTimer = null
-    if (state.preset?.number !== number || named() || !bluetoothAm4()) return
-    /* Not while tuning either: four seconds of a frozen needle mid-string. */
-    const wait = state.tunerOn ? AM4_NAMES_QUIET_MS : pressedAt + AM4_NAMES_QUIET_MS - Date.now()
-    if (wait > 0) {
-      quietTimer = setTimeout(check, wait)
-      return
-    }
-    refreshSceneNames(copy).catch(() => {})
-  }
-  quietTimer = setTimeout(check, Math.max(AM4_NAMES_QUIET_MS - (Date.now() - pressedAt), 0))
-}
 
 function followComputerNames() {
   const number = state.preset?.number
@@ -2742,7 +2704,6 @@ async function readBlocks(quiet) {
  * was pressed) and `undo(before)` (that put back, as a patch).
  */
 async function optimistic(patch, revert, send, air) {
-  pressed()
   const card = linkCard()
   const press = inTheAir.press(air.control, air.before)
   /* A new press answers an old dropped tap's note as it answers the card: its own outcome is the news now. */
@@ -3485,7 +3446,6 @@ export async function tapTempo() {
   /* The link down: nothing counted, nothing shown, nothing waiting to go —
      and the read-back of the last burst left to finish. */
   if (refusedNow('tap tempo')) return false
-  pressed()
   clearTimeout(reread)
   /* Where Tap sends nothing (noTapTempo, above): say so, send nothing. */
   const no = noTapTempo()
@@ -3692,7 +3652,6 @@ export function setOnScreen(on) {
  */
 export async function writeTuner(on, at = Date.now()) {
   if (on && refusedNow('tuner on')) return false
-  pressed()
   const press = ++tunerPress
   const card = linkCard()
   stopTunerKeep()
@@ -3795,7 +3754,6 @@ export async function loadPreset(number, at = Date.now()) {
   /* Before anything goes on screen: a preset that cannot be asked for is not shown as loading. */
   if (refusedNow(`select preset ${number}`)) return false
   const deadline = tapDeadline(at)
-  pressed()
   const was = state.preset
   /*
    * The control index is about the preset that was loaded, not this one. Slot
@@ -4040,7 +3998,7 @@ export async function loadPreset(number, at = Date.now()) {
         /* The preset put back may be one whose read this tap called off —
            the settled read, or the one more read the computer's copy of
            another preset was owed (which puts 'reading' back up). */
-        if (settleWaiting.length) readPresetSoon(OWN_SETTLE_MS)
+        if (settleWaiting.length) readPresetSoon(settleMs())
         else if (hadStale && Number.isInteger(was?.number)) copyWasStale(was.number)
       }
       presetAnswered(number, false)
@@ -4156,7 +4114,19 @@ export async function loadPreset(number, at = Date.now()) {
  * reads happen inside it, and the one chain read still lands on a unit that
  * has had the whole wait to settle.
  */
-const settleFrom = (sentAt) => Math.max(0, OWN_SETTLE_MS - (Date.now() - sentAt))
+const settleFrom = (sentAt) => Math.max(0, settleMs() - (Date.now() - sentAt))
+
+/*
+ * AN AM4 OVER BLUETOOTH IS READY SOONER, and its chain is a handful of small
+ * questions, not a dump. A recording of VP4-Edit, whose messages are the
+ * AM4's (16 December 2026): six presets chosen, each answered in 99 to 139
+ * ms, and every pedal's on and off and channel asked for from 209 ms on
+ * right the first time, none of them another a moment later. So the read
+ * waits this long and not OWN_SETTLE_MS, half a second sooner on every
+ * preset change. Through a computer it is as it was.
+ */
+export const AM4_SETTLE_MS = 300
+const settleMs = () => (bluetoothAm4() ? AM4_SETTLE_MS : OWN_SETTLE_MS)
 
 /*
  * THE PEDALS FIRST, THE CHAIN AFTER. "Is there any way to pull like the label
@@ -4398,6 +4368,7 @@ function presetMovedAtUnit(fresh, run, { hostForgot = false } = {}) {
      taken as the long one. */
   const longCopy = hostKeepsCopy() !== false
   const stale = hostForgot || !chainRead || !longCopy ? 0 : chainRead.at + CHAIN_FRESH_MS + 250 - Date.now()
-  readPresetSoon(Math.max(PRESET_SETTLE_MS, stale), { scene: true, preset: true, reloaded: true })
+  /* An AM4 over Bluetooth is what said so itself, and is on it already (AM4_SETTLE_MS); another change there is heard by the wire's own watch. */
+  readPresetSoon(bluetoothAm4() ? AM4_SETTLE_MS : Math.max(PRESET_SETTLE_MS, stale), { scene: true, preset: true, reloaded: true })
   return true
 }

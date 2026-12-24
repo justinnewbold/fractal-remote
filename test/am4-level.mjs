@@ -165,7 +165,7 @@ export function run(test) {
     for (const f of [...never, ...Object.values(READS), ...WRITES.map((w) => w[2])]) assert.equal(L.am4LevelShaped(f), true, 'a message at register 42 is not seen as a level’s')
     /* Nothing the AM4 was ever sent before has that shape. */
     for (const entry of AM4_ALLOWED) assert.notEqual(entry.pidLow, 0x2a, `${entry.name} is at register 42`)
-    assert.equal(AM4_ALLOWED.length, 17)
+    assert.equal(AM4_ALLOWED.length, 16)
     for (const code of [...Object.values(AM4_BLOCKS), ...Object.values(AM4_NEW_BLOCKS), 0, 1, 0xce]) {
       assert.notEqual(code, 0x2a, 'register 42 is a block of the AM4’s')
       assert.equal(L.am4LevelShaped(am4Frame({ pidLow: code, pidHigh: 0, action: AM4.READ_LONG })), false)

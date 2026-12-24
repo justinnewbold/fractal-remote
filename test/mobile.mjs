@@ -470,7 +470,7 @@ async function rigOnTheBench(over = {}) {
     /* `keptNames` is what this phone's disk holds for a slot, from an earlier visit. */
     'sceneNameCache.js':
       `const kept = ${JSON.stringify(over.keptNames || {})}\n` +
-      'export const forgetSceneNames = () => true\nexport const recallSceneNames = async (owner, n) => ((kept[n] || []).some(Boolean) ? kept[n] : [])\nexport const rememberSceneNames = () => true\n' +
+      'export const forgetSceneNames = () => true\nexport const recallSceneNames = async (owner, n) => ((kept[n] || []).some(Boolean) ? kept[n] : [])\nexport const written = []\nexport const rememberSceneNames = (owner, number, names) => { written.push({ owner, number, names: [...names] }); return true }\n' +
       'export const sceneNamesKnown = async (owner, n) => Object.prototype.hasOwnProperty.call(kept, n)\n'
   }
   /* The catalog the pedals are named from before the chain is read; see lib/chain-outline. */
@@ -532,7 +532,8 @@ async function rigOnTheBench(over = {}) {
           if (unit.which) return unit.which()
           return { number: unit.number, name: unit.presetName ?? nameOf(unit.number) }
         }
-        if (path === '/scene') return { index: unit.scene }
+        /* `sceneSays`: a unit whose answer about its scene says more than which it is on (an AM4 over Bluetooth). */
+        if (path === '/scene') return unit.sceneSays ? unit.sceneSays() : { index: unit.scene }
         if (path === '/tempo') return { bpm: unit.bpm ?? 120 }
         if (path === '/preset/blocks') {
           if (unit.chainFails) throw Object.assign(new Error('PRESET_DUMP_HEADER: expected func 0x77 at offset 0, got 0x78'), { status: 503 })
@@ -596,11 +597,16 @@ async function rigOnTheBench(over = {}) {
     const beat = await import(at('beatBus.js'))
     /* What the device's storage holds now (the bench's own, above). */
     const kept = (await import(at('store.js'))).kept
-    return { rig, clock, unit, wire: relay.wire, asked, nameOf, relay, heard, gate, device: deviceLayer, log, ble, beat, kept }
+    /* Every slot's scene names written down for the next time it is chosen, as they were. */
+    const written = (await import(at('sceneNameCache.js'))).written
+    return { rig, clock, unit, wire: relay.wire, asked, nameOf, relay, heard, gate, device: deviceLayer, log, ble, beat, kept, written }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }
+
+/* The store and the device layer on their bench, for test/am4-quick.mjs, which puts the real Bluetooth wire under them. */
+export { rigOnTheBench }
 
 /**
  * THE PHONE'S UPDATE WATCHER, RUN RATHER THAN READ.
@@ -5059,7 +5065,9 @@ export function run(test) {
     const once = rig.slice(rig.indexOf('async function readChainAndNames'))
     assert.match(load, /await readPresetSoon\(settleFrom\(sentAt\), \{ reloaded: true \}\)/, 'a preset load no longer reads its chain through the one shared read')
     /* And the wait is counted from the select, not from the end of the small reads after it. */
-    assert.match(rig, /const settleFrom = \(sentAt\) => Math\.max\(0, OWN_SETTLE_MS - \(Date\.now\(\) - sentAt\)\)/, 'the settle wait is not counted from the select')
+    assert.match(rig, /const settleFrom = \(sentAt\) => Math\.max\(0, settleMs\(\) - \(Date\.now\(\) - sentAt\)\)/, 'the settle wait is not counted from the select')
+    /* As long as it ever was, but for an AM4 (or a VP4 driven as one) over Bluetooth, which is ready sooner: test 'an AM4 over Bluetooth is read sooner after a preset'. */
+    assert.match(rig, /const settleMs = \(\) => \(bluetoothAm4\(\) \? AM4_SETTLE_MS : OWN_SETTLE_MS\)/, 'another unit is read before it has settled')
     assert.ok(
       once.indexOf('await refreshBlocks()') > 0 && once.indexOf('await refreshBlocks()') < once.indexOf('await refreshSceneNames(copy)'),
       'the chain waits behind a slow read of the scene names'
@@ -15670,7 +15678,7 @@ export function run(test) {
        the quick names before it waits for the unit to settle. */
     assert.equal((flat.match(/const quick = names \? await quickSceneNames\(\) : true /g) || []).length, 1, 'the quick read is not taken in the one read of a preset')
     const once = withoutComments(rig.slice(rig.indexOf('async function readChainAndNames'), rig.indexOf('let staleTimer'))).replace(/\s+/g, ' ')
-    assert.match(once, /read = await refreshBlocks\(\) if \(names && read && state\.preset\?\.number === number\) \{ .*?if \(copy !== 'stale' && !quick\) \{ (?:\/\*[^*]*\*\/ )?if \(bluetoothAm4\(\)\) namesWhenQuiet\(number, copy\) else await refreshSceneNames\(copy\) \}/, 'the slow read still runs when the names were already there, or before the chain, or after a chain read that failed')
+    assert.match(once, /read = await refreshBlocks\(\) if \(names && read && state\.preset\?\.number === number\) \{ .*?if \(copy !== 'stale' && !quick\) await refreshSceneNames\(copy\) \}/, 'the slow read still runs when the names were already there, or before the chain, or after a chain read that failed')
     const loading = withoutComments(rig.slice(rig.indexOf('export async function loadPreset'))).replace(/\s+/g, ' ')
     assert.match(loading, /await quickSceneNames\(\) \} finally \{ presetLoads -= 1 syncChainBusy\(\) \} onItsWay\.armed = true await readPresetSoon\(settleFrom\(sentAt\), \{ reloaded: true \}\)/, 'a preset load waits for the unit before putting the names it already knows on the tiles')
     assert.match(rig, /const kept = await recallSceneNames\(owner, number\)/, 'the disk is not read first')
@@ -24201,36 +24209,68 @@ export function run(test) {
     assert.equal(kept.asked(STORE_NAMES), 0)
   })
 
+  const AM4_BLE = { short: 'AM4', capabilities: { via: 'bluetooth', scenes: 4, sceneCount: 4, slotModel: 'linear' }, namesInChain: false }
+
   /*
-   * An AM4's names over Bluetooth are four seconds of the line, and a press
-   * made meanwhile waits. In his log the next press came 2 to 3 seconds after
-   * the song changed, so the read waits for a quiet moment.
+   * An AM4 over Bluetooth names the loaded preset's scenes in the answer that
+   * says which scene it is on, with the preset they are of (lib/bleWire
+   * am4Scene). Until 3.0.56 they were four seconds of the line, read nine
+   * seconds after landing on a preset, and a pedal tapped meanwhile waited or
+   * was dropped.
    */
-  test('over Bluetooth an AM4’s first read of a preset’s names waits until nothing has been pressed for a while', async () => {
-    const SCENES = /^GET \/presets\/\d+\/scenes$/
-    const { rig, clock, asked } = await rigOnTheBench({
-      short: 'AM4',
-      capabilities: { via: 'bluetooth', scenes: 4, sceneCount: 4, slotModel: 'linear' },
-      namesInChain: false,
-      scenes: ['CLEAN', 'LEAD', '', '']
-    })
+  test('over Bluetooth an AM4’s scene names go up with the scene it says it is on, for the preset on screen and no other, and are kept', async () => {
+    const { rig, clock, unit, asked, written } = await rigOnTheBench({ ...AM4_BLE, scenes: ['OLD', '', '', ''] })
     assert.equal(rig.getState().deviceSlug, 'am4')
+    unit.sceneSays = () => ({ index: unit.scene, number: unit.number, names: [`CLEAN ${unit.number}`, 'LEAD', '', ''] })
     rig.loadPreset(40)
-    await clock.advance(3000)
-    assert.equal(asked(SCENES), 0, 'the names were read straight after the preset changed, in the way of the next press')
-    rig.writeScene(1)
-    await clock.advance(rig.AM4_NAMES_QUIET_MS - 1000)
-    assert.equal(asked(SCENES), 0, 'the names were read while the player was still pressing')
-    await clock.advance(2000)
-    assert.equal(asked(SCENES), 1, 'the names were never read once it went quiet')
-    assert.deepEqual(rig.getState().sceneNames.slice(0, 2), ['CLEAN', 'LEAD'])
-    /* And a preset left before the quiet comes is not read at all. */
-    rig.loadPreset(41)
-    await clock.advance(2000)
-    rig.loadPreset(42)
-    await clock.advance(rig.AM4_NAMES_QUIET_MS + 1000)
-    assert.equal(asked(/^GET \/presets\/41\/scenes$/), 0, 'a preset already left was read')
-    assert.equal(asked(/^GET \/presets\/42\/scenes$/), 1)
+    await clock.advance(250)
+    assert.deepEqual(rig.getState().sceneNames.slice(0, 2), ['CLEAN 40', 'LEAD'], 'the scenes are not named the moment the unit says them')
+    assert.deepEqual(written.at(-1), { owner: 'am4', number: 40, names: ['CLEAN 40', 'LEAD', '', ''] }, 'they are not kept for the next time it is chosen')
+    /* A footswitch has moved the unit on, and the preset on screen has not been read again yet: the next song's names are not this one's. */
+    unit.sceneSays = () => ({ index: 2, number: 41, names: ['NEXT SONG', '', '', ''] })
+    const kept = written.length
+    await rig.refreshScene()
+    assert.deepEqual(rig.getState().sceneNames.slice(0, 2), ['CLEAN 40', 'LEAD'], 'the next preset’s names were put on this one’s tiles')
+    assert.equal(written.length, kept, 'and written down for the wrong preset')
+    /* Blank: nothing is taken off the tiles, or written down over names. */
+    unit.sceneSays = () => ({ index: 1, number: 40, names: ['', '', '', ''] })
+    await rig.refreshScene()
+    assert.deepEqual(rig.getState().sceneNames.slice(0, 2), ['CLEAN 40', 'LEAD'])
+    assert.equal(written.length, kept)
+    /* A unit that names no preset with them (a computer's, older than any of this) is believed as it was, and nothing is written down. */
+    unit.sceneSays = () => ({ index: 1, names: ['A', 'B', '', ''] })
+    await rig.refreshScene()
+    assert.deepEqual(rig.getState().sceneNames.slice(0, 2), ['A', 'B'])
+    assert.equal(written.length, kept)
+    /* The four seconds are never spent by themselves. */
+    await clock.advance(30000)
+    assert.ok(asked(/^GET \/presets\/40\/scenes$/) <= 1, 'the scene names were asked for again and again')
+  })
+
+  test('an AM4 over Bluetooth is read sooner after a preset, chosen here or stepped at the unit; every other unit, and an AM4 through a computer, as before', async () => {
+    const chainAfter = async (over, step = null) => {
+      const b = await rigOnTheBench(over)
+      b.heard.length = 0
+      const from = b.clock.now()
+      if (step) {
+        b.unit.number = 40
+        b.rig.handleEvent({ type: 'changed', scope: 'preset' })
+      } else b.rig.loadPreset(40)
+      await b.clock.advance(4000)
+      const at = b.heard.find(([, line]) => line === 'GET /preset/blocks')?.[0]
+      return at === undefined ? null : at - from
+    }
+    const { AM4_SETTLE_MS, OWN_SETTLE_MS, PRESET_SETTLE_MS } = (await rigOnTheBench(AM4_BLE)).rig
+    assert.equal(AM4_SETTLE_MS, 300)
+    assert.equal(await chainAfter(AM4_BLE), AM4_SETTLE_MS, 'a preset chosen here')
+    assert.equal(await chainAfter(AM4_BLE, 'step'), AM4_SETTLE_MS, 'a preset stepped at the unit')
+    /* A VP4 driven as an AM4 is one here too. */
+    assert.equal(await chainAfter({ ...AM4_BLE, capabilities: { ...AM4_BLE.capabilities, likeAm4: true, shownAs: 'VP4' } }), AM4_SETTLE_MS, 'a VP4 driven as an AM4')
+    /* Through a computer, and a gen-3 unit over Bluetooth, whose read is another thing. */
+    const wired = { scenes: 4, sceneCount: 4, slotModel: 'linear', meters: { outputLevels: false } }
+    assert.equal(await chainAfter({ ...AM4_BLE, capabilities: wired }), OWN_SETTLE_MS, 'an AM4 through a computer')
+    assert.equal(await chainAfter({ short: 'FM3', capabilities: { via: 'bluetooth', scenes: 8 } }), OWN_SETTLE_MS, 'an FM3 over Bluetooth')
+    assert.ok((await chainAfter({ short: 'FM3', capabilities: { via: 'bluetooth', scenes: 8 } }, 'step')) >= PRESET_SETTLE_MS, 'an FM3 stepped at the unit')
   })
 
   test('over Bluetooth a slot already read and found unnamed is not read again after a reconnect', async () => {
@@ -24242,14 +24282,12 @@ export function run(test) {
       keptNames: { 40: ['', '', '', ''] }
     })
     rig.loadPreset(40)
-    await clock.advance(rig.AM4_NAMES_QUIET_MS + 5000)
+    await clock.advance(10000)
     assert.equal(asked(/^GET \/presets\/40\/scenes$/), 0, 'a slot known to be unnamed was read again')
     const src = read('mobile/src/lib/rig.js').replace(/\s+/g, ' ')
     assert.match(src, /rememberSceneNames\(device\.nameOwner\(state\.deviceSlug\), number, names, \{ blank: true \}\)/, 'an unnamed slot read over Bluetooth is not written down')
-    /* Not while tuning: the read would freeze the needle for its four seconds. */
-    assert.match(src, /const wait = state\.tunerOn \? AM4_NAMES_QUIET_MS : pressedAt \+ AM4_NAMES_QUIET_MS - Date\.now\(\)/)
-    /* Opening is refused first while the link is down; then the press is noted, as before. */
-    assert.match(src, /export async function writeTuner\(on, at = Date\.now\(\)\) \{ if \(on && refusedNow\('tuner on'\)\) return false pressed\(\)/)
+    /* Opening is refused first while the link is down. */
+    assert.match(src, /export async function writeTuner\(on, at = Date\.now\(\)\) \{ if \(on && refusedNow\('tuner on'\)\) return false const press = \+\+tunerPress/)
     /* The same fault again is quiet only while it is still on screen: a second outage is said. */
     assert.match(src, /if \(fault\.error === state\.error && fault\.errorLink === state\.errorLink && faultLeft\(state, Date\.now\(\)\) > 0\) return/)
     const cache = read('mobile/src/lib/sceneNameCache.js').replace(/\s+/g, ' ')
@@ -25396,7 +25434,7 @@ export function run(test) {
   test('over Bluetooth, or on any other unit, the loaded-preset read for an AM4 is never asked', async () => {
     const ble = await rigOnTheBench({ short: 'AM4', capabilities: { via: 'bluetooth', scenes: 4, sceneCount: 4, slotModel: 'linear' }, namesInChain: false, scenes: ['CLEAN', '', '', ''] })
     ble.rig.loadPreset(40)
-    await ble.clock.advance(ble.rig.AM4_NAMES_QUIET_MS + 5000)
+    await ble.clock.advance(10000)
     assert.equal(ble.asked('GET /preset/grid'), 0, 'Bluetooth asked a computer it does not have')
     assert.equal(ble.asked(/^GET \/presets\/40\/scenes$/), 1)
     /* An FM3-shaped unit whose computer keeps no copy, as an Axe-Fx II: unchanged, below. */

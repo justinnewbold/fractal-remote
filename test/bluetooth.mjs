@@ -839,8 +839,15 @@ function fakeAm4(sx, o) {
     const raw = new Array(192).fill(0)
     raw.splice(0, 4, ...u32(state.location))
     raw.splice(8, 4, ...u32(state.scene))
-    const name = [...state.name].map((c) => c.charCodeAt(0))
-    raw.splice(0x10, name.length, ...name)
+    /*
+     * The preset's name and its four scenes', each 31 letters filled out with
+     * spaces and a nought, as a real one's are (a recording of VP4-Edit, 16
+     * December 2026, and his AM4 as ForgeFX reads it). `namesNotThere` is an
+     * AM4 whose answer has no scene names in it, which nobody has seen.
+     */
+    const name = (s) => [...s.padEnd(31).slice(0, 31)].map((c) => c.charCodeAt(0)).concat(0)
+    raw.splice(0x10, 32, ...name(state.name))
+    if (!opt.namesNotThere) (state.sceneNames.get(state.location) ?? []).forEach((n, i) => raw.splice(0x30 + i * 32, 32, ...name(n)))
     state.slots.forEach((code, i) => raw.splice(0xb0 + i * 4, 4, ...u32(code)))
     return close([...H('F0 00 01 74 15 01 4E 01 00 00 1F 00 00 00 40 01'), ...sx.packMsb(raw)])
   }
@@ -1242,7 +1249,8 @@ async function onTheLine(kind, options = {}) {
   const gridLib = await import(GRID)
   const gridFake = await import(GRID_FAKE)
   const am4Chain = await import(AM4_CHAIN)
-  const clock = fakeClock()
+  /* Its own clock, or one handed in, to share with the rest of the phone (test/am4-quick.mjs). */
+  const clock = options.clock ?? fakeClock()
   const random = seeded(options.seed ?? 7)
   const sent = []
   const events = []
@@ -1369,7 +1377,7 @@ async function onTheLine(kind, options = {}) {
   }
 }
 
-/* The line, its pretend units and its clock, for test/live-knobs.mjs (Edit's knobs that follow the unit, run against the real wire). */
+/* The line, its pretend units and its clock, for test/live-knobs.mjs (Edit's knobs that follow the unit, run against the real wire) and test/am4-quick.mjs (an AM4 over a WIDI Jack, timed). */
 export { advance, drive, fakeClock, onTheLine, seeded }
 
 /*
@@ -1835,7 +1843,6 @@ export function run(test) {
     ['tuner note', 'F0 00 01 74 15 01 23 00 01 00 10 00 00 00 00 00 23 F7', true, (sx) => sx.buildAm4TunerPoll(1)],
     ['tuner frequency', 'F0 00 01 74 15 01 23 00 02 00 10 00 00 00 00 00 20 F7', true, (sx) => sx.buildAm4TunerPoll(2)],
     ['tuner cents', 'F0 00 01 74 15 01 23 00 03 00 10 00 00 00 00 00 21 F7', true, (sx) => sx.buildAm4TunerPoll(3)],
-    ['tuner string', 'F0 00 01 74 15 01 23 00 04 00 10 00 00 00 00 00 26 F7', true, (sx) => sx.buildAm4TunerPoll(4)],
     /*
      * The amp's Out Boost: on an AM4 the amp's pedal is its boost (shared/
      * am4-boost.mjs). Byte for byte forgefx-midi's buildSetParam('amp.out_boost',
@@ -2014,7 +2021,8 @@ export function run(test) {
       ]
     )
     /* And one more since, on 22 October 2026: the amp's Out Boost, written only (its own test, below). */
-    assert.equal(sx.AM4_ALLOWED.length, 17, 'the AM4’s list grew by more than the two reads and the amp’s boost')
+    /* And one fewer since 3.0.56: the tuner's string, which nothing here draws, is not asked for. */
+    assert.equal(sx.AM4_ALLOWED.length, 16, 'the AM4’s list grew by more than the two reads and the amp’s boost')
     assert.ok(!('AM4_TUNER_CC' in sx), 'a default tuner number is back in the codec: it would be sent to every AM4')
     /* Their neighbours on the same page stay off it: other assignments, any write to either, the short read. */
     const made = (fields) => sx.am4Frame(fields)
@@ -2238,12 +2246,15 @@ export function run(test) {
     raw.splice(0, 4, ...u32(5))
     raw.splice(8, 4, ...u32(2))
     raw.splice(0x10, 10, ...[...'Clean Room'].map((c) => c.charCodeAt(0)))
+    /* Its scenes' names, 32 bytes each from 0x30: filled out with spaces as the unit sends them, or nought. */
+    raw.splice(0x30, 32, ...[...'Clean'.padEnd(31)].map((c) => c.charCodeAt(0)), 0)
+    raw.splice(0x90, 4, ...[...'Lead'].map((c) => c.charCodeAt(0)))
     raw.splice(0xb0, 4, ...u32(0x3a))
     raw.splice(0xb4, 4, ...u32(0x77))
     const body = [...H('F0 00 01 74 15 01 4E 01 00 00 1F 00 00 00 40 01'), ...sx.packMsb(raw)]
     const f = [...body, sx.checksum(body), 0xf7]
     assert.equal(f.length, 238)
-    assert.deepEqual(sx.parseAm4Structure(f), { location: 5, scene: 2, name: 'Clean Room', slots: [0x3a, 0x77, 0, 0], checksumOk: true })
+    assert.deepEqual(sx.parseAm4Structure(f), { location: 5, scene: 2, name: 'Clean Room', sceneNames: ['Clean', '', '', 'Lead'], slots: [0x3a, 0x77, 0, 0], checksumOk: true })
     const badSum = [...f]
     badSum[236] ^= 1
     assert.equal(sx.parseAm4Structure(badSum).checksumOk, false, 'kept, and said')
@@ -4215,7 +4226,8 @@ export function run(test) {
   test('the AM4’s preset, scene and blocks come from one structure read', async () => {
     const t = await onTheLine('am4')
     assert.deepEqual(await t.get('/preset'), { number: 5, name: 'Clean Room' })
-    assert.deepEqual(await t.get('/scene'), { index: 1 })
+    /* And the scenes' names, with the preset they are of (test/am4-quick.mjs). */
+    assert.deepEqual(await t.get('/scene'), { index: 1, number: 5, names: ['CLEAN', 'CRUNCH', 'LEAD BOOST', ''] })
     const chain = await t.get('/preset/blocks')
     assert.deepEqual(
       chain.map((b) => [b.slug, b.effectId, b.col, b.bypassed, b.channel]),
@@ -4814,7 +4826,7 @@ export function run(test) {
     await t.post('/preset/select', { number: 6 })
     assert.ok(sameFrame(t.frames().at(-1), t.sx.buildAm4Preset(6)))
     assert.equal(t.unit.state.location, 6)
-    await advance(t.clock, 500)
+    await advance(t.clock, 1000)
     assert.ok(sameFrame(t.frames().at(-1), t.sx.buildAm4Structure()), 'the switch was not checked a moment later')
     assert.ok(t.logs.includes('the AM4 is on B03'), 'where it landed was not logged')
     assert.deepEqual(t.events, [
@@ -4842,11 +4854,23 @@ export function run(test) {
 
   /*
    * "Let's make them load even if it's slower on Bluetooth, but it doesn't
-   * have to constantly be rereading them once it reads them once."
+   * have to constantly be rereading them once it reads them once." Since
+   * 3.0.56 the four come with the answer that says which preset the AM4 is
+   * on (test/am4-quick.mjs), and the stored preset is read whole for them in
+   * one case only: Refresh names pressed, on an AM4 whose answer has none.
+   * `whole(t, n)` is that press and the read after it.
    */
-  test('an AM4’s scene names over Bluetooth: one stored preset, read whole, with nothing sent while it comes', async () => {
+  const whole = (t, n) => {
+    t.unit.opt.namesNotThere = true
+    t.unit.state.location = n
+    t.wire.forgetSceneNames()
+    return t.wire.request(`/presets/${n}/scenes`)
+  }
+  test('an AM4 with no scene names in its answer: Refresh names reads the stored preset whole, with nothing sent while it comes', async () => {
     const t = await onTheLine('am4')
-    const read = t.get('/presets/5/scenes')
+    const read = drive(t.clock, whole(t, 5))
+    await advance(t.clock, 100)
+    assert.deepEqual(t.unit.state.dumped, [5], 'the test pressed the scene before the preset was asked for')
     /* A scene pressed while the preset is still coming waits for it: nothing goes to an AM4 mid-send. */
     const press = t.post('/scene', { index: 2 })
     assert.deepEqual(await read, { number: 5, names: ['CLEAN', 'CRUNCH', 'LEAD BOOST', ''] })
@@ -4855,17 +4879,16 @@ export function run(test) {
     assert.deepEqual(t.unit.state.heardWhileSending.map(hex), [], 'something was sent to the AM4 while it was sending a preset')
     assert.equal(t.unit.state.scene, 2, 'the press made while the names came was lost')
     assert.equal(t.unit.state.frozen, false)
-    assert.ok(t.logs.some((l) => /^read the scene names of B02 in \d+\.\d s$/.test(l)), 'how long it took is not in the log')
+    assert.ok(t.logs.some((l) => /^read the scene names of B02 off its stored preset in \d+\.\d s$/.test(l)), 'how long it took is not in the log')
 
-    /* Once: the same slot again is not another four seconds. */
-    assert.deepEqual(await t.get('/presets/5/scenes'), { number: 5, names: ['CLEAN', 'CRUNCH', 'LEAD BOOST', ''] })
-    assert.deepEqual(t.unit.state.dumped, [5], 'the names were read again with nothing asking for it')
-    /* Unless Refresh names asks. */
-    t.wire.forgetSceneNames()
-    await t.get('/presets/5/scenes')
+    /* Not again by itself: the four blanks it says are the answer, and never four more seconds. */
+    assert.deepEqual(await t.get('/presets/5/scenes'), { number: 5, names: ['', '', '', ''] })
+    assert.deepEqual(t.unit.state.dumped, [5], 'the stored preset was read again with nothing asking for it')
+    /* Refresh names asks again. */
+    await drive(t.clock, whole(t, 5))
     assert.deepEqual(t.unit.state.dumped, [5, 5], 'Refresh names did not reach the unit')
     /* Unnamed scenes are an answer too: four blanks, not a failure. */
-    assert.deepEqual(await t.get('/presets/6/scenes'), { number: 6, names: ['', '', '', ''] })
+    assert.deepEqual(await drive(t.clock, whole(t, 6)), { number: 6, names: ['', '', '', ''] })
     /* Never as a summary, which Play asks of the slots either side. */
     await assert.rejects(t.get('/presets/7/summary'), (e) => e.status === 501)
     assert.deepEqual(t.unit.state.dumped, [5, 5, 6])
@@ -4879,7 +4902,9 @@ export function run(test) {
    */
   test('a stored preset on a slow link is waited out byte by byte, and one given up on is waited out before anything else is sent', async () => {
     const slow = await onTheLine('am4', { rate: 0.8 })
-    const read = slow.get('/presets/5/scenes')
+    const read = drive(slow.clock, whole(slow, 5))
+    await advance(slow.clock, 600)
+    assert.deepEqual(slow.unit.state.dumped, [5], 'the test pressed the scene before the preset was asked for')
     const press = slow.post('/scene', { index: 2 })
     assert.deepEqual(await read, { number: 5, names: ['CLEAN', 'CRUNCH', 'LEAD BOOST', ''] }, 'a slow link gave up on the names')
     await press
@@ -4890,7 +4915,10 @@ export function run(test) {
 
     /* A unit that goes quiet after the first frame, past the wait, then sends the rest. */
     const stall = await onTheLine('am4', { stallAfterHead: 4000 })
-    const given = stall.get('/presets/5/scenes')
+    const given = drive(stall.clock, whole(stall, 5))
+    given.catch(() => {})
+    await advance(stall.clock, 100)
+    assert.deepEqual(stall.unit.state.dumped, [5], 'the test pressed the scene before the preset was asked for')
     const after = stall.post('/scene', { index: 3 })
     await assert.rejects(given, (e) => e.status === 504, 'a stalled preset was read')
     await after
@@ -4898,36 +4926,31 @@ export function run(test) {
     assert.equal(stall.unit.state.scene, 3, 'the press was lost')
     assert.equal(stall.unit.state.frozen, false)
     /* Not again by itself: a read given up part-way would hold the line again on every visit. */
-    await assert.rejects(stall.get('/presets/5/scenes'), (e) => e.status === 501)
+    assert.deepEqual((await stall.get('/presets/5/scenes')).names, ['', '', '', ''])
     assert.deepEqual(stall.unit.state.dumped, [5], 'a preset given up on part-way was read again with nothing asking')
     /* Refresh names asks again: one stalled read does not turn the names off. */
-    stall.wire.forgetSceneNames()
     stall.unit.opt.stallAfterHead = 0
-    assert.deepEqual((await stall.get('/presets/5/scenes')).names, ['CLEAN', 'CRUNCH', 'LEAD BOOST', ''])
+    assert.deepEqual((await drive(stall.clock, whole(stall, 5))).names, ['CLEAN', 'CRUNCH', 'LEAD BOOST', ''])
     stall.wire.close()
   })
 
-  test('an AM4 that never answers for a stored preset is not asked again; a damaged one is not believed', async () => {
+  test('an AM4 that never answers for a stored preset holds the line no longer than its gap; a damaged one is not believed', async () => {
     const quiet = await onTheLine('am4', { noDumps: true })
-    await assert.rejects(quiet.get('/presets/5/scenes'), (e) => e.status === 504)
+    await assert.rejects(drive(quiet.clock, whole(quiet, 5)), (e) => e.status === 504)
     assert.ok(quiet.clock.now() < 5000, 'a unit that never answers held the line for more than its gap')
-    assert.ok(quiet.logs.some((l) => /not asked for again on this connection/.test(l)))
-    await assert.rejects(quiet.get('/presets/6/scenes'), (e) => e.status === 501)
+    assert.ok(quiet.logs.includes('the AM4 did not answer a request for a stored preset'))
+    /* Not asked again until Refresh names is pressed again. */
+    await quiet.get('/presets/5/scenes')
     assert.deepEqual(quiet.unit.state.dumped, [5], 'a unit that never answers was asked again')
-    /* Unless Refresh names asks. */
-    quiet.wire.forgetSceneNames()
-    await assert.rejects(quiet.get('/presets/6/scenes'), (e) => e.status === 504)
+    await assert.rejects(drive(quiet.clock, whole(quiet, 6)), (e) => e.status === 504)
     assert.deepEqual(quiet.unit.state.dumped, [5, 6], 'Refresh names did not ask a unit that once did not answer')
     /* And the line is free again for everything else. */
-    assert.deepEqual(await quiet.get('/preset'), { number: 5, name: 'Clean Room' })
+    assert.deepEqual(await quiet.get('/preset'), { number: 6, name: 'Clean Room' })
     quiet.wire.close()
 
     const damaged = await onTheLine('am4', { damageDump: true })
-    await assert.rejects(damaged.get('/presets/5/scenes'), (e) => e.status === 504)
+    await assert.rejects(drive(damaged.clock, whole(damaged, 5)), (e) => e.status === 504)
     assert.ok(damaged.logs.some((l) => /scene names of B02 came back damaged/.test(l)))
-    /* Damaged is not silent: the next try still goes to the unit. */
-    await assert.rejects(damaged.get('/presets/5/scenes'), (e) => e.status === 504)
-    assert.deepEqual(damaged.unit.state.dumped, [5, 5])
     damaged.wire.close()
   })
 
@@ -4990,11 +5013,11 @@ export function run(test) {
    * THE AM4'S OWN TUNER. "On the AM4 the tuner doesn't activate on the
    * device, it only shows it on the phone ... I have a MIDI device that does
    * it." Its two settings are read, then its own CC goes on its own channel,
-   * then the four readings as before; the close sends the same CC at 0.
+   * then the three readings; the close sends the same CC at 0.
    */
   const READ_TUNER_CC = 'F0 00 01 74 15 01 01 00 49 00 0D 00 00 00 00 00 54 F7'
   const READ_CHANNEL = 'F0 00 01 74 15 01 01 00 3A 00 0D 00 00 00 00 00 27 F7'
-  const TUNER_POLLS = ['tuner note', 'tuner frequency', 'tuner cents', 'tuner string']
+  const TUNER_POLLS = ['tuner note', 'tuner frequency', 'tuner cents']
   /* Everything sent but the readings, which come at their own pace. */
   const besidesReadings = (t, from = 0) =>
     t
@@ -5004,7 +5027,7 @@ export function run(test) {
       .map(hex)
   const readingsOf = (t) => t.events.filter((e) => e.type === 'tuner')
 
-  test('the AM4 tuner: its own tuner opened by its own CC, then its four readings, as a note', async () => {
+  test('the AM4 tuner: its own tuner opened by its own CC, then its three readings, as a note', async () => {
     /* Answers shaped like his AM4's (0 in the whole number, the value in the float), and one case in the shape first assumed. */
     for (const [options, cc, shape] of [
       [{ unitTunerCc: 20, unitChannel: 3 }, 'B2 14', 'whole number 0, float 20, words “CC #20”'],
@@ -5019,7 +5042,7 @@ export function run(test) {
       const why = JSON.stringify(options)
       assert.deepEqual(await t.post('/tuner', { on: true }), { ok: true, unitTuner: 'opened' }, why)
       await advance(t.clock, 1000)
-      assert.deepEqual(t.frames().slice(0, 7).map(hex), [READ_TUNER_CC, READ_CHANNEL, `${cc} 7F`, ...[1, 2, 3, 4].map((w) => hex(t.sx.buildAm4TunerPoll(w)))], why)
+      assert.deepEqual(t.frames().slice(0, 6).map(hex), [READ_TUNER_CC, READ_CHANNEL, `${cc} 7F`, ...[1, 2, 3].map((w) => hex(t.sx.buildAm4TunerPoll(w)))], why)
       assert.equal(t.unit.state.tunerOpen, true, `the AM4’s own tuner did not open: ${why}`)
       const readings = readingsOf(t)
       assert.ok(readings.length >= 2, `only ${readings.length} readings`)
@@ -6563,8 +6586,9 @@ export function run(test) {
 
     /* The reads and the CC wait for a stored preset coming back, and are never sent into it. */
     const t = await onTheLine('am4', { unitTunerCc: 20 })
-    const names = t.wire.request('/presets/5/scenes')
-    await advance(t.clock, 20)
+    const names = whole(t, 5)
+    await advance(t.clock, 100)
+    assert.deepEqual(t.unit.state.dumped, [5], 'the test opened the tuner before the preset was asked for')
     const on = t.wire.request('/tuner', { method: 'POST', body: JSON.stringify({ on: true }) })
     await drive(t.clock, names)
     assert.deepEqual(await drive(t.clock, on), { ok: true, unitTuner: 'opened' })
@@ -6574,13 +6598,16 @@ export function run(test) {
     assert.equal(t.unit.state.tunerOpen, false)
     /* And a preset asked for while the channel is being read goes first: the 127 waits behind it, not into it. */
     const w = await onTheLine('am4', { unitTunerCc: 20, delay: 60 })
-    const opening = w.wire.request('/tuner', { method: 'POST', body: JSON.stringify({ on: true }) })
-    await advance(w.clock, 90)
-    assert.deepEqual(w.frames().map(hex), [READ_TUNER_CC, READ_CHANNEL], 'the test asked for the preset at the wrong moment')
+    /* (Which preset it is on heard a moment before, so the stored preset is the next thing Refresh names asks for.) */
+    w.unit.opt.namesNotThere = true
+    w.wire.forgetSceneNames()
     const coming = w.wire.request('/presets/5/scenes')
+    const opening = w.wire.request('/tuner', { method: 'POST', body: JSON.stringify({ on: true }) })
     await drive(w.clock, coming)
     await drive(w.clock, opening)
-    assert.deepEqual(besidesReadings(w).slice(0, 4), [READ_TUNER_CC, READ_CHANNEL, hex(w.sx.buildAm4StoredDump(5)), 'B0 14 7F'])
+    const went = besidesReadings(w)
+    assert.deepEqual(went.slice(0, 5).sort(), [hex(w.sx.buildAm4Structure()), READ_TUNER_CC, READ_CHANNEL, hex(w.sx.buildAm4StoredDump(5)), 'B0 14 7F'].sort())
+    assert.ok(went.indexOf('B0 14 7F') > went.indexOf(hex(w.sx.buildAm4StoredDump(5))) && went.indexOf(hex(w.sx.buildAm4StoredDump(5))) > 0, went.join('\n'))
     assert.deepEqual(w.unit.state.heardWhileSending.map(hex), [], 'the 127 was sent into a preset coming back')
     assert.equal(w.unit.state.tunerOpen, true)
     await w.post('/tuner', { on: false })
@@ -6589,7 +6616,7 @@ export function run(test) {
     const v = await onTheLine('am4', { unitTunerCc: 20 })
     await v.post('/tuner', { on: true })
     await advance(v.clock, 300)
-    v.wire.request('/presets/6/scenes').catch(() => {})
+    whole(v, 6).catch(() => {})
     await advance(v.clock, 1200)
     assert.ok(v.unit.state.dumped.includes(6), 'the test let go before the preset was asked for')
     const mark = v.sent.length
@@ -6609,8 +6636,8 @@ export function run(test) {
     await g.post('/tuner', { on: true })
     await advance(g.clock, 300)
     assert.equal(g.unit.state.tunerOpen, true)
-    await assert.rejects(drive(g.clock, g.wire.request('/presets/5/scenes')), (e) => e.status === 504, 'a stalled preset was read')
-    assert.ok(g.logs.includes('gave up on the scene names of B02 part-way; Refresh names asks again'), 'the test did not give up part-way')
+    await assert.rejects(drive(g.clock, whole(g, 5)), (e) => e.status === 504, 'a stalled preset was read')
+    assert.ok(g.logs.includes('gave up on the scene names of B02 part-way'), 'the test did not give up part-way')
     assert.ok(g.clock.now() < g.unit.state.sendingUntil, 'the test let go after the AM4 had finished sending')
     const held = g.sent.length
     assert.deepEqual(g.wire.close(), { unitTunerOwed: true })
@@ -6933,6 +6960,9 @@ export function run(test) {
     for (const path of ['/device/detect', '/device', '/preset', '/scene', '/tempo', '/preset/blocks', '/preset/scene-state', '/presets/0', '/presets/103', '/presets/7', '/presets/5/summary', '/presets/5/scenes']) {
       await tryIt(path)
     }
+    /* And the stored preset whole, which only Refresh names asks for, where the AM4's answer has no names in it. */
+    await drive(t.clock, whole(t, 5))
+    t.unit.opt.namesNotThere = false
     await tryIt('/preset/select', 'POST', { number: 6 })
     await tryIt('/preset/select', 'POST', { number: 5 })
     for (const index of [0, 1, 2, 3]) await tryIt('/scene', 'POST', { index })
@@ -10014,11 +10044,12 @@ export function run(test) {
       'Footswitch changes may take a moment to show.',
       'About 30 feet of range.',
       'The adapter connects to one thing at a time.',
-      'On the AM4, scene names take a moment the first time a preset is seen.',
       'On the FM3, FM9 and Axe-Fx III, a cab is chosen with the computer.'
     ]) {
       assert.ok(page.includes(`'${line}'`), `the page does not say: ${line}`)
     }
+    /* Not since 3.0.56: they come with the answer that says which preset the AM4 is on (test/am4-quick.mjs). */
+    assert.ok(!/scene names take a moment/.test(page), 'the page still says an AM4’s scene names are slow')
     /*
      * And last, what is not there over Bluetooth at all, from lib/editWords
      * by whether the volume button is there (changed on purpose: lib/sceneLevel,
@@ -10073,8 +10104,7 @@ export function run(test) {
     assert.equal(lacksVolume({ unit: 'vp4', mine: true, edit: false }), true)
     assert.match(oneLine, /const cabsHere = \(editOpen && cabPickerOverBluetooth\(b\.unit\)\) \|\| !computerHas\(b\.unit\)\.cabs/)
     assert.match(oneLine, /const theirs = computerHas\(b\.unit\) const lacks = \{ volume: volume \|\| !theirs\.volume, looper: gone\.looper \|\| !theirs\.looper, click: gone\.click \|\| !theirs\.click, footswitches: gone\.footswitches \|\| !theirs\.footswitches \}/)
-    assert.match(oneLine, /const said = \(line\) => !!line && !\(cabsHere && line === CAB_WITH_COMPUTER\) && !\(line === EDITING_LINE_BOTH && !theirs\.mods\) && !\(line === AM4_SCENE_NAMES && b\.unit !== 'am4'\)/)
-    assert.ok(oneLine.includes("const AM4_SCENE_NAMES = 'On the AM4, scene names take a moment the first time a preset is seen.'"))
+    assert.match(oneLine, /const said = \(line\) => !!line && !\(cabsHere && line === CAB_WITH_COMPUTER\) && !\(line === EDITING_LINE_BOTH && !theirs\.mods\) return \(/)
     /* The two a computer still has alone on an FM3, FM9 or Axe-Fx III, said there and nowhere else. */
     assert.ok(oneLine.includes("const COMPUTER_ALONE = 'The metronome’s Tap along, and adding a looper at the end of the chain in one tap, need the computer.'"))
     assert.match(oneLine, /\{theirs\.tapAlong && theirs\.looperAtEnd \? <Bullet>\{COMPUTER_ALONE\}<\/Bullet> : null\}/)
@@ -15598,7 +15628,8 @@ export function run(test) {
     }
     /* A long answer that stalls after its first frame (an AM4's stored preset): the frame that came is said as part of the answer, not as no whole message. */
     {
-      const stall = await onTheLine('am4', { stallAfterHead: 4000 })
+      const stall = await onTheLine('am4', { stallAfterHead: 4000, namesNotThere: true })
+      stall.wire.forgetSceneNames()
       await stall.get('/presets/5/scenes').catch(() => null)
       const line = stall.logs.find((l) => /^no answer to the scene names of B02 /.test(l))
       assert.match(line, /^no answer to the scene names of B02 in \d+ ms: \d+ bytes came in meanwhile, 1 message that was part of its answer$/, line)
