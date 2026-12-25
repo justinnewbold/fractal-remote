@@ -150,8 +150,8 @@ setting, and nothing an app asks for changes it. Leave the lid open at a gig.
 
 ## Starting when the computer turns on (Linux)
 
-For a computer that lives on a pedalboard or in a rack — a Raspberry Pi with
-no screen, most of all. Settings → About → **Start when this computer turns
+For a computer that lives on a pedalboard or in a rack — a Raspberry Pi or an
+Orange Pi with no screen, most of all. Settings → About → **Start when this computer turns
 on**, or the same item in the tray's menu. Switched on, the app starts by
 itself whenever the computer does, with no window: it serves the phone and
 talks to the unit, and its tray icon is there for anybody who plugs a screen
@@ -225,6 +225,24 @@ AppImage file where it is — it is the app itself, and the start-up entry
 names it. If you move it, open it once from its new place and the entry
 follows it.
 
+### An Orange Pi on a pedalboard
+
+The same app, the same arm64 AppImage and the same rules
+([`lib/board.mjs`](lib/board.mjs) knows either board by its own name, so an
+Orange Pi puts its own updates in as a Raspberry Pi does). The customers'
+version is [`public/orange-pi.html`](../public/orange-pi.html), at
+fractal.newbold.cloud/orange-pi. Where it differs from the steps above:
+
+1. The system is **Armbian's**, a desktop image for the board (GNOME for the
+   5s and the 3B, Xfce for the others), written with Armbian Imager. There is
+   no Raspberry Pi Connect, so a screen and a keyboard once.
+2. **Armbian signs itself in at its first start only.** With automatic login
+   off the desktop never starts with nobody there, and nor does the app:
+   Settings → System → Users → Automatic Login on GNOME, or
+   `sudo armbian-config --cmd XFCE03` on Xfce.
+3. If double-clicking the AppImage does nothing:
+   `sudo apt update; sudo apt install fuse3 libfuse2 zlib1g-dev`.
+
 ### The unit's MIDI on Linux
 
 What follows is for whoever reads a report from a Pi; the report's
@@ -238,7 +256,11 @@ What follows is for whoever reads a report from a Pi; the report's
   names when it sees the cut), and a restart. A Pi 5's pages are 16 KB. For a
   player, the Pi guide says it step by step, with the check and the undo:
   public/raspberry-pi.html, under "An AM4 on a Pi 3 or Pi 4"
-  (fractal.newbold.cloud/raspberry-pi#am4).
+  (fractal.newbold.cloud/raspberry-pi#am4). On most Orange Pis snd-seq-midi
+  is built into the kernel, where a file in modprobe.d is never read, so
+  their guide's line writes a second one, in `/etc/tmpfiles.d/`, that sets
+  `/sys/module/snd_seq_midi/parameters/input_buffer_size` at every start
+  (fractal.newbold.cloud/orange-pi#am4).
 - **ForgeFX's own reader.** From computer app 1.87.47 the unit's replies
   come in through ForgeFX's own ALSA client (a small `python3` reader with
   a 2000-cell queue, where RtMidi's has 200); output stays on RtMidi. It

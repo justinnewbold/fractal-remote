@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Set up an Orange Pi — Fractal Remote</title>
+    <meta
+      name="description"
+      content="Put Fractal Remote on an Orange Pi by your Fractal unit, so your phone controls it with no laptop: what you need, and every step."
+    />
+    <script>
+      /* The app's own choice in this browser: Light or Dark, the system on Auto, Dark when nothing was chosen. */
+      ;(function () {
+        var chosen = null
+        try {
+          chosen = window.localStorage.getItem('fab.theme')
+        } catch (e) {
+          /* Storage refused: the app's default, Dark. */
+        }
+        if (chosen !== 'auto') document.documentElement.setAttribute('data-theme', chosen === 'light' ? 'light' : 'dark')
+      })()
+    </script>
+    <style>
+      :root {
+        --chassis: #0d0f12;
+        --panel: #15181d;
+        --panel-hi: #1c2027;
+        --rule: #262b33;
+        --silk: #e6e3dc;
+        --silk-dim: #878d97;
+        --signal: #f0a73c;
+        --ok: #63c68c;
+        --fault: #e0684f;
+        color-scheme: dark;
+      }
+      /* The app's light theme, from src/styles.css. */
+      @media (prefers-color-scheme: light) {
+        :root:not([data-theme="dark"]) {
+          --chassis: #f2efe9;
+          --panel: #faf8f4;
+          --panel-hi: #ffffff;
+          --rule: #d8d3c8;
+          --silk: #23262b;
+          --silk-dim: #3f444c;
+          --signal: #9c5f12;
+          --ok: #1f7a45;
+          --fault: #b23b23;
+          color-scheme: light;
+        }
+      }
+      :root[data-theme="light"] {
+        --chassis: #f2efe9;
+        --panel: #faf8f4;
+        --panel-hi: #ffffff;
+        --rule: #d8d3c8;
+        --silk: #23262b;
+        --silk-dim: #3f444c;
+        --signal: #9c5f12;
+        --ok: #1f7a45;
+        --fault: #b23b23;
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      /* Whatever the script hides stays hidden, whatever else styles it. */
+      [hidden] { display: none !important; }
+      body {
+        margin: 0;
+        padding: 48px 20px 96px;
+        background: var(--chassis);
+        color: var(--silk);
+        font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main { max-width: 720px; margin: 0 auto; }
+      h1 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; }
+      h2 { font-size: 22px; line-height: 1.3; margin: 48px 0 8px; }
+      h3 { font-size: 17px; margin: 28px 0 6px; color: var(--signal); }
+      h4 { font-size: 16px; margin: 26px 0 4px; color: var(--signal); }
+      .when { color: var(--silk-dim); margin: 0 0 32px; font-size: 14px; }
+      .lead {
+        padding: 16px 20px;
+        border-left: 3px solid var(--signal);
+        background: var(--panel);
+        border-radius: 0 8px 8px 0;
+      }
+      a { color: var(--signal); overflow-wrap: anywhere; }
+      ul, ol { padding-left: 24px; }
+      li { margin: 8px 0; }
+      footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--silk-dim); font-size: 14px; }
+      code { background: var(--panel); padding: 1px 5px; border-radius: 4px; font-size: 14px; overflow-wrap: anywhere; }
+      .dim { color: var(--silk-dim); font-size: 15px; }
+      :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+      details { margin: 12px 0; padding: 10px 14px; background: var(--panel); border-radius: 8px; }
+      details > summary { cursor: pointer; font-weight: 600; }
+      details[open] > summary { margin-bottom: 8px; }
+      details code { background: var(--panel-hi); }
+      /* A line to copy: one click takes the whole of it. */
+      .line { display: block; margin: 8px 0; padding: 10px 12px; user-select: all; -webkit-user-select: all; }
+    </style>
+  </head>
+  <body>
+    <!--
+      THE ORANGE PI SETUP GUIDE. "The orange pie should work just like the
+      raspberry pi. We provide specific instructions for that one? Also update
+      the app to provide orange pie instructions as well ... They should be
+      almost identical" (Justin, 24 December 2026). So it is the Raspberry Pi
+      guide (raspberry-pi.html), section for section and with the same
+      anchors, and it differs only where the boards do.
+
+      WHERE THEY DIFFER, and where each came from (24 December 2026):
+      - No Raspberry Pi Connect, so a screen, a keyboard and a mouse once.
+      - The card's system is Armbian's, written by Armbian Imager, because
+        Orange Pi's own systems are on Google Drive, which refused every one
+        of them that day for having been downloaded too often. Armbian's list
+        had a ready desktop for every board named here: GNOME for the 5s and
+        the 3B, Xfce for the rest.
+      - AUTOMATIC LOGIN. Armbian signs itself in at the first start only, and
+        switches that off twenty seconds later (its own armbian-firstlogin).
+        The app starts when somebody is signed in, so without part 3 it never
+        starts with no screen.
+      - Executable as Program, Automatic Login and Allow this file to run as a
+        program are those systems' own words, read off the screens of the same
+        versions (GNOME 50, Xfce 4.18).
+      - The AM4 setting goes in two files, in one line: on most Orange Pis
+        that part of Linux is built in, where the Raspberry Pi guide's file is
+        never read, and on some it is not.
+
+      Nobody here has set one up yet. No Amazon links either: none has been
+      picked, so the Associates sentence is not on this page.
+    -->
+    <main>
+      <h1>Set up an Orange Pi for Fractal Remote</h1>
+      <p class="when">Fractal Remote · last updated 24 December 2026</p>
+      <p class="lead">
+        An Orange Pi is a small computer, about the size of a deck of cards. Set up once, it sits
+        by your Fractal unit and runs the Fractal Remote app by itself, so your phone controls the
+        unit with no laptop at the gig. Using it from your phone is part of the app’s full version.
+      </p>
+      <p class="dim">
+        On this page: <a href="#buy">what you need</a> · <a href="#setup">setting it up</a> ·
+        <a href="#am4">an AM4 or VP4</a> · <a href="#trouble">if something goes wrong</a> · <a href="#updates">updates</a> ·
+        <a href="#gigs">for gigs</a> · <a href="#retire">retiring an old one</a>
+      </p>
+
+      <h2 id="buy">What you need</h2>
+      <p class="dim">Haven’t bought one yet? A <a href="/raspberry-pi">Raspberry Pi</a> does the same job and is easier to set up, because it needs no screen.</p>
+      <ul>
+        <li><strong>An Orange Pi with 2 GB of memory or more.</strong> See <a href="#which">which ones</a>.</li>
+        <li><strong>Its own power supply</strong>, 5V with a USB-C plug: 4A for a 5, 5B or 5 Plus, 5A for a 5 Pro, 5 Max, 5 Ultra or 4A, and 3A for the smaller ones. Not a phone charger.</li>
+        <li><strong>Wifi.</strong> The 5 and the 5 Plus have none built in: add Orange Pi’s own wifi card, a USB wifi adapter that works with Linux, or a network cable.</li>
+        <li><strong>A microSD card of 32 GB or more.</strong> It gets wiped.</li>
+        <li><strong>A screen, once, for the setup:</strong> a TV or monitor with an HDMI cable, a USB keyboard and a mouse. (A Zero 3 takes a micro-HDMI cable, a Zero 2W a mini-HDMI one.)</li>
+        <li><strong>A Mac, Windows PC or Linux computer</strong> with a microSD card reader, to write the card.</li>
+        <li><strong>The USB cable for your unit</strong>: USB-A to USB-B (a “printer cable”) for an FM3, FM9 or Axe-Fx III, or USB-A to USB-C for an AM4. It has to be a data cable, not a charge-only one.</li>
+      </ul>
+
+      <h3 id="which">Which Orange Pi</h3>
+      <ul>
+        <li><strong>Best:</strong> an Orange Pi 5, 5B, 5 Plus, 5 Pro, 5 Max or 5 Ultra.</li>
+        <li><strong>Slower:</strong> a 3B, 4A, 4 Pro or 4 LTS, or a Zero 3 or Zero 2W with 2 GB or more. The two Zeros also need a USB hub for the setup.</li>
+        <li><strong>Not recommended:</strong> any with 1 GB or 1.5 GB (too little memory).</li>
+        <li><strong>Won’t work:</strong> the older 32-bit ones, such as the One, Lite, PC and first Zero, and the RV, RV2 and R2S, which have a different kind of chip.</li>
+      </ul>
+
+      <h2 id="setup">Setting it up</h2>
+      <h3>1. Put a system on the card, from your computer</h3>
+      <ol>
+        <li>Download <strong>Armbian Imager</strong> from <a href="https://imager.armbian.com/">imager.armbian.com</a> and open it. Armbian is a free system made for boards like this one.</li>
+        <li>Put the card in the reader. Choose <strong>Orange Pi</strong> (it may be listed as Xunlong, the company that makes them), then your board, then an image that says <strong>GNOME</strong>: the recommended one, if there are two. Then choose your card.</li>
+        <li>Let it download, write and check the card. That wipes the card.</li>
+      </ol>
+      <h3>2. Start it, with a screen</h3>
+      <ol>
+        <li>Put the card in the Orange Pi. Plug in the screen, the keyboard and the mouse, and the power last. The first start takes a few minutes.</li>
+        <li>It asks for your wifi, then a username and a password. Make both from letters and numbers only, and write them down. Then its desktop opens.</li>
+      </ol>
+      <h3>3. Let it sign itself in</h3>
+      <p>On the Orange Pi, open <strong>Settings</strong> → <strong>System</strong> → <strong>Users</strong> and switch on <strong>Automatic Login</strong>. (If it’s grayed out, click <strong>Unlock</strong> and type the password you made.) Without this, the app can’t start when there’s no screen.</p>
+      <h3>4. Put Fractal Remote on it</h3>
+      <ol>
+        <li>Open the Orange Pi’s web browser, type <code>fractal.newbold.cloud/downloads</code> into its address bar, and download <strong>Raspberry Pi, Orange Pi and other ARM — AppImage</strong>. Close the browser.</li>
+        <li>Open <strong>Files</strong> and its Downloads folder. Right-click the file ending in <code>arm64.AppImage</code>, choose <strong>Properties</strong>, scroll down, and switch on <strong>Executable as Program</strong>. Close that, then double-click the file.</li>
+        <li>Choose <strong>I already have an account</strong> and sign in with the same account as your phone. Then open Settings (⚙) → <strong>About</strong> and tick <strong>Start when this computer turns on</strong>.</li>
+        <li>Plug your unit into the Orange Pi with its USB cable and switch it on. Open Fractal Remote on your phone: it finds the Orange Pi and your unit.</li>
+      </ol>
+      <h3>5. Test it</h3>
+      <p>Click the top right corner of the Orange Pi’s screen, then the power symbol, then <strong>Power Off</strong>. When the screen goes dark, unplug the power, the screen, the keyboard and the mouse. Plug the power back in and wait a few minutes: your phone finds your unit again, with no screen at all. That’s it.</p>
+      <details>
+        <summary>A 4A, 4 Pro, 4 LTS, Zero 3 or Zero 2W? Three small differences</summary>
+        <p>In part 1, their image says <strong>Xfce</strong>, not GNOME. Then:</p>
+        <ul>
+          <li><strong>Part 3:</strong> open Terminal, type <code>sudo armbian-config --cmd XFCE03</code>, press Enter, and type the password you made.</li>
+          <li><strong>Part 4:</strong> in the file’s Properties, open the <strong>Permissions</strong> tab and tick <strong>Allow this file to run as a program</strong>.</li>
+          <li><strong>Part 5:</strong> to turn it off, open the menu in the corner and choose <strong>Log Out</strong>, then <strong>Shut Down</strong>.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Your board isn’t listed, or won’t start? Use Orange Pi’s own system</summary>
+        <ol>
+          <li>On <a href="http://www.orangepi.org/html/serviceAndSupport/index.html">Orange Pi’s downloads</a>, choose your board, then <strong>Debian Image</strong>, and take the file with <code>bookworm_desktop_xfce</code> in its name. (It’s on Google Drive. If Google says too many people have downloaded it, try the next day.)</li>
+          <li>Unpack it (7-Zip on Windows, The Unarchiver on a Mac), and write the <code>.img</code> file to the card with the free <a href="https://etcher.balena.io/">balenaEtcher</a>.</li>
+          <li>Start it with a screen and join your wifi (the network symbol, top right). It signs itself in, so skip part 3.</li>
+          <li>Its password is <code>orangepi</code> on every one there is, so stop other computers signing in to it: open Terminal, type <code>sudo systemctl disable --now ssh</code>, press Enter, and type <code>orangepi</code>.</li>
+          <li>Do part 4. In the file’s Properties, open the <strong>Permissions</strong> tab and tick <strong>Allow this file to run as a program</strong>.</li>
+        </ol>
+      </details>
+
+      <h2 id="am4">An AM4 or VP4</h2>
+      <p>With an AM4 or VP4, give the Orange Pi one setting so the app can read a whole preset in one go. Backups need that. The rest of the app works without it.</p>
+      <details>
+        <summary>Give it the setting</summary>
+        <ol>
+          <li>Open this page in the Orange Pi’s web browser, so you can copy from it: <code>fractal.newbold.cloud/orange-pi</code>.</li>
+          <li>Copy this line (one click picks all of it). Open Terminal, right-click, choose Paste, press Enter, and type your password if it asks.
+            <code class="line">echo w /sys/module/snd_seq_midi/parameters/input_buffer_size - - - - 65536 | sudo tee /etc/tmpfiles.d/fractal-remote-midi.conf; echo options snd-seq-midi input_buffer_size=65536 | sudo tee /etc/modprobe.d/fractal-remote-midi.conf</code></li>
+          <li>Restart the Orange Pi.</li>
+        </ol>
+        <p>To check it, plug your unit in, open Fractal Remote on the Orange Pi, then type <code>cat /sys/module/snd_seq_midi/parameters/input_buffer_size</code> in Terminal: <strong>65536</strong> means it’s on; <strong>4096</strong> means restart once more. To undo it, type <code>sudo rm /etc/tmpfiles.d/fractal-remote-midi.conf /etc/modprobe.d/fractal-remote-midi.conf</code> and restart.</p>
+      </details>
+
+      <h2 id="trouble">If something goes wrong</h2>
+      <ul>
+        <li><strong>Nothing on the screen:</strong> try another HDMI socket (on a 5 Plus and a 5 Ultra, one is an input), and use the power supply your board asks for. On a 5 Plus, the power goes in the USB-C socket next to the network sockets. Still nothing? Write the card again.</li>
+        <li><strong>Double-clicking the app does nothing:</strong> check the file ends in <code>arm64.AppImage</code> and Executable as Program is on. Still nothing? Open Terminal, type <code>sudo apt update; sudo apt install fuse3 libfuse2 zlib1g-dev</code>, press Enter, answer Y if it asks, and double-click the app again.</li>
+        <li><strong>It works with the screen plugged in, but not without it:</strong> do part 3 again, and check Start when this computer turns on is ticked. Both on already? A small “HDMI dummy plug” in the screen socket makes it think a screen is there.</li>
+        <li><strong>The phone says there is no computer:</strong> sign in to the same account on both, check Start when this computer turns on is ticked, and give the Orange Pi a few minutes after switching on.</li>
+        <li><strong>The app can’t find your unit:</strong> use a data cable, not a charge-only one, and switch the unit off and on. Still nothing? Open Terminal, type <code>sudo usermod -aG dialout $USER</code>, press Enter, and restart the Orange Pi.</li>
+      </ul>
+      <p class="dim">More is on the <a href="/support">support page</a>.</p>
+
+      <h2 id="updates">Updates</h2>
+      <!-- The Raspberry Pi guide's own paragraph: computer app 3.0.58 on treats
+           an Orange Pi the same (pedalboardBoard in desktop/lib/board.mjs). -->
+      <p>The app keeps itself up to date. A new version goes in by itself once nobody has used the Orange Pi for half an hour: no phone connected, nobody touching its screen, no preset or scene changed on the unit, and no other app on the Orange Pi using it. It waits a day after a new version comes out. When you switch the Orange Pi on with an update waiting, it goes in after a few minutes with nobody using it. The remote drops out while it restarts and comes back by itself.</p>
+
+      <h2 id="gigs">For gigs</h2>
+      <ul>
+        <li><strong>Internet:</strong> your phone’s hotspot is surest. Add it once at home from the Orange Pi’s desktop, and the Orange Pi joins it by itself. A venue’s wifi with a sign-in page won’t work.</li>
+        <li><strong>Power:</strong> plug its own power supply into the wall, not a pedal power supply or a power bank.</li>
+        <li><strong>Shutting down:</strong> with a screen, choose Power Off, then unplug it. With no screen, just unplug it when you’ve finished playing. Once in a while that can spoil a memory card, so a spare card, set up the same way, is worth having.</li>
+      </ul>
+
+      <h2 id="retire">Retiring an old one</h2>
+      <p>On the old Orange Pi, open Fractal Remote, then Settings → My rig → Phone &amp; computer → Phone remote → <strong>Turn off</strong>, and under About untick Start when this computer turns on. Giving the card away? Write a fresh system on it first.</p>
+
+      <footer>
+        <!-- These words are shared/affiliation.mjs, Fractal Audio's own sentence
+             (their letter, 18 October 2026), copied because a static page
+             cannot import. A test holds the two to each other. -->
+        <p>
+          Fractal Remote is independently developed and is not affiliated with, endorsed by, or
+          supported by Fractal Audio Systems, LLC.
+        </p>
+        <p>
+          &ldquo;Fractal Audio&rdquo;, &ldquo;Axe-Fx&rdquo;, &ldquo;FM3&rdquo;, &ldquo;FM9&rdquo;,
+          &ldquo;AM4&rdquo; and &ldquo;VP4&rdquo; are trademarks of Fractal Audio Systems, LLC,
+          used here only to say which hardware this app works with. Fractal Remote is not connected
+          with Orange Pi or its maker Shenzhen Xunlong Software, Armbian, balena or Raspberry Pi Ltd
+          either. Their names are their owners’, used here only to say what this guide is about.
+        </p>
+        <p>
+          <a href="https://apps.apple.com/app/id6812916461">Get the iPhone app</a> ·
+          <a href="/android">Get the Android app</a> ·
+          <a href="/downloads">Download the computer app</a> ·
+          <a href="/support">Support</a> ·
+          <a href="/privacy">Privacy</a> ·
+          <a href="/notices">Third-party licenses</a>
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

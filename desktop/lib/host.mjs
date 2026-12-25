@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { networkInterfaces, hostname as osHostname, release as osRelease } from 'node:os'
 import { DEFAULT_PROJECT, HOSTED_ORIGIN } from './project.mjs'
 import { AXIOM_ORIGIN } from './axiom.mjs'
+import { boardName } from './board.mjs'
 
 export const DEFAULT_PORT = 5056
 export const DEFAULT_NAME = 'fractal'
@@ -228,7 +229,8 @@ export function prettyHostname(name = osHostname()) {
 
 /**
  * WHAT KIND OF COMPUTER THIS IS, in the few words a person says it: "macOS
- * 15.3 (Apple silicon)", "Windows 11", "Raspberry Pi 5", "Linux (x64)".
+ * 15.3 (Apple silicon)", "Windows 11", "Raspberry Pi 5", "Orange Pi 5",
+ * "Linux (x64)".
  *
  * "Can we find out which computer is being used as well?" (Justin, 29
  * October 2026, reading the first gear notes, whose computer was blank on
@@ -240,7 +242,8 @@ export function prettyHostname(name = osHostname()) {
  * `systemVersion` is Electron's own (process.getSystemVersion: "15.3.1" on
  * a Mac, "10.0.22631" on Windows); without it the kernel's release is read,
  * which on a Mac is Darwin's number. `model` is a Linux board's own name
- * (/proc/device-tree/model), which is how a Raspberry Pi says which it is.
+ * (/proc/device-tree/model), which is how a Raspberry Pi or an Orange Pi
+ * says which it is.
  * Held to 40 characters, the gear notes' own limit.
  */
 /*
@@ -315,18 +318,18 @@ export function computerKind({ platform = process.platform, release = '', system
     return say(`Windows${major ? ` ${major}` : ''}${onArm}`)
   }
   if (platform === 'linux') {
-    const pi = String(model || '').replace(/\0/g, '').match(/Raspberry Pi (Zero 2 W|Zero W|Zero|Compute Module \d+\+?|\d+\+?|400|500)/)
+    const board = boardName(model)
     const system = linuxSystem(os)
     const bits = arch === 'arm64' || arch === 'x64' ? '64-bit' : arch === 'arm' || arch === 'ia32' ? '32-bit' : ''
-    if (pi) {
+    if (board) {
       /*
        * A Compute Module by its own short name ("CM4"), and whole parts off
        * the end, the bits and then the system, until it fits the 40: never
        * "Debian 1" or "(64-bi" (4 November 2026, a CM4 and a Zero 2 W ran
-       * past it and were cut mid-number).
+       * past it and were cut mid-number). An Orange Pi the same way, since 24
+       * December 2026 (board.mjs has what each calls itself).
        */
-      const board = pi[1].replace(/^Compute Module /, 'CM')
-      const parts = [`Raspberry Pi ${board}`, system ? ` · ${system}` : '', bits ? ` (${bits})` : ''].filter(Boolean)
+      const parts = [board, system ? ` · ${system}` : '', bits ? ` (${bits})` : ''].filter(Boolean)
       while (parts.length > 1 && parts.join('').length > 40) parts.pop()
       return say(parts.join(''))
     }
@@ -340,14 +343,32 @@ export function computerKind({ platform = process.platform, release = '', system
  * "Raspberry Pi 5 Model B Rev 1.0"), from /proc/device-tree/model; '' where
  * there is none. Never throws. The update that goes in by itself asks it
  * (selfUpdatingBox in autostart.mjs), as thisComputer does for its words.
+ *
+ * A board that names only its chip there (an Orange Pi Zero 4 says
+ * "sun60iw2") is asked for by the system on its card instead: Armbian writes
+ * the board it was made for in /etc/armbian-release (BOARD_NAME="Orange Pi
+ * 5", read in its own Orange Pi 5 system on 24 December 2026). Orange Pi's
+ * own systems are made from Armbian's and are believed to keep the same line
+ * in a file of their name; nobody here has seen one, and a file that is not
+ * there changes nothing. Only a board board.mjs knows is taken from either.
  */
-export function deviceModel() {
-  if (process.platform !== 'linux') return ''
-  try {
-    return readFileSync('/proc/device-tree/model', 'utf8')
-  } catch {
-    return ''
+const BOARD_FILES = ['/etc/armbian-release', '/etc/orangepi-release']
+export function deviceModel({ platform = process.platform, read = (path) => readFileSync(path, 'utf8') } = {}) {
+  if (platform !== 'linux') return ''
+  const text = (path) => {
+    try {
+      return String(read(path) || '')
+    } catch {
+      return ''
+    }
   }
+  const model = text('/proc/device-tree/model')
+  if (boardName(model)) return model
+  for (const path of BOARD_FILES) {
+    const said = (text(path).match(/^BOARD_NAME=(.*)$/m)?.[1] || '').trim().replace(/^(["'])(.*)\1$/, '$2')
+    if (boardName(said)) return said
+  }
+  return model
 }
 
 /**

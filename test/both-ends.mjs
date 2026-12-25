@@ -1142,7 +1142,7 @@ export function run(test) {
        */
       /* CONNECT_ROW: "Connect your unit" (mobile/src/lib/setupWays.js). */
       CONNECT_ROW:
-        'phone only, for now: the four ways (Bluetooth adapter, USB cable, a computer, a Raspberry Pi), Bluetooth first, each opening its own steps, from 10 November 2026. Two of the four are Bluetooth, which a browser cannot do, and the browser opens on its own connect page, which already says the computer way and that Bluetooth is in the apps (BLUETOOTH_IN_APPS)',
+        'phone only, for now: the four ways (Bluetooth adapter, USB cable, a computer, a Raspberry Pi or an Orange Pi), Bluetooth first, each opening its own steps, from 10 November 2026. Two of the four are Bluetooth, which a browser cannot do, and the browser opens on its own connect page, which already says the computer way and that Bluetooth is in the apps (BLUETOOTH_IN_APPS)',
       /* STAGE_VIEW_NAME: "Stage view" (mobile/src/lib/stageView.js). */
       /* STARTERS_TITLE: "Starter chains" (shared/starter-chains.mjs). */
       STARTERS_TITLE:

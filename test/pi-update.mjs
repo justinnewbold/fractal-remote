@@ -1557,7 +1557,8 @@ export function run(test, { loadDesktopMain, ticks }) {
     assert.match(main, /answerOwnPage\('updates:state', \(\) =>\s*\n\s*update \? \{ \.\.\.update, line: updateLine\(update, lineOptions\(\)\), goesIn: goesIn\(\) \}/, 'the window is not told how the update goes in here')
     assert.match(main, /\.\.\.\(updateLine\(update, lineOptions\(\)\) \? \[\{ label: updateLine\(update, lineOptions\(\)\), enabled: false \}\] : \[\]\)/, 'the menu says a Pi installs when it quits')
     // The page's words name the computer, never the device in hand, and promise nothing about the sound.
-    for (const line of [words, read('public/raspberry-pi.html').match(/<h2 id="updates">Updates<\/h2>[\s\S]*?<p>([\s\S]*?)<\/p>/)[1]]) {
+    const onGuide = (page) => read(`public/${page}.html`).match(/<h2 id="updates">Updates<\/h2>[\s\S]*?<p>([\s\S]*?)<\/p>/)[1]
+    for (const line of [words, onGuide('raspberry-pi'), onGuide('orange-pi')]) {
       assert.doesNotMatch(line, /this phone|beta|official|soon|tried|sound|seconds/i, `"${line}" says something it may not`)
     }
   })
