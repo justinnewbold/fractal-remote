@@ -1,0 +1,109 @@
+diff --git a/mobile/modules/fractal-ble-midi/android/src/main/java/cloud/newbold/fractalremote/blemidi/FractalBleMidiModule.kt b/mobile/modules/fractal-ble-midi/android/src/main/java/cloud/newbold/fractalremote/blemidi/FractalBleMidiModule.kt
+index fd8f3a9e..1eb4e780 100644
+--- a/mobile/modules/fractal-ble-midi/android/src/main/java/cloud/newbold/fractalremote/blemidi/FractalBleMidiModule.kt
++++ b/mobile/modules/fractal-ble-midi/android/src/main/java/cloud/newbold/fractalremote/blemidi/FractalBleMidiModule.kt
+@@ -497,6 +497,9 @@ class FractalBleMidiModule : Module() {
+       )
+     } catch (e: SecurityException) {
+       opening.refuse(e)
++    } catch (e: RuntimeException) {
++      Log.w(TAG, "Bluetooth MIDI open: ${e.message}")
++      opening.fail()
+     }
+   }
+ 
+@@ -561,9 +564,29 @@ class FractalBleMidiModule : Module() {
+ 
+     private fun current() = synchronized(lock) { attempt == mine }
+ 
+-    /* Android's answer to openBluetoothDevice or openDevice: the device, or null. */
++    /* Android's answer to openBluetoothDevice or openDevice: the device, or
++       null. ANDROID CAN HAND A DEVICE OVER BEFORE IT HAS FINISHED SETTING IT
++       UP: until its MIDI service has told the device what it is
++       (MidiDeviceServer.setDeviceInfo, a call nobody waits for), opening a
++       port throws NullPointerException, sent back to us from the service.
++       That closed the app (Google Play, store version 2.0.0). So a port that
++       throws is asked for again a moment later, on the same device, until the
++       attempt ends: `giveUp` still counts, and the look after it finds the
++       attempt over and closes the device. */
+     fun opened(device: MidiDevice?) {
+-      if (settled || device == null || !adopt(device, id, name, mine)) {
++      if (settled || device == null || !current()) {
++        closeQuietly(device)
++        fail()
++        return
++      }
++      val taken = try {
++        adopt(device, id, name, mine)
++      } catch (e: RuntimeException) {
++        Log.w(TAG, "MIDI ports are not ready yet: $e")
++        main.postDelayed({ opened(device) }, POLL_MS)
++        return
++      }
++      if (!taken) {
+         closeQuietly(device)
+         fail()
+         return
+@@ -654,10 +677,17 @@ class FractalBleMidiModule : Module() {
+      for the device's way in, so it is what we send on; we listen on its
+      output. False if the ports would not open (a USB port another app holds
+      open stays shut to us), or if attempt `mine` is no longer the one
+-     wanted; either way nothing is kept and the caller closes the device. */
++     wanted; either way nothing is kept and the caller closes the device.
++     Throws, with nothing kept, while Android is still setting the device up. */
+   private fun adopt(opened: MidiDevice, id: String, name: String, mine: Int): Boolean {
+     val toUnit = opened.openInputPort(0)
+-    val fromUnit = opened.openOutputPort(0)
++    /* It can throw (Opening.opened), and a port left open could not be opened again. */
++    val fromUnit = try {
++      opened.openOutputPort(0)
++    } catch (e: RuntimeException) {
++      closeQuietly(toUnit)
++      throw e
++    }
+     if (toUnit == null || fromUnit == null) {
+       closeQuietly(toUnit)
+       closeQuietly(fromUnit)
+@@ -756,7 +786,7 @@ class FractalBleMidiModule : Module() {
+   private fun removed(device: MidiDeviceInfo) {
+     val gone = synchronized(lock) {
+       val ours = link ?: return
+-      if (ours.device.info.id != device.id) return
++      if (!isOurs(ours, device)) return
+       ours to ours.ready
+     }
+     close()
+@@ -765,6 +795,33 @@ class FractalBleMidiModule : Module() {
+     sendEvent("onState", mapOf("state" to "disconnected", "id" to was.id, "name" to was.name, "reason" to "removed"))
+   }
+ 
++  /* Whether a device that went is the one we hold. By Android's own number
++     for it, except where the device was handed over before Android had set it
++     up (Opening.opened): then it carries no details for as long as we hold
++     it, whatever its type says, and reading the number closed the app (Google
++     Play, store version 2.0.0). Such a one is known by its Bluetooth
++     address. A USB device always has its details: we opened it by them. */
++  private fun isOurs(ours: Link, gone: MidiDeviceInfo): Boolean {
++    val info: MidiDeviceInfo? = ours.device.info
++    if (info != null) return info.id == gone.id
++    return gone.type == MidiDeviceInfo.TYPE_BLUETOOTH && bluetoothDeviceOf(gone)?.address == ours.id
++  }
++
++  /* As usbDeviceOf, and typed from Android 14 for the same reason. */
++  @Suppress("DEPRECATION")
++  private fun bluetoothDeviceOf(info: MidiDeviceInfo): BluetoothDevice? {
++    val properties = info.properties ?: return null
++    return try {
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
++        properties.getParcelable(MidiDeviceInfo.PROPERTY_BLUETOOTH_DEVICE, BluetoothDevice::class.java)
++      } else {
++        properties.getParcelable<BluetoothDevice>(MidiDeviceInfo.PROPERTY_BLUETOOTH_DEVICE)
++      }
++    } catch (e: RuntimeException) {
++      null
++    }
++  }
++
+   /* Ours to close, so no 'disconnected' goes out: that event means the
+      adapter went, and the JavaScript would start reconnecting. Also cancels
+      an open still in progress, whose device is then closed when it arrives. */
