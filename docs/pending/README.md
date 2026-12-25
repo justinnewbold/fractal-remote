@@ -31,6 +31,7 @@ those must still pass the other.
 | Patch | What it does | Moves |
 |---|---|---|
 | `store-review.patch` | Adds expo-store-review, so each store's own review stars can come up after a save | **android and ios** (the watch line does not move) |
+| `android-midi-ready.patch` | Two crashes on Android while a Bluetooth adapter connects or goes away | **android only** |
 
 **store-review** (23 December 2026). "Seems like we're hardly getting any
 reviews", and, offered a button now and the stars pop-up in the next build,
@@ -44,7 +45,21 @@ by Apple's rule, and each store decides whether the stars come up at all.
 The build's review notes should say the app asks for a review with Apple's
 own pop-up, after a save.
 
-The last three before it: midi-on-main, purpose-strings and wear-link (11
+**android-midi-ready** (25 December 2026). "Look into the Android Bluetooth
+crashes" (Justin). Google Play had two, one report each, both on version code
+17 (store version 2.0.0): a NullPointerException in FractalBleMidiModule.adopt
+and one in removed. The module's code is the same in 3.0.0. Google gave no
+trace, so the cause is read from Android's own source: its MIDI service tells
+a new device what it is with a call nobody waits for (IMidiDeviceServer
+`oneway void setDeviceInfo`), and openBluetoothDevice can hand the device over
+first. Opening a port then throws, and a MidiDevice handed over that early has
+no `info` for good, which removed read. The patch asks for the ports again
+every 200 ms within the attempt's own time limit, and knows such a device by
+its Bluetooth address when it goes. Kotlin only; no update can carry it. NOT
+SEEN ON A PHONE: the moment is a few milliseconds long and cannot be made to
+happen on purpose.
+
+The last three before these: midi-on-main, purpose-strings and wear-link (11
 December 2026) were applied on 12 December 2026, in that order, in the
 release-day pull request for store version 3.0.0, and their files and
 next-store.json deleted in the same change. That build pair (12 December

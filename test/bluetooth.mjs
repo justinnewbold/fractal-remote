@@ -20654,6 +20654,21 @@ export function run(test) {
     assert.match(settings, /const jacks = useMidiJacks\(\)/)
   })
 
+  test('an Android adapter handed over before Android has set it up does not close the app', () => {
+    /* Google Play, store version 2.0.0: NullPointerException in adopt and in removed. Read from the module once docs/pending/android-midi-ready.patch is in, and from its added lines while it waits. */
+    const patchAt = new URL('../docs/pending/android-midi-ready.patch', import.meta.url)
+    const kotlin = src('mobile/modules/fractal-ble-midi/android/src/main/java/cloud/newbold/fractalremote/blemidi/FractalBleMidiModule.kt')
+    const isIn = kotlin.includes('private fun isOurs(')
+    assert.ok(isIn || existsSync(patchAt), 'the fix is neither in the module nor waiting')
+    const text = isIn ? kotlin : readFileSync(patchAt, 'utf8').split('\n').filter((l) => /^[+ ]/.test(l) && !l.startsWith('+++')).map((l) => l.slice(1)).join('\n')
+    assert.match(text, /adopt\(device, id, name, mine\)\s+\} catch \(e: RuntimeException\) \{[^}]*main\.postDelayed\(\{ opened\(device\) \}, POLL_MS\)\s+return/, 'a port that is not ready yet closes the app, or is not asked for again')
+    assert.match(text, /if \(settled \|\| device == null \|\| !current\(\)\) \{\s+closeQuietly\(device\)/, 'the asking again does not end with the attempt')
+    assert.match(text, /opened\.openOutputPort\(0\)\s+\} catch \(e: RuntimeException\) \{\s+closeQuietly\(toUnit\)\s+throw e/, 'a port is left open, so the next asking finds it taken')
+    assert.match(text, /if \(!isOurs\(ours, device\)\) return/)
+    assert.match(text, /val info: MidiDeviceInfo\? = ours\.device\.info\s+if \(info != null\) return info\.id == gone\.id/)
+    if (isIn) assert.ok(!text.includes('device.info.id'), 'the details are read without asking whether they are there')
+  })
+
   test('the Android module’s USB half, once it is in, says what the JavaScript reads it by', async () => {
     /*
      * The contract between docs/pending/android-usb-midi.patch and
