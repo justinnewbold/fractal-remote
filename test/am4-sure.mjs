@@ -303,8 +303,43 @@ export function run(test) {
     assert.deepEqual(await drive(t.clock, choose(t, 7)), { ok: true })
     assert.equal(loads(), 3, 'a preset chosen again was not loaded again')
     await advance(t.clock, 3000)
+    /* The message lost, and with it two answers to "which preset?", the question asked as it goes: that question is being asked again as the preset's own time is up, and its answer is the one waited for. One more of them asked behind it is an answer's time later, in a tap that has a second and a half. */
+    await drive(t.clock, states(t))
+    drop = first(1, isPreset)
+    lost = first(2, isPresetSaid)
+    const from = t.sent.length
+    assert.deepEqual(await drive(t.clock, choose(t, 8)), { ok: true })
+    const since = t.sent.slice(from).map((s) => s.bytes)
+    const again = since.findIndex((b, i) => i > 0 && isPreset(b))
+    assert.equal(since.slice(0, again).filter(isStructure).length, 3, 'a preset sent again waited for a question more than it had to')
+    assert.equal(t.unit.state.location, 8)
+    await advance(t.clock, 3000)
+    await drive(t.clock, choose(t, 7))
+    await advance(t.clock, 3000)
     drop = isPreset
     await assert.rejects(drive(t.clock, choose(t, 7)), (e) => e.lost === true, 'a preset chosen again that never got there was said to be loaded')
+  })
+
+  test('the adapter going while a change is still on its way: whoever waits is told at once, and nothing more is sent for it', async () => {
+    for (const change of [(t) => tap(t, 0x3a, !t.now().bypass.get(0x3a)), (t) => scene(t, 3)]) {
+      let drop = () => false
+      const t = await jack({ drops: (b) => drop(b) })
+      await warm(t)
+      drop = (b) => isPedal(b) || isScene(b)
+      let ended = null
+      change(t).then(
+        () => (ended = 'done'),
+        (e) => (ended = e)
+      )
+      await advance(t.clock, 100)
+      assert.equal(ended, null)
+      const from = t.sent.length
+      t.wire.close()
+      await advance(t.clock, 1)
+      assert.equal(ended?.status, 503, 'a tap went on waiting for an adapter that has gone')
+      await advance(t.clock, 4000)
+      assert.equal(t.sent.length, from, 'something was sent after the adapter had gone')
+    }
   })
 
   test('what follows a scene waits for it: a scene lost on the way takes the pedal pressed after it, and the reads, with it, and a pedal pressed before it is not pressed again on the next', async () => {
