@@ -116,6 +116,7 @@ import { fieldNumber, fieldSelection, fieldSelectionMoved, fieldTyped, openField
 import { useTidyEdit } from '../lib/useTidyEdit'
 import { CHAIN_TILE, FIND_LABEL, MORE_LABEL, MORE_ROWS, MORE_TITLE, firstOpen, gearStart } from '../lib/editMore'
 import { headTucked } from '../lib/editHead'
+import { useDoneLeft } from '../lib/doneSide'
 import Sheet from '../components/Sheet'
 import BlockSettings from '../components/BlockSettings'
 import BlockMenu from '../components/BlockMenu'
@@ -330,6 +331,8 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
      uses; see components/SaveToSlot. */
   const saveTo = useSaveToSlot()
   /* The magnifier and More step aside while a save is asked about or going, where the row is too narrow for them beside it (lib/editHead): Done stays where it is and Confirm changes where Save was. */
+  /* Done by the screen's edge with this side on the left of Split View (lib/doneSide). */
+  const doneLeft = useDoneLeft()
   const tucked = headTucked(headWide, pending && (saveTo.armed || saveTo.saving))
   /*
    * Search hands over by naming a control, not by editing one. Tapping a result
@@ -667,6 +670,8 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
         onLayout={(e) => setHeadWide(Math.round(e.nativeEvent.layout.width))}
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}
       >
+        {/* First in the row, before the title: the buttons on the right still cannot come to where it stands (lib/editHead, rule 1). */}
+        {doneLeft ? <Press label="Done" height={40} onPress={onBack} /> : null}
         <View style={HEAD_TITLE}>
           {/*
             (BETA), because it is. "I don't feel like the edit screen is ready
@@ -768,7 +773,7 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
           )}
           {pending ? <SaveButton s={saveTo} waiting /> : null}
         </View>
-        <Press label="Done" height={40} onPress={onBack} />
+        {doneLeft ? null : <Press label="Done" height={40} onPress={onBack} />}
         </View>
       </View>
 

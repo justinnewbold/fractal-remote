@@ -21,6 +21,9 @@
  *    So it is not left to arithmetic: Done is not IN the group that wraps
  *    (Edit.js `HEAD_SIDE` holds that group and then Done, and does not
  *    wrap). Whatever the other three do, Done has a column to itself.
+ *    With Edit on the left of Split View, Done is first in the row instead,
+ *    before the title (lib/doneSide): the title is then always between it
+ *    and the other three.
  * 2. CONFIRM CHANGES IS WHERE SAVE WAS. While the save is asked about or
  *    going (`saveBusy`), on a row too narrow for all four beside a readable
  *    title, the magnifier and More step aside (`headTucked`), and Confirm
