@@ -2,10 +2,10 @@
  * AN AM4 OVER BLUETOOTH, QUICKER (3.0.56): lib/bleWire askEach, am4Placed,
  * lookAgain, am4Scene and am4SceneNames, and lib/rig AM4_SETTLE_MS.
  *
- * "Michael sent me an email saying Bluetooth was slow", then "Michael replied
- * as well. That's the set up I use for my AM4" (Justin, 24 December 2026: an
- * AM4 through a CME WIDI Jack). Two logs of his own VP4 through a WIDI Jack,
- * driven by the AM4's code, had where the time went: every pedal's on and off
+ * A customer's email said Bluetooth was slow, and then: "That's the set up I
+ * use for my AM4" (24 December 2026: an AM4 through a CME WIDI Jack). Two logs
+ * of Justin's own VP4 through a WIDI Jack, driven by the AM4's code, had where
+ * the time went: every pedal's on and off
  * and channel asked one at a time across the Bluetooth hop, and the scene
  * names read out of the stored preset whole, four seconds with nothing else
  * sent, nine seconds after landing on a preset.
@@ -37,18 +37,23 @@ const pedals = (look) => BLOCKS.map((b) => ({ effectId: b, bypassed: look.bypass
 
 /**
  * An AM4 at the end of a WIDI Jack. `loses(frame)` is an answer that never
- * arrives; `deaf` a unit that misses whatever reaches it while it is still
- * sending; `think` how long it takes over each message first; `lag` how long its pedals go on answering for the scene or preset
- * it has just left. `asks()` is what has been asked, by name, with when.
+ * arrives, and `drops(frame)` a message that never gets to the unit; `deaf` a
+ * unit that misses whatever reaches it while it is still sending; `think` how
+ * long it takes over each message first; `lag` how long its pedals go on
+ * answering for the scene or preset it has just left. `asks()` is what has
+ * been asked, by name, with when, and `reached` what got to the unit;
+ * `freeze(ms)` a link that stands still that long, both ways, and then hands
+ * over everything in its order.
  */
-async function jack({ hop = HOP, loses = () => false, deaf = false, think = 0, lag = 0, ...options } = {}) {
+async function jack({ hop = HOP, loses = () => false, drops = () => false, deaf = false, think = 0, lag = 0, ...options } = {}) {
   let t = null
   let out = 0
+  let frozen = 0
   const say = (bytes, after = 0) => {
     const now = t.clock.now()
     const from = Math.max(now + after, out)
     out = from + bytes.length / CABLE
-    return loses(bytes) ? 0 : t.say(bytes, from - now + hop)
+    return loses(bytes) ? 0 : t.say(bytes, Math.max(from + hop, frozen) - now)
   }
   t = await onTheLine('am4', { rate: CABLE, say, ...options })
   const { state } = t.unit
@@ -60,22 +65,28 @@ async function jack({ hop = HOP, loses = () => false, deaf = false, think = 0, l
   Object.defineProperty(state, 'bypass', { get: () => answers().bypass })
   Object.defineProperty(state, 'channel', { get: () => answers().channel })
   const missed = []
+  const reached = []
   const hear = t.unit.hear
   t.unit.hear = (b) => {
+    if (drops(b)) return
     t.clock.setTimeout(() => {
       if (deaf && t.clock.now() < out) return missed.push(b)
       t.clock.setTimeout(() => {
         const was = on()
+        reached.push(b)
         hear(b)
         if (lag && on() !== was) left = { look: was, until: t.clock.now() + lag }
       }, think)
-    }, hop + b.length / CABLE)
+    }, Math.max(hop + b.length / CABLE, frozen - t.clock.now()))
   }
+  const freeze = (ms) => (frozen = t.clock.now() + ms)
   const asks = (from = 0) => t.sent.slice(from).map((s) => ({ at: s.at, what: t.sx.am4Allowed(s.bytes)?.name ?? 'a short message', block: s.bytes[6] | (s.bytes[7] << 7), bytes: s.bytes }))
-  return Object.assign(t, { missed, asks, now: () => looks[on()] })
+  return Object.assign(t, { missed, reached, asks, freeze, now: () => looks[on()] })
 }
 const PEDAL_READS = ['block on/off read', 'block channel read']
-const scene = (t, index) => t.wire.request('/scene', { method: 'POST', body: JSON.stringify({ index }) })
+/* A tap, with a tap's own deadline, as lib/device sends one. */
+const TAP_MS = 1500
+const scene = (t, index) => t.wire.request('/scene', { method: 'POST', body: JSON.stringify({ index }), deadline: t.clock.now() + TAP_MS })
 const states = (t) => t.wire.request('/preset/scene-state')
 /* A scene as the rig changes one: the write, then the small read of the pedals. */
 const change = (t, index) => drive(t.clock, scene(t, index).then(() => states(t)))
@@ -89,6 +100,37 @@ const load = async (t, number) => {
   return (await t.get('/preset/blocks')).map(({ effectId, bypassed, channel }) => ({ effectId, bypassed, channel }))
 }
 const linesOf = (t, re) => t.logs.filter((l) => re.test(l))
+
+/*
+ * THE WHOLE APP'S SIDE OF IT: the real store and device layer (lib/rig,
+ * lib/device, on test/mobile.mjs's bench) over the real wire over the
+ * pretend AM4, on one clock.
+ */
+async function phone(over = {}) {
+  const b = await rigOnTheBench({ short: 'AM4', capabilities: { scenes: 4, sceneCount: 4, slotModel: 'linear' }, namesInChain: false, scenes: ['', '', '', ''] })
+  const t = await jack({ clock: b.clock, edit: () => true, ...over })
+  for (let n = 0; n < 104; n++) {
+    t.unit.state.stored.set(n, `SONG ${n}`)
+    t.unit.state.sceneNames.set(n, [`Clean ${n}`, `Lead ${n}`, '', ''])
+  }
+  b.ble.__wire(t.wire)
+  t.wire.subscribe((e) => b.rig.handleEvent(e))
+  t.wire.startPolls()
+  b.rig.refreshAll().catch(() => {})
+  await b.clock.advance(5000)
+  const right = () => {
+    const s = b.rig.getState()
+    return s.allBlocks.length === 4 && s.allBlocks.every((x) => x.bypassed === t.now().bypass.get(x.effectId) && x.channel === CH[t.now().channel.get(x.effectId)])
+  }
+  const until = async (is, most = 6000) => {
+    const from = b.clock.now()
+    while (!is() && b.clock.now() - from < most) await b.clock.advance(5)
+    return b.clock.now() - from
+  }
+  return { ...b, t, right, until }
+}
+
+export { BLOCKS, CH, jack, load, phone, pedals, scene, states, TAP_MS }
 
 export function run(test) {
   test('an AM4’s scene names come with the answer that says which preset it is on: nothing more is asked, and never for another preset', async () => {
@@ -251,10 +293,10 @@ export function run(test) {
     t.unit.state.slots = [0x3a, 0x76, 0x77, 0x46]
     assert.deepEqual((await change(t, 2)).map((b) => b.effectId), [0x3a, 0x76, 0x77, 0x46])
     assert.equal(t.asks(from).filter((a) => a.what === 'structure read').length, 1)
-    /* Another preset: never the last one's slots. */
-    await t.post('/preset/select', { number: 6 })
-    t.unit.state.slots = [0x76, 0, 0, 0]
+    /* Another preset, its blocks there from the moment it is: never the last one's slots. */
+    Object.defineProperty(t.unit.state, 'slots', { get: () => (t.unit.state.location === 6 ? [0x76, 0, 0, 0] : [0x3a, 0x76, 0x77, 0x46]), set: () => {}, configurable: true })
     from = t.sent.length
+    await t.post('/preset/select', { number: 6 })
     await advance(t.clock, 100)
     assert.deepEqual((await drive(t.clock, states(t))).map((b) => b.effectId), [0x76])
     assert.equal(t.asks(from).filter((a) => a.what === 'block on/off read').length, 1, 'the last preset’s blocks were asked about')
@@ -396,35 +438,6 @@ export function run(test) {
     assert.ok(v.sent.every((s) => s.bytes[4] === 0x14), 'an AM4’s message went to a VP4')
     assert.equal(v.unit.state.frozen, false)
   })
-
-  /*
-   * THE WHOLE APP'S SIDE OF IT: the real store and device layer (lib/rig,
-   * lib/device, on test/mobile.mjs's bench) over the real wire over the
-   * pretend AM4, on one clock.
-   */
-  async function phone(over = {}) {
-    const b = await rigOnTheBench({ short: 'AM4', capabilities: { scenes: 4, sceneCount: 4, slotModel: 'linear' }, namesInChain: false, scenes: ['', '', '', ''] })
-    const t = await jack({ clock: b.clock, edit: () => true, ...over })
-    for (let n = 0; n < 104; n++) {
-      t.unit.state.stored.set(n, `SONG ${n}`)
-      t.unit.state.sceneNames.set(n, [`Clean ${n}`, `Lead ${n}`, '', ''])
-    }
-    b.ble.__wire(t.wire)
-    t.wire.subscribe((e) => b.rig.handleEvent(e))
-    t.wire.startPolls()
-    b.rig.refreshAll().catch(() => {})
-    await b.clock.advance(5000)
-    const right = () => {
-      const s = b.rig.getState()
-      return s.allBlocks.length === 4 && s.allBlocks.every((x) => x.bypassed === t.now().bypass.get(x.effectId) && x.channel === CH[t.now().channel.get(x.effectId)])
-    }
-    const until = async (is, most = 6000) => {
-      const from = b.clock.now()
-      while (!is() && b.clock.now() - from < most) await b.clock.advance(5)
-      return b.clock.now() - from
-    }
-    return { ...b, t, right, until }
-  }
 
   test('the whole phone over a WIDI Jack: a scene’s pedals within a third of a second, a new preset’s scene names in a third and its pedals within six tenths', async () => {
     const p = await phone()

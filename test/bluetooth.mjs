@@ -814,15 +814,16 @@ function fakeAm4(sx, o) {
   }
   /* Whether a register belongs to a block in the preset now: its own code, or the first amp's cab section. */
   const registerHere = (reg) => state.slots.includes(reg) || (reg === 0x3e && state.slots.includes(0x3a))
-  /* One of Edit's frames this AM4 knows: a whole-register read, or a write to a setting of a block in the preset. */
+  /* One of Edit's frames this AM4 knows: a whole-register read, one setting's question, or a write to a setting of a block in the preset. */
   function editFrame(b) {
     if (!opt.edit || !sx.isFractal(b) || b[4] !== 0x15) return false
     if (b[5] === 0x1f) return b.length === 10 && registerHere(sx.decode14(b[6], b[7])) && state.settings.has(sx.decode14(b[6], b[7]))
-    if (b[5] !== 0x01 || b.length !== 23) return false
+    if (b[5] !== 0x01 || (b.length !== 23 && b.length !== 18)) return false
     const reg = sx.decode14(b[6], b[7])
     const action = sx.decode14(b[10], b[11])
     const chunk = state.settings.get(reg)
-    return (action === 0x0001 || action === 0x0002) && registerHere(reg) && !!chunk && sx.decode14(b[8], b[9]) < chunk.count / 4
+    const known = b.length === 18 ? action === 0x000d : action === 0x0001 || action === 0x0002
+    return known && registerHere(reg) && !!chunk && sx.decode14(b[8], b[9]) < chunk.count / 4
   }
   const d14 = sx.decode14
   const u32 = (n) => [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff]
@@ -852,6 +853,21 @@ function fakeAm4(sx, o) {
     return close([...H('F0 00 01 74 15 01 4E 01 00 00 1F 00 00 00 40 01'), ...sx.packMsb(raw)])
   }
   const long = (b, raw) => close([...head(b), 0, 0, ...sx.encode14(raw.length), ...sx.packChunked(raw)])
+  /*
+   * ITS RECEIPT FOR A CHANGE, as a recording of VP4-Edit has all 99 of them
+   * (16 December 2026; lib/am4-receipt): 64 bytes that begin with the
+   * change's own first twelve, with the upper half of the value sent in the
+   * data's third and fourth bytes, or a scene's number in the first.
+   * `noReceipts` is a unit that sends none, which nobody has seen, and
+   * `receiptAfter` one that takes that long over it.
+   */
+  const receiptFor = (b, value, scene = false) => {
+    const raw = forty(value, '')
+    if (scene) raw[0] = value
+    else raw.splice(2, 2, ...f32(value).slice(2))
+    return long(b, raw)
+  }
+  const receipt = (b, value, scene = false) => (opt.noReceipts ? undefined : say(receiptFor(b, value, scene), opt.receiptAfter ?? 3))
   const forty = (value, text) => {
     const raw = new Array(40).fill(0)
     raw.splice(4, 4, ...f32(value))
@@ -925,14 +941,17 @@ function fakeAm4(sx, o) {
      */
     if (b[4] === 0x15 && b[5] === 0x01 && b.length === 23 && sx.decode14(b[10], b[11]) === 0x1b && sx.decode14(b[6], b[7]) === 0 && sx.decode14(b[8], b[9]) === 0 && sx.decode14(b[12], b[13]) === 0 && sx.decode14(b[14], b[15]) === 4 && sx.checksumOk(b)) {
       if (state.frozen) return
-      state.saved.push(sx.am4ReadU32(b, 16))
-      return
+      if (!opt.saveIgnored) state.saved.push(sx.am4ReadU32(b, 16))
+      /* Answered with its own eighteen bytes, nothing after the address: all five in the recording. */
+      const ack = [...b.slice(0, 12), 0, 0, 0, 0]
+      return opt.noReceipts || opt.saveUnanswered ? undefined : say([...ack, sx.checksum(ack), 0xf7], 3)
     }
     /*
      * A block put in one of its four slots (lib/am4-chain): taken only as
      * exactly the frame the computer app sends for it, a slot of the four
-     * and a block it names itself, or nought. `slotIgnored` is an AM4 that
-     * takes the message and changes nothing. Anything else of the kind (a
+     * and a block it names itself, or nought, and answered like any other
+     * change (the codec's own recording of a real AM4). `slotIgnored` is an
+     * AM4 that hears the message and changes nothing. Anything else of the kind (a
      * fifth slot, a code it has no block for) still stops it answering,
      * below.
      */
@@ -940,6 +959,7 @@ function fakeAm4(sx, o) {
     if (slotWrite && o.am4Chain.am4SlotCode(slotWrite.code, o.nam === true)) {
       if (state.frozen) return
       state.slotsHeard = [...(state.slotsHeard || []), slotWrite]
+      receipt(b, slotWrite.code)
       if (opt.slotIgnored) return
       const was = state.slots[slotWrite.slot - 1]
       state.slots[slotWrite.slot - 1] = slotWrite.code
@@ -1053,10 +1073,11 @@ function fakeAm4(sx, o) {
             : high === 19 ? (-10 + along * 20).toFixed(2)
             : (along * 10).toFixed(2)
           const raw = new Array(40).fill(0)
+          if (act !== 0x0d) return receipt(b, sx.am4ReadFloat(b, 16))
           raw[0] = wire & 0xff
           raw[1] = wire >> 8
           ;[...String(words)].forEach((ch, i) => (raw[8 + i] = ch.charCodeAt(0)))
-          return say(close([...head(b), 0, 0, 0x28, 0, ...sx.packMsb(raw)]), act === 0x0d ? undefined : 3)
+          return say(close([...head(b), 0, 0, 0x28, 0, ...sx.packMsb(raw)]))
         }
         if ((low === 0xd1 || low === 0xd2) && high === 0x0a && (act === 1 || act === 0x0d)) {
           if (!state.slots.includes(low)) {
@@ -1117,6 +1138,8 @@ function fakeAm4(sx, o) {
         const [lo, hi] = lv.span ?? (which === 0 ? [-80, 20] : [-20, 20])
         const wire = Math.max(0, Math.min(65534, Math.round(((db - lo) / (hi - lo)) * 65534)))
         const raw = new Array(40).fill(0)
+        /* A write's answer carries the value's upper half where a read's has nothing (receiptFor). */
+        if (writes) raw.splice(2, 2, ...f32(value).slice(2))
         raw[0] = wire & 0xff
         raw[1] = wire >> 8
         ;[...(lv.words[which] ?? `${db.toFixed(1)} dB`)].forEach((ch, i) => (raw[8 + i] = ch.charCodeAt(0)))
@@ -1158,7 +1181,8 @@ function fakeAm4(sx, o) {
     /*
      * A register's settings, whole: the header naming it and how many
      * values, the values in two pieces, the footer. `editDamage` spoils the
-     * second piece's checksum; `editSilent` answers nothing.
+     * second piece's checksum; `editSilent` answers nothing. `onesSilent`: the
+     * question for one setting (below) is not answered either.
      */
     if (b[5] === 0x1f) {
       if (opt.editSilent) return
@@ -1192,6 +1216,19 @@ function fakeAm4(sx, o) {
       raw[50] = state.channel.get(pidLow) ?? 0
       return say(long(b, raw))
     }
+    /* One setting of a block, as VP4-Edit asks for every one of them (a recording of it, 16 December 2026): the number a read of the whole block has for it on the channel the block is on, and its own words. */
+    if (action === 0x0d && opt.edit && b.length === 18 && pidLow !== 0x0001 && pidLow !== 0x0002 && state.settings.has(pidLow)) {
+      if (opt.onesSilent) return
+      const chunk = state.settings.get(pidLow)
+      const ch = state.channel.get(pidLow === 0x3e ? 0x3a : pidLow) ?? 0
+      const wire = chunk.values[ch * (chunk.count / 4) + pidHigh]
+      state.onesAsked = (state.onesAsked ?? 0) + 1
+      const raw = forty(0, `${wire}`)
+      raw[0] = wire & 0xff
+      /* A switch's number is in the low byte, with bits of something else over it at times (Bypass Mode, in the recording). */
+      raw[1] = pidHigh === 4 && wire < 0x100 ? 0x7f : (wire >> 8) & 0xff
+      return say(long(b, raw))
+    }
     /* `slowSettings` is how long it takes over these two, in ms. */
     if (action === 0x0d && pidLow === 0x0001 && pidHigh === 0x0049) {
       if (opt.unitTunerAnswer === 'silent') return
@@ -1218,7 +1255,7 @@ function fakeAm4(sx, o) {
       const v = sx.am4ReadFloat(b, 16)
       chunk.values[ch * (chunk.count / 4) + pidHigh] = action === 0x0002 ? Math.round(v * 65534) : v
       state.edits.push({ reg: pidLow, number: pidHigh, action, value: v })
-      return say(long(b, forty(v, '')), 3)
+      return receipt(b, v)
     }
     const value = action === 0x0001 && pidHigh === 0x000d ? sx.am4ReadU32(b, 16) : sx.am4ReadFloat(b, 16)
     if (pidLow === 0xce && pidHigh === 0x000d) state.scene = value
@@ -1231,8 +1268,8 @@ function fakeAm4(sx, o) {
     else if (pidLow === 0x003a && pidHigh === 0x0096) state.boost = value
     else if (pidHigh === 0x07d2) state.channel.set(pidLow, value)
     else if (pidLow === 0x0002) state.bpm = Math.round(24 + value * 226)
-    /* And the 64-byte write echo it always sends after a SET. */
-    say(long(b, forty(value, '')), 3)
+    /* And its receipt, which it always sends after a SET. */
+    receipt(b, value, pidLow === 0xce && pidHigh === 0x000d)
   }
   return { state, hear, opt }
 }
@@ -1265,24 +1302,44 @@ async function onTheLine(kind, options = {}) {
    * with a timing clock byte here and there — handed to the wire as bytes
    * first, as bluetooth.js does, then to the joiner. `rate` is a slow link,
    * in bytes a millisecond. Says when the last piece lands, after `after`.
+   *
+   * AN AM4 SAYS ONE THING AT A TIME (`spoken`, when each message began and
+   * ended): it answers a change as well as a question, so with a pedal
+   * pressed behind a question two answers are due together, and the bytes of
+   * two messages are never mixed on a wire.
    */
+  const spoken = []
   const say = (said, after = options.delay ?? 6) => {
     const bytes = asVp4 ? swapModel(said, 0x15, 0x14) : said
+    const pieces = []
     let at = after
     for (let i = 0; i < bytes.length; ) {
       const n = 1 + Math.floor(random() * 9)
       const piece = bytes.slice(i, i + n)
       if (random() < 0.15) piece.splice(Math.floor(random() * (piece.length + 1)), 0, 0xf8)
-      clock.setTimeout(() => {
-        wire.heardBytes?.(piece)
-        joiner.push(piece)
-      }, at)
-      line.lastDone = Math.max(line.lastDone, clock.now() + at)
+      pieces.push([piece, at])
       if (options.rate) at += n / options.rate
       else if (random() < 0.5) at += 1
       i += n
     }
-    return at
+    let later = 0
+    if (kind === 'am4' && pieces.length) {
+      const [from, to] = [clock.now() + pieces[0][1], clock.now() + pieces.at(-1)[1]]
+      for (let clash = true; clash; ) {
+        clash = spoken.find((s) => from + later <= s.to && to + later >= s.from)
+        if (clash) later = clash.to + 1 - from
+      }
+      spoken.push({ from: from + later, to: to + later })
+      if (spoken.length > 200) spoken.shift()
+    }
+    for (const [piece, due] of pieces) {
+      clock.setTimeout(() => {
+        wire.heardBytes?.(piece)
+        joiner.push(piece)
+      }, due + later)
+      line.lastDone = Math.max(line.lastDone, clock.now() + due + later)
+    }
+    return at + later
   }
   const unit = kind === 'am4' ? fakeAm4(sx, { say, clock, am4Chain, ...options }) : fakeGen3(sx, { say, clock, model: sx.MODELS[kind], gridLib, gridFake, ...options })
   /*
@@ -3017,9 +3074,10 @@ export function run(test) {
     assert.ok(wire.includes('if (ownEcho && copy === 1 && answersItself(f)) return echoes++'), 'the first copy of a set is not let through before the count')
     /* And only a copy of a question goes on to the alarm (questionEchoes): a write's copy stops at `echoes`. */
     const bare = code('mobile/src/lib/bleWire.js').replace(/\s+/g, ' ')
-    assert.ok(bare.includes('echoes++ if (ownEcho && !lastSent.asked) return questionEchoes++'), 'a copy of a write is counted toward the alarm')
+    assert.ok(bare.includes('echoes++ if (ownEcho && !lastSent.asks[sentAs]) return questionEchoes++'), 'a copy of a write is counted toward the alarm')
     assert.ok(bare.includes('if (questionEchoes >= 3 && !thruTold) {'), 'the alarm goes by every copy, writes and all')
-    assert.ok(bare.includes('asked: job.priority !== PRI.write && job.priority !== PRI.editWrite }'), 'what was sent is not marked a question or a write')
+    assert.ok(bare.includes('const isQuestion = job.priority !== PRI.write && job.priority !== PRI.editWrite'), 'what was sent is not marked a question or a write')
+    assert.ok(bare.includes('lastSent.asks.push(isQuestion)'), 'what was sent is not marked a question or a write')
     assert.ok(wire.includes('const copy = sentAs >= 0 ? ++lastSent.copies[sentAs] : 0'))
     assert.match(wire, /const answersItself = \(m\) => !am4 && Array\.isArray\(m\) && m\[4\] === model && \(\(\(m\[5\] === FN\.BYPASS \|\| m\[5\] === FN\.CHANNEL\) && m\.length === 11 && m\[8\] !== 0x7f\) \|\| \(m\[5\] === FN\.TEMPO && m\.length === 10 && !\(m\[6\] === 0x7f && m\[7\] === 0x7f\)\)\)/)
   })
@@ -4420,12 +4478,15 @@ export function run(test) {
     assert.deepEqual(ed.readAm4One(rec, 0xd1, 11), { wire: 32767, text: '0.00 dB' })
     assert.equal(ed.readAm4One(rec, 0xd1, 12), null)
     assert.equal(ed.readAm4One(rec, 0xd2, 11), null)
-    /* The way out: a setting's question only of a NAM block placed now, a setting on the list; never the whole register. */
+    /* The way out: a setting's question only of a block placed now, for a setting on its list (a NAM block's by its own list, another's by the catalog: VP4-Edit reads every block so, and it is what is asked where a whole register keeps coming back in pieces); never a NAM block's whole register. */
     assert.equal(ed.am4EditAllowed(ed.buildAm4ReadOne(0xd1, 11), [0x3a, 0xd1]), 'block setting read')
     assert.equal(ed.am4EditAllowed(ed.buildAm4ReadOne(0xd1, 11), [0x3a]), null)
     assert.equal(ed.am4EditAllowed(ed.buildAm4ReadOne(0xd2, 11), [0x3a, 0xd1]), null)
     assert.equal(ed.am4EditAllowed(sx.am4Frame({ pidLow: 0xd1, pidHigh: 18, action: sx.AM4.READ_LONG }), [0xd1]), null)
-    assert.equal(ed.am4EditAllowed(sx.am4Frame({ pidLow: 0x3a, pidHigh: 11, action: sx.AM4.READ_LONG }), [0x3a]), null)
+    assert.equal(ed.am4EditAllowed(sx.am4Frame({ pidLow: 0x3a, pidHigh: 11, action: sx.AM4.READ_LONG }), [0x3a]), 'block setting read')
+    assert.equal(ed.am4EditAllowed(sx.am4Frame({ pidLow: 0x3a, pidHigh: 11, action: sx.AM4.READ_LONG }), [0x76]), null)
+    assert.equal(ed.am4EditAllowed(sx.am4Frame({ pidLow: 0x3a, pidHigh: 0x07d2, action: sx.AM4.READ_LONG }), [0x3a]), null)
+    assert.equal(ed.am4EditAllowed(sx.am4Frame({ pidLow: 0x3a, pidHigh: 0x0fff, action: sx.AM4.READ_LONG }), [0x3a]), null)
     assert.equal(ed.am4EditAllowed(ed.buildAm4ReadAll(0xd1), [0x3a, 0xd1]), null)
     assert.equal(ed.am4EditAllowed(ed.buildAm4ReadAll(0x3a), [0x3a, 0xd1]), 'block settings read')
     assert.equal(ed.am4EditAllowed(ed.buildAm4SetNorm(0xd1, 15, 0.7), [0xd1]), 'block knob')
@@ -4545,14 +4606,17 @@ export function run(test) {
     const asked = () => t.frames().filter((f) => f[10] === 0x0d && (f[8] === 0x03 || f[8] === 0x5d)).map((f) => t.sx.decode14(f[6], f[7]))
     const theirs = [0x3a, 0x76, 0x77]
 
-    /* A byte lost: 237 bytes, still unpacking, every slot after the loss shifted. */
+    /* A byte lost: 237 bytes, still unpacking, every slot after the loss shifted. No answer at all: the AM4 is asked again, and its true answer is used. */
     once(() => {
       const f = answer([0x42, 0x46, 0, 0])
       f.splice(100, 1)
       return f
     })
-    await assert.rejects(t.get('/preset/blocks'), (e) => e.status === 504)
-    assert.deepEqual(asked(), [], 'a shortened answer chose blocks to ask about')
+    assert.deepEqual((await t.get('/preset/blocks')).map((b) => b.effectId), theirs, 'a shortened answer’s blocks were drawn')
+    assert.deepEqual([...new Set(asked())], theirs, 'a shortened answer chose blocks to ask about')
+    assert.equal(t.frames().filter((f) => f[10] === 0x1f).length, 2, 'the AM4 was not asked again after a shortened answer, once')
+    t.sent.length = 0
+    await advance(t.clock, 500)
 
     /* A bad checksum, and other slots in it: asked again, and the true answer used. */
     once(() => {
@@ -4823,11 +4887,12 @@ export function run(test) {
     assert.ok(sameFrame(t.frames().at(-2), t.sx.buildAm4Tempo(121)))
     assert.ok(sameFrame(t.frames().at(-1), t.sx.buildAm4TempoRead()), 'the tempo was not read back')
     assert.equal(t.unit.state.bpm, 121)
+    t.sent.length = 0
     await t.post('/preset/select', { number: 6 })
-    assert.ok(sameFrame(t.frames().at(-1), t.sx.buildAm4Preset(6)))
+    /* And which preset it is on, asked straight behind it: a receipt says the message arrived, and only that says the preset is loaded. */
+    assert.deepEqual(t.frames().map(hex), [t.sx.buildAm4Preset(6), t.sx.buildAm4Structure()].map(hex))
     assert.equal(t.unit.state.location, 6)
     await advance(t.clock, 1000)
-    assert.ok(sameFrame(t.frames().at(-1), t.sx.buildAm4Structure()), 'the switch was not checked a moment later')
     assert.ok(t.logs.includes('the AM4 is on B03'), 'where it landed was not logged')
     assert.deepEqual(t.events, [
       { type: 'scene', index: 2 },
@@ -7081,13 +7146,16 @@ export function run(test) {
     assert.deepEqual(imports(read('fractal-sysex.mjs')), [], 'the codec imports something')
     assert.deepEqual(imports(read('bleSwitch.js')), [], 'the switch imports something')
     /* The gear file's words (presetMissLine) are plain data with no imports of their own, and so are Play's settle waits (own-echo, for REREAD_MAX_MS). */
-    assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-chain.js', './am4-edit.js', './am4-level.js', './am4-nam.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
+    assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-askings.js', './am4-chain.js', './am4-edit.js', './am4-level.js', './am4-nam.js', './am4-receipt.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
     /* The chain's messages (test/gen3-grid.mjs): the frame helpers and nothing else, so they reach a unit only through the wire that builds them. */
     assert.deepEqual(imports(read('gen3-grid.js')), ['./fractal-sysex.mjs'], 'the grid’s messages import something')
     assert.deepEqual(imports(read('am4-chain.js')), ['./fractal-sysex.mjs'], 'the AM4’s slot message imports something')
     assert.deepEqual(imports(read('am4-nam.js')).sort(), ['./fractal-sysex.mjs', './nam-install.js'], 'the AM4’s capture messages import something else')
     /* The AM4's own levels (test/am4-level.mjs): the frame helpers and nothing else. */
     assert.deepEqual(imports(read('am4-level.js')), ['./fractal-sysex.mjs'], 'the AM4’s level messages import something')
+    /* What an AM4's receipt for a change looks like, and which asking each of its answers is for (test/am4-sure.mjs): the frame helpers, and nothing at all. */
+    assert.deepEqual(imports(read('am4-receipt.js')), ['./fractal-sysex.mjs'], 'reading an AM4’s receipts imports something')
+    assert.deepEqual(imports(read('am4-askings.js')), [], 'the list of what an AM4 was asked imports something')
     /* The developer's block reader (test/gen3-describe.mjs): the frame helpers and nothing else, so it reaches the unit only through the wire it is handed to. */
     assert.deepEqual(imports(read('gen3-describe.js')), ['./fractal-sysex.mjs'], 'the block reader imports something')
     assert.deepEqual(imports(read('own-echo.js')), [], 'Play’s settle waits import something')
@@ -7667,17 +7735,18 @@ export function run(test) {
       t.unit.opt.silent = true
       t.wire.request('/preset').catch(() => {})
       await advance(t.clock, 10)
-      const busy = t.sent.length
-      assert.equal(busy, 1, 'the read did not go')
+      /* The read asks again by itself while nothing comes (STRUCTURE_ASKS), the first time half a second on: those are not the tuner's. */
+      const besidesTheRead = () => t.frames().filter((f) => hex(f) !== hex(t.sx.buildAm4Structure())).length
+      assert.equal(t.sent.length, 1, 'the read did not go')
       let dropped = null
       let opened = null
-      tunerOn(t, t.clock.now() + 500).then((v) => (opened = v), (e) => (dropped = e))
+      tunerOn(t, t.clock.now() + 300).then((v) => (opened = v), (e) => (dropped = e))
       await advance(t.clock, 3000)
       t.unit.opt.silent = false
       await advance(t.clock, 3000)
       assert.equal(opened, null, `a tuner open behind a read went ahead past its deadline: ${JSON.stringify(opened)}`)
       assert.equal(dropped?.late, true, `not dropped as late: ${dropped?.message}`)
-      assert.equal(t.sent.length, busy, 'something of the tuner opening went out after its deadline')
+      assert.equal(besidesTheRead(), 0, 'something of the tuner opening went out after its deadline')
       assert.ok(!t.frames().some((f) => f[0] === 0xb0), 'the AM4’s tuner CC went out after the deadline')
       assert.equal(t.unit.state.tunerOpen, false, 'the AM4 was put on its tuner after the deadline')
       assert.ok(!readingsOf(t).length, 'the phone’s tuner opened on an open that was dropped')
@@ -17127,7 +17196,10 @@ export function run(test) {
     assert.match(wire, /const saveOn = \(\) => editOn\(\) && typeof save === 'function' && save\(\) === true/)
     assert.match(wire, /supportsSave: saveOn\(\)/)
     assert.match(wire, /if \(!saveOn\(\)\) throw failure\(SAVE_NOT_OPEN, 403\)/)
-    assert.match(wire, /savingSlot = slot let answer try \{ answer = await fire\(out, `the save over preset \$\{slot\}`\) \} finally \{ savingSlot = null \}/, 'the way out is left open to a save after the save')
+    const store = wire.slice(wire.indexOf('async function storePreset(slot) {'), wire.indexOf('async function nameWrite('))
+    assert.match(store, /savingSlot = slot const what = `the save over preset \$\{slot\}` let answer try \{ if \(!am4\) answer = await fire\(out, what\) else \{/)
+    assert.match(store, /\} catch \(err\) \{ if \(!err\?\.lost\) throw err throw failure\([^)]*, 504\) \} finally \{ savingSlot = null \}/, 'the way out is left open to a save after the save')
+    assert.equal(wire.split('savingSlot = slot').length, 2)
     assert.match(wire, /\(\) => \(saveOn\(\) \? savingSlot : null\)/)
     /* Handed to the wire directly, never as the computer's route, which a phone is refused. */
     const device = code('mobile/src/lib/device.js').replace(/\s+/g, ' ')
@@ -17668,11 +17740,18 @@ export function run(test) {
   })
 
   test('an AM4 block whose settings come back damaged, or not at all, says so, and its cab section going missing leaves only those knobs out', async () => {
-    const { settings } = await editSettings()
+    const { settings, set } = await editSettings()
+    const { settingsOf } = await import(EDIT)
+    /* Its switches on numbers they have: made-up ones are no switch's. */
+    for (const p of settingsOf('amp')) if (p.unit === 'enum') for (const ch of [0, 1, 2, 3]) set(p.pidLow, p.pidHigh, ch, Number(Object.keys(p.enumValues)[ch % 2]))
     const ask = (t, path) => drive(t.clock, t.wire.request(path, { editing: true }))
-    const damaged = await onTheLine('am4', { edit: () => true, settings, editDamage: true })
+    const damaged = await onTheLine('am4', { edit: () => true, settings, editDamage: true, onesSilent: true })
     await assert.rejects(ask(damaged, '/preset/blocks/58/params'), /came back damaged/)
-    const silent = await onTheLine('am4', { edit: () => true, settings, editSilent: true })
+    /* One whose settings come one at a time where the whole read does not is read all the same. */
+    const rescued = await onTheLine('am4', { edit: () => true, settings, editDamage: true })
+    const whole = await onTheLine('am4', { edit: () => true, settings })
+    assert.deepEqual(await ask(rescued, '/preset/blocks/58/params'), await ask(whole, '/preset/blocks/58/params'))
+    const silent = await onTheLine('am4', { edit: () => true, settings, editSilent: true, onesSilent: true })
     await assert.rejects(ask(silent, '/preset/blocks/58/params'), /didn’t send the amp’s settings/)
     /* The pretend's cab section gone: the amp's own knobs are still there, and the log says what is not. */
     const { settings: noCab } = await editSettings()
@@ -18943,7 +19022,10 @@ export function run(test) {
       const lone = tapOn(t, '/scene', { index: 1 }).then(note('lone'))
       const late = editRead(t).then(note('late'))
       await drive(t.clock, Promise.all([lone, late]))
-      const first = t.sent.slice(mark).find((s) => s.at >= answered.lone.at)
+      /* An AM4's pedals are asked for as its scene goes out, for the read of Play's that follows it (am4SceneNow): they are not Edit's. */
+      const after = t.sent.slice(mark + 1)
+      if (unit === 'am4') assert.deepEqual(after.splice(0, chain.length - 1).map((s) => hex(s.bytes)), chain.slice(1), 'the AM4’s pedals were not asked for as its scene went')
+      const first = after.find((s) => s.at >= answered.lone.at)
       assert.equal(first?.at, answered.lone.at + REREAD_MAX_MS, `${unit}: Edit did not wait for Play, or waited for ever`)
       assert.ok(t.logs.some((l) => /Edit goes on: Play read nothing after the scene or preset changed/.test(l)), `${unit}: the log does not say Edit went on`)
     }
@@ -19043,8 +19125,11 @@ export function run(test) {
           assert.ok(Number.isInteger(id))
           const logFrom = t.logs.length
           const edits = t.unit.state.edits?.length ?? 0
-          /* Something on its way: Edit's read of another block, or one of Play's reads that is several exchanges. */
-          const first = behind === 'an Edit read' ? editRead(t, b) : t.wire.request(unit === 'am4' ? '/preset/scene-state' : '/presets/12/summary')
+          /* Something on its way: Edit's read of another block, or one of Play's reads that is several exchanges. An AM4's block part-way read when a scene is tapped is given up on, in those words. */
+          const first =
+            behind === 'an Edit read'
+              ? editRead(t, b).catch((e) => assert.ok(unit === 'am4' && e.status === 409 && e.moved === true && /changed while that was read/.test(e.message), `${how}: Edit's read ended with ${e.message}`))
+              : t.wire.request(unit === 'am4' ? '/preset/scene-state' : '/presets/12/summary')
           await flush()
           const knob = t.wire
             .request(`/preset/blocks/${a}/params/${id}`, { editing: true, method: 'PUT', body: JSON.stringify({ value: 0.4, continuous: true }) })
@@ -19092,7 +19177,12 @@ export function run(test) {
         const t = await playLine(unit)
         await advance(t.clock, 6000)
         const from = t.sent.length
-        const r0 = editRead(t, a)
+        /* An AM4's with more of it to read is given up on, in those words, as the scene changes. */
+        let cut = null
+        const r0 = editRead(t, a).catch((e) => {
+          if (unit !== 'am4' || left !== 2 || e.moved !== true) throw e
+          cut = e
+        })
         for (let i = 0; i < 100000 && t.sent.length - from < whole - left + 1; i++) {
           await flush()
           if (!t.clock.next()) break
@@ -19104,6 +19194,7 @@ export function run(test) {
         else t.unit.state.blocks.find((x) => x.eid === a).channel = 3
         await drive(t.clock, tap)
         await drive(t.clock, r0)
+        if (unit === 'am4' && left === 2) assert.equal(cut?.status, 409, `${how}: the rest of a block nobody wants was read`)
         await drive(t.clock, t.wire.request('/preset/scene-state'))
         const mark = t.sent.length
         const after = await drive(t.clock, editRead(t, a))
@@ -20659,8 +20750,8 @@ export function run(test) {
     assert.deepEqual(run([head, page([1, 2, 3, 4]), page([5, 6, 7, 8]), foot]), { count: 8, values: [1, 2, 3, 4, 5, 6, 7, 8] })
     /* Other reads keep the wait they had: the whole-preset read and a capture slot's are not Edit's block read. */
     assert.match(src('mobile/src/lib/bleWire.js').replace(/\s+/g, ' '), /firstMs: WAIT\.gen3ReadAllFirst,/)
-    /* Three, each a block read whole of Edit's kind: Edit's own, the same read made for a cab's state (gen3Bulk) and a modifier slot's (gen3RawSlot). */
-    assert.equal((src('mobile/src/lib/bleWire.js').match(/firstMs: /g) || []).length, 3, 'another read was given the short first wait')
+    /* Four, each a block read whole of Edit's kind: Edit's own, on a gen-3 unit and on an AM4 (readRegister), the same read made for a cab's state (gen3Bulk) and a modifier slot's (gen3RawSlot). */
+    assert.equal((src('mobile/src/lib/bleWire.js').match(/firstMs: /g) || []).length, 4, 'another read was given the short first wait')
   })
 
   /*
@@ -22162,7 +22253,8 @@ export function run(test) {
     assert.match(around, /if \(am4 \|\| closed \|\| wrongUnit \|\| answered \|\| foreignTold\) return null/)
     assert.deepEqual([...new Set([...around.matchAll(/\bbuild\w+\(/g)].map((m) => m[0]))].sort(), ['buildAm4Structure(', 'buildGetScene('], 'askAround builds a question no unit is already sent')
     assert.match(around, /if \(o\.am4 && !am4Allowed\(o\.frame\)\) continue/, 'the AM4’s question is not held to its own list')
-    assert.match(wire, /const got = await ask\(buildAm4Structure\(\), parseAm4Structure, WAIT\.am4Structure, 'the preset'/)
+    assert.match(wire, /const STRUCTURE_ASK = buildAm4Structure\(\)/)
+    assert.match(wire, /const got = await ask\(STRUCTURE_ASK, hear, poll \? WAIT\.am4Structure : asks\[turn\], 'the preset'/)
     assert.match(wire, /const got = await ask\(buildGetScene\(model\), \(f\) => parseScene\(f, model\), WAIT\.detect, 'the scene, to see whether the unit answers', \{ probe: true \}\)/)
     assert.ok(!/askAround|bytesIn/.test(src('mobile/src/lib/bleVp4.js')), 'the VP4’s wire grew a way to ask other units')
   })
@@ -23246,6 +23338,8 @@ export function run(test) {
    * grid afterwards is what the request asked for.
    */
   const CHAIN_OPEN = { edit: () => true, chain: () => true }
+  /* An AM4's answer to a slot it took: the slot itself, read back, was holding it. */
+  const IN_THE_SLOT = { ok: true, arrived: true }
   /* With the live grid read believed once the preset has borne it out: what nothing in the app asks for yet (the wire's `liveGrid`). */
   const LIVE_OPEN = { ...CHAIN_OPEN, liveGrid: true }
   const BARE3 = [
@@ -25320,6 +25414,7 @@ export function run(test) {
     for (const kind of ['fm3', 'am4']) {
       const t = await onTheLine(kind, kind === 'am4' ? CHAIN_OPEN : { grid: BARE3, ...CHAIN_OPEN })
       const body = kind === 'am4' ? { row: 1, col: 4, blockId: 0x42 } : { row: 2, col: 2, blockId: 118 }
+      const took = kind === 'am4' ? IN_THE_SLOT : { ok: true }
       const refused = (e) => e.status === 409 && e.bluetooth === true && /The scene or preset changed since the app read the chain\. Try it again\./.test(e.message)
       /* Nothing read on this connection yet: refused, in words that do not say the unit changed anything (a wire is new with each connection). */
       const unread = (e) => e.status === 409 && e.bluetooth === true && e.message === 'The app has not read the chain on this connection yet. Try it again.'
@@ -25329,7 +25424,7 @@ export function run(test) {
       assert.ok(t.logs.some((l) => /^not sent, the chain has not been read on this connection: /.test(l)), t.logs.join(' | '))
       /* Read, and it goes. */
       await seen(t)
-      assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', body), { ok: true }, kind)
+      assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', body), took, kind)
       /* A PLAN IS MANY REQUESTS: the unit stepped to another preset by a footswitch after one of them, and the next is its own request with the new count. It is refused all the same, with nothing sent. */
       await advance(t.clock, 2000)
       t.sent.length = 0
@@ -25340,7 +25435,7 @@ export function run(test) {
       /* Read again, then it goes. */
       await advance(t.clock, 2000)
       await seen(t)
-      assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', next), { ok: true }, kind)
+      assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', next), took, kind)
       /* A GRID READ ACROSS A MOVE VOUCHES FOR NOTHING: the unit stepped on while the chain was being read, and what came back may be either preset's. (A gen-3 unit's read is two questions and seconds long; an AM4's is answered from what the app holds.) */
       if (kind === 'am4') continue
       await advance(t.clock, 2000)
@@ -25432,7 +25527,7 @@ export function run(test) {
     /* And after a write's read back, the next "which preset are you on?" is asked of the AM4, not answered from that read a moment old (a build asks before its every step). */
     const b = await onTheLine('am4', CHAIN_OPEN)
     await seen(b)
-    assert.deepEqual(await sendTo(b, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x42 }), { ok: true })
+    assert.deepEqual(await sendTo(b, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x42 }), IN_THE_SLOT)
     b.sent.length = 0
     await b.get('/preset')
     assert.ok(b.frames().length >= 1, 'the preset an AM4 is on was answered from memory straight after a slot write')
@@ -25583,14 +25678,14 @@ export function run(test) {
     assert.deepEqual(chain.readAm4Slot(chain.buildAm4Slot(3, 0x6e, true)), { slot: 3, code: 0x6e })
     await t.get('/preset/grid')
     t.sent.length = 0
-    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0xd1 }), { ok: true })
+    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0xd1 }), IN_THE_SLOT)
     assert.equal(hex(t.frames()[0]), hex(made))
     assert.deepEqual(t.unit.state.slots, [0x3a, 0x76, 0x77, 0xd1])
     assert.ok(t.logs.some((l) => l === 'nam into slot 4: the AM4 says so'), t.logs.join(' | '))
     assert.ok(!t.logs.some((l) => /refused to send/.test(l)))
     /* The second NAM block, beside the first: its own code into another slot, and the unit holds both. */
     t.sent.length = 0
-    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 3, blockId: 0xd2 }), { ok: true })
+    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 3, blockId: 0xd2 }), IN_THE_SLOT)
     assert.equal(hex(t.frames()[0]), hex(chain.buildAm4Slot(3, 0xd2, true)))
     assert.deepEqual(t.unit.state.slots, [0x3a, 0x76, 0xd2, 0xd1])
     assert.ok(!t.unit.state.frozen)
@@ -25599,7 +25694,7 @@ export function run(test) {
       const p = await onTheLine('am4', { ...CHAIN_OPEN, nam: true, am4Nam: () => true, am4NamAdd: () => true, am4NamKnobs: () => true })
       await p.get('/preset/grid')
       p.sent.length = 0
-      assert.deepEqual(await sendTo(p, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x6e }), { ok: true })
+      assert.deepEqual(await sendTo(p, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x6e }), IN_THE_SLOT)
       assert.equal(hex(p.frames()[0]), hex(chain.buildAm4Slot(4, 0x6e, true)))
       assert.deepEqual(p.unit.state.slots, [0x3a, 0x76, 0x77, 0x6e])
       const drawn = (await p.get('/preset/blocks')).find((b) => b.effectId === 0x6e)
@@ -25647,7 +25742,7 @@ export function run(test) {
     })
     t.sent.length = 0
     /* A reverb into the empty fourth slot: the row is not used, as on the computer. */
-    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x42 }), { ok: true })
+    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x42 }), IN_THE_SLOT)
     assert.equal(hex(t.frames()[0]), hex(chain.buildAm4Slot(4, 0x42)))
     assert.deepEqual(t.unit.state.slots, [0x3a, 0x76, 0x77, 0x42])
     assert.ok(t.frames().slice(1).every((f) => hex(f) === hex(sx.buildAm4Structure())), 'something other than the preset question followed the slot write')
@@ -25655,8 +25750,8 @@ export function run(test) {
     assert.ok(t.logs.some((l) => l === 'Reverb into slot 4: the AM4 says so'), t.logs.join(' | '))
     assert.ok(t.events.some((e) => e.type === 'changed' && e.scope === 'grid'))
     /* Emptied, and another put where a block was. */
-    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 3, blockId: 0 }), { ok: true })
-    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 7, col: 2, blockId: 0x46 }), { ok: true })
+    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 1, col: 3, blockId: 0 }), IN_THE_SLOT)
+    assert.deepEqual(await sendTo(t, 'PUT', '/preset/grid/cell', { row: 7, col: 2, blockId: 0x46 }), IN_THE_SLOT)
     assert.deepEqual(t.unit.state.slots, [0x3a, 0x46, 0, 0x42])
     assert.deepEqual((await t.get('/preset/grid')).cells.map((c) => [c.col, c.name]), [[0, 'Amp'], [1, 'Delay'], [3, 'Reverb']])
     /* The AM4 was sent nothing it could not expect, and is still answering. */
@@ -25670,11 +25765,11 @@ export function run(test) {
     await assert.rejects(sendTo(t, 'POST', '/preset/grid/cable', { srcRow: 1, srcCol: 1, destRow: 1 }), (e) => e.status === 501)
     assert.equal(t.sent.length, 0)
     assert.equal(t.unit.state.frozen, false)
-    /* An AM4 that takes the message and changes nothing: the slot itself says so. */
+    /* An AM4 that takes the message and changes nothing: the slot itself says so, and that it had the message (its receipt came). */
     const u = await onTheLine('am4', { slotIgnored: true, ...CHAIN_OPEN })
     await u.get('/preset/grid')
-    assert.deepEqual(await sendTo(u, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x42 }), { ok: false, refused: 'slot 4 holds nothing' })
-    assert.deepEqual(await sendTo(u, 'PUT', '/preset/grid/cell', { row: 1, col: 1, blockId: 0x42 }), { ok: false, refused: 'slot 1 holds Amp' })
+    assert.deepEqual(await sendTo(u, 'PUT', '/preset/grid/cell', { row: 1, col: 4, blockId: 0x42 }), { ok: false, arrived: true, refused: 'slot 4 holds nothing' })
+    assert.deepEqual(await sendTo(u, 'PUT', '/preset/grid/cell', { row: 1, col: 1, blockId: 0x42 }), { ok: false, arrived: true, refused: 'slot 1 holds Amp' })
     assert.equal(u.unit.state.frozen, false)
     /* And every frame an AM4 was sent in all of this is on its old list or is a slot write of the four. */
     for (const w of [t, u]) {
@@ -26635,7 +26730,9 @@ export function run(test) {
     try {
       c.bench.rig.unit = 'present'
       c.link.startBluetoothLink(() => {})
-      await advance(u.clock, 50)
+      /* Past the first look at it, which asks an AM4 twice by itself (bleWire am4Detect). */
+      await advance(u.clock, 1250)
+      assert.equal(u.sent.length, 3)
       u.unit.opt.silent = false
       await advance(u.clock, 20000)
       assert.ok(c.said.includes('no answer to the first question; asking again'), c.said.join(' | '))

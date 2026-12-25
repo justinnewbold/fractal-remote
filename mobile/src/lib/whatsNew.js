@@ -12,8 +12,20 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-24",
     "day": "24 December 2026",
-    "version": "3.0.56",
+    "version": "3.0.57",
     "lines": [
+      {
+        "text": "AM4 and VP4 over Bluetooth: a tap that gets lost on the way is sent again by itself until the unit has it. So are knobs, saves and blocks you add.",
+        "only": null
+      },
+      {
+        "text": "AM4 and VP4 over Bluetooth: when the unit doesn’t answer, the app asks again by itself instead of stopping on an error.",
+        "only": null
+      },
+      {
+        "text": "Edit: if a block’s settings don’t come through, there is a Try again button in their place.",
+        "only": null
+      },
       {
         "text": "AM4 and VP4 over Bluetooth are quicker: scene names show right away, the pedals catch up in about half the time after a scene or preset change, and the tuner follows your string faster.",
         "only": null

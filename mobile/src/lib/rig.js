@@ -273,6 +273,7 @@ export function reset() {
   gridTimer = null
   clearTimeout(sceneRetryTimer)
   sceneRetryTimer = null
+  chainAgainOver()
   statusIds = new Set()
   gridSwitched = false
   sceneFollowing = null
@@ -414,6 +415,7 @@ export function startClean({ header = false, unit = false } = {}) {
   taps = []
   unitBpm = null
   boostEra += 1
+  chainAgainOver()
   set({
     sceneNames: [],
     chain: 'idle',
@@ -1052,7 +1054,7 @@ function chainWorking() {
   }
 }
 function syncChainBusy() {
-  const busy = presetBusy() || (staleTimer !== null && !staleOwn) || gridTimer !== null || !!blocksInFlight || chainWork > 0 || judging !== null
+  const busy = presetBusy() || (staleTimer !== null && !staleOwn) || gridTimer !== null || !!blocksInFlight || chainWork > 0 || judging !== null || (chainAgainTimer !== null && chainMisses === 1)
   if (state.chainBusy !== busy) set({ chainBusy: busy })
 }
 
@@ -2605,6 +2607,57 @@ function vp4ScenesFor(number) {
   return names
 }
 
+/*
+ * A CHAIN THAT COULD NOT BE READ IS ASKED FOR AGAIN BY ITSELF, WHERE THE PHONE
+ * ASKS AN AM4 ITSELF (its Bluetooth adapter or its USB cable).
+ *
+ * "50% of the time you still get non-response ... It gets confusing" (a
+ * customer's AM4 through a WIDI Jack, 24 December 2026), with a picture of
+ * the chain editor under "The unit didn't answer when we asked what's in this
+ * preset, so these are whatever it last told us." Nothing asked again: that
+ * stood until the next preset or a pull down.
+ *
+ * So it is asked again a second later, then after longer and longer waits,
+ * for as long as nothing has read it. THE FIRST MISS IS NOT SAID: the screen
+ * goes on saying the chain is being read, which it is. The second is, once
+ * (`chainMisses`), and one that lands takes the words down again. Through a
+ * computer, and on every other unit, a failed read is what it always was.
+ */
+export const CHAIN_AGAIN_MS = [1000, 2500, 5000, 10000, 20000]
+let chainAgainTimer = null
+let chainMisses = 0
+let chainFault = null
+function chainAgainOver() {
+  clearTimeout(chainAgainTimer)
+  chainAgainTimer = null
+  chainMisses = 0
+  chainFault = null
+}
+/** Whether a chain that could not be read is asked for again by itself here. */
+export const chainAsksAgain = () => bluetoothAm4()
+/** One more miss: how many running, or 0 where it is not asked again by itself. */
+function chainMissed() {
+  if (!bluetoothAm4()) return 0
+  chainMisses += 1
+  chainAgainSoon()
+  return chainMisses
+}
+function chainAgainSoon() {
+  clearTimeout(chainAgainTimer)
+  chainAgainTimer = setTimeout(() => {
+    chainAgainTimer = null
+    syncChainBusy()
+    /* Read since, or another read is on its way, and its own miss would bring this back. */
+    if (!chainMisses || !bluetoothAm4() || presetBusy() || chainWrites || blocksInFlight || gridTimer !== null) return
+    /* The adapter away, or an AM4 gone quiet: nothing is asked of it until it is back, and this looks again then. */
+    if (linkIsDown() || state.unit === 'silent' || state.unit === 'missing') return chainAgainSoon()
+    /* The tiles are another preset's: the whole read of this one, as after a preset change. */
+    if (otherPresetsChain()) readChainAndNames().catch(() => {})
+    else refreshBlocks({ quiet: true }).catch(() => {})
+  }, CHAIN_AGAIN_MS[Math.min(chainMisses, CHAIN_AGAIN_MS.length) - 1])
+  syncChainBusy()
+}
+
 async function readBlocks(quiet) {
   /* A chain up from memory is this preset's already; the read confirms it quietly. */
   if (!quiet && state.chainKnown !== state.preset?.number) set({ chain: 'reading' })
@@ -2623,6 +2676,9 @@ async function readBlocks(quiet) {
     const all = await device.presetBlocks()
     chainRead = { key, at: Date.now(), gen }
     lastRead = { key, all }
+    /* Read after all (chainMissed): the words about it go, and only those. */
+    if (chainFault !== null && state.error === chainFault) set({ error: null, errorLink: false })
+    chainAgainOver()
     /* Not while the copy they came out of is still to be judged, or is being
        waited out as another preset's: up at once, they were the last song's
        tiles, live, under this song's name for a whole round trip. */
@@ -2669,6 +2725,8 @@ async function readBlocks(quiet) {
      * the last scene or preset sent (refreshBoost).
      */
     if (!held) refreshBoost().catch(() => {})
+    /* A pedal the AM4 never answered for (lib/bleWire am4Placed), asked again and again: it shows what it did, and is asked once more in a moment. */
+    if (all.some((b) => b.unsure === true)) sceneStateSoon()
     return true
   } catch (err) {
     // The last chain stays on screen. It is the best thing anyone knows, and a
@@ -2677,11 +2735,16 @@ async function readBlocks(quiet) {
     /* Said in the log as well as on screen: "Chain — out of date" and the
        note under it used to be the only record that this read failed. */
     logDebug('chain', 'the chain could not be read — buttons kept from the last read', err.message)
+    const misses = chainMissed()
+    if (misses === 1) return false
     /* Not a chain up from memory, though: unconfirmed, it is not kept up as
        this preset's past a read that could not say so. The cards, and a way
        to ask again, as for a preset never read. */
     const unconfirmed = state.chainKnown === number && state.preset?.number === number
-    set({ chain: 'failed', ...faultFrom(err), ...(unconfirmed ? { chainKnown: null, chainFor: null } : {}) })
+    /* Said once, however often it is asked again (chainMissed). */
+    const said = misses > 2 ? {} : faultFrom(err)
+    if (misses === 2) chainFault = said.error ?? null
+    set({ chain: 'failed', ...said, ...(unconfirmed ? { chainKnown: null, chainFor: null } : {}) })
     return false
   }
 }
@@ -2932,6 +2995,8 @@ export async function refreshSceneState() {
     return false
   }
   layStates(states)
+  /* One of them never said, asked again and again (lib/bleWire am4Placed): laid as it was, so it is asked once more. */
+  if (states.some((s) => s.unsure === true)) sceneStateSoon()
   return true
 }
 
@@ -2944,12 +3009,19 @@ export async function refreshSceneState() {
  * again, a moment later when the switch is done — never the chain. A second
  * miss marks the chain as not followed, so the stage screen reads it when it
  * next appears.
+ *
+ * WHERE THE PHONE ASKS AN AM4 ITSELF, a few times more, each after a longer
+ * wait: nothing announces a pedal there, so one left as the last scene had it
+ * stayed lit the wrong way until somebody noticed (the bench, 24 December
+ * 2026, over a link that loses one message in ten).
  */
 export const SCENE_RETRY_MS = 600
+const SCENE_RETRY_AM4_MS = [SCENE_RETRY_MS, 1500, 3000, 6000]
 let sceneRetryTimer = null
-function sceneStateSoon() {
+function sceneStateSoon(turn = 0) {
   clearTimeout(sceneRetryTimer)
   const run = presetRun
+  const waits = bluetoothAm4() ? SCENE_RETRY_AM4_MS : [SCENE_RETRY_MS]
   sceneRetryTimer = setTimeout(async () => {
     sceneRetryTimer = null
     if (presetBusy() || run !== presetRun) return
@@ -2960,9 +3032,13 @@ function sceneStateSoon() {
       states = null
     }
     if (presetBusy() || run !== presetRun) return
-    if (Array.isArray(states) && states.length) layStates(states)
-    else chainRead = null
-  }, SCENE_RETRY_MS)
+    const read = Array.isArray(states) && states.length > 0
+    if (read) layStates(states)
+    /* All of them said, or a scene tapped meanwhile has this asked again already. */
+    if ((read && !states.some((s) => s.unsure === true)) || sceneRetryTimer !== null) return
+    if (turn + 1 < waits.length) sceneStateSoon(turn + 1)
+    else if (!read) chainRead = null
+  }, waits[Math.min(turn, waits.length - 1)])
 }
 
 /** A status read, laid over both lists. */

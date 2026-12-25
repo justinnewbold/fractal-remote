@@ -123,8 +123,13 @@ export function run(test) {
     const f = flat(here)
     assert.ok(f.indexOf('cells = await gridCells()') < f.indexOf('await placeBlock(plan.row, plan.col, nam)'))
     assert.ok(f.includes("if (getState().preset?.number !== n) return { ok: false, words: SWAP_MOVED }"))
-    assert.ok(f.includes('const landed = Array.isArray(after) && after.some((c) => c && c.row === plan.row && c.col === plan.col && c.effectId === nam)'))
-    assert.ok(f.includes('if (!landed) return { ok: false, words: swapRefused(unit) }'))
+    /* Read back; or where it could not be, the wire's own look at an AM4's slot. And one that never got through to an AM4 changed nothing, so the amp is not said to be gone. */
+    assert.ok(f.includes('const landed = Array.isArray(after) ? after.some((c) => c && c.row === plan.row && c.col === plan.col && c.effectId === nam) : seenInSlot(r)'))
+    assert.ok(f.includes("if (!landed) return { ok: false, words: notSwappedWords(r, { unit: getState().deviceName || 'AM4' }) ?? swapRefused(unit) }"))
+    const { notSwappedWords, seenInSlot } = await import('../mobile/src/lib/chainAdd.js')
+    assert.equal(notSwappedWords({ ok: false, arrived: false }, { unit: 'AM4' }), 'That didn’t get through to the AM4, so nothing was changed. Try again.')
+    for (const other of [{ ok: false, arrived: true, refused: 'slot 1 holds Amp' }, { ok: false, refused: 'x' }, { ok: true, arrived: true }, null]) assert.equal(notSwappedWords(other), null)
+    assert.deepEqual([{ ok: true, arrived: true }, { ok: true }, { ok: true, unread: true }, { ok: false, arrived: true }, null].map(seenInSlot), [true, false, false, false, false])
     assert.ok(f.includes("if (unit !== 'am4' && plan.joins.length) { const gone = missingJoins(after, plan.joins)"))
     assert.ok(f.includes('for (const j of gone) { if (getState().preset?.number !== n) break await setCable(j.srcRow, j.srcCol, j.destRow, true)'))
     /* The button asks first. */

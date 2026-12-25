@@ -139,7 +139,7 @@ export function run(test) {
   test('chain add: the editor says it under the card that was tapped, draws no list where nothing can be added, and writes down an Add that sends nothing', async () => {
     const c = await lib()
     const editor = flat(code(read('mobile/src/screens/Edit.js')))
-    assert.match(editor, /import \{ addedWords, addHint, addOutcome, EMPTY_SPACE, freeAfter, movedWords, noRoomAfter, NOT_SENT, otherWords, removableAfter, roomAnywhere, saidInRun \} from '\.\.\/lib\/chainAdd'/)
+    assert.match(editor, /import \{ addedUnread, addedWords, addHint, addOutcome, EMPTY_SPACE, freeAfter, movedWords, noRoomAfter, NOT_SENT, notAddedWords, notMovedWords, notRemovedWords, otherWords, removableAfter, removedUnread, roomAnywhere, saidInRun, seenInSlot \} from '\.\.\/lib\/chainAdd'/)
 
     /* The other way to add is named by its own heading, so the words that point at it cannot drift from it. */
     assert.match(editor, /<Label>\{EMPTY_SPACE\}<\/Label>/)

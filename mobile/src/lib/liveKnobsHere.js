@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
+import { askAgain } from './askAgain'
 import { bluetoothWire } from './bleSwitch'
 import { blockParams, captureGoing, lastTapAt, liveBlockParams, unitReportsHeard } from './device'
 import { isDemo } from './demo'
@@ -205,6 +206,22 @@ export function useLiveKnobsHere(p) {
     lockAbove.current?.(down)
   }, [])
   const during = useCallback((run) => (openNow.current && live.current ? live.current.during(run) : run()), [])
-  const firstRead = useCallback((eid) => (openNow.current ? liveBlockParams(eid) : blockParams(eid)), [])
+  /* Over the phone's own wire a read that got no answer is made again by itself, a moment later, for as long as this panel is up (lib/askAgain). Through a computer it is asked once, as ever. */
+  const up = useRef(true)
+  useEffect(() => {
+    up.current = true
+    return () => {
+      up.current = false
+    }
+  }, [])
+  const firstRead = useCallback((eid) => {
+    const read = () => (openNow.current ? liveBlockParams(eid) : blockParams(eid))
+    if (!bluetoothWire()) return read()
+    return askAgain(read, {
+      over: () => !up.current || now.current.eid !== eid,
+      wait: (ms) => new Promise((go) => CLOCK.setTimeout(go, ms)),
+      said: (err, ms) => logDebug('edit', `block ${eid} could not be read (${err?.message || err}): read again in ${ms / 1000} s`)
+    })
+  }, [])
   return { lock, during, firstRead, open }
 }

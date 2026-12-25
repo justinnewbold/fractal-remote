@@ -188,6 +188,7 @@ async function hookBench(t, over = {}) {
     /* The switch as it stands (open to everyone since 2.0.0), or closed (`over.closed`), so a test can still ask what an account it is closed to gets. */
     'features.js': over.closed === true ? read('mobile/src/lib/features.js').replace(/^export const LIVE_KNOBS_FOR_EVERYONE = true$/m, 'export const LIVE_KNOBS_FOR_EVERYONE = false') : read('mobile/src/lib/features.js'),
     'liveKnobs.js': read('mobile/src/lib/liveKnobs.js'),
+    'askAgain.js': read('mobile/src/lib/askAgain.js'),
     'useLiveKnobs.js': read('mobile/src/lib/useLiveKnobs.js').replace(/from '\.\/(\w+)'/g, "from './$1.js'"),
     'liveKnobsHere.js':
       "import { bench as __bench } from './bench.js'\n" +

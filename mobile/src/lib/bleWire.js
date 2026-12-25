@@ -40,6 +40,7 @@ import {
   am4Block,
   am4CcOk,
   am4ChannelSaid,
+  AM4_DUMP,
   am4DumpPart,
   am4LocationCode,
   am4Note,
@@ -107,11 +108,13 @@ import {
   toHex
 } from './fractal-sysex.mjs'
 import { outlineChain } from './chain-outline.js'
-import { am4EditAllowed, blockParamsOf, buildAm4ReadAll, buildAm4ReadOne, chunksFromEach, editBlock, knobFrame, modelFrame, modelsOf, readAllCollector, readAm4One, readEach, readsOf, settingsOf } from './am4-edit.js'
+import { am4EditAllowed, asksOf, blockParamsOf, buildAm4ReadAll, buildAm4ReadOne, chunksFromEach, editBlock, knobFrame, modelFrame, modelsOf, readAllCollector, readAm4One, readEach, readsOf, registerFromEach, settingsOf } from './am4-edit.js'
 import * as fm3Edit from './fm3-edit.js'
 import * as fm9Edit from './fm9-edit.js'
 import * as axefx3Edit from './axefx3-edit.js'
 import { AM4_NAM_BLOCKS, AM4_NAM_SLOTS, am4NamAllowed, am4NamBusyAnswer, am4NamBusyFrame, am4NamPickFrame, am4NamPickRead, am4NamShaped, am4NamSlotQuery, readAm4NamPick, readAm4NamSlot } from './am4-nam.js'
+import { createAskings } from './am4-askings.js'
+import { receiptOf } from './am4-receipt.js'
 import { AM4_LEVEL, AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SETTINGS, AM4_LEVEL_UNREAD, am4LevelAllowed, am4LevelDb, am4LevelFromPlace, am4LevelGuess, am4LevelName, am4LevelRow, am4LevelShaped, am4SceneOf, buildAm4LevelRead, buildAm4LevelWrite, isAm4LevelSetting, readAm4Level, readAm4LevelSet } from './am4-level.js'
 import { ANSWER_MS, describeAllowed, describeBlock, describeEcho } from './gen3-describe.js'
 import {
@@ -224,17 +227,19 @@ export const WAIT = {
   landed: 300,
   /* How long the published tuner is given to start sending before the phone asks instead. */
   push: 1200,
-  am4Structure: 1500,
+  /* The watch's "which preset?" (POLL_MS.am4), asked once: the next tick asks again. Everything else that needs the answer asks until it has it (STRUCTURE_ASKS). */
+  am4Structure: 700,
   am4Name: 1200,
   am4Bypass: 600,
-  am4Channel: 1200,
+  am4Channel: 700,
+  /* One of those two asked again after nothing came: over a WIDI Jack an answer is back in an eighth of a second, and a late one still answers the same question. */
+  am4Again: 400,
   am4Tempo: 800,
   am4Tuner: 400,
   /* An AM4 answers a write (64 bytes, the codec's isWriteEcho), and `fire` does not wait for that answer: the line is held this long so the write's own echo passes first. */
   am4Settle: 40,
-  /* One of an AM4's own levels (lib/am4-level): AM4-Edit's one-setting question, 64 bytes back; and the answer to the first level write of a connection, waited for only so the log has it. */
+  /* One of an AM4's own levels (lib/am4-level): AM4-Edit's one-setting question, 64 bytes back. */
   am4Level: 600,
-  am4LevelSet: 300,
   /*
    * A stored preset, whole (the scene names): the longest the AM4 may go
    * quiet between its six frames, and the most the whole may take. A 3,082-byte
@@ -247,8 +252,10 @@ export const WAIT = {
    * quiet partway through its answer, and the most the whole may take. An
    * amp's is a couple of thousand bytes, about a second at 31,250 baud.
    */
-  am4ReadAllGap: 2500,
+  am4ReadAllGap: 1200,
   am4ReadAll: 10000,
+  /* And its first piece within this, or it is asked again (as a gen-3 unit's, gen3ReadAllFirst). */
+  am4ReadAllFirst: 1000,
   /* The same for an FM3's block (fm3-edit.js): an amp is about 1,700 bytes, half a second at 31,250 baud. */
   gen3ReadAllGap: 2500,
   gen3ReadAll: 15000,
@@ -371,6 +378,39 @@ const EACH_SPARE_MS = 3
 export const EACH_MOST = 4
 export const EACH_GAP_MS = 400
 const EACH_SAY_MOST = 6
+/* A question of those that goes unanswered is asked up to this many times by itself, for as long as whoever asked may wait: a link that goes quiet for a second or two is waited out. */
+const EACH_TRIES = 6
+export const EACH_PATIENCE_MS = 3000
+/*
+ * "WHICH PRESET, AND WHAT IS IN IT?" ASKED UP TO FOUR TIMES, each given
+ * longer than the last. It was asked once and given a second and a half, so
+ * one message lost on the way was "The unit did not answer in time." in red
+ * over an empty block in Edit (a customer's AM4 over a WIDI Jack, 24 December
+ * 2026). Over that link the answer is back in 0.13 s.
+ */
+export const STRUCTURE_ASKS = Object.freeze([500, 700, 1000, 1300])
+/* The same, while a preset tapped waits on it: sooner, since the tap has a second and a half in all, and any of them answered will do. The first is given the preset's own loading as well (up to 139 ms in the recording of VP4-Edit), or every preset would have it asked twice. */
+const PRESET_ASKS = Object.freeze([300, 300, 350, 400])
+/*
+ * HOW LONG EACH KIND OF CHANGE IS GIVEN FOR ITS RECEIPT before it is taken as
+ * lost and sent again (`sure`; lib/am4-receipt). By the recording of VP4-Edit
+ * a pedal's comes in a millisecond, a scene's in 38, a channel's in up to 44,
+ * a save's in 116 and a preset's in up to 139; over a WIDI Jack some 80 more
+ * for the hop there and back and the cable. Sent RECEIPT_TRIES times at most,
+ * and never past a tap's own deadline; with no deadline, for SURE_MS, or
+ * STAY_MS for what a player stands and waits for (a block put in a slot, a
+ * save, a name).
+ */
+export const RECEIPT_MS = Object.freeze({ press: 300, scene: 350, preset: 500, edit: 350, slot: 400, model: 600, save: 700 })
+export const RECEIPT_TRIES = 6
+/* On a slow link a receipt is given longer (lib/am4-askings), but never by more than this: a pedal sent twice does nothing twice, and a tap has a second and a half in all. */
+const RECEIPT_SLOW_MOST = 500
+/* A change and its receipt, 23 and 64 bytes: their own time on the MIDI cable. */
+const RECEIPT_CABLE_MS = 28
+const SURE_MS = 2500
+const STAY_MS = 8000
+/* A change given up on is still known by its receipt for this long: one that comes then says it landed after all, and the screen is read again. */
+const GONE_MS = 10000
 /*
  * AFTER A SCENE OR A PRESET CHOSEN FROM HERE (am4Placed, lookAgain): how long
  * after it an AM4's pedals were first asked about before 3.0.56 (`given`),
@@ -578,8 +618,14 @@ const badInput = (what) => failure(what, 400)
 const notConnected = () => failure('The Bluetooth adapter is not connected.', 503)
 /* A tap still waiting for the line at its deadline: never sent (device.js says it in the words every dropped tap is said in). */
 const tooLate = () => failure('Not sent in time.', 504, { late: true })
+/* A change sent to an AM4 until its tries were out, with nothing to say it arrived (sure). `late` and `lost`: lib/device says it as a dropped tap is said, in these words. */
+const neverArrived = () => failure('That didn’t get through to the AM4. Tap it again.', 504, { late: true, lost: true })
+/* A scene or a tempo with a newer one tapped while it was on its way: that one owns the screen now, and nothing is put back or said for this (lib/rig optimistic, as for a press the relay dropped for a newer one). */
+const takenOver = () => failure('A newer press took this one over.', 504, { late: true, overtaken: true })
 /* One of Edit's writes, asked before a scene or preset change and not sent after it (moved). */
 const movedFirst = () => failure('The scene or preset changed before that was sent. Try it again.', 409)
+/* And a block's settings part-way read when one changed (an AM4): nobody wants the rest of them. `moved` is for whoever still does, a panel still up on the same block, which reads again by itself (lib/askAgain). */
+const movedUnder = () => failure('The scene or preset changed while that was read. Try again.', 409, { moved: true })
 const refusedBy = (code) => failure(`The unit refused it: ${rejectedWords(code)}.`, 502, { code })
 
 /* A poll that found the line busy, told apart from one the unit did not answer. */
@@ -906,7 +952,15 @@ function vp4AsAm4Wire(opts) {
     ...inner,
     vp4: true,
     heard: (frame) => inner.heard(swapModel(frame, VP4_MODEL, MODELS.am4)),
-    request: (path, o) => inner.request(path, o).then((res) => fix(res, path))
+    /* What it says of a failure is on the player's screen, and names the unit in their hands. */
+    request: (path, o) =>
+      inner.request(path, o).then(
+        (res) => fix(res, path),
+        (err) => {
+          if (typeof err?.message === 'string' && err.message.includes('AM4')) err.message = err.message.replace(/\bAM4\b/g, 'VP4')
+          throw err
+        }
+      )
   }
 }
 const VP4_MODEL = 0x14
@@ -1058,8 +1112,6 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    */
   const levelOn = () => am4 && editOn() && typeof am4Level === 'function' && am4Level() === true
   let levelHand = null
-  /* Until when an unanswered "which preset?" of the AM4's may still be answered late (readStructure). */
-  let structureLateUntil = -Infinity
   let levelSeen = null
   let levelGone = null
   const levelQuiet = new Map()
@@ -1369,7 +1421,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * "which scene?" asked straight after it are the same bytes (0C 02 both
    * ways), so a guard with a longer memory throws away the answer.
    */
-  let lastSent = { messages: [], copies: [], at: -Infinity, asked: false }
+  let lastSent = { messages: [], copies: [], asks: [], at: -Infinity }
   let echoes = 0
   /*
    * COPIES OF A QUESTION, COUNTED ON THEIR OWN, and what the empty-preset
@@ -1710,8 +1762,74 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     })
   }
 
+  /*
+   * A PRESS DOES NOT WAIT FOR A QUESTION'S ANSWER (an AM4). One exchange at a
+   * time meant a tap waited for whatever question was out, and where that
+   * question or its answer was lost on the way it waited out the question's
+   * whole time: up to a second and a half of the two seconds between one of
+   * the watch's and the next, and then the tap was past its own deadline and
+   * was never sent (a customer's AM4 over a WIDI Jack, 24 December 2026).
+   *
+   * So a press (`beside`) goes straight out with the question still on the
+   * line. MIDI is a wire each way, and an AM4 hears one message while it is
+   * sending another: the question after every scene change reaches it as it
+   * is sending that scene's receipt, and is answered. Each answer says what
+   * it is of, so the press's own receipt is never taken for the question's
+   * answer, nor the other way round. What a press puts out of date is asked
+   * again by whoever asked it (readStructure, am4Placed).
+   *
+   * Never beside a stored preset coming back whole, nor a capture's
+   * messages; those are waited for as before. And one press at a time, with
+   * the rest between two of them that every write has.
+   */
+  let asideAt = -Infinity
+  let asideTimer = null
+  const speaksOver = (job) => (!!job?.opts.match || !!job?.opts.collect) && job.opts.capture !== true && job.opts.fn !== AM4_DUMP.ASK
+  function aside() {
+    const job = waiting[0]
+    if (!am4 || job?.opts.beside !== true || captureBusy || !speaksOver(current)) return
+    const wait = asideAt + WAIT.am4Settle - time.now()
+    if (wait > 0) {
+      if (asideTimer === null) {
+        asideTimer = time.setTimeout(() => {
+          asideTimer = null
+          pump()
+        }, wait)
+      }
+      return
+    }
+    waiting.shift()
+    if (job.late !== undefined) {
+      time.clearTimeout(job.late)
+      job.late = undefined
+    }
+    const what = job.opts.what || 'a message'
+    if (job.deadline !== null && job.deadline !== undefined && time.now() >= job.deadline) {
+      say(`not sent, its turn came after its deadline: ${what}`)
+      job.reject(tooLate())
+      return pump()
+    }
+    asideAt = time.now()
+    job.started = asideAt
+    if (typeof job.opts.sent === 'function') job.opts.sent(asideAt)
+    const result = sentOut(job.out, job)
+    if (result === 'sent') {
+      lastSent.messages.push(job.out)
+      lastSent.copies.push(0)
+      lastSent.asks.push(false)
+      lastSent.at = asideAt
+      say(`sent ${what}: ${toHex(job.out)}`)
+      job.resolve(null)
+    } else {
+      if (result === 'failed') say(`the adapter would not take ${what}: not sent`)
+      job.reject(result === 'refused' ? failure('That message is never sent to the AM4.', 500, { refused: true }) : notConnected())
+    }
+    pump()
+  }
+
   function pump() {
-    if (current || closed || wrongUnit || !waiting.length) return
+    if (closed || wrongUnit || !waiting.length) return
+    if (current) return aside()
     /*
      * WHILE A CAPTURE GOES, NOTHING ELSE LEAVES THE PHONE. Axe-Edit sent
      * not one other message between "a transfer is under way" and the
@@ -1795,24 +1913,28 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     current = job
     job.started = time.now()
     /* What comes in while it is out, by kind: said if it goes unanswered (`cameBack`). `framed` is how many of the bytes the messages counted account for. */
-    job.came = { bytes: 0, framed: 0, own: 0, elsewhere: 0, parts: 0, short: 0, others: 0, last: null }
+    job.came = { bytes: 0, framed: 0, own: 0, elsewhere: 0, parts: 0, receipts: 0, short: 0, others: 0, last: null }
     /* Whoever asked may need to know when it really left, which can be long after it was asked for (a capture slot's question waits behind Play: namSlotHead). */
-    if (typeof job.opts.sent === 'function') job.opts.sent(job.started)
     const messages = job.opts.messages ? job.out : [job.out]
-    lastSent = { messages: [], copies: [], at: job.started, asked: job.priority !== PRI.write && job.priority !== PRI.editWrite }
+    const asking = am4 && job.opts.match ? askings.went(job.out) : null
+    if (typeof job.opts.sent === 'function') job.opts.sent(job.started, asking)
+    const isQuestion = job.priority !== PRI.write && job.priority !== PRI.editWrite
+    lastSent = { messages: [], copies: [], asks: [], at: job.started }
     for (const m of messages) {
       const result = sentOut(m, job)
       if (result !== 'sent') {
+        if (asking) askings.unsent(asking)
         if (result === 'failed') say(`the adapter would not take ${job.opts.what || 'a message'}: not sent`)
         return end(job, null, result === 'refused' ? failure('That message is never sent to the AM4.', 500, { refused: true }) : notConnected())
       }
       lastSent.messages.push(m)
       /* How many times this message has come back, byte for byte (heard: the first copy of a SET is the unit's answer). */
       lastSent.copies.push(0)
+      lastSent.asks.push(isQuestion)
     }
     if (job.priority === PRI.write || job.priority === PRI.editWrite) say(`sent ${job.opts.what || 'a write'}: ${messages.map(toHex).join(' | ')}`)
     /* The wait for the first byte back: `firstMs` where the question says (Edit's whole-block read), else the wait every byte after it gets. */
-    const firstWait = job.opts.firstMs ?? job.opts.ms ?? 0
+    const firstWait = (job.opts.firstMs ?? job.opts.ms ?? 0) + stretch(job)
     job.expire = () => {
       if (current !== job) return
       if (job.opts.match || job.opts.collect) {
@@ -1823,7 +1945,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         if (job.priority !== PRI.poll && !job.opts.begun) say(`no answer to ${job.opts.what || toHex(messages[0])} in ${job.back ? gapOf(job) : firstWait} ms${cameBack(job)}`)
       }
       /* Given up on part-way through: the unit may still be sending the rest of it. */
-      if (oneLongAnswer(job) && job.back) {
+      if (oneLongAnswer(job) && job.back && job.opts.noDrain !== true) {
         drainUntil = time.now() + job.opts.ms
         drainCap = drainUntil + (job.opts.cap ?? 0)
       }
@@ -1835,6 +1957,24 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   /* A question whose one answer comes in many frames (a stored preset, a block's settings), so given up on part-way the rest may still be coming, and nothing is sent into it. Not a run of questions (askEach, `begun`): each of its answers is whole and told apart by itself. */
   const oneLongAnswer = (job) => !!job?.opts.collect && !job.opts.begun
+
+  /*
+   * WHICH ASKING EACH ANSWER OF AN AM4'S IS FOR, AND WHAT ITS LINK ADDS TO
+   * EVERY WAIT FOR ONE (lib/am4-askings). `answering` is the asking the frame
+   * being heard answers, for whoever takes it.
+   */
+  const askings = createAskings({ now: time.now, byteMs: MIDI_BYTES_MS })
+  let answering = null
+  let slowSaid = false
+  const stretch = (job) => {
+    if (!am4 || !(job.opts.match || job.opts.collect)) return 0
+    const more = askings.slow()
+    if (more > 200 && !slowSaid) {
+      slowSaid = true
+      say(`this link is slow: an answer takes about ${askings.usual()} ms beyond its own time on the cable, so each is given ${more} ms longer`)
+    }
+    return more
+  }
 
   /*
    * One message handed to the adapter: 'sent', 'refused' at the way out, or
@@ -1897,13 +2037,39 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   let eachOff = false
   let eachBad = 0
   let eachSaid = 0
-  async function askEach(list, { priority = 'read', still = null, again = true } = {}) {
+  /*
+   * WHAT LOSES THEM, BY WHO LOSES THEM. A unit that misses a question asked
+   * while it is answering the last loses them in runs and never alone; a poor
+   * link loses either. So the lost ones of a connection's first runs are
+   * asked alone, and after three bad runs running it is known which: asked
+   * alone they are answered, and that is how this connection asks from then
+   * on (`eachOff`); alone they go missing as well, and it is the link, where
+   * one at a time is only slower (`poorLink`) and the lost ones are asked
+   * close together again. So are more than a few at once, as a block's
+   * settings are (readRegister), whichever it is.
+   */
+  const inRuns = { asked: 0, lost: 0 }
+  const alones = { asked: 0, lost: 0 }
+  let poorLink = false
+  const ASK_ALONE_MOST = 4
+  async function askEach(list, { priority = 'read', still = null, again = true, patience = EACH_PATIENCE_MS } = {}) {
     const said = new Array(list.length).fill(null)
-    const once = (i) => ask(list[i].out, list[i].match, list[i].ms, list[i].what, { priority, sent: () => marked(list[i]) })
-    /* One by itself, and once more where nothing comes. */
+    const tries = new Array(list.length).fill(0)
+    const began = time.now()
+    const waits = () => time.now() - began < patience && (!still || still())
+    const once = async (i, ms) => {
+      const got = await ask(list[i].out, (f) => taken(list[i], f), ms ?? list[i].ms, list[i].what, { priority, sent: (_t, asking) => marked(list[i], asking) })
+      if (got === SKIPPED) return got
+      tries[i] += 1
+      alones.asked += 1
+      if (got === null) alones.lost += 1
+      return got
+    }
+    /* One by itself, and again while nothing comes. */
     const alone = async (i) => {
-      const got = await once(i)
-      return got === null && again && (!still || still()) ? once(i) : got
+      let got = await once(i)
+      while (got === null && again && tries[i] < EACH_TRIES && waits()) got = await once(i, WAIT.am4Again)
+      return got
     }
     let left = list.map((_q, i) => i)
     while (left.length) {
@@ -1912,30 +2078,49 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         const i = left.shift()
         said[i] = await alone(i)
         if (said[i] === SKIPPED) return SKIPPED
-        /* Nothing to the first three, each asked twice: the unit has gone quiet, and the rest are not waited for. */
+        /* Nothing to the first three, each asked again and again: the unit has gone quiet, and the rest are not waited for. */
         if (list.length - left.length >= 3 && said.every((v) => v === null)) return said
         continue
       }
       const asked = left
-      const run = await inOneRun(asked.map((i) => list[i]), priority)
+      const run = await inOneRun(asked.map((i) => list[i]), priority, still)
       if (run === SKIPPED) return SKIPPED
       const got = run.got
       asked.forEach((i, k) => {
-        if (got[k] !== undefined) said[i] = got[k]
+        if (got[k] === undefined) return
+        said[i] = got[k]
+        tries[i] += 1
       })
       const lost = asked.filter((_i, k) => got[k] === null)
       left = asked.filter((_i, k) => got[k] === undefined)
+      const sent = asked.length - left.length
+      inRuns.asked += sent
+      inRuns.lost += lost.length
       if (!lost.length) {
         eachBad = 0
         continue
       }
-      const sent = asked.length - left.length
       eachBad = lost.length >= 2 || lost.length * 2 >= sent ? eachBad + 1 : 0
-      if (eachBad >= 3) eachOff = true
+      if (eachBad >= 3 && !poorLink) {
+        if (inRuns.lost * (alones.asked + 2) > 2 * inRuns.asked * (alones.lost + 1)) eachOff = true
+        else poorLink = true
+      }
       /* Said the first few times on a connection, and when it changes how they are asked: a link that drops one here and there would fill the log. */
       eachSaid += 1
-      if ((priority !== 'poll' && eachSaid <= EACH_SAY_MOST) || eachOff) say(`${lost.length} of ${sent} questions asked close together went unanswered (${lost.map((i) => list[i].what).join(', ')})${run.came}${eachOff ? '; asked one at a time from here on this connection' : ''}`)
+      if ((priority !== 'poll' && eachSaid <= EACH_SAY_MOST) || eachOff) say(`${lost.length} of ${sent} questions asked close together went unanswered (${lost.slice(0, 8).map((i) => list[i].what).join(', ')}${lost.length > 8 ? ` and ${lost.length - 8} more` : ''})${run.came}${eachOff ? '; asked one at a time from here on this connection' : ''}`)
       if (!again) return said
+      if (!eachOff && (poorLink || lost.length > ASK_ALONE_MOST)) {
+        if (!waits()) return said
+        /* Nothing to a whole run: one of them alone, until it is answered or the wait is over, before the rest are asked again. */
+        if (lost.length === sent) {
+          const i = lost.shift()
+          said[i] = await alone(i)
+          if (said[i] === SKIPPED) return SKIPPED
+          if (said[i] === null) return said
+        }
+        left = [...left, ...lost.filter((i) => tries[i] < EACH_TRIES)]
+        continue
+      }
       for (const i of lost) {
         if (still && !still()) return null
         said[i] = await alone(i)
@@ -1946,9 +2131,16 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return said
   }
   /* One run on the line, {got, came}: `got` an answer for each, null for one asked and not answered, undefined for one not asked; `came` what came in beside their answers, for the log, where one was lost. */
-  function inOneRun(list, priority) {
+  /*
+   * Its answers come in the order they were asked, so one that comes says the
+   * ones asked before it and still out were lost (lib/am4-askings), and more
+   * are asked in their place there and then: four lost ones held the whole
+   * run up until nothing more came.
+   */
+  function inOneRun(list, priority, still = null) {
     const got = new Array(list.length).fill(undefined)
     const out = new Set()
+    const gone = new Map()
     let job = null
     let next = 0
     let stopped = false
@@ -1960,7 +2152,9 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       timer = null
     }
     const went = () => {
-      marked(list[next])
+      const asking = askings.went(list[next].out)
+      marked(list[next], asking)
+      gone.set(next, asking)
       out.add(next)
       got[next] = null
       next += 1
@@ -1969,11 +2163,13 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     function more() {
       quiet()
       if (current !== job || stopped || next >= list.length) return
-      if (waiting.length && waiting[0].priority < job.priority) stopped = true
+      /* Something pressed is waiting, or a scene tapped since went out beside this (aside) and nobody wants the rest. */
+      if ((waiting.length && waiting[0].priority < job.priority) || (still && !still())) stopped = true
       else if (out.size >= EACH_MOST) return
       else if (sentOut(list[next].out, job) === 'sent') {
         lastSent.messages.push(list[next].out)
         lastSent.copies.push(0)
+        lastSent.asks.push(true)
         lastSent.at = time.now()
         return went()
       } else stopped = true
@@ -1992,12 +2188,16 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         went()
       },
       collect: (f) => {
-        for (const i of out) {
-          const a = list[i].match(f)
+        /* One still out, or one taken as lost and answered after all. */
+        for (const i of gone.keys()) {
+          if (got[i] !== null) continue
+          const a = taken(list[i], f)
           if (a === null || a === undefined) continue
           got[i] = a
+          passed(list[i].askedAt)
           answers += f.length
           out.delete(i)
+          for (const j of [...out]) if (gone.get(j)?.lost) out.delete(j)
           if (over()) return got
           /* Room for another, or the last one asked answered before its time was up. */
           if (!stopped && next < list.length && (timer === null || i === next - 1)) more()
@@ -2041,6 +2241,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const n = (count, one, many) => `${count} ${count === 1 ? one : many}`
     const what = []
     if (c.parts) what.push(n(c.parts, 'message that was part of its answer', 'messages that were part of its answer'))
+    if (c.receipts) what.push(n(c.receipts, 'receipt for a change', 'receipts for changes'))
     if (c.own) what.push(n(c.own, 'copy of what was sent', 'copies of what was sent'))
     if (c.elsewhere) what.push(n(c.elsewhere, 'message not from this unit', 'messages not from this unit'))
     if (c.short) what.push(n(c.short, 'short MIDI message', 'short MIDI messages'))
@@ -2067,6 +2268,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (job.timer !== undefined) time.clearTimeout(job.timer)
     current = null
     if (job.priority === PRI.write || job.priority === PRI.editWrite) wroteEnd = time.now()
+    /* An AM4 has answered something asked after a change: that change's receipt should have come first (passed). */
+    else if (am4 && job.back) passed(answering?.t ?? job.started)
     if (tracing) {
       const messages = job.opts.messages ? job.out : [job.out]
       tracing.push({ out: messages.map(toHex).join(' | '), back: job.back ? toHex(job.back) : '', ms: time.now() - job.started })
@@ -2089,6 +2292,338 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   const rejected = (r) => r !== null && typeof r === 'object' && r.rejected !== undefined
 
+  /* ================================================================ */
+  /* An AM4's changes, each until it is known to have arrived           */
+  /* ================================================================ */
+
+  /*
+   * A CHANGE IS NOT SENT AND FORGOTTEN (`sure`; lib/am4-receipt has what a
+   * receipt is). Each one sent to an AM4 is owed its receipt:
+   *
+   *   - none within its time (RECEIPT_MS), and it is sent again, up to
+   *     RECEIPT_TRIES times and never past its tap's own deadline;
+   *   - an answer to something asked AFTER it comes first, and it was lost:
+   *     messages keep their order both ways, so it is sent again there and
+   *     then (passed);
+   *   - a newer change of the same setting takes it over: an old press is
+   *     never sent again over a new one;
+   *   - with its tries out, the AM4 is asked how that setting stands (`look`),
+   *     and only a change that is not there is one that failed. Then whoever
+   *     asked is told, and the tile goes back.
+   *
+   * A pedal, a channel, a scene and a boost are whole values, never a toggle,
+   * so sending one twice does nothing twice. WHAT WOULD is not sent again
+   * without a look first (`blind: false`): a preset loads again and cuts the
+   * sound, and a knob, a level, a slot, a save or a name could land in the
+   * next preset if the AM4 has moved on meanwhile.
+   *
+   * A UNIT THAT SENDS NO RECEIPTS is found out, never assumed: with none seen
+   * on this connection, a change the AM4 turns out to have taken counts
+   * toward it, and after two of those each change is sent once, as they all
+   * were before. Where the AM4 cannot be asked whether it took one (a knob, a
+   * save), VOUCHED sends of it, each with an answer to something asked after
+   * it, say the same. The two shapes a receipt comes in are counted apart
+   * (`sorts`): a pedal's has been seen over an adapter (his AM4 through a WIDI
+   * Jack, 9 December 2026), a save's or a name's only on the USB port.
+   *
+   * WHERE A SECOND RECEIPT COMES for a change that was sent again, the first
+   * was only slow: that is measured (lib/am4-askings), and the times are
+   * stretched by it, up to RECEIPT_SLOW_MOST; or if it was taken as passed,
+   * that rule is not used again (`inOrder`).
+   */
+  let owed = []
+  /* The changes whose receipts came in the last LATE_MS, to know a second one by. */
+  let lately = []
+  const receipts = { inOrder: true, changes: 0, again: 0, lost: 0 }
+  const sorts = { value: { seen: 0, silent: 0, off: false, what: 'a change' }, command: { seen: 0, silent: 0, off: false, what: 'a save or a name' } }
+  const sortOf = (e) => (e.kind === 'save' || e.kind === 'name' ? sorts.command : sorts.value)
+  const VOUCHED = 4
+  /* The block and the setting a change is to. */
+  const settingOf = (out) => out.slice(6, 10).join(',')
+
+  function settle(e, state) {
+    if (e.state !== 'out') return
+    e.state = state
+    if (state === 'in') {
+      e.inAt = time.now()
+      lately.push(e)
+    }
+    /* One taken over by a newer is kept a while, to know its receipt by. */
+    if (state !== 'over') owed = owed.filter((o) => o !== e)
+    e.wake?.(state)
+    e.finish()
+  }
+
+  /* A frame from the AM4 that is a receipt: noted on the change it is for, and true. Any other frame is left for whoever asked for it. */
+  function takeReceipt(f, now) {
+    if (f.length !== 64 && f.length !== 18) return false
+    owed = owed.filter((e) => e.state === 'out' || now - e.at < (e.state === 'gone' ? GONE_MS : LATE_MS))
+    lately = lately.filter((e) => now - e.inAt < LATE_MS)
+    const same = (e) => receiptOf(f, e.out) === 'same'
+    /* By the value it says; else the oldest change to that setting, unless it is one already receipted saying so again. */
+    const e = owed.find(same) || (lately.some(same) ? null : owed.find((o) => receiptOf(f, o.out) !== null))
+    if (!e) {
+      const twice = lately.find(same)
+      if (twice) heardTwice(twice)
+      return !!twice
+    }
+    sortOf(e).seen += 1
+    const ms = Math.round(now - e.at)
+    e.heard?.(f, ms)
+    if (e.state === 'out') {
+      /* Whatever was sent to the same setting before it got there before it. */
+      for (const o of [...owed]) {
+        if (o === e) break
+        if (o.key === e.key) settle(o, 'over')
+      }
+      if (e.kind === 'press' && e.sends === 1) askings.took(ms - RECEIPT_CABLE_MS)
+      settle(e, 'in')
+      return true
+    }
+    owed = owed.filter((o) => o !== e)
+    if (e.state === 'gone') landedLate(e, ms)
+    return true
+  }
+  function heardTwice(e) {
+    if (e.sends < 2 || e.twice) return
+    e.twice = true
+    if (e.why === 'passed') {
+      if (receipts.inOrder) say('this AM4 answers some questions ahead of a change’s receipt: a change is given its whole time from here on this connection')
+      receipts.inOrder = false
+    } else askings.took(time.now() - e.at - RECEIPT_CABLE_MS)
+  }
+  /* Given up on, said to have failed, and its receipt comes after all: the screen is read again, so it shows what the AM4 is on. */
+  function landedLate(e, ms) {
+    say(`${e.what} arrived after all, ${ms} ms after it was last sent`)
+    if (e.kind !== 'scene' && e.kind !== 'preset') return emit({ type: 'changed', scope: 'grid' })
+    readStructure({ fresh: true })
+      .then((v) => {
+        if (!v || v === SKIPPED) return
+        notePreset({ number: v.location, name: v.name }, true)
+        noteScene(v.scene, true)
+      })
+      .catch(() => {})
+  }
+  /* The AM4 has answered something asked at `askedAt`: a change sent before that and still owed its receipt was lost, or its receipt was. */
+  function passed(askedAt) {
+    if (!sorts.value.seen || !receipts.inOrder) return
+    for (const e of [...owed]) if (e.state === 'out' && e.blind && e.at < askedAt) e.wake?.('passed')
+  }
+  /* How a change stands: 'in', 'over', 'passed', or 'quiet' after `ms` with no word. */
+  const wordOf = (e, ms) =>
+    new Promise((resolve) => {
+      if (e.state !== 'out') return resolve(e.state)
+      const go = (word) => {
+        time.clearTimeout(timer)
+        e.wake = null
+        resolve(word)
+      }
+      const timer = time.setTimeout(() => go('quiet'), ms)
+      e.wake = go
+    })
+
+  /**
+   * One change, sent and followed until it has arrived. Answers null when it
+   * has (or a newer change took it over), {rejected: code} for a refusal, as
+   * `fire`; throws when it never got through. `entry` on the promise is the
+   * change itself: its `first` is the first send's own answer, for whoever
+   * does not wait for the receipt, and its `settled` when it is over with.
+   *
+   *   wait     how long its receipt is given (RECEIPT_MS)
+   *   by       the tap's deadline, or null; `within` is how long without one
+   *   blind    false for one never sent again without a look first
+   *   look     asks the AM4: 'done' (it is as asked), 'again' (it is not, and
+   *            may be sent again), 'moved' (it is not for where the AM4 is
+   *            now), or null where it could not be told
+   *   tells    false where `look` cannot say whether it is as asked, only
+   *            that it may be sent again
+   *   proves   whether a structure answer asked after it shows it landed
+   *   sent     told at every send, as it goes; `send` is how it goes (fire)
+   */
+  function sure(out, what, how) {
+    const e = {
+      out,
+      what,
+      kind: how.kind ?? 'press',
+      key: settingOf(out),
+      state: 'out',
+      at: 0,
+      sends: 0,
+      inAt: null,
+      why: '',
+      twice: false,
+      wake: null,
+      blind: how.blind !== false,
+      block: how.block ?? null,
+      question: how.question ?? null,
+      proves: how.proves ?? null,
+      heard: how.heard ?? null
+    }
+    e.settled = new Promise((resolve) => (e.finish = resolve))
+    let first
+    e.first = new Promise((resolve, reject) => (first = { resolve, reject }))
+    /* Asked for by few: a send that fails is thrown by `carry` as well. */
+    e.first.catch(() => {})
+    return Object.assign(carry(e, how, first), { entry: e })
+  }
+  async function carry(e, { wait, by = null, within = SURE_MS, send = {}, sent = null, look = null, tells = true }, first) {
+    for (const o of [...owed]) {
+      if (o.key !== e.key) continue
+      if (o.state === 'out') settle(o, 'over')
+      else o.state = 'over'
+    }
+    const until = by ?? time.now() + within
+    const go = () =>
+      fire(e.out, e.what, {
+        ...send,
+        ...(by === null ? {} : { deadline: by }),
+        sent: (t) => {
+          e.at = t
+          e.sends += 1
+          if (e.state === 'out' && !owed.includes(e)) owed.push(e)
+          sent?.(t)
+        }
+      })
+    const over = () => settle(e, 'over')
+    let r = null
+    try {
+      r = await go()
+    } catch (err) {
+      over()
+      owed = owed.filter((o) => o !== e)
+      first.reject(err)
+      throw err
+    }
+    first.resolve(r)
+    const sort = sortOf(e)
+    if (rejected(r) || sort.off) {
+      settle(e, rejected(r) ? 'refused' : 'in')
+      return r
+    }
+    receipts.changes += 1
+    let verdict = null
+    /* How many of its sends the AM4 has answered something after, without a word of it (`tells`). */
+    let vouched = 0
+    for (;;) {
+      const word = await wordOf(e, wait + Math.min(RECEIPT_SLOW_MOST, askings.slow()))
+      if (closed) throw notConnected()
+      if (e.state !== 'out') return null
+      const last = e.sends >= RECEIPT_TRIES || time.now() + WAIT.am4Settle >= until
+      if (word === 'elsewhere' && !last) verdict = 'again'
+      else if (last || !e.blind) {
+        verdict = look ? await look(e).catch(() => null) : null
+        if (closed) throw notConnected()
+        if (e.state !== 'out') return null
+        if (verdict === 'again' && !tells) vouched += 1
+        if (verdict === 'done' || (!sort.seen && vouched >= VOUCHED)) {
+          noReceiptFrom(e, verdict !== 'done')
+          settle(e, 'in')
+          return null
+        }
+        if (verdict === 'moved') {
+          say(`${e.what}: not sent again, the AM4 has moved on since`)
+          over()
+          return null
+        }
+      }
+      if (last) break
+      /* Not to be sent again on no word at all: its receipt is given its time again, and then another look. */
+      if (!e.blind && verdict !== 'again') continue
+      e.why = word
+      receipts.again += 1
+      if (receipts.again <= 12 || receipts.again % 10 === 0) {
+        say(
+          `no receipt for ${e.what} ${word === 'passed' ? 'before the answer to something asked after it' : word === 'elsewhere' ? 'and the AM4 says it is on another' : `in ${Math.round(time.now() - e.at)} ms${oneLongAnswer(current) && current.back ? ', a long answer still coming in ahead of it' : ''}`}: sent again, ${e.sends + 1} of ${RECEIPT_TRIES}${receipts.again >= 12 ? ` (${receipts.again} sent again on this connection, of ${receipts.changes} changes)` : ''}`
+        )
+      }
+      try {
+        r = await go()
+      } catch (err) {
+        /* Past its deadline while it waited for the line: what it came to is asked, and nothing more is sent. */
+        if (!err?.late) {
+          over()
+          throw err
+        }
+        verdict = look ? await look(e).catch(() => null) : null
+        if (e.state !== 'out') return null
+        if (verdict === 'done') {
+          settle(e, 'in')
+          return null
+        }
+        break
+      }
+      if (rejected(r)) {
+        settle(e, 'refused')
+        return r
+      }
+    }
+    /* Nothing to say it did not arrive, from a unit that has sent no receipt yet: as every change was taken before there were any. */
+    if (!sort.seen && verdict !== 'again') {
+      noReceiptFrom(e)
+      settle(e, 'in')
+      return null
+    }
+    receipts.lost += 1
+    say(`${e.what} never got through: sent ${e.sends} times, and ${verdict === 'again' ? 'the AM4 is not on it' : 'nothing came back to say so'} (${receipts.lost} lost and ${receipts.again} sent again on this connection, of ${receipts.changes} changes)`)
+    e.state = 'gone'
+    e.finish()
+    throw neverArrived()
+  }
+  /* A change that landed with no receipt, on a connection that has never had one of its sort; `sure` where one change has shown it by itself. */
+  function noReceiptFrom(e, certain = false) {
+    const sort = sortOf(e)
+    if (sort.seen || sort.off) return
+    sort.silent += 1
+    if (sort.silent < 2 && !certain) return
+    sort.off = true
+    say(`this AM4 sends no receipt for ${sort.what}: each is sent once from here on this connection`)
+  }
+
+  /*
+   * THE SCENE OR THE PRESET ON ITS WAY (`move`), and what waits for it.
+   * Nothing is switched on a scene that may not be there: a pedal pressed
+   * while a scene is still owed its receipt goes after it, a tenth of a
+   * second on a link that works. And nothing the AM4 said before it had the
+   * scene is taken as that scene's (am4Placed, readStructure): `movedOut` is
+   * when the last of them went, and `landedAt` when it was known to be there.
+   */
+  let move = null
+  let movedOut = -Infinity
+  const moveOut = () => move?.entry.state === 'out'
+  const landedAt = () => move?.entry.inAt ?? -Infinity
+  function setOff(run) {
+    const { entry } = run
+    move = { entry, done: run.then((r) => !rejected(r), () => false) }
+    return run
+  }
+  /* Until no scene or preset is on its way. A press made on one that never arrived is not sent: it was for a scene the AM4 is not on. */
+  async function moveLanded() {
+    while (moveOut()) {
+      const m = move
+      if (!(await m.done) && move === m) throw tooLate()
+    }
+  }
+  /* A tap's deadline, taken as its route starts: it may wait before it sends (tapUntil). */
+  const tapBy = () => {
+    const by = tapUntil
+    tapUntil = null
+    return by
+  }
+  /* What was pressed on the scene being left is not sent again on the next. */
+  const leaveBehind = (kinds) => {
+    for (const e of [...owed]) if (kinds.includes(e.kind)) settle(e, 'over')
+  }
+  /* Until every change sent to that block has arrived, or been given up on: what is read of it next is after them. */
+  const changesIn = (block) => Promise.all(owed.filter((e) => e.state === 'out' && e.block === block).map((e) => e.settled))
+  /* A pedal or a channel, asked of the AM4: 'done' when it stands as `want`. */
+  const asPressed = (q, want) => async () => {
+    for (let turn = 0; turn < 3; turn++) {
+      const got = await ask(q.out, q.match, WAIT.am4Again, q.what)
+      if (got !== null) return rejected(got) ? null : got === want ? 'done' : 'again'
+    }
+    return null
+  }
+
   /* ---------------- hearing ---------------- */
 
   /*
@@ -2103,7 +2638,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * the unit has been quiet for as long again, up to the most it may take.
    */
   /* The wait between an answer's bytes: longer once a frame of the answer itself has come, for a question that says so (`stallMs`: Edit's whole-block read, WAIT.gen3ReadAllStall). */
-  const gapOf = (job) => (job.back && job.opts.stallMs !== undefined ? job.opts.stallMs : job.opts.ms)
+  const gapOf = (job) => (job.back && job.opts.stallMs !== undefined ? job.opts.stallMs : job.opts.ms) + stretch(job)
 
   function heardBytes(bytes) {
     if (closed || bytes == null || typeof bytes.length !== 'number') return
@@ -2153,6 +2688,13 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   /** A whole SysEx frame from the joiner. */
   function heard(f) {
+    try {
+      heardFrame(f)
+    } finally {
+      answering = null
+    }
+  }
+  function heardFrame(f) {
     if (closed) return
     const now = time.now()
     const job = current
@@ -2239,7 +2781,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       if (ownEcho && copy === 1 && answersItself(f)) return
       echoes++
       /* Only a copy of a question goes toward the alarm and the empty-preset rule (questionEchoes): another unit's question (askAround), or one of this unit's own. */
-      if (ownEcho && !lastSent.asked) return
+      if (ownEcho && !lastSent.asks[sentAs]) return
       questionEchoes++
       /* Which copy it was, so the next log says what set the count going without a replay: the first, and the third (which rings the alarm). */
       const which = () => `${toHex(f)}${sentAs >= 0 ? `, copy ${copy} of it, ${Math.round(now - lastSent.at)} ms after it went` : ', a question asked of the other units'}`
@@ -2261,6 +2803,13 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       return
     }
     heardAgain()
+    /* An AM4's receipt for a change (sure): nobody's answer, whatever question is out. */
+    if (am4 && takeReceipt(f, now)) {
+      count('receipts')
+      heardFromIt()
+      return
+    }
+    if (am4) answering = askings.heard(f)
     /*
      * An answer in several frames (an AM4's stored preset): each one that is
      * part of it is kept, and the wait starts again from it, up to the most
@@ -2885,9 +3434,29 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       throw failure(saveElsewhere(on), 409)
     }
     savingSlot = slot
+    const what = `the save over preset ${slot}`
     let answer
     try {
-      answer = await fire(out, `the save over preset ${slot}`)
+      if (!am4) answer = await fire(out, what)
+      else {
+        /* SAID TO BE SAVED ONLY ONCE THE AM4 HAS SAID SO: a save lost on the way was "Saved to slot 98" over a preset that was not. Sent again only while it is on that preset still, since it is what is loaded that is saved. */
+        const run = sure(out, what, {
+          kind: 'save',
+          wait: RECEIPT_MS.save,
+          within: STAY_MS,
+          blind: false,
+          tells: false,
+          look: async () => {
+            const v = await readStructure({ fresh: true })
+            return !v || v === SKIPPED ? null : v.location === slot ? 'again' : 'moved'
+          }
+        })
+        answer = await run
+        if (run.entry.state === 'over') throw failure('The AM4 changed preset before it said it had saved. Check that preset on the AM4.', 409)
+      }
+    } catch (err) {
+      if (!err?.lost) throw err
+      throw failure('The AM4 didn’t confirm the save, so it may not be saved. Tap Save again.', 504)
     } finally {
       savingSlot = null
     }
@@ -2905,12 +3474,31 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * RenamePreset), so a unit that says no has to be said as one. Kept
    * names are let go of, so the next read is the unit's.
    */
-  async function nameWrite(out, what, at) {
+  async function nameWrite(out, what, at, { location = null, named = () => false } = {}) {
     movedSince(at, what)
     namingFrame = out
     let answer
     try {
-      answer = await fire(out, what, EDIT_WRITE)
+      if (!am4) answer = await fire(out, what, EDIT_WRITE)
+      else {
+        /* Followed until it has arrived (sure), and never sent again onto another preset. */
+        const run = sure(out, what, {
+          kind: 'name',
+          wait: RECEIPT_MS.save,
+          within: STAY_MS,
+          blind: false,
+          send: EDIT_WRITE,
+          look: async () => {
+            const v = await readStructure({ priority: 'editRead', fresh: true })
+            return !v || v === SKIPPED ? null : v.location !== location ? 'moved' : named(v) ? 'done' : 'again'
+          }
+        })
+        answer = await run
+        if (run.entry.state === 'over') throw movedFirst()
+      }
+    } catch (err) {
+      if (!err?.lost) throw err
+      throw failure('The AM4 didn’t confirm the name, so it may not have it. Try again.', 504)
     } finally {
       namingFrame = null
     }
@@ -2984,7 +3572,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       const location = await nameHere(what)
       const out = buildPresetName(model, clean, location)
       if (!out) throw failure('The AM4 didn’t say which preset it is on, so the name was not sent. Try again.', 504)
-      const done = await nameWrite(out, what, at)
+      const done = await nameWrite(out, what, at, { location, named: (v) => v.name === clean })
       if (!am4) last.name = clean
       say(`the preset is named “${clean}” in the edit buffer`)
       return done
@@ -2999,8 +3587,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return inNames(async () => {
       const what = `scene ${index + 1} named “${clean}”`
       movedSince(at, what)
-      await nameHere(what)
-      const done = await nameWrite(out, what, at)
+      const location = await nameHere(what)
+      const done = await nameWrite(out, what, at, { location, named: (v) => v.sceneNames?.[index] === clean })
       say(`scene ${index + 1} is named “${clean}” in the edit buffer`)
       return done
     })
@@ -4308,40 +4896,109 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return got.checksumOk ? got : { ...got, slots: agrees ? got.slots : null, sceneNames: named ? got.sceneNames : null }
   }
 
-  async function readStructure({ priority = 'read', fresh = false } = {}) {
+  /*
+   * WHICH PRESET, WHICH SCENE AND WHAT IS IN IT, ASKED UNTIL THE AM4 SAYS
+   * (STRUCTURE_ASKS; the watch's once, 'poll', since the next tick asks
+   * again). One lost message was a red "The unit did not answer in time."
+   *
+   * AN ANSWER FROM BEFORE A SCENE OR A PRESET THAT HAS GONE OUT SINCE is not
+   * what the AM4 is on: a press goes out beside a question (aside), and the
+   * answer to one asked first comes first. Not used, and it is asked again.
+   * Asked while one is still on its way, this waits for it, unless it is that
+   * change's own (`own`): where the AM4 was said before it got there would be
+   * the last scene put back on screen.
+   *
+   * `fresh` is asked now and never a copy from a moment ago. Anyone else is
+   * given the answer to one already on its way (`asking`), NEVER ONE THAT
+   * STANDS BEHIND THEM IN THE LINE: one of Edit's waits until Play has read
+   * (editWaits), and Play waiting for that one was the two of them waiting
+   * for each other, ten seconds of it. The watch's is always on the line
+   * already.
+   *
+   * `strict` IS FOR A LEVEL: a moment, and no answer to an asking from before
+   * it will do. One that went unanswered may still be answered, late, and
+   * that answer would vouch for the preset being left: an adapter that stalls
+   * with the AM4 on one preset, a footswitch to the next, a press of +, and
+   * the level would land on the new one. Which asking an answer is for is
+   * lib/am4-askings' to say. A preset's own look asks the same way, by the
+   * moment the preset went out (am4SelectPreset).
+   */
+  const STRUCTURE_ASK = buildAm4Structure()
+  let asking = null
+  const onItsWay = (priority) => (asking && (asking.priority === 'poll' || PRI[asking.priority] <= PRI[priority]) ? asking.run : null)
+  async function readStructure({ priority = 'read', fresh = false, own = false, strict = null, asks = STRUCTURE_ASKS } = {}) {
     if (!fresh && structure && time.now() - structure.at < STRUCTURE_FRESH_MS) return structure.value
-    const got = await ask(buildAm4Structure(), parseAm4Structure, WAIT.am4Structure, 'the preset', { priority })
-    if (got === SKIPPED) return SKIPPED
-    /*
-     * "WHICH PRESET?" THAT WENT UNANSWERED MAY STILL BE ANSWERED, LATE. The
-     * answer does not say which asking it is for, so the next asking would be
-     * handed it: an adapter that stalls with the AM4 on one preset, a
-     * footswitch to the next, a press of +, and the stalled answer would
-     * vouch for the old preset while the level landed on the new one. So
-     * until that answer can no longer come (LATE_MS), no answer to this
-     * question is fresh enough for a level: what was read is let go of, a
-     * level's write is refused and a level's read waits (am4LevelWrite,
-     * am4LevelParams).
-     */
-    if (got === null) {
-      structureLateUntil = time.now() + LATE_MS
-      levelSeen = null
+    if (priority !== 'poll' && !own) while (moveOut()) await move.done
+    const theirs = fresh ? null : onItsWay(priority)
+    if (theirs) {
+      const got = await theirs
+      if (got && got !== SKIPPED) return got
     }
-    if (!got || rejected(got)) return null
-    if (!structureTold) {
-      structureTold = true
-      /* Nobody has checked this answer's checksum on a real AM4: say what it was, once. */
-      say(got.checksumOk ? 'the AM4’s preset answer carries a good checksum' : 'the AM4’s preset answer did not carry a good checksum; its numbers were in range, so it is used')
+    const mine = { run: askStructure({ priority, strict, asks }), priority }
+    asking = mine
+    try {
+      return await mine.run
+    } finally {
+      if (asking === mine) asking = null
     }
-    const value = believeSlots(got)
-    structure = { value, at: time.now() }
-    if (value.slots) slotsKnown = { slots: value.slots, location: value.location, at: time.now() }
-    editPlaced = value.slots ? value.slots.filter((c) => Number.isInteger(c) && c > 0) : null
-    return value
+  }
+  /*
+   * WHAT AN ANSWER SAYS OF A CHANGE STILL OWED ITS RECEIPT, asked after it
+   * went. One that shows the change there settles it. One that shows a preset
+   * NOT there means it was lost, since an AM4 takes messages in turn; but that
+   * an AM4 asked while it is loading does not answer with the preset it is
+   * leaving is known only once this connection has shown it (`presetInTurn`:
+   * a question asked before a preset's receipt and answered after it, with
+   * the new one). Until then the preset is given its whole time.
+   */
+  let presetInTurn = null
+  let presetIn = null
+  function weigh(value, askedAt) {
+    if (presetIn && presetIn.at < askedAt && askedAt < presetIn.inAt) presetInTurn = value.location === presetIn.location
+    for (const e of [...owed]) {
+      if (e.state !== 'out' || e.at >= askedAt || !e.proves) continue
+      if (e.proves(value) === true) settle(e, 'in')
+      else if (e.kind === 'preset' && presetInTurn === true) e.wake?.('elsewhere')
+    }
+  }
+  async function askStructure({ priority, strict, asks }) {
+    const poll = priority === 'poll'
+    for (let turn = 0; ; ) {
+      let askedAt = -Infinity
+      const hear = (f) => {
+        const got = parseAm4Structure(f)
+        if (got !== null && got !== undefined && answering) askedAt = answering.t
+        return got
+      }
+      const got = await ask(STRUCTURE_ASK, hear, poll ? WAIT.am4Structure : asks[turn], 'the preset', { priority, sent: (t) => (askedAt = t) })
+      if (got === SKIPPED) return SKIPPED
+      if (got === null) {
+        turn += 1
+        if (poll || turn >= asks.length) return null
+        continue
+      }
+      if (rejected(got)) return null
+      if (askedAt <= movedOut || (strict !== null && askedAt < strict)) {
+        if (poll) return SKIPPED
+        continue
+      }
+      if (!structureTold) {
+        structureTold = true
+        /* Nobody has checked this answer's checksum on a real AM4: say what it was, once. */
+        say(got.checksumOk ? 'the AM4’s preset answer carries a good checksum' : 'the AM4’s preset answer did not carry a good checksum; its numbers were in range, so it is used')
+      }
+      const value = believeSlots(got)
+      structure = { value, at: time.now() }
+      if (value.slots) slotsKnown = { slots: value.slots, location: value.location, at: time.now() }
+      editPlaced = value.slots ? value.slots.filter((c) => Number.isInteger(c) && c > 0) : null
+      weigh(value, askedAt)
+      return value
+    }
   }
 
   async function am4Detect() {
-    const got = await readStructure({ fresh: true })
+    /* Twice, not three times: the link's own checks on a new connection count how long this takes (lib/bleLink). */
+    const got = await readStructure({ fresh: true, asks: STRUCTURE_ASKS.slice(0, 2) })
     const answered = !!got
     if (got) {
       last.preset = got.location
@@ -4390,9 +5047,34 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   const presses = new Map()
   const pressesOf = (q) => presses.get(q.pressed) ?? 0
   const pressedNow = (q) => presses.set(q.pressed, pressesOf(q) + 1)
-  /* Noted on a question as it goes (askEach): one never asked has none. */
-  const marked = (q) => {
+  /* Noted on a question as it goes (askEach), and on that asking of it: one never asked has none. */
+  const marked = (q, asking = null) => {
+    q.askedAt = time.now()
     if (q.pressed) q.before = pressesOf(q)
+    if (asking) asking.before = q.before
+  }
+  /* Its answer in a frame, or what its matcher says of any other, with the asking it is for noted on it: the oldest that could be answered, whichever was out last (lib/am4-askings). */
+  const taken = (q, f) => {
+    const got = q.match(f)
+    if (got === null || got === undefined) return got
+    q.heardAt = time.now()
+    if (answering) {
+      q.askedAt = answering.t
+      if (q.pressed && answering.before !== undefined) q.before = answering.before
+    }
+    return got
+  }
+  /*
+   * WHETHER A PEDAL'S ANSWER CAN BE BELIEVED (am4Placed). Not one asked
+   * before the last scene or preset went out, nor one that came before the
+   * AM4 had said it has it: those are the pedals of the scene being left. And
+   * not one its own pedal was pressed after, or sent again after.
+   */
+  const doubtful = (q) => q.heardAt !== undefined && (q.askedAt <= movedOut || q.heardAt < landedAt() || (q.pressed && pressesOf(q) !== q.before))
+  /* Until nothing that would change these is on its way: a scene, a preset, a press of one of them. */
+  async function nothingOnItsWay(list) {
+    while (moveOut()) await move.done
+    await Promise.all(owed.filter((e) => e.state === 'out' && e.question && list.some((q) => q.pressed === e.question)).map((e) => e.settled))
   }
 
   /*
@@ -4478,25 +5160,32 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       const wait = after.at + AM4_AFTER[after.kind].given - time.now()
       if (wait > 0) await pause(wait)
     }
-    const soon = after ? time.now() - after.at : Infinity
     const said = await askEach(list, { still })
     if (!said) return null
+    /* How soon after it the first of them left: asked as the scene goes out, they wait their turn behind it. */
+    const soon = after ? Math.min(...list.map((q) => q.askedAt ?? Infinity)) - after.at : Infinity
     /*
-     * A PEDAL PRESSED AFTER ITS OWN QUESTION HAD GONE is asked about again:
-     * the answer is from before the press, and laid over the press it lit
-     * the pedal the wrong way until something else was read. A press goes
-     * ahead of any question still waiting, so one asked after it is answered
-     * after it. Three times at most: somebody pressing faster than that has
+     * AND WHAT CANNOT BE BELIEVED IS ASKED AGAIN (doubtful). A pedal pressed
+     * after its own question had gone: the answer is from before the press,
+     * and laid over it, it lit the pedal the wrong way until something else
+     * was read. A scene sent again after a loss: some of these are the last
+     * scene's. First whatever is still on its way is waited for: a press
+     * that has to be sent again would land after the answer that says it is
+     * not there. Four times at most: somebody pressing faster than that has
      * another read coming.
      */
-    for (let turn = 0; turn < 3; turn++) {
-      const again = list.map((_q, i) => i).filter((i) => list[i].before !== undefined && pressesOf(list[i]) !== list[i].before)
+    let clean = true
+    for (let turn = 0; turn < 4; turn++) {
+      await nothingOnItsWay(list)
+      if (closed || (still && !still())) return null
+      const again = list.map((_q, i) => i).filter((i) => doubtful(list[i]))
       if (!again.length) break
+      clean = false
       const now = await askEach(again.map((i) => list[i]), { still })
       if (!now) return null
       again.forEach((i, k) => (said[i] = now[k]))
     }
-    if (after && !after.looked && agreed[after.kind] < AM4_LOOKS && soon < AM4_AFTER[after.kind].given && moves === after.moves) lookAgain(after, soon, list, said)
+    if (clean && after && !after.looked && agreed[after.kind] < AM4_LOOKS && soon < AM4_AFTER[after.kind].given && moves === after.moves) lookAgain(after, soon, list, said)
     const out = []
     const strangers = []
     for (let i = 0; i < s.slots.length; i++) {
@@ -4528,6 +5217,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         fromRows: [],
         bypassed: typeof off === 'boolean' ? off : null,
         channel: Number.isInteger(ch) ? channelLetter(ch) : null,
+        /* Asked and asked again, and it never said: read again in a moment, and never taken as the last scene's (lib/rig refreshSceneState). */
+        ...(typeof off === 'boolean' && Number.isInteger(ch) ? {} : { unsure: true }),
         /* A block Edit has no knobs for (a newer firmware's, fractal-sysex AM4_NEW_BLOCKS): Edit opens it on its on and off alone, as it does a gen-3 unit's (knobsSaid). */
         ...(block.own && am4KnobsShut(code) ? { knobs: false } : {})
       })
@@ -4557,7 +5248,20 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const at = moves
     const known = slotsKnown && time.now() - slotsKnown.at < SLOTS_KNOWN_MS ? slotsKnown : null
     const list = await am4Placed({ known, still: () => moves === at })
-    return (list || []).map((b) => ({ effectId: b.effectId, bypassed: b.bypassed, channel: b.channel }))
+    return (list || []).map((b) => ({ effectId: b.effectId, bypassed: b.bypassed, channel: b.channel, ...(b.unsure ? { unsure: true } : {}) }))
+  }
+  /*
+   * AND READ AS THE SCENE GOES OUT, for the asking that follows it: a scene is
+   * answered for once its receipt is in (am4WriteScene), a tenth of a second
+   * over a WIDI Jack, and the pedals asked only then would light that much
+   * later than they did. What is read before the AM4 has the scene is not
+   * believed (doubtful).
+   */
+  let ahead = null
+  function am4SceneNow() {
+    const a = ahead
+    ahead = null
+    return a && a.moves === moves && time.now() - a.at < SURE_MS * 2 ? a.reading : am4SceneState()
   }
 
   /*
@@ -4662,19 +5366,59 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return { number: n, names: got.names }
   }
 
+  /* A press's own way out: beside whatever question is on the line (aside). */
+  const BESIDE = Object.freeze({ beside: true })
+
+  /*
+   * A PRESET, SENT ONCE AND LOOKED FOR. Never sent again while the AM4 might
+   * have it: a preset loaded twice cuts the sound twice. So with no receipt
+   * the AM4 is asked which preset it is on, and only one that is still
+   * elsewhere is sent it again. Chosen again while already on it (a revert),
+   * where it is cannot say whether it was loaded, so that one is sent again
+   * as a pedal is.
+   */
   async function am4SelectPreset(number) {
     const n = presetNumber(number)
+    const by = tapBy()
     moved()
-    const r = await fire(buildAm4Preset(n), `preset ${am4LocationCode(n)}`, going)
+    leaveBehind(['press', 'scene'])
+    const there = last.preset === n
+    const where = async (e) => {
+      if (there) return 'again'
+      /* By an answer from after it went (`strict`): one left over from before would have it loaded twice. The one asked as it went, if that is still on its way. */
+      const v = (await onItsWay('read')) || (await readStructure({ fresh: true, own: true, strict: e.at, asks: PRESET_ASKS }))
+      return !v || v === SKIPPED ? null : v.location === n ? 'done' : 'again'
+    }
+    const run = setOff(
+      sure(buildAm4Preset(n), `preset ${am4LocationCode(n)}`, {
+        kind: 'preset',
+        wait: RECEIPT_MS.preset,
+        by,
+        blind: there,
+        send: BESIDE,
+        look: where,
+        proves: there ? null : (v) => v.location === n,
+        sent: (t) => {
+          movedOut = t
+          going.sent(t)
+          structure = null
+          slotsKnown = null
+          /* Another preset's blocks: nothing of Edit's goes until the AM4 has said what they are. */
+          editPlaced = null
+          /* And its levels, the same preset chosen again too: loading it puts the stored level back, so the one read before is no longer what a write would be counted from. */
+          levelSeen = null
+          chose('preset')
+        }
+      })
+    )
+    /* Which preset it is on, asked as it goes: the rig asks straight after, and is given this one's answer. */
+    readStructure({ fresh: true, own: true, strict: time.now(), asks: PRESET_ASKS }).catch(() => {})
+    const r = await run
     if (rejected(r)) throw refusedBy(r.rejected)
-    structure = null
-    slotsKnown = null
-    /* Another preset's blocks: nothing of Edit's goes until the AM4 has said what they are. */
-    editPlaced = null
-    /* And its levels, the same preset chosen again too: loading it puts the stored level back, so the one read before is no longer what a write would be counted from. */
-    levelSeen = null
+    /* Another tapped since: that one says where the AM4 is (lib/rig loadPreset takes `overtaken` as neither landed nor failed). */
+    if (run.entry.state === 'over') return { ok: true, overtaken: true }
+    if (!there && run.entry.inAt !== null) presetIn = { location: n, at: run.entry.at, inAt: run.entry.inAt }
     notePreset({ number: n }, false)
-    chose('preset')
     emit({ type: 'changed', scope: 'preset' })
     /*
      * Checked a while later, for the log. By what it has said since the
@@ -4693,21 +5437,74 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   async function am4WriteScene(index) {
     if (!Number.isInteger(index) || index < 0 || index >= AM4.SCENES) throw badInput(`There is no scene ${index} on the AM4.`)
+    const by = tapBy()
+    /* On a preset still on its way: a scene of that one, and never of the preset being left. A scene still on its way is taken over by this one. */
+    if (moveOut() && move.entry.kind === 'preset') await moveLanded()
     /* Before it goes, as on a gen-3 unit: Edit's block, asked while the scene is on its way, is read after it, never kept from the last scene. */
     moved()
-    const r = await fire(buildAm4Scene(index), `scene ${index + 1}`, going)
-    if (rejected(r)) throw refusedBy(r.rejected)
-    chose('scene')
-    structure = null
+    leaveBehind(['press'])
+    const was = last.scene
+    const run = setOff(
+      sure(buildAm4Scene(index), `scene ${index + 1}`, {
+        kind: 'scene',
+        wait: RECEIPT_MS.scene,
+        by,
+        send: BESIDE,
+        look: async () => {
+          const v = await readStructure({ fresh: true, own: true, asks: STRUCTURE_ASKS.slice(0, 2) })
+          return !v || v === SKIPPED ? null : v.scene === index ? 'done' : 'again'
+        },
+        proves: (v) => v.scene === index,
+        sent: (t) => {
+          movedOut = t
+          going.sent(t)
+          structure = null
+          chose('scene')
+        }
+      })
+    )
+    /* The clock's own question, answered from before this, is no news of it (am4Poll). */
     last.scene = index
+    if (by !== null) {
+      const reading = am4SceneState()
+      reading.catch(() => {})
+      ahead = { moves, at: time.now(), reading }
+    }
+    let r
+    try {
+      r = await run
+    } catch (err) {
+      /* Where it was, as far as anyone knows: the clock's next question says if not. */
+      if (last.scene === index) last.scene = was
+      throw err
+    }
+    if (rejected(r)) {
+      if (last.scene === index) last.scene = was
+      throw refusedBy(r.rejected)
+    }
+    /* Not news once another has been tapped: said here, it put the last scene back over the one the AM4 is going to. */
+    if (run.entry.state === 'over') throw takenOver()
     emit({ type: 'scene', index })
     return { ok: true }
   }
 
   async function am4WriteBypass(eid, bypassed) {
     blockNumber(eid)
-    if (am4Known(eid)) pressedNow(offOf(eid))
-    const r = await fire(buildAm4Bypass(eid, bypassed === true), `block ${toHex([eid])} ${bypassed === true ? 'off' : 'on'}`)
+    const by = tapBy()
+    const off = bypassed === true
+    const at = moves
+    if (moveOut()) await moveLanded()
+    if (moves !== at) throw tooLate()
+    const q = am4Known(eid) ? offOf(eid) : null
+    const r = await sure(buildAm4Bypass(eid, off), `block ${toHex([eid])} ${off ? 'off' : 'on'}`, {
+      wait: RECEIPT_MS.press,
+      by,
+      send: BESIDE,
+      block: eid,
+      question: q?.pressed,
+      look: q && asPressed(q, off),
+      sent: () => q && pressedNow(q)
+    })
     forgetEdits(eid)
     if (rejected(r)) throw refusedBy(r.rejected)
     emit({ type: 'changed', scope: 'grid' })
@@ -4718,14 +5515,19 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * THE AMP'S OUT BOOST: on an AM4 the amp's pedal on Play is its boost (lib/
    * am4-boost). Written only, at the amp's own code, 0 or 1 exactly: a whole
    * value, never a toggle, and nothing else in the body. There is no read of
-   * it over Bluetooth, so the phone shows what it sent.
+   * it over Bluetooth, so the phone shows what it sent, and its receipt is
+   * what says it is there.
    */
   async function am4WriteBoost(eid, body) {
     /* The same words as Play's (lib/am4-boost OTHER_AMP_SAYS; a test holds the two together, so this file imports only what it is allowed to). */
     if (eid !== AM4_BLOCKS.amp) throw badInput('The app can’t switch this amp’s boost yet.')
     if (!body || body.continuous !== false || (body.value !== 0 && body.value !== 1)) throw badInput('The boost is set on or off, never anything else.')
+    const by = tapBy()
     const on = body.value === 1
-    const r = await fire(buildAm4AmpBoost(on), `amp boost ${on ? 'on' : 'off'}`)
+    const at = moves
+    if (moveOut()) await moveLanded()
+    if (moves !== at) throw tooLate()
+    const r = await sure(buildAm4AmpBoost(on), `amp boost ${on ? 'on' : 'off'}`, { wait: RECEIPT_MS.press, by, send: BESIDE })
     if (rejected(r)) throw refusedBy(r.rejected)
     return { ok: true }
   }
@@ -4734,8 +5536,20 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     blockNumber(eid)
     const c = channelIndex(channel)
     if (c === null) throw badInput(`${channel} is not A, B, C or D.`)
-    if (am4Known(eid)) pressedNow(channelOf(eid))
-    const r = await fire(buildAm4Channel(eid, c), `block ${toHex([eid])} to ${CH[c]}`)
+    const by = tapBy()
+    const at = moves
+    if (moveOut()) await moveLanded()
+    if (moves !== at) throw tooLate()
+    const q = am4Known(eid) ? channelOf(eid) : null
+    const r = await sure(buildAm4Channel(eid, c), `block ${toHex([eid])} to ${CH[c]}`, {
+      wait: RECEIPT_MS.press,
+      by,
+      send: BESIDE,
+      block: eid,
+      question: q?.pressed,
+      look: q && asPressed(q, c),
+      sent: () => q && pressedNow(q)
+    })
     forgetEdits(eid)
     if (rejected(r)) throw refusedBy(r.rejected)
     return { ok: true }
@@ -4743,11 +5557,23 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   async function am4WriteTempo(value) {
     const bpm = tempoNumber(value)
-    const r = await fire(buildAm4Tempo(bpm), `tempo ${bpm}`)
+    const by = tapBy()
+    const near = (now) => Math.abs(now - bpm) <= 1
+    const run = sure(buildAm4Tempo(bpm), `tempo ${bpm}`, {
+      wait: RECEIPT_MS.press,
+      by,
+      send: BESIDE,
+      look: async () => {
+        const now = await am4TempoNow()
+        return Number.isInteger(now) ? (near(now) ? 'done' : 'again') : null
+      }
+    })
+    const r = await run
     if (rejected(r)) throw refusedBy(r.rejected)
+    if (run.entry.state === 'over') throw takenOver()
     /* Read back, as ForgeFX does: within one BPM is taken. */
     const now = await am4TempoNow()
-    if (Number.isInteger(now) && Math.abs(now - bpm) > 1) throw failure(`The AM4 stayed at ${now} BPM.`, 502)
+    if (Number.isInteger(now) && !near(now)) throw failure(`The AM4 stayed at ${now} BPM.`, 502)
     last.bpm = bpm
     emit({ type: 'tempo', bpm })
     return { ok: true }
@@ -4774,9 +5600,56 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return s
   }
 
-  /* One register's settings, the whole answer: {count, values}, {damaged}, {rejected}, or null when nothing came. */
-  const readRegister = (wire, name) =>
-    ask(buildAm4ReadAll(wire), null, WAIT.am4ReadAllGap, `the settings of ${name}`, { cap: WAIT.am4ReadAll, collect: readAllCollector(wire), priority: 'editRead' })
+  /* Before one of Edit's changes is sent again: whether the AM4 is on the same preset still, with that block in it. */
+  const stillPlaced = (code, location, at) => async () => {
+    if (moves !== at) return 'moved'
+    const s = await readStructure({ priority: 'editRead', fresh: true })
+    if (!s || s === SKIPPED || !s.slots) return null
+    return moves === at && s.location === location && s.slots.includes(code) ? 'again' : 'moved'
+  }
+
+  /*
+   * One register's settings, the whole answer: {count, values}, {rejected},
+   * {damaged}, or null when nothing came. The answer is some two thousand
+   * bytes, and over a poor link a piece of it is easily lost: that was "The
+   * AM4 didn't send the amp's settings. Try again." So one that comes back
+   * with nothing, damaged or `short` (am4-edit: a piece gone, and every value
+   * after it read as another setting's) is asked for again, and after
+   * REGISTER_ASKS of those one setting at a time, close together (askEach),
+   * where only the lost ones are asked again (asksOf). That is three to six
+   * seconds for an amp where the whole is about one, so it is the last
+   * resort; but where the whole has not come for a while (`wholeBad`) it is
+   * asked for once and not three times before it.
+   */
+  const REGISTER_ASKS = 3
+  let wholeBad = 0
+  const ONES_PATIENCE_MS = 10000
+  const readRegister = async (code, r, name, at) => {
+    let got = null
+    const most = wholeBad <= REGISTER_ASKS ? REGISTER_ASKS : 1
+    for (let turn = 0; turn < most; turn++) {
+      if (moves !== at) throw movedUnder()
+      got = await ask(buildAm4ReadAll(r.wire), null, WAIT.am4ReadAllGap, `the settings of ${name}`, { firstMs: WAIT.am4ReadAllFirst, cap: WAIT.am4ReadAll, collect: readAllCollector(r.wire), noDrain: true, priority: 'editRead' })
+      if (rejected(got)) return got
+      if (got && !got.damaged && !got.short) {
+        wholeBad = 0
+        return got
+      }
+      wholeBad += 1
+      say(`${name}’s settings came ${!got ? 'back with nothing' : got.damaged ? 'damaged' : `${got.short} values short`}`)
+    }
+    const list = asksOf(code, r.key).map((q) => ({ out: q.out, match: (f) => readAm4One(f, q.wire, q.setting), ms: WAIT.am4Bypass, what: `${name}’s ${q.label}`, back: 64, setting: q.setting }))
+    const said = await askEach(list, { priority: 'editRead', still: () => moves === at, patience: ONES_PATIENCE_MS })
+    if (!said) throw movedUnder()
+    const heard = new Map()
+    list.forEach((q, i) => {
+      if (said[i] && !rejected(said[i])) heard.set(q.setting, said[i].wire)
+    })
+    const left = list.filter((q) => !heard.has(q.setting))
+    say(`${name}’s settings asked one at a time: ${heard.size} of ${list.length} answered${left.length && left.length <= 6 ? ` (not ${left.map((q) => q.what).join(', ')})` : ''}`)
+    /* All but a stray one or two: those knobs are left out and the rest shown, where a block with none is worth nothing to anybody. */
+    return heard.size >= list.length * 0.9 ? registerFromEach(code, r.key, heard) : got?.damaged || got?.short ? { damaged: true } : null
+  }
 
   /*
    * GET /preset/blocks/<code>/params, as the computer answers it: the
@@ -4791,11 +5664,12 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const b = am4KnobsShut(code) ? null : editBlock(code)
     if (!b) throw badInput(`The app can’t open block ${toHex([code])} from here yet.`)
     if (readEach(code)) return am4EachParams(code, b)
+    await changesIn(code)
     /* Kept from a moment ago (editKept): nothing to send, or only the registers written since. */
     const kept = editKept.get(code)
     const fresh = !!kept && time.now() - kept.at < EDIT_FRESH_MS && time.now() - kept.whole < EDIT_WHOLE_MS
     if (fresh && !kept.stale.size) return blockParamsOf(code, kept.chunks, { channel: kept.channel, bypassed: kept.bypassed })
-    /* A scene or preset changed while this was read: answered, but not kept for the next read, which is the new scene's (moved). */
+    /* A scene or preset changed while this was read: given up on where there is more of it to read (movedUnder), else answered but not kept for the next read, which is the new scene's (moved). */
     const at = moves
     await placedHere(code)
     const started = time.now()
@@ -4805,7 +5679,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       if (fresh && chunks.has(r.key) && !kept.stale.has(r.key)) continue
       chunks.delete(r.key)
       const name = r.wire === code ? `the ${b.slug}` : `the ${b.slug}’s ${toHex([r.wire])} section`
-      const got = await readRegister(r.wire, name)
+      const got = await readRegister(code, r, name, at)
       const own = r.wire === code
       if (rejected(got)) {
         if (own) throw refusedBy(got.rejected)
@@ -4843,6 +5717,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * lib/am4-nam), so Edit draws its Capture button.
    */
   async function am4EachParams(code, b) {
+    await changesIn(code)
     const kept = editKept.get(code)
     const fresh = !!kept && time.now() - kept.at < EDIT_FRESH_MS && time.now() - kept.whole < EDIT_WHOLE_MS
     if (fresh && !kept.stale.size) return blockParamsOf(code, kept.chunks, { channel: kept.channel, bypassed: kept.bypassed, capture: kept.capture })
@@ -4850,10 +5725,12 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     await placedHere(code)
     const started = time.now()
     const list = settingsOf(b.slug)
-    const [ch, off, ...said] = await askEach(
+    const all = await askEach(
       [channelOf(code), offOf(code), ...list.map((p) => ({ out: buildAm4ReadOne(code, p.pidHigh), match: (f) => readAm4One(f, code, p.pidHigh), ms: WAIT.am4Bypass, what: `the ${b.slug}’s ${p.label}`, back: 64 }))],
-      { priority: 'editRead' }
+      { priority: 'editRead', still: () => moves === at }
     )
+    if (!all) throw movedUnder()
+    const [ch, off, ...said] = all
     const got = new Map()
     const words = []
     const odd = []
@@ -4902,9 +5779,17 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (am4KnobsShut(code) || !editBlock(code)) throw badInput(`The app can’t change block ${toHex([code])} from here yet.`)
     const made = knobFrame(code, Number(id), body)
     if (made.refused) throw badInput(made.refused)
-    await placedHere(code)
+    const here = await placedHere(code)
     movedSince(at, made.what)
-    const r = await fire(made.frame, made.what, EDIT_WRITE)
+    /*
+     * Answered as it goes, not as it lands: a knob under a finger sends one of
+     * these after another. Each newer value takes the last one over (sure),
+     * so only the one it is left on is ever sent again, and the read that
+     * checks it waits for that (changesIn).
+     */
+    const run = sure(made.frame, made.what, { kind: 'edit', block: code, wait: RECEIPT_MS.edit, blind: false, tells: false, send: EDIT_WRITE, look: stillPlaced(code, here.location, at) })
+    run.catch(() => {})
+    const r = await run.entry.first
     /* Sent or refused, that register is read again next time; the rest of the block is as it was. */
     editKept.get(code)?.stale.add(made.register)
     if (rejected(r)) throw refusedBy(r.rejected)
@@ -4917,9 +5802,9 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const code = blockNumber(eid)
     const made = modelFrame(code, value)
     if (made.refused) throw badInput(made.refused)
-    await placedHere(code)
+    const here = await placedHere(code)
     movedSince(at, made.what)
-    const r = await fire(made.frame, made.what, EDIT_WRITE)
+    const r = await sure(made.frame, made.what, { kind: 'edit', block: code, wait: RECEIPT_MS.model, blind: false, tells: false, send: EDIT_WRITE, look: stillPlaced(code, here.location, at) })
     /* A new model is new settings, every one. */
     forgetEdits(code)
     if (rejected(r)) throw refusedBy(r.rejected)
@@ -4975,19 +5860,17 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     )
     return next
   }
-  const levelSend = async (out, opts) => {
+  /* The frame in hand for the way out, for exactly the moment it goes: a level sent again goes while another may be waiting its turn. */
+  const levelInHand = (out) => {
     levelHand = out
-    try {
-      return await ex(out, opts)
-    } finally {
-      levelHand = null
-    }
+    Promise.resolve().then(() => {
+      if (levelHand === out) levelHand = null
+    })
   }
+  const levelSend = (out, opts) => ex(out, { ...opts, sent: () => levelInHand(out) })
   /* `gone`: why there is no level on this connection ('gone', it never answered; 'refused'), so the pop-up does not say the AM4 answered when it did not. Null in every answer that has rows. */
   const goneWord = () => (levelGone === 'refused' ? 'refused' : levelGone ? 'gone' : null)
   const levelEmpty = () => ({ block: 'output', slug: 'output', page: -1, named: [], enums: [], type: null, levels: 'am4', at: null, gone: goneWord() })
-  /* The AM4's last "which preset?" may still be answered late: nothing it says now is taken as fresh for a level. */
-  const structureLate = () => time.now() < structureLateUntil
   const levelSilent = () => failure('The AM4 didn’t say its level. Try again.', 504)
   const levelQuietNow = (setting) => time.now() < (levelQuiet.get(setting) ?? -Infinity)
 
@@ -4997,14 +5880,10 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return inLevels(async () => {
       if (levelGone) return levelEmpty()
       if (levelQuietNow(AM4_LEVEL)) throw levelSilent()
-      /* A "which preset?" that went unanswered a moment ago: waited out, so its late answer is not this read's first or closing one. */
-      if (structureLate()) {
-        say('the AM4’s level is read once its unanswered “which preset?” can no longer be answered late')
-        await pause(structureLateUntil - time.now())
-        if (levelGone) return levelEmpty()
-      }
+      await changesIn(AM4_LEVEL_BLOCK)
       const started = time.now()
-      const before = await readStructure({ priority: 'editRead' })
+      /* Asked afresh where an asking went unanswered a moment ago: its late answer is not this read's first or closing one (`strict`). */
+      const before = await readStructure({ priority: 'editRead', fresh: askings.waiting(STRUCTURE_ASK), strict: started })
       if (!before || before === SKIPPED || !Number.isInteger(before.location)) throw levelSilent()
       /* Noted, and counted from here: that first answer may itself be how the phone learns of a preset stepped to at the unit, and the levels read after it are that preset's. */
       notePreset({ number: before.location, name: before.name }, true)
@@ -5017,16 +5896,20 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         const own = setting === AM4_LEVEL
         /* A scene's level that did not answer a moment ago is not asked again yet: its late answer would be taken as this one's. */
         if (!own && levelQuietNow(setting)) continue
-        const a = await levelSend(buildAm4LevelRead(setting), {
-          match: (f) => {
-            const r = readAm4Level(f, setting)
-            return r ? { ...r, raw: f } : undefined
-          },
-          ms: WAIT.am4Level,
-          fn: FN.PARAM,
-          what: `the AM4’s ${name}`,
-          priority: 'editRead'
-        })
+        /* Asked up to three times: one lost on the way was a volume button with no level. */
+        let a = null
+        for (let turn = 0; turn < 3 && a === null; turn++) {
+          a = await levelSend(buildAm4LevelRead(setting), {
+            match: (f) => {
+              const r = readAm4Level(f, setting)
+              return r ? { ...r, raw: f } : undefined
+            },
+            ms: WAIT.am4Level,
+            fn: FN.PARAM,
+            what: `the AM4’s ${name}`,
+            priority: 'editRead'
+          })
+        }
         if (rejected(a)) {
           levelGone = 'refused'
           levelSeen = null
@@ -5069,7 +5952,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         if (guess !== null && Math.abs(db - guess) > 0.051) odd.push(`${name}: the AM4 says ${db}, the app worked out ${guess}`)
       }
       /* THE CLOSING QUESTION, ALWAYS: which preset the AM4 is on now, asked fresh. A footswitch while the five were read says nothing, and the levels are kept for no preset but the one they were all read on. */
-      const after = await readStructure({ priority: 'editRead', fresh: true })
+      const after = await readStructure({ priority: 'editRead', fresh: true, strict: time.now() })
       const here = after && after !== SKIPPED && Number.isInteger(after.location) ? after.location : null
       if (here !== null) notePreset({ number: here, name: after.name }, true)
       if (here === null || here !== before.location || presetMoves !== atP) {
@@ -5109,13 +5992,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const at0 = moves
     return inLevels(async () => {
       movedSince(at0, what)
-      if (structureLate()) {
-        levelSeen = null
-        say(`not sent, the AM4 left a “which preset?” unanswered a moment ago, and its late answer could be taken for a new one: ${what}`)
-        throw levelUnread()
-      }
-      /* Fresh, every time: the copy kept a moment (STRUCTURE_FRESH_MS) is exactly as old as a footswitch needs. */
-      const s = await readStructure({ priority: 'editRead', fresh: true })
+      /* Fresh, every time: the copy kept a moment (STRUCTURE_FRESH_MS) is exactly as old as a footswitch needs. And `strict`: an answer left over from an asking that went unanswered never vouches for it. */
+      const s = await readStructure({ priority: 'editRead', fresh: true, strict: time.now() })
       const here = s && s !== SKIPPED && Number.isInteger(s.location) ? s.location : null
       if (here === null || here !== levelSeen?.location || here !== body.at) {
         say(`not sent, the level was read on ${am4LocationCode(body.at) || body.at} and the AM4 is on ${here === null ? 'a preset it did not say' : am4LocationCode(here)}${levelSeen ? '' : ' (its level has not been read on this connection since the preset last changed)'}`)
@@ -5129,22 +6007,30 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         throw failure(AM4_LEVEL_OTHER_SCENE, 409)
       }
       movedSince(at0, what)
-      let r
-      if (levelFirstWrite) {
-        levelFirstWrite = false
-        let went = time.now()
-        r = await levelSend(out, { match: (f) => readAm4LevelSet(f, id) || undefined, ms: WAIT.am4LevelSet, fn: FN.PARAM, what, priority: 'editWrite', sent: (t) => (went = t) })
+      /* Answered as it goes, as a knob is; the read that checks it waits for it (changesIn). Sent again only while the AM4 says it is still where the level was read. */
+      const run = sure(out, what, {
+        kind: 'level',
+        block: AM4_LEVEL_BLOCK,
+        wait: RECEIPT_MS.edit,
+        blind: false,
+        tells: false,
+        send: EDIT_WRITE,
+        sent: () => levelInHand(out),
+        look: async () => {
+          if (moves !== at0) return 'moved'
+          const v = await readStructure({ priority: 'editRead', fresh: true, strict: time.now() })
+          if (!v || v === SKIPPED) return null
+          return v.location === here && (scene === null || v.scene === scene) ? 'again' : 'moved'
+        },
         /* For the log, and never judged: whoever asked reads the level back, and that read decides. */
-        if (r && !rejected(r)) say(`the AM4 answered that level write with “${r.text}”, ${time.now() - went} ms after it went`)
-        else if (!rejected(r)) say(`the first level write had no answer from the AM4 in ${WAIT.am4LevelSet} ms`)
-      } else {
-        levelHand = out
-        try {
-          r = await fire(out, what, EDIT_WRITE)
-        } finally {
-          levelHand = null
+        heard: (f, ms) => {
+          const said = levelFirstWrite ? readAm4LevelSet(f, id) : null
+          levelFirstWrite = false
+          if (said) say(`the AM4 answered that level write with “${said.text}”, ${ms} ms after it went`)
         }
-      }
+      })
+      run.catch(() => {})
+      const r = await run.entry.first
       if (rejected(r)) {
         levelGone = 'refused'
         levelSeen = null
@@ -5755,9 +6641,9 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
 
   /**
    * PUT /preset/grid/cell on an AM4: a block's code into slot `col` (1 to
-   * 4; the row is not used, as on the computer), 0 to empty it. The AM4
-   * answers this write with nothing, so the preset is read back a moment
-   * later and the slot itself says whether it took.
+   * 4; the row is not used, as on the computer), 0 to empty it. Sent until it
+   * has arrived (sure), and then the preset is read back, since a receipt
+   * says only that the AM4 heard it: the slot itself says whether it took.
    */
   async function am4PlaceSlot(body) {
     const at = moves
@@ -5769,17 +6655,32 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     chainSeen(what)
     return inGrid(async () => {
       movedSince(at, what)
-      let answer
+      /* The slot as the AM4 says it is now: another preset's slots say nothing of where the write went. */
+      const holding = async () => {
+        const slots = await am4SlotsNow(true)
+        return !slots ? null : moves !== at ? 'moved' : slots[slot - 1] === code ? 'done' : 'again'
+      }
+      let answer = null
+      let arrived = true
       try {
-        answer = await withFrames([out], () => fire(out, what, EDIT_WRITE))
+        answer = await withFrames([out], () => sure(out, what, { kind: 'slot', wait: RECEIPT_MS.slot, within: STAY_MS, blind: false, send: EDIT_WRITE, look: holding }))
+      } catch (err) {
+        if (!err?.lost) throw err
+        arrived = false
       } finally {
         chainChanged()
       }
       if (rejected(answer)) return { ok: false, refused: rejectedWords(answer.rejected) }
-      await pause(WAIT.landed)
-      const slots = await am4SlotsNow(true)
+      if (arrived) await pause(WAIT.landed)
+      let slots = await am4SlotsNow(true)
+      /* It has the message, and the slot is not so yet: given a moment more before it is said that it did not take it. */
+      if (arrived && slots && moves === at && slots[slot - 1] !== code) {
+        await pause(WAIT.landed * 2)
+        slots = (await am4SlotsNow(true)) || slots
+      }
       if (!slots) {
         say(`${what}: the AM4 did not say what its slots hold afterwards`)
+        if (!arrived) throw timedOut()
         return { ok: true, unread: true }
       }
       /* A preset stepped to since: these are another preset's slots, and say nothing of where the write went. */
@@ -5788,10 +6689,12 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         return { ok: true, unread: true }
       }
       const holds = slots[slot - 1]
-      say(holds === code ? `${what}: the AM4 says so` : `${what}: the AM4 says slot ${slot} holds ${holds ? am4Named(holds) : 'nothing'}`)
+      const now = `slot ${slot} holds ${holds ? am4Named(holds) : 'nothing'}`
+      say(holds === code ? `${what}: the AM4 says so` : `${what}: the AM4 ${arrived ? 'has the message and' : 'never had the message:'} says ${now}`)
       /* And what was just read is not kept: whoever asks next which preset the AM4 is on (a build asks before its every step) is answered by the unit, not by this answer a moment old. */
       structure = null
-      return holds === code ? { ok: true } : { ok: false, refused: `slot ${slot} holds ${holds ? am4Named(holds) : 'nothing'}` }
+      /* `arrived`: whether the AM4 heard it and left the slot alone, or never had the message at all. Two different things to tell a player (lib/chainAdd). With `ok`, that the slot itself was seen holding it. */
+      return holds === code ? { ok: true, arrived: true } : { ok: false, arrived, refused: now }
     })
   }
 
@@ -7351,7 +8254,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       if (path === '/scene') return am4 ? am4Scene : gen3Scene
       if (path === '/tempo') return am4 ? am4Tempo : gen3Tempo
       if (path === '/preset/blocks') return am4 ? am4Blocks : gen3Blocks
-      if (path === '/preset/scene-state') return am4 ? am4SceneState : gen3SceneState
+      if (path === '/preset/scene-state') return am4 ? am4SceneNow : gen3SceneState
       if (part[0] === 'presets' && isNum(part[1])) {
         const n = Number(part[1])
         if (part.length === 2) return () => (am4 ? am4StoredName(n) : gen3StoredName(n))
@@ -7510,8 +8413,10 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   }
 
   async function am4Poll() {
+    /* A scene or a preset of this device's on its way: where the AM4 is meanwhile is no news (`sure` finds out what became of it). */
+    if (moveOut()) return
     const s = await readStructure({ priority: 'poll', fresh: true })
-    if (!s || s === SKIPPED) return
+    if (!s || s === SKIPPED || moveOut()) return
     if (last.preset !== null && s.location !== last.preset) {
       notePreset({ number: s.location, name: s.name }, true)
       last.scene = s.scene
@@ -7969,6 +8874,10 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     holdTimer = null
     if (editTimer !== null) time.clearTimeout(editTimer)
     editTimer = null
+    if (asideTimer !== null) time.clearTimeout(asideTimer)
+    asideTimer = null
+    /* A change still owed its receipt will never have it: whoever waits is told the adapter has gone (carry). */
+    for (const e of [...owed]) settle(e, 'over')
     /*
      * Let go of with the AM4's own tuner open: its 0 is the last thing sent,
      * straight out, on the number remembered, with no read first. Only the

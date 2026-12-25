@@ -194,9 +194,16 @@ export function readAllPart(f, wire) {
 /**
  * A collector for bleWire's `collect`: fed every frame while the read is
  * the one on the line, it answers undefined for a frame that is not part of
- * it, null while more is to come, and once the footer is in, {count, values}
- * (or {damaged: true} when any part came back damaged). A chunk or footer
- * before the header is not part of it, as ForgeFX drops them.
+ * it, null while more is to come, and once every value the header promised is
+ * in, or the footer, {count, values} (or {damaged: true} when any part came
+ * back damaged). A chunk or footer before the header is not part of it, as
+ * ForgeFX drops them.
+ *
+ * THE HEADER SAYS HOW MANY VALUES THERE ARE (forgefx-midi readAllParams:
+ * itemCount, "16-bit ushorts in the chunk"), and nothing in a chunk says
+ * which it is. So a chunk lost on the way over Bluetooth moved every value
+ * after it to another setting, with nothing said. `short` is how many are
+ * missing at the footer; whoever asked reads it again (bleWire readRegister).
  */
 export function readAllCollector(wire) {
   let head = null
@@ -218,9 +225,10 @@ export function readAllCollector(wire) {
     if (!head) return undefined
     if (got.part === 'chunk') {
       for (const v of got.values) values.push(v)
-      return null
+      return !damaged && values.length === head.count ? { count: head.count, values } : null
     }
-    return damaged ? { damaged: true } : { count: head.count, values }
+    if (damaged) return { damaged: true }
+    return values.length < head.count ? { count: head.count, values, short: head.count - values.length } : { count: head.count, values }
   }
 }
 
@@ -238,6 +246,47 @@ export function buildAm4ReadOne(code, setting) {
   const b = editBlock(code)
   if (!settingsOf(b.slug).some((p) => p.pidLow === b.base && p.pidHigh === setting)) return null
   return am4Frame({ pidLow: code, pidHigh: setting, action: AM4.READ_LONG })
+}
+
+/**
+ * THE SAME QUESTION FOR EACH SETTING OF ANY OTHER BLOCK, for when a read of
+ * the whole block came back with a piece missing (bleWire): over a poor
+ * Bluetooth link one answer of two thousand bytes is far likelier to lose a
+ * piece than one of sixty-four, and a setting lost is asked again by itself.
+ * It is how VP4-Edit reads every block, and never the other way (a recording
+ * of it, 16 December 2026): of 171 answers for settings in this catalog, 160
+ * came out as the unit itself worded them, and the rest are a synced delay's
+ * own words, a wah's "NA" and three the codec has other ranges for.
+ *
+ * `key` is the register the catalog files them under (readsOf). The channel
+ * is not among them: it has its own question.
+ */
+export function asksOf(code, key) {
+  const b = editBlock(code)
+  const at = readsOf(code).find((r) => r.key === key)
+  if (!b || !at) return []
+  const seen = new Set()
+  return settingsOf(b.slug)
+    .filter((p) => p.pidLow === key && p.key !== 'channel' && !seen.has(p.pidHigh) && seen.add(p.pidHigh))
+    .map((p) => ({ setting: p.pidHigh, wire: at.wire, label: p.label, out: am4Frame({ pidLow: at.wire, pidHigh: p.pidHigh, action: AM4.READ_LONG }) }))
+}
+
+/**
+ * What asksOf brought back (`got`: setting → wire value), as one register
+ * read whole: one copy, the channel the block is on (chunksFromEach). A
+ * switch's number is in the low byte, with bits of something else over it at
+ * times (Bypass Mode 3 as 0x7F03), so one its list does not have is read
+ * without them.
+ */
+export function registerFromEach(code, key, got) {
+  const b = editBlock(code)
+  const values = []
+  for (const p of settingsOf(b.slug)) {
+    if (p.pidLow !== key || !got.has(p.pidHigh)) continue
+    const wire = got.get(p.pidHigh)
+    values[p.pidHigh] = p.unit === 'enum' && !p.enumValues?.[wire] && p.enumValues?.[wire & 0xff] ? wire & 0xff : wire
+  }
+  return { count: 1, values }
 }
 
 /**
@@ -522,8 +571,8 @@ function rowAt(pidLow, pidHigh, placed) {
  *   - a switch or model write (SET) only at an address the catalog names as
  *     a switch of a block placed now, with one of its own numbers; and
  *     never the channel, which is AM4_ALLOWED's, at the base code only;
- *   - one setting's question (action 0x0D) only of a block placed now that
- *     is read that way (`each`), and only a setting its list names.
+ *   - one setting's question (action 0x0D) only of a block placed now, and
+ *     only a setting its list or the catalog names; never its channel's.
  */
 export function am4EditAllowed(f, placed) {
   if (!Array.isArray(f) || f.length < 10 || !Array.isArray(placed) || !placed.length) return null
@@ -542,8 +591,10 @@ export function am4EditAllowed(f, placed) {
   if (f[5] !== FN.PARAM) return null
   if (f.length === 18) {
     const code = decode14(f[6], f[7])
-    if (!placed.includes(code) || !readEach(code)) return null
-    const q = buildAm4ReadOne(code, decode14(f[8], f[9]))
+    const setting = decode14(f[8], f[9])
+    const own = placed.includes(code) ? buildAm4ReadOne(code, setting) : null
+    const row = own ? null : rowAt(code, setting, placed)
+    const q = own || (row && row.p.key !== 'channel' ? am4Frame({ pidLow: code, pidHigh: setting, action: AM4.READ_LONG }) : null)
     return q && q.length === f.length && q.every((x, i) => x === f[i]) ? 'block setting read' : null
   }
   if (f.length !== 23) return null

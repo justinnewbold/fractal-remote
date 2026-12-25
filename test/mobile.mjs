@@ -2439,7 +2439,7 @@ export function run(test) {
      * it, nothing would have said so.
      */
     const flat = read('mobile/src/screens/Edit.js').replace(/\s+/g, ' ')
-    assert.match(flat, /const after = async \(res\) => \{ .*?endChainWrite\(\{ refresh: false \}\) await refreshBlocks\(\{ quiet: true \}\)/, 'the chain is not re-read off the unit after a write')
+    assert.match(flat, /const after = async \(res\) => \{ .*?endChainWrite\(\{ refresh: false \}\) const read = await refreshBlocks\(\{ quiet: true \}\)/, 'the chain is not re-read off the unit after a write')
     /* And not by deleting anything first. The placement writes drop the
        computer's copy of the layout themselves; DELETE /device/cache never
        touched it, and deleted the computer's saved profile of the FM3. */
@@ -2559,7 +2559,7 @@ export function run(test) {
     assert.match(rig, /export function endChainWrite\(\{ refresh = true \} = \{\}\) \{ if \(!chainWrites\) return chainWrites -= 1 if \(chainWrites\) return const asked = chainAsked chainAsked = false if \(asked && refresh\) refreshBlocks\(\{ quiet: true \}\) readOnceCopyRunsOut\(\) \}/, 'announcements held during a write are lost, or read twice')
 
     const edit = read('mobile/src/screens/Edit.js').replace(/\s+/g, ' ')
-    assert.match(edit, /const after = async \(res\) => \{ .*?endChainWrite\(\{ refresh: false \}\) await refreshBlocks/, 'the write’s own read does not stand in for the held announcements')
+    assert.match(edit, /const after = async \(res\) => \{ .*?endChainWrite\(\{ refresh: false \}\) const read = await refreshBlocks/, 'the write’s own read does not stand in for the held announcements')
     assert.equal((edit.match(/beginChainWrite\(\)/g) || []).length, 5, 'not every chain write (move, add, remove, Join the row, Clear this preset) is bracketed')
     assert.match(edit, /useKeepAwake\(\)/, 'the Edit screen lets the phone lock mid-write')
 

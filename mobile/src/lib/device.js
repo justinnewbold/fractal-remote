@@ -101,9 +101,14 @@ const remoteRequest = (path, options) => {
  * stand-in wire), or the wire still busy with something else at the tap's
  * deadline (`late`, from bleWire). Anything else the wire says is said as it
  * was, and nothing that is not a tap is touched.
+ *
+ * ONE THE AM4 NEVER GOT (`lost`: sent until its tries were out, with nothing
+ * to say it arrived) is a dropped tap too, in the wire's own words: it was
+ * sent, so "Not sent" would not be so, and what to do is tap it again. And
+ * one a newer press took over (`overtaken`) says and puts back nothing.
  */
 const tapOverBle = (options, err) =>
-  options?.deadline && !err?.notSent && (err?.away || err?.late) ? notSentError({ late: err.late === true }) : err
+  options?.deadline && !err?.notSent && (err?.away || err?.late) ? notSentError({ late: err.late === true, words: err.lost === true ? err.message : null, overtaken: err.overtaken === true }) : err
 
 /* What the attached unit has refused as unsupported: see shared/unsupported.mjs. */
 const refused = unsupportedMemo()

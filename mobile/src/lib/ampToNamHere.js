@@ -9,6 +9,7 @@ import { logDebug } from './debugLog'
 import { AMP_TO_NAM_FOR_EVERYONE } from './features'
 import { beginChainWrite, endChainWrite, getState, noteEdited, refreshBlocks } from './rig'
 import { missingJoins } from './chain-move'
+import { notSwappedWords, seenInSlot } from './chainAdd'
 import { namToPlace, SWAP_HAS_NAM, SWAP_MOVED, SWAP_NO_AMP, SWAP_NOT_READ, swapPlan, swapRefused, swapUnit, swapUnjoined } from './ampToNam'
 
 /** Whether this account is offered the swap: his, by the sign-in kept on the device, until lib/features AMP_TO_NAM_FOR_EVERYONE. */
@@ -51,9 +52,10 @@ export async function swapAmpForNam(block) {
     const r = await placeBlock(plan.row, plan.col, nam)
     say(`block ${nam} put where block ${ampId} was, row ${plan.row + 1} column ${plan.col + 1}`, r?.ok === true ? 'ok' : r?.refused ? `refused: ${r.refused}` : 'no answer')
     let after = await gridCells().catch(() => null)
-    const landed = Array.isArray(after) && after.some((c) => c && c.row === plan.row && c.col === plan.col && c.effectId === nam)
-    say('the cell as read back', landed ? 'holds the NAM block' : Array.isArray(after) ? 'does not hold it' : 'not read')
-    if (!landed) return { ok: false, words: swapRefused(unit) }
+    /* Not read back: over the device's own wire to an AM4, the wire has looked at the slot itself (lib/chainAdd seenInSlot). */
+    const landed = Array.isArray(after) ? after.some((c) => c && c.row === plan.row && c.col === plan.col && c.effectId === nam) : seenInSlot(r)
+    say('the cell as read back', Array.isArray(after) ? (landed ? 'holds the NAM block' : 'does not hold it') : 'not read')
+    if (!landed) return { ok: false, words: notSwappedWords(r, { unit: getState().deviceName || 'AM4' }) ?? swapRefused(unit) }
     /* The row joined through it as it was through the amp: only the cables the read shows gone, and only where the unit has cables at all. */
     let unjoined = 0
     if (unit !== 'am4' && plan.joins.length) {

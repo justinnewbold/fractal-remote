@@ -64,9 +64,10 @@ import {
 } from '../lib/cab-pick'
 import { MODEL_HINT, modelSnapshot, restoreModel, undoOffer, undoProgress, undoResult } from '../lib/model-undo'
 import { copyChannel } from '../lib/copy-tools'
+import { titled } from '../lib/blockTitle'
 import { colLabel, doubtfulWrite, gapCols, gridShape, isSplitChain, laneItems, lanesShown, rowLabel } from '../lib/grid-plan'
 import { CLEAR_ASK_TITLE, CLEAR_LABEL, CLEAR_SUB, clearAsk, clearSaid, clearable, heldCount } from '../lib/clearPreset'
-import { addedWords, addHint, addOutcome, EMPTY_SPACE, freeAfter, movedWords, noRoomAfter, NOT_SENT, otherWords, removableAfter, roomAnywhere, saidInRun } from '../lib/chainAdd'
+import { addedUnread, addedWords, addHint, addOutcome, EMPTY_SPACE, freeAfter, movedWords, noRoomAfter, NOT_SENT, notAddedWords, notMovedWords, notRemovedWords, otherWords, removableAfter, removedUnread, roomAnywhere, saidInRun, seenInSlot } from '../lib/chainAdd'
 import { NEW_BLOCK_NAME, NEW_BLOCK_NOTE, knownBlocks } from '../lib/new-block'
 import { blockPositions, landingIndex, reorderPlan, settledItems } from '../lib/laneOrder'
 import { CHAIN_CHANGED, JOIN_ROW, JOINING_ROW, afterMoveSaid, cablesLaid, joinRow, joinedWords, maybeCut, moveBlocks, oldCableBytes, rowCuts, rowNote } from '../lib/chain-move'
@@ -76,7 +77,7 @@ import { blockLevel, levelFloor, levelToSend, levelTypes, LEVEL_HINT } from '../
 import { editPages, pageFor, pageHolding } from '../lib/editPages'
 import { withUnit } from '../lib/param-fixes'
 import { asOnPages, buildParamIndex, findControls, indexFor } from '../lib/paramIndex'
-import { beginChainWrite, chainChanged, endChainWrite, followPresetAfterChainWrite, getState, noteEdited, orStop, refreshBlocks, unitOnPreset, useRig, writeBlockBypass, writeChannel } from '../lib/rig'
+import { beginChainWrite, chainAsksAgain, chainChanged, endChainWrite, followPresetAfterChainWrite, getState, noteEdited, orStop, refreshBlocks, unitOnPreset, useRig, writeBlockBypass, writeChannel } from '../lib/rig'
 import { useKeepAwake } from 'expo-keep-awake'
 import { logDebug } from '../lib/debugLog'
 import { oneWriteAtATime } from '../lib/knob-keys'
@@ -805,7 +806,7 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
       {chain === 'failed' && !chainNow.elsewhere ? (
         <Note tone="warn">
           The unit didn’t answer when we asked what’s in this preset, so these are whatever it last
-          told us.
+          told us.{chainAsksAgain() ? ' The app is asking again.' : ''}
         </Note>
       ) : null}
       {emptyNoteShown ? <Note>This preset is empty.</Note> : null}
@@ -1166,6 +1167,8 @@ export function BlockPanel({
   const [loading, setLoading] = useState(false)
   /* The block's read has come back at least once (for the line that says its knobs need a newer computer app, below). */
   const [answered, setAnswered] = useState(false)
+  /* Its read failed, however often it was asked: Try again is drawn where the knobs would be. "It gets confusing" (a customer, 24 December 2026): a red line over an empty panel, and nothing to press. */
+  const [missed, setMissed] = useState(false)
   /*
    * THE BLOCK'S LIST SETTINGS (lib/editSettings): what its read said they
    * are, and the choice just tapped on one while its write is out. Drawn
@@ -1296,12 +1299,16 @@ export function BlockPanel({
         setEnums(p?.enums || [])
         setCapture(p?.capture ?? null)
         setAnswered(true)
+        setMissed(false)
         setLayout(p?.layout || null)
         setModels(t || [])
         setType_(p?.type ?? null)
         setCab(c)
       } catch (err) {
-        if (!stop) onError(err.message)
+        if (!stop) {
+          onError(err.message)
+          setMissed(true)
+        }
       } finally {
         if (!stop) setLoading(false)
       }
@@ -2107,6 +2114,18 @@ export function BlockPanel({
       {/* Hidden says why its settings are there, once, above them. */}
       {onPage?.note ? <Note>{onPage.note}</Note> : null}
 
+      {missed && !loading && !shown.length ? (
+        <Press
+          label="Try again"
+          sub={`${titled(block.name)}’s settings didn’t come through`}
+          tone="signal"
+          on
+          onPress={() => {
+            onError(null)
+            setReadAgain((n) => n + 1)
+          }}
+        />
+      ) : null}
       {loading && !shown.length ? (
         <Note>{`Reading ${block.name}…`}</Note>
       ) : (
@@ -2550,10 +2569,15 @@ function ChainEditor({ blocks, caps, overWire = false, slow = false, unit = '', 
      * of the FM3.
      */
     endChainWrite({ refresh: false })
-    await refreshBlocks({ quiet: true })
-    setIssue(doubtfulWrite(res))
-    if (!doubtfulWrite(res)) setActing(null)
+    const read = await refreshBlocks({ quiet: true })
+    /* An AM4 over the device's own wire says whether it had the message (`arrived`, lib/chainAdd): there is nothing doubtful about its answer, and what it came to is said by whoever asked. */
+    const doubt = typeof res?.arrived === 'boolean' ? null : doubtfulWrite(res)
+    setIssue(doubt)
+    if (!doubt) setActing(null)
+    return read !== false
   }
+  /* Over the device's own wire to an AM4 a chain that could not be read back says nothing of the write: the screen's is from before it. The wire's own look at the slot does (bleWire am4PlaceSlot). */
+  const unreadSlot = (read) => !read && overWire && linear
 
   /* Whether the unit now holds a block at (row, col) — its own answer, off
      the fresh read `after` makes. */
@@ -2598,15 +2622,23 @@ function ChainEditor({ blocks, caps, overWire = false, slow = false, unit = '', 
     if (was && was.row !== row) leaveRow(was.row, null)
     try {
       const r = await placeBlock(row, col, Number(page))
-      logDebug('chain', `add block ${page} at ${where(row, col)}`, refusedAnswer(r) ? 'refused' : r?.ok === true ? 'ok' : 'no answer')
-      await after(r)
+      logDebug('chain', `add block ${page} at ${where(row, col)}`, answerSaid(r))
+      const read = await after(r)
       setAddAfter(null)
+      const slug = (palette || []).find((b) => b.page === Number(page))?.slug
+      if (unreadSlot(read)) {
+        logDebug('chain', `${where(row, col)} after the add`, 'not read back')
+        const missing = notAddedWords(r, { unit, name, at: where(row, col), slug })
+        setIssue(missing)
+        setTold({ at: under, tone: missing ? 'warn' : 'ok', text: missing ?? addedUnread(name, where(row, col), seenInSlot(r)) })
+        return
+      }
       logDebug('chain', `${where(row, col)} after the add`, holds(row, col) ? 'holds the block' : 'still empty')
       /* What it came to, off the read just made (lib/chainAdd addOutcome): the cell asked first, then where the unit has the block. */
       const got = addOutcome({ blocks: getState().allBlocks, is: (b) => idOf(b) === Number(page), row, col, was })
       if (got.kind === 'empty') {
         logDebug('chain', `block ${page} after the add`, got.put ? `unit has it at ${where(got.put.row, got.put.col)}` : 'unit has it nowhere')
-        const words = `The unit did not add it: ${where(row, col)} is still empty${refusedAnswer(r) ? ', and the unit answered “refused”' : ''}.${
+        const words = `${notAddedWords(r, { unit, name, at: where(row, col), slug }) ?? `The unit did not add it: ${where(row, col)} is still empty${refusedAnswer(r) ? ', and the unit answered “refused”' : ''}.`}${
           !got.put ? '' : got.stayed ? ` ${name} is still at ${where(got.put.row, got.put.col)}.` : ` The unit put it at ${where(got.put.row, got.put.col)} instead.`
         }`
         setIssue(words)
@@ -2678,6 +2710,8 @@ function ChainEditor({ blocks, caps, overWire = false, slow = false, unit = '', 
   /* Whether the unit sent a rejection frame for a write. Counted and said,
      never acted on: see doubtfulWrite for why that answer undoes nothing. */
   const refusedAnswer = (r) => !!r && r.ok === false
+  /* The same for the log: an AM4 over the device's own wire never says "refused" to one of these; it had the message, or it did not (lib/chainAdd). */
+  const answerSaid = (r) => (refusedAnswer(r) ? (typeof r.arrived === 'boolean' ? (r.arrived ? 'arrived, not taken' : 'never got through') : 'refused') : r?.ok === true ? 'ok' : 'no answer')
 
   const reorder = async (lane, fromItem, toItem) => {
     const items = laneItems(lane)
@@ -2795,7 +2829,7 @@ function ChainEditor({ blocks, caps, overWire = false, slow = false, unit = '', 
             })
             .join(', ')}. ${
             refused
-              ? `The unit answered “refused” to ${refused} of the ${res.answers.length} steps.`
+              ? notMovedWords(res.answers, { unit }) ?? `The unit answered “refused” to ${refused} of the ${res.answers.length} steps.`
               : `The unit answered every step without refusing it. Copy Logs from Setup — it has each answer.`
           }`
         )
@@ -2878,7 +2912,7 @@ function ChainEditor({ blocks, caps, overWire = false, slow = false, unit = '', 
         }
         const r = await clearCell(c.row, c.col)
         sent++
-        logDebug('chain', `clear: ${c.name} out of ${where(c.row, c.col)}`, refusedAnswer(r) ? 'refused' : r?.ok === true ? 'ok' : 'no answer')
+        logDebug('chain', `clear: ${c.name} out of ${where(c.row, c.col)}`, answerSaid(r))
       }
       endChainWrite({ refresh: false })
       if (stopped) followPresetAfterChainWrite()
@@ -2921,11 +2955,18 @@ function ChainEditor({ blocks, caps, overWire = false, slow = false, unit = '', 
     beginChainWrite()
     try {
       const r = await clearCell(row, col)
-      logDebug('chain', `remove block at ${where(row, col)}`, refusedAnswer(r) ? 'refused' : r?.ok === true ? 'ok' : 'no answer')
-      await after(r)
+      logDebug('chain', `remove block at ${where(row, col)}`, answerSaid(r))
+      const read = await after(r)
+      if (unreadSlot(read)) {
+        logDebug('chain', `${where(row, col)} after the remove`, 'not read back')
+        const missing = notRemovedWords(r, { unit, at: where(row, col) })
+        setIssue(missing)
+        setTold({ at: `${row}:${col}`, tone: missing ? 'warn' : 'ok', text: missing ?? removedUnread(where(row, col), seenInSlot(r)) })
+        return
+      }
       logDebug('chain', `${where(row, col)} after the remove`, holds(row, col) ? 'still holds a block' : 'empty now')
       if (holds(row, col)) {
-        const words = `The unit did not remove it: ${where(row, col)} still holds a block${refusedAnswer(r) ? ', and the unit answered “refused”' : ''}.`
+        const words = notRemovedWords(r, { unit, at: where(row, col) }) ?? `The unit did not remove it: ${where(row, col)} still holds a block${refusedAnswer(r) ? ', and the unit answered “refused”' : ''}.`
         setIssue(words)
         setTold({ at: `${row}:${col}`, tone: 'warn', text: words })
       } else if (putBack) {
