@@ -14,7 +14,8 @@
  * is signed by Apple and opens without argument, the Windows app is not signed
  * yet and Windows says so in a blue box, and Linux gets an AppImage that
  * updates itself plus a .deb that does not, each for an ordinary PC and for a
- * Raspberry Pi on the 64-bit Raspberry Pi OS.
+ * Raspberry Pi on the 64-bit Raspberry Pi OS, or an Orange Pi on a 64-bit
+ * system.
  *
  * THE TWO TERMINAL ROUTES ARE GONE, and the reason is worth keeping because it
  * is the reason not to write them again.
@@ -150,13 +151,20 @@ export const WAYS = [
      * $DISPLAY". Nothing here says Lite alone can run it until the app can
      * run with no desktop at all. (Since 1.87.16 it can start with no
      * window, but it still starts inside a desktop, so that has not changed.)
+     *
+     * AN ORANGE PI RUNS THE SAME FILE (24 December 2026): "The orange pie
+     * should work just like the raspberry pi" (Justin). So the steps name
+     * both, and each has its own guide in the links. The line of packages is
+     * one line for every Debian and Ubuntu now: libfuse2 is the old name
+     * there and the new release's name answers to it, and fuse3 is what an
+     * Orange Pi's trimmed-down system is missing.
      */
     steps: [
       'On an ordinary PC, take the Linux PC AppImage from the download page below. The AppImage is the one that keeps itself up to date.',
-      'On a Raspberry Pi, take the Raspberry Pi AppImage (its file name has arm64 in it). It needs the 64-bit Raspberry Pi OS: open Terminal and type dpkg --print-architecture. If it says arm64, you are set. If it says armhf, the Pi is running the 32-bit one, which none of the files run on — put Raspberry Pi OS (64-bit) on it with Raspberry Pi Imager. That wipes the memory card, so copy off anything you want to keep first. A Pi 4, 5, 400, 500 or 500+ with 2 GB or more is best, and a Pi 3 is slower. A Zero 2 W or Pi 3 A+ isn’t recommended: 512 MB is very likely too little.',
-      'On a trimmed-down system, such as Raspberry Pi OS Lite with a desktop added, install two packages first: sudo apt install libfuse2t64 zlib1g-dev (on the older Bookworm release, libfuse2 in place of libfuse2t64).',
+      'On a Raspberry Pi or an Orange Pi, take the AppImage with arm64 in its file name. It needs a 64-bit system: open Terminal and type dpkg --print-architecture. If it says arm64, you are set. If it says armhf, the Pi is running the 32-bit Raspberry Pi OS, which none of the files run on — put Raspberry Pi OS (64-bit) on it with Raspberry Pi Imager. That wipes the memory card, so copy off anything you want to keep first. (For an Orange Pi, its guide below has the system to use.) A Pi 4, 5, 400, 500 or 500+ with 2 GB or more is best, and a Pi 3 is slower. A Zero 2 W or Pi 3 A+ isn’t recommended: 512 MB is very likely too little.',
+      'On a trimmed-down system, such as Raspberry Pi OS Lite with a desktop added, type this in Terminal first: sudo apt update; sudo apt install fuse3 libfuse2 zlib1g-dev',
       "Make the AppImage executable and open it. Right-click it, choose Properties, and on the Permissions tab set Execute to Anyone (on other computers, tick the box that lets it run as a program). Or in Terminal, type cd Downloads, then chmod +x followed by the file's name. If double-clicking it does nothing, type ./ followed by the file's name in that same Terminal, and it says why.",
-      "Or take the .deb for your machine (Linux PC or Raspberry Pi) instead. In Terminal, type cd Downloads, then sudo apt install ./the-file.deb with the file's own name in place of the-file.deb. The .deb updates itself too, but only when you quit the app, and it may ask for your password, so the AppImage is the easier one. If the phone says the computer app needs updating, quit the app, or install the new .deb the same way.",
+      "Or take the .deb for your machine (Linux PC, or Raspberry Pi and Orange Pi) instead. In Terminal, type cd Downloads, then sudo apt install ./the-file.deb with the file's own name in place of the-file.deb. The .deb updates itself too, but only when you quit the app, and it may ask for your password, so the AppImage is the easier one. If the phone says the computer app needs updating, quit the app, or install the new .deb the same way.",
       'Plug your unit into the machine with its USB cable.',
       'You may need permission to use the USB port. If the app says it cannot find your unit, run: sudo usermod -aG dialout $USER — then log out and back in. Most distributions keep serial ports behind that group, and it catches nearly everybody once.',
       'In the app, choose Set up phone remote and sign in, then sign in on your phone or tablet with that same account.',
@@ -174,17 +182,19 @@ export const WAYS = [
        * stays where it is, because a downloaded file looks like an installer
        * to tidy away and here it is the app itself.
        */
-      'For a Raspberry Pi that lives on your pedalboard with no screen, take the Raspberry Pi AppImage, not the .deb: the AppImage updates itself with nobody there, and the .deb only updates when somebody quits it and types a password. Plug a screen in once (or use Raspberry Pi Connect or VNC), open the app and sign in as above, then in the app go to Settings, then About, and switch on Start when this computer turns on. From then on the app starts by itself, with no window, every time the Pi is switched on. Leave the AppImage file where it is, because it is the app itself; if you move it, open it once from its new place. It needs the 64-bit Raspberry Pi OS with the desktop, with Desktop Autologin left on, which it is unless you changed it.'
+      'For a Raspberry Pi or an Orange Pi that lives on your pedalboard with no screen, take the arm64 AppImage, not the .deb: the AppImage updates itself with nobody there, and the .deb only updates when somebody quits it and types a password. Plug a screen in once (or, on a Raspberry Pi, use Raspberry Pi Connect or VNC), open the app and sign in as above, then in the app go to Settings, then About, and switch on Start when this computer turns on. From then on the app starts by itself, with no window, every time the Pi is switched on. Leave the AppImage file where it is, because it is the app itself; if you move it, open it once from its new place. It needs a 64-bit system with a desktop that signs itself in. Raspberry Pi OS does that unless you turned Desktop Autologin off; on an Orange Pi you turn it on once, and its guide below says where.'
     ],
     /*
-     * The Pi guide as well, 14 October 2026: the steps above are one
-     * paragraph each for somebody who knows a Pi, and the guide is every
-     * step for somebody who has never used one, from the memory card on.
-     * The download page stays first, because it is what the steps name.
+     * The Pi guides as well (the Raspberry Pi's 14 October 2026, the Orange
+     * Pi's 24 December): the steps above are one paragraph each for somebody
+     * who knows a Pi, and a guide is every step for somebody who has never
+     * used one, from the memory card on. The download page stays first,
+     * because it is what the steps name.
      */
     links: [
       { label: 'Download Fractal Remote for Linux', url: DOWNLOADS },
-      { label: 'Set up a Raspberry Pi, step by step', url: 'https://fractal.newbold.cloud/raspberry-pi' }
+      { label: 'Set up a Raspberry Pi, step by step', url: 'https://fractal.newbold.cloud/raspberry-pi' },
+      { label: 'Set up an Orange Pi, step by step', url: 'https://fractal.newbold.cloud/orange-pi' }
     ]
   },
 ]

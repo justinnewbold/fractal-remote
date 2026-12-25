@@ -38,6 +38,10 @@
       "destination": "/raspberry-pi.html"
     },
     {
+      "source": "/orange-pi",
+      "destination": "/orange-pi.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }

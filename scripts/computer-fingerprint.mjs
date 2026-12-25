@@ -90,6 +90,7 @@ export const WEBSITE_ONLY = [
   'public/bluetooth-guide.html',
   'public/bluetooth.html',
   'public/downloads.html',
+  'public/orange-pi.html',
   'public/raspberry-pi.html',
   'public/support.html',
   /* Opened at the website's address from both About pages (WHATS_NEW_URL). */

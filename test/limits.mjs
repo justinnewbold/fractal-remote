@@ -1775,8 +1775,8 @@ export function run(test) {
     /* Always offered, through the same button as every other file. */
     assert.match(code, /find\(a, function \(n\) \{ return \/-arm64\\\.AppImage\$\/i\.test\(n\) \}\)/, 'the Raspberry Pi AppImage is not looked for')
     assert.match(code, /find\(a, function \(n\) \{ return \/_arm64\\\.deb\$\/i\.test\(n\) \}\)/, 'the Raspberry Pi .deb is not looked for')
-    assert.match(code, /button\(linuxArm, [^\n]{0,40}'Raspberry Pi and other ARM &mdash; AppImage'/, 'the Pi AppImage has no button, or not a labelled one')
-    assert.match(code, /button\(debArm, [^\n]{0,40}'Raspberry Pi and other ARM/, 'the Pi .deb has no button, or not a labelled one')
+    assert.match(code, /button\(linuxArm, [^\n]{0,40}'Raspberry Pi, Orange Pi and other ARM &mdash; AppImage'/, 'the Pi AppImage has no button, or not a labelled one')
+    assert.match(code, /button\(debArm, [^\n]{0,40}'Raspberry Pi, Orange Pi and other ARM/, 'the Pi .deb has no button, or not a labelled one')
     /* Both orders carry both pairs: the guess moves them, never removes one. */
     assert.match(code, /arch \? pi \+ pc : pc \+ pi/, 'one of the two orders leaves a pair out')
 
@@ -1800,7 +1800,7 @@ export function run(test) {
     )
     assert.match(code, /if \(me === 'linux'\) \{\s*armGuess\(\)\.then/, 'the guess is asked off Linux too')
     /* A 32-bit Pi is told what to change, because no file here runs on it. */
-    assert.match(code, /arch === 'arm32'[\s\S]{0,200}32-bit Raspberry Pi OS[\s\S]{0,300}Raspberry Pi Imager/, 'a 32-bit Pi is not told it needs the 64-bit Raspberry Pi OS')
+    assert.match(code, /arch === 'arm32'[\s\S]{0,200}32-bit Raspberry Pi OS[\s\S]{0,480}Raspberry Pi Imager/, 'a 32-bit Pi is not told it needs the 64-bit Raspberry Pi OS')
     /* Only a "32" is taken as settled. A "64" is a 64-bit kernel, which a
        32-bit Pi 4 or Pi 5 has too, so it is plain ARM, not arm64... */
     assert.match(guess, /return v\.bitness === '32' \? 'arm32' : 'arm'\s/, 'a 64-bit kernel is read as a 64-bit system again')
@@ -1809,7 +1809,7 @@ export function run(test) {
     assert.match(code, /only32 \+ check \+ \(arch \? pi \+ pc : pc \+ pi\)/, 'the check is not above the Pi buttons')
     /* And with a 32-bit Pi, nothing on the card is the big green button. */
     assert.match(code, /var lead = arch === 'arm'\n/, 'the Pi AppImage leads on a system it cannot run on')
-    assert.match(code, /button\(linuxArm, \(lead \? 'Download for ' : ''\) \+ 'Raspberry Pi and other ARM &mdash; AppImage', !lead\)/, 'the Pi AppImage leads on a system it cannot run on')
+    assert.match(code, /button\(linuxArm, \(lead \? 'Download for ' : ''\) \+ 'Raspberry Pi, Orange Pi and other ARM &mdash; AppImage', !lead\)/, 'the Pi AppImage leads on a system it cannot run on')
 
     /* The steps, and the words a Pi owner needs to check for themselves. */
     /*
@@ -1821,7 +1821,7 @@ export function run(test) {
      * still leads.
      */
     assert.ok(!/the \.deb does not\./.test(code), 'the Linux card says the .deb never updates, and it does, with a password')
-    for (const word of ['dpkg --print-architecture', 'arm64', 'armhf', 'libfuse2t64', 'chmod +x', 'keeps itself up to date', 'may ask for your password']) {
+    for (const word of ['dpkg --print-architecture', 'arm64', 'armhf', 'sudo apt update; sudo apt install fuse3 libfuse2 zlib1g-dev', 'chmod +x', 'keeps itself up to date', 'may ask for your password']) {
       assert.ok(code.includes(word), `the Linux card no longer says ${word}`)
     }
     /* The old hint sent ARM to the releases page, which is what hid it. */
@@ -1837,23 +1837,26 @@ export function run(test) {
     const linux = wayById('linux-app')
     const steps = linux.steps.join(' ')
     assert.ok(!/works on any Linux|a Raspberry Pi works/i.test(steps), 'the Linux route promises a Pi more than it can run again')
-    for (const word of ['arm64', 'dpkg --print-architecture', 'armhf', '64-bit Raspberry Pi OS', 'libfuse2t64', 'keeps itself up to date', 'may ask for your password', 'dialout']) {
+    for (const word of ['arm64', 'dpkg --print-architecture', 'armhf', 'Raspberry Pi OS (64-bit)', 'sudo apt update; sudo apt install fuse3 libfuse2 zlib1g-dev', 'keeps itself up to date', 'may ask for your password', 'dialout']) {
       assert.ok(steps.includes(word), `the Linux route no longer says ${word}`)
     }
-    /* Lite on its own has no desktop, and the app opens a window, so the two
-       packages are for a trimmed system that has one, on both. */
+    /* Lite on its own has no desktop, and the app opens a window, so the
+       packages are for a trimmed system that has one, on both. One line for
+       every Debian and Ubuntu since 24 December 2026: libfuse2 answers for the
+       new release's libfuse2t64, and fuse3 is what an Orange Pi's is missing. */
     for (const [where, words] of [['the download page', code], ['the Linux route', steps]]) {
-      assert.ok(words.includes('Raspberry Pi OS Lite with a desktop added'), `${where} tells Lite alone that two packages are all it needs`)
+      assert.ok(words.includes('Raspberry Pi OS Lite with a desktop added'), `${where} tells Lite alone that the packages are all it needs`)
     }
     /*
      * Changed on purpose, 14 October 2026: the Pi guide joins the download
      * page, second. The download page is still the first link, because it is
      * the one that labels the Pi files, and nothing goes to GitHub's list.
+     * And the Orange Pi's own guide after it, 24 December 2026.
      */
     assert.deepEqual(
       linux.links.map((l) => l.url),
-      ['https://fractal.newbold.cloud/downloads', 'https://fractal.newbold.cloud/raspberry-pi'],
-      'the Linux route goes somewhere other than the download page, which is the one that labels the Pi files, and then the Pi guide'
+      ['https://fractal.newbold.cloud/downloads', 'https://fractal.newbold.cloud/raspberry-pi', 'https://fractal.newbold.cloud/orange-pi'],
+      'the Linux route goes somewhere other than the download page, which is the one that labels the Pi files, and then the two Pi guides'
     )
   })
 
@@ -1916,11 +1919,11 @@ export function run(test) {
     assert.ok(at < vercel.rewrites.findIndex((r) => r.source === '/(.*)'), '/raspberry-pi sits after the catch-all, so it never reaches the guide')
     const downloads = read('public/downloads.html')
     const card = downloads.slice(downloads.lastIndexOf('<script>'))
-    assert.match(card, /var piGuide =[\s\S]{0,80}New to Raspberry Pi\? <a href="\/raspberry-pi">Step-by-step setup<\/a>/, 'the download card does not offer the Pi guide')
-    assert.match(downloads.slice(0, downloads.lastIndexOf('<script>')), /<a href="\/raspberry-pi">Step-by-step setup<\/a>/, 'with GitHub not answering, the download page has no way to the Pi guide')
+    assert.match(card, /var piGuide =[\s\S]{0,120}Step-by-step setup, from the memory card to the pedalboard: ' \+\s*'<a href="\/raspberry-pi">Raspberry Pi<\/a> or <a href="\/orange-pi">Orange Pi<\/a>\./, 'the download card does not offer the Pi guides')
+    assert.match(downloads.slice(0, downloads.lastIndexOf('<script>')), /Raspberry Pi: <a href="\/raspberry-pi">Step-by-step setup<\/a>/, 'with GitHub not answering, the download page has no way to the Pi guide')
     const support = read('public/support.html')
-    assert.match(support, /<h3>I want a Raspberry Pi on my pedalboard<\/h3>[\s\S]{0,200}href="\/raspberry-pi"/, 'the support page does not send a Pi owner to the guide')
-    assert.match(support, /<h3>I want a Raspberry Pi on my pedalboard<\/h3>[\s\S]{0,700}With an AM4 on a Pi 3 or Pi 4,\s+give the Pi one setting for the AM4’s scene names: <a href="\/raspberry-pi#am4">/, 'the support page’s Pi answer does not send an AM4 owner to the setting')
+    assert.match(support, /<h3>I want a Raspberry Pi or an Orange Pi on my pedalboard<\/h3>[\s\S]{0,240}href="\/raspberry-pi"/, 'the support page does not send a Pi owner to the guide')
+    assert.match(support, /<h3>I want a Raspberry Pi or an Orange Pi on my pedalboard<\/h3>[\s\S]{0,900}With an AM4 on a Pi 3 or Pi 4, or on any Orange Pi, give it one setting so backups of the\s+AM4’s presets work: <a href="\/raspberry-pi#am4">/, 'the support page’s Pi answer does not send an AM4 owner to the setting')
 
     /* WHAT TO BUY, at the addresses matched to their listings, and no other outside link. */
     const PARTS = [
@@ -1959,7 +1962,7 @@ export function run(test) {
       'within six hours of writing the card',
       'Screen sharing',
       'fractal.newbold.cloud/downloads',
-      'Raspberry Pi and other ARM — AppImage',
+      'Raspberry Pi, Orange Pi and other ARM — AppImage',
       'arm64.AppImage',
       'I already have an account',
       'the same account as your phone',

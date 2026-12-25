@@ -2,7 +2,8 @@
  * CONNECT YOUR UNIT (mobile/src/lib/setupWays.js, components/SetupWays.js,
  * Settings → My rig): one row, first in My rig, opening the four ways,
  * Bluetooth first, each with its own steps; and the Raspberry Pi's steps in
- * the app, where before they were on the website only.
+ * the app, where before they were on the website only. (The Orange Pi's, on a
+ * tab beside them, are test/orange-pi.mjs.)
  *
  * The words file imports nothing, so it is run as it is.
  */
@@ -58,13 +59,13 @@ export function run(test) {
     assert.equal(steps.length, 4)
     for (const step of steps) assert.ok(step.body.split(/\s+/).length <= 30, `a Pi step is long: ${step.title}`)
     assert.equal(w.piTrouble('phone').length, 3)
-    assert.equal(w.PI_GUIDE_URL, 'https://fractal.newbold.cloud/raspberry-pi')
-    assert.equal(w.PI_BUY_URL, 'https://fractal.newbold.cloud/raspberry-pi#buy')
+    assert.equal(w.piGuideUrl('raspberry'), 'https://fractal.newbold.cloud/raspberry-pi')
+    assert.equal(w.piBuyUrl('raspberry'), 'https://fractal.newbold.cloud/raspberry-pi#buy')
     assert.ok(existsSync(new URL('../public/raspberry-pi.html', import.meta.url)), 'the guide the page links to is gone')
     assert.match(read('public/raspberry-pi.html'), /id="buy"/, 'What to buy on the guide has lost its anchor')
     /* What to buy is the guide's, with the Associates sentence at its foot: the app links there, never to Amazon itself. */
     assert.doesNotMatch(read('mobile/src/lib/setupWays.js') + read('mobile/src/components/SetupWays.js'), /amazon\./i)
-    assert.match(w.PI_TRADEMARK, /Raspberry Pi is a trademark of Raspberry Pi Ltd\./)
+    assert.match(w.piTrademark('raspberry'), /Raspberry Pi is a trademark of Raspberry Pi Ltd\./)
   })
 
   test('Settings → My rig opens on Connect your unit, over the Bluetooth row and Phone & computer, which stay', () => {
@@ -95,7 +96,7 @@ export function run(test) {
     }
     const ways = read('mobile/src/components/SetupWays.js')
     assert.match(ways, /const ICONS = \{ adapter: bluetoothIcon, cable: usbIcon, computer: laptopIcon, pi: boardIcon \}/)
-    assert.doesNotMatch(ways, /icons\/(apple|windows|linux|raspberry|android)/i)
+    assert.doesNotMatch(ways, /icons\/(apple|windows|linux|raspberry|orange|android)/i)
   })
 
   test('Troubleshooting asks how you are connected: the same four ways, in the same order, each to its own fixes, the one in use said', async () => {
@@ -106,7 +107,7 @@ export function run(test) {
     assert.equal(w.wayInUse({ bluetooth: true }), 'adapter')
     assert.equal(w.wayInUse({ link: 'connected' }), 'computer')
     assert.equal(w.wayInUse({ link: 'no-answer' }), null)
-    assert.equal(w.PI_TROUBLE_URL, 'https://fractal.newbold.cloud/raspberry-pi#trouble')
+    assert.equal(w.piTroubleUrl('raspberry'), 'https://fractal.newbold.cloud/raspberry-pi#trouble')
     assert.match(read('public/raspberry-pi.html'), /id="trouble"/, 'If something goes wrong on the guide has lost its anchor')
     const s = flat(code(read('mobile/src/screens/Settings.js')))
     const trouble = s.slice(s.indexOf("{page === 'trouble' ? ("), s.indexOf("{page === 'link' ? ("))

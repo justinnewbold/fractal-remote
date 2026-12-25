@@ -21,6 +21,7 @@
  * tests run on all three systems.
  */
 import { posix } from 'node:path'
+import { pedalboardBoard } from './board.mjs'
 
 /** The file's own name, in the autostart folder. */
 export const ENTRY_NAME = 'fractal-remote.desktop'
@@ -334,12 +335,13 @@ export const pedalboardBox = ({ platform = '', arch = '' } = {}) => platform ===
  *
  * Only the Linux AppImage, and then:
  *
- *   - ANY Raspberry Pi, by its board's own name (/proc/device-tree/model
- *     starts "Raspberry Pi"), window or not. That includes a Pi 400 or 500
- *     somebody sits at as a desk computer: it puts its own in once nobody
- *     has touched the Fractal Remote window, the unit or the rest for half
- *     an hour, even if they are busy in another program on it. The price of
- *     a pedalboard Pi that otherwise never updates.
+ *   - ANY Raspberry Pi or Orange Pi, by its board's own name
+ *     (/proc/device-tree/model; board.mjs has what each calls itself, an
+ *     Orange Pi since 24 December 2026), window or not. That includes a Pi
+ *     400 or 500 somebody sits at as a desk computer: it puts its own in
+ *     once nobody has touched the Fractal Remote window, the unit or the
+ *     rest for half an hour, even if they are busy in another program on
+ *     it. The price of a pedalboard Pi that otherwise never updates.
  *   - any other Linux box running the AppImage that was started with no
  *     window (start at login on any Linux, x64 or ARM, passes --hidden) and
  *     whose window nobody has opened this run. Once it is opened, somebody
@@ -350,7 +352,7 @@ export const pedalboardBox = ({ platform = '', arch = '' } = {}) => platform ===
  * laptop or a Linux PC with its window open is not one.
  */
 export function selfUpdatingBox({ platform = '', env = {}, model = '', startedHidden = false, windowShown = false } = {}) {
-  return platform === 'linux' && Boolean(env?.APPIMAGE) && (/^Raspberry Pi/.test(String(model || '')) || (startedHidden && !windowShown))
+  return platform === 'linux' && Boolean(env?.APPIMAGE) && (pedalboardBoard(model) || (startedHidden && !windowShown))
 }
 
 /**

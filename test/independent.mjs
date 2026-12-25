@@ -392,7 +392,7 @@ export function run(test) {
 
     /* Every page on the website, the footer of each: the two that had none (downloads, Android) included. */
     const pages = readdirSync(join(root, 'public')).filter((f) => f.endsWith('.html'))
-    for (const want of ['android.html', 'bluetooth-guide.html', 'bluetooth.html', 'downloads.html', 'privacy.html', 'raspberry-pi.html', 'support.html']) {
+    for (const want of ['android.html', 'bluetooth-guide.html', 'bluetooth.html', 'downloads.html', 'orange-pi.html', 'privacy.html', 'raspberry-pi.html', 'support.html']) {
       assert.ok(pages.includes(want), `public/${want} is gone; this test follows it`)
     }
     for (const page of pages) {

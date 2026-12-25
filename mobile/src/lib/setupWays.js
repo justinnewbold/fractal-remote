@@ -17,18 +17,28 @@
  *   USB cable          the Bluetooth page too, which offers a plugged-in
  *                      cable by name (Use the USB cable)
  *   A computer         Connect a computer's three steps
- *   Raspberry Pi       its own page here: four steps, the full guide one tap
- *                      away, and the three things that most often go wrong
+ *   Raspberry Pi       its own page here: a few steps, the full guide one tap
+ *   or Orange Pi       away, and the things that most often go wrong
+ *
+ * THE ORANGE PI (24 December 2026): "The orange pie should work just like the
+ * raspberry pi ... Also update the app to provide orange pie instructions as
+ * well, not just raspberry pie. They should be almost identical" (Justin). So
+ * one page with two tabs, Raspberry Pi and Orange Pi, here and in
+ * Troubleshooting. The steps are the same but where the boards differ: an
+ * Orange Pi has no Raspberry Pi Connect, so it needs a screen once, and
+ * Armbian (the system its card is given) stops signing itself in after its
+ * first start, so it has to be told to.
  *
  * The adapter and the cable are drawn only where this copy offers Bluetooth,
  * the same gate as the Bluetooth row. The Bluetooth row and Phone & computer
  * stay under it: the store texts, the website's guides and the setup email
  * name "Settings → My rig → Bluetooth", and they stay true.
  *
- * Words only. The Pi page links to the website's guide for what to buy,
+ * Words only. The Pi page links to the website's guides for what to buy,
  * never straight to Amazon, so the Associates sentence stays where the links
  * are (the guide's foot). Raspberry Pi is a trademark of Raspberry Pi Ltd, and
- * its logo is never drawn: the card wears a plain board (icons/board.png).
+ * neither board's logo is ever drawn: the card wears a plain board
+ * (icons/board.png).
  *
  * Nothing here imports anything, so a test runs it as it is.
  */
@@ -44,7 +54,7 @@ export const connectWays = (noun) => [
   { key: 'adapter', title: 'Bluetooth adapter', sub: 'No computer needed' },
   { key: 'cable', title: 'USB cable', sub: `Your unit plugged straight into this ${noun}` },
   { key: 'computer', title: 'A computer', sub: 'Mac, Windows or Linux, with the free app' },
-  { key: 'pi', title: 'Raspberry Pi', sub: 'A small computer that stays with your unit' }
+  { key: 'pi', title: 'Raspberry Pi or Orange Pi', sub: 'A small computer that stays with your unit' }
 ]
 
 /**
@@ -57,52 +67,104 @@ export function connectRowStatus({ bluetooth = false, cable = false, link = null
   if (cable) return 'USB cable'
   if (bluetooth) return 'Bluetooth'
   if (link === 'connected') return macName ? `Computer · ${macName}` : 'Computer'
-  return offered ? 'Bluetooth, USB cable, computer or Pi' : 'A computer or a Raspberry Pi'
+  return offered ? 'Bluetooth, USB cable, computer or Pi' : 'A computer, Raspberry Pi or Orange Pi'
 }
 
-/* ------------------------------------------------------------ Raspberry Pi */
+/* ----------------------------------------------- Raspberry Pi or Orange Pi */
 
-export const PI_TITLE = 'Raspberry Pi'
+export const PI_TITLE = 'Raspberry Pi or Orange Pi'
 
-/** The website's guide, every step with pictures of where to click. */
-export const PI_GUIDE_URL = 'https://fractal.newbold.cloud/raspberry-pi'
-/** Its What to buy, with the links (and the Associates sentence at its foot). */
-export const PI_BUY_URL = `${PI_GUIDE_URL}#buy`
+/** The page's two tabs, and what they choose between, for a screen reader. */
+export const PI_BOARDS = [
+  { key: 'raspberry', label: 'Raspberry Pi' },
+  { key: 'orange', label: 'Orange Pi' }
+]
+export const PI_BOARDS_NAME = 'Your board'
+
+/**
+ * Which tab opens: the Orange Pi's where the computer driven now says it is
+ * one (`kind` is the computer app's own words for its computer, "Orange Pi 5
+ * · Debian 12 (64-bit)"), otherwise the Raspberry Pi's.
+ */
+export const boardFor = (kind) => (/^Orange Pi\b/.test(String(kind || '')) ? 'orange' : 'raspberry')
+
+/** The website's guide for that board, every step in full. */
+export const piGuideUrl = (board) => `https://fractal.newbold.cloud/${board === 'orange' ? 'orange-pi' : 'raspberry-pi'}`
+/** Its What to buy or What you need (the Raspberry Pi's has the links, and the Associates sentence at its foot). */
+export const piBuyUrl = (board) => `${piGuideUrl(board)}#buy`
 
 export const PI_GUIDE = 'Full step-by-step guide'
-export const PI_BUY = 'See what to buy'
+export const piBuy = (board) => (board === 'orange' ? 'See what you need' : 'See what to buy')
 
-/** Under the title: what a Pi is for, in one line. */
+/** Under the tabs: what a Pi is for, in one line. */
 export const piLead = (noun) => `A small computer that sits by your unit, so this ${noun} controls it with no laptop.`
 
-/** Four steps, a line each. The guide has the rest. */
-export const piSteps = (noun) => [
-  { title: 'Get a Pi', body: 'A Raspberry Pi 5 kit with a case, power supply and memory card is easiest.' },
-  { title: 'Put Raspberry Pi OS on its card', body: 'From your computer, with the free Raspberry Pi Imager. About 20 minutes.' },
-  {
-    title: 'Put Fractal Remote on the Pi',
-    body: `Download it on the Pi from fractal.newbold.cloud/downloads, sign in with the same account as this ${noun}, then tick Start when this computer turns on (Settings → About).`
-  },
-  { title: 'Plug your unit into the Pi', body: `With its USB cable. This ${noun} finds it.` }
-]
+/** The steps, a line or two each. The guide has the rest. */
+export const piSteps = (noun, board = 'raspberry') => {
+  const orange = board === 'orange'
+  /* The same on both: the button's own words are the download page's. */
+  const signIn = `sign in with the same account as this ${noun}, then tick Start when this computer turns on (Settings → About).`
+  const plugIn = `With its USB cable. This ${noun} finds it.`
+  if (orange) {
+    return [
+      { title: 'Get an Orange Pi', body: 'An Orange Pi 5 is a good one. For the setup you also need a screen, a USB keyboard and a mouse.' },
+      { title: 'Put a system on its card', body: 'From your computer, with the free Armbian Imager. Pick your board, then a desktop image.' },
+      {
+        title: 'Start it with a screen',
+        body: 'Answer its questions. Then turn on Automatic Login (Settings → System → Users), so it starts with no screen later.'
+      },
+      { title: 'Put Fractal Remote on it', body: `Download it there from fractal.newbold.cloud/downloads, ${signIn}` },
+      { title: 'Plug your unit into it', body: `${plugIn} Then unplug the screen.` }
+    ]
+  }
+  return [
+    { title: 'Get a Pi', body: 'A Raspberry Pi 5 kit with a case, power supply and memory card is easiest.' },
+    { title: 'Put Raspberry Pi OS on its card', body: 'From your computer, with the free Raspberry Pi Imager. About 20 minutes.' },
+    { title: 'Put Fractal Remote on the Pi', body: `Download it on the Pi from fractal.newbold.cloud/downloads, ${signIn}` },
+    { title: 'Plug your unit into the Pi', body: plugIn }
+  ]
+}
 
 export const PI_TROUBLE_TITLE = 'Not working?'
 
-/** The three that go wrong most, from the guide's own list, a line each. */
-export const piTrouble = (noun) => [
-  {
-    problem: 'The Pi doesn’t show up',
-    fix: 'Give it ten minutes. Still not there? The wifi name or password was probably typed wrong: write the card again.'
-  },
-  {
-    problem: `This ${noun} says there’s no computer`,
-    fix: `Sign in to the same account on the Pi and this ${noun}, check Start when this computer turns on is ticked, and give the Pi a few minutes after switching it on.`
-  },
-  { problem: 'It can’t find my unit', fix: 'Use a USB data cable, not a charge-only one, and switch the unit off and on.' }
-]
+/** The ones that go wrong most, from each guide's own list, a line or two each. */
+export const piTrouble = (noun, board = 'raspberry') => {
+  const orange = board === 'orange'
+  const it = orange ? 'the Orange Pi' : 'the Pi'
+  return [
+    orange
+      ? {
+          problem: 'It works with a screen, but not without one',
+          fix: 'It has to sign itself in when it starts. On the Orange Pi, turn on Automatic Login: Settings → System → Users.'
+        }
+      : {
+          problem: 'The Pi doesn’t show up',
+          fix: 'Give it ten minutes. Still not there? The wifi name or password was probably typed wrong: write the card again.'
+        },
+    ...(orange
+      ? [
+          {
+            problem: 'Double-clicking the app does nothing',
+            fix: 'Right-click the file, choose Properties, and let it run as a program. If that’s on already, the guide has one line to type.'
+          }
+        ]
+      : []),
+    {
+      problem: `This ${noun} says there’s no computer`,
+      fix: `Sign in to the same account on ${it} and this ${noun}, check Start when this computer turns on is ticked, and give ${it} a few minutes after switching it on.`
+    },
+    {
+      problem: 'It can’t find my unit',
+      fix: `Use a USB data cable, not a charge-only one, and switch the unit off and on.${orange ? ' Still nothing? The guide has one line to type.' : ''}`
+    }
+  ]
+}
 
-/** At the page's foot, as the guide says it. */
-export const PI_TRADEMARK = 'Raspberry Pi is a trademark of Raspberry Pi Ltd. Fractal Remote is not connected with Raspberry Pi Ltd.'
+/** At the page's foot, as each guide says it. */
+export const piTrademark = (board) =>
+  board === 'orange'
+    ? 'Orange Pi and Armbian are their owners’ names, used here only to say what this page is about. Fractal Remote is not connected with either.'
+    : 'Raspberry Pi is a trademark of Raspberry Pi Ltd. Fractal Remote is not connected with Raspberry Pi Ltd.'
 
 /* --------------------------------------------------------- troubleshooting */
 
@@ -122,7 +184,7 @@ export const troubleWays = () => [
   { key: 'adapter', title: 'Bluetooth adapter', sub: 'Lights, pairing and MIDI settings' },
   { key: 'cable', title: 'USB cable', sub: 'Plugs, cables and adapters' },
   { key: 'computer', title: 'A computer', sub: 'The app, the account and the cable' },
-  { key: 'pi', title: 'Raspberry Pi', sub: 'It doesn’t show up, or can’t find your unit' }
+  { key: 'pi', title: 'Raspberry Pi or Orange Pi', sub: 'It doesn’t show up, or can’t find your unit' }
 ]
 
 /** Which way is in use now, for its row; null when nothing is connected. */
@@ -133,9 +195,9 @@ export function wayInUse({ bluetooth = false, cable = false, link = null } = {})
   return null
 }
 
-/** The Pi's troubleshooting page: its title, and the guide's own list of fixes. */
-export const PI_TROUBLE_PAGE = 'Raspberry Pi not working?'
-export const PI_TROUBLE_URL = `${PI_GUIDE_URL}#trouble`
+/** The Pi's troubleshooting page: its title, and each guide's own list of fixes. */
+export const PI_TROUBLE_PAGE = 'Pi not working?'
+export const piTroubleUrl = (board) => `${piGuideUrl(board)}#trouble`
 export const PI_MORE = 'All the fixes in the guide'
 export const PI_COMPUTER_FIXES = 'Computer fixes'
 export const PI_COMPUTER_FIXES_SUB = 'The Pi is a computer too: these help as well'

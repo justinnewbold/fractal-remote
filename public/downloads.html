@@ -140,12 +140,15 @@
         <li><strong>A USB cable</strong> from the unit to this computer. That is the only wire.</li>
       </ul>
 
-      <h2>Setting up a Raspberry Pi?</h2>
+      <h2>Setting up a Raspberry Pi or an Orange Pi?</h2>
       <ul>
         <li>
-          <a href="/raspberry-pi">Step-by-step setup</a>: which Pi to get, what to buy, and every
-          step from the memory card to the pedalboard, from a Mac, a Windows PC, a Linux computer,
-          or a TV and keyboard plugged into the Pi.
+          Raspberry Pi: <a href="/raspberry-pi">Step-by-step setup</a>, with which Pi to get, what
+          to buy, and every step from the memory card to the pedalboard.
+        </li>
+        <li>
+          Orange Pi: <a href="/orange-pi">Step-by-step setup</a>, with which ones work, what you
+          need, and every step.
         </li>
       </ul>
 
@@ -414,19 +417,20 @@
             var pc =
               button(linux, (arch ? '' : 'Download for ') + 'Linux PC (Intel or AMD) &mdash; AppImage', !!arch) +
               button(deb, 'Linux PC &mdash; Debian / Ubuntu package (.deb)', true)
-            /* The guide sits under the Pi's two buttons, whichever pair leads,
+            /* The guides sit under the Pi's two buttons, whichever pair leads,
                for somebody who has the file and not yet the Pi set up. */
             var piGuide =
-              '<p class="hint pi-guide">New to Raspberry Pi? <a href="/raspberry-pi">Step-by-step setup</a>, ' +
-              'from the memory card to the pedalboard.</p>'
+              '<p class="hint pi-guide">Step-by-step setup, from the memory card to the pedalboard: ' +
+              '<a href="/raspberry-pi">Raspberry Pi</a> or <a href="/orange-pi">Orange Pi</a>.</p>'
             var pi =
-              button(linuxArm, (lead ? 'Download for ' : '') + 'Raspberry Pi and other ARM &mdash; AppImage', !lead) +
-              button(debArm, 'Raspberry Pi and other ARM &mdash; .deb package', true) +
+              button(linuxArm, (lead ? 'Download for ' : '') + 'Raspberry Pi, Orange Pi and other ARM &mdash; AppImage', !lead) +
+              button(debArm, 'Raspberry Pi, Orange Pi and other ARM &mdash; .deb package', true) +
               piGuide
             var only32 =
               arch === 'arm32'
                 ? '<p class="bad"><strong>This looks like a Raspberry Pi running the 32-bit Raspberry Pi OS, ' +
-                  'and Fractal Remote needs the 64-bit one.</strong> ' +
+                  'and Fractal Remote needs the 64-bit one.</strong> (On an Orange Pi, ' +
+                  '<a href="/orange-pi">its own setup</a> has the 64-bit system to use.) ' +
                   'Use <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> to put ' +
                   'Raspberry Pi OS (64-bit) on the Pi&rsquo;s memory card. That wipes the card, so copy off ' +
                   'anything you want to keep first. A Pi 4, 5, 400, 500 or 500+ with 2 GB or more is ' +
@@ -435,9 +439,10 @@
             var check = lead
               ? '<p class="check"><strong>Before you download, check the Pi can run it.</strong> Open Terminal ' +
                 'and type <code>dpkg --print-architecture</code>. <strong>arm64</strong> means take the ' +
-                'Raspberry Pi AppImage below. <strong>armhf</strong> means the Pi is running the 32-bit ' +
+                'Raspberry Pi and Orange Pi AppImage below. <strong>armhf</strong> means the Pi is running the 32-bit ' +
                 'Raspberry Pi OS, which none of these files run on: put Raspberry Pi OS (64-bit) on it with ' +
-                '<a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> first. That wipes the ' +
+                '<a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> first (on an Orange Pi, ' +
+                'see <a href="/orange-pi">its own setup</a>). That wipes the ' +
                 'memory card, so copy off anything you want to keep. A Pi 4, 5, 400, 500 or 500+ with ' +
                 '2 GB or more is best, and a Pi 3 is slower. A Zero 2 W or Pi 3 A+ isn&rsquo;t recommended: 512 MB is very likely too little.</p>'
               : ''
@@ -448,7 +453,7 @@
             function typed(cmd) {
               if (one) return '<code>' + cmd + one.name + '</code>'
               if (linux && linuxArm) {
-                return '<code>' + cmd + linux.name + '</code> (on a Raspberry Pi, <code>' + cmd + linuxArm.name + '</code>)'
+                return '<code>' + cmd + linux.name + '</code> (on a Raspberry Pi or Orange Pi, <code>' + cmd + linuxArm.name + '</code>)'
               }
               var f = linux || linuxArm
               return '<code>' + cmd + (f ? f.name : 'the-file.AppImage') + '</code>'
@@ -470,11 +475,12 @@
                   arch
                     ? []
                     : [
-                        '<strong>On a Raspberry Pi</strong>, take the Raspberry Pi AppImage (its file name has ' +
-                          'arm64 in it). To check the Pi can run it, open Terminal and type ' +
+                        '<strong>On a Raspberry Pi or Orange Pi</strong>, take the AppImage with arm64 in its ' +
+                          'file name. To check the Pi can run it, open Terminal and type ' +
                           '<code>dpkg --print-architecture</code>. <strong>arm64</strong> means you are set. ' +
                           '<strong>armhf</strong> means it is running the 32-bit Raspberry Pi OS, which none of ' +
-                          'these files run on: put Raspberry Pi OS (64-bit) on it with Raspberry Pi Imager. ' +
+                          'these files run on: put Raspberry Pi OS (64-bit) on it with Raspberry Pi Imager ' +
+                          '(on an Orange Pi, see <a href="/orange-pi">its own setup</a>). ' +
                           'That wipes the memory card, so copy off anything you want to keep first. A Pi 4, 5, ' +
                           '400, 500 or 500+ with 2 GB or more is best, and a Pi 3 is slower. ' +
                           'A Zero 2 W or Pi 3 A+ isn&rsquo;t recommended: 512 MB is very likely too little.'
@@ -484,8 +490,7 @@
                   '<strong>If double-clicking does nothing</strong>, open Terminal and type ' +
                     '<code>cd Downloads</code>, then ' + typed('./') + ', and it says what is wrong. ' +
                     'On a trimmed-down system, such as Raspberry Pi OS Lite with a desktop added, first run ' +
-                    '<code>sudo apt install libfuse2t64 zlib1g-dev</code> (on the older Bookworm release, ' +
-                    '<code>libfuse2</code> in place of <code>libfuse2t64</code>).'
+                    '<code>sudo apt update; sudo apt install fuse3 libfuse2 zlib1g-dev</code>.'
                 ])
             )
           }

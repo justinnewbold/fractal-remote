@@ -167,7 +167,7 @@
     -->
     <main>
       <h1>Set up a Raspberry Pi for Fractal Remote</h1>
-      <p class="when">Fractal Remote · last updated 17 November 2026</p>
+      <p class="when">Fractal Remote · last updated 24 December 2026</p>
       <p class="lead">
         A Raspberry Pi is a small computer, about the size of a deck of cards. Set up once, it
         sits by your Fractal unit and runs the Fractal Remote app by itself, so your phone
@@ -178,6 +178,7 @@
         <a href="#am4">an AM4 on a Pi 3 or 4</a> · <a href="#trouble">if something goes wrong</a> · <a href="#updates">updates</a> ·
         <a href="#gigs">for gigs</a> · <a href="#retire">retiring an old Pi</a>
       </p>
+      <p class="dim">Got an Orange Pi instead? <a href="/orange-pi">Set up an Orange Pi</a> has its steps.</p>
 
       <h2 id="buy">What to buy</h2>
       <p><strong>Easiest: one kit.</strong> The <a href="https://www.amazon.com/dp/B0CVQTWGBX?tag=justinnewbold-20">CanaKit Raspberry Pi 5 Essentials Starter Kit, 4 GB</a> has the Raspberry Pi 5, a case with a fan, a power supply and a memory card.</p>
@@ -195,7 +196,7 @@
       <h3 id="which">Already have a Pi?</h3>
       <ul>
         <li><strong>Good:</strong> a Pi 5 or Pi 4 with 2 GB or more, or a Pi 400, 500 or 500+.</li>
-        <li><strong>Works, but slow:</strong> a Pi 3 Model B or B+, or any Pi with 1 GB. Use its official power supply. With an AM4, it needs <a href="#am4">one setting</a>.</li>
+        <li><strong>Works, but slow:</strong> a Pi 3 Model B or B+, or any Pi with 1 GB. Use its official power supply. With an AM4, give it <a href="#am4">one setting</a>.</li>
         <li><strong>Not recommended:</strong> a Pi Zero 2 W or Pi 3 Model A+ (too little memory).</li>
         <li><strong>Won’t work:</strong> a Pi 2, any Pi 1, and the first Zero, Zero W and Zero WH (32-bit only).</li>
       </ul>
@@ -216,7 +217,7 @@
       </ol>
       <h3>3. Put Fractal Remote on the Pi</h3>
       <ol>
-        <li>On the Pi’s desktop, open its web browser (Raspberry Pi menu → Internet), type <code>fractal.newbold.cloud/downloads</code> into its address bar, and download <strong>Raspberry Pi and other ARM — AppImage</strong>. Close the Pi’s browser.</li>
+        <li>On the Pi’s desktop, open its web browser (Raspberry Pi menu → Internet), type <code>fractal.newbold.cloud/downloads</code> into its address bar, and download <strong>Raspberry Pi, Orange Pi and other ARM — AppImage</strong>. Close the Pi’s browser.</li>
         <li>Open the File Manager (Raspberry Pi menu → Accessories) and its Downloads folder. Right-click the file ending in <code>arm64.AppImage</code>, choose <strong>Properties</strong> → <strong>Permissions</strong>, set Execute to <strong>Anyone</strong>, then double-click it and choose <strong>Execute</strong>.</li>
         <li>Choose <strong>I already have an account</strong> and sign in with the same account as your phone. Then open Settings (⚙) → <strong>About</strong> and tick <strong>Start when this computer turns on</strong>.</li>
         <li>Plug your unit into the Pi with its USB cable and switch it on. Open Fractal Remote on your phone: it finds the Pi and your unit.</li>
@@ -229,7 +230,11 @@
       </details>
 
       <h2 id="am4">An AM4 on a Pi 3 or Pi 4</h2>
-      <p>On a Pi 3 or Pi 4 (the Pi 400 too), give the Pi one setting so your AM4’s scene names come through. Without it the scene buttons show numbers. A Pi 5 doesn’t need it.</p>
+      <!-- What it is for changed: since computer app 1.87.47 the scene names
+           come with a short read, and only a whole preset (a backup, 12,352
+           bytes) still runs past the Pi 3's and 4's 4 KB. It said the scene
+           buttons show numbers without it until 24 December 2026. -->
+      <p>On a Pi 3 or Pi 4 (the Pi 400 too), give the Pi one setting so the app can read a whole AM4 preset in one go. Backups need that. The rest of the app works without it. A Pi 5 doesn’t need it.</p>
       <details>
         <summary>Give the Pi the setting</summary>
         <ol>

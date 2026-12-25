@@ -3,14 +3,14 @@
     {
       "date": "2026-12-24",
       "day": "24 December 2026",
-      "version": "3.0.57",
+      "version": "3.0.58",
       "lines": [
         {
-          "text": "AM4 and VP4 over Bluetooth: a tap that gets lost on the way is sent again by itself until the unit has it. So are knobs, saves and blocks you add.",
+          "text": "Orange Pi: it has its own setup steps now, in Settings → My rig → Connect your unit, and every step at fractal.newbold.cloud/orange-pi. It keeps its app up to date by itself, as a Raspberry Pi does.",
           "only": null
         },
         {
-          "text": "AM4 and VP4 over Bluetooth: when the unit doesn’t answer, the app asks again by itself instead of stopping on an error.",
+          "text": "AM4 and VP4 over Bluetooth: a tap that gets lost on the way is sent again by itself until the unit has it, and so are knobs, saves and blocks you add. When the unit doesn’t answer, the app asks again.",
           "only": null
         },
         {
