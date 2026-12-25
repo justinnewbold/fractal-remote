@@ -75,6 +75,51 @@ export const addedWords = (name, at) => `✓ Added ${name} at ${at}.`
 /** The same, for a block that was already in the chain (the list offers every block when it is searched): a unit has one of each, so it was moved, and "Added" would have been a second one that is not there. */
 export const movedWords = (name, at, was) => `✓ ${name} is at ${at} now. It was at ${was}: the unit has one ${name}, so it moved.`
 
+/*
+ * A BLOCK AN AM4 DID NOT TAKE, OVER BLUETOOTH OR ITS USB CABLE.
+ *
+ * "The unit did not add it: slot 2 is still empty, and the unit answered
+ * “refused”." (a customer's picture, Pitch added on an AM4 through a WIDI
+ * Jack, 24 December 2026.) The AM4 had answered no such thing. The word was
+ * the app's own, for a slot that read back empty, and it said it whether the
+ * message was lost on the way or the AM4 had it and left the slot alone. An
+ * AM4 answers every message it hears (lib/am4-receipt), so the wire knows
+ * which (`arrived`, bleWire am4PlaceSlot), and the two want different things
+ * done: tap it again, or stop trying.
+ *
+ * Null for every other answer (a computer's, a gen-3 unit's), which is said
+ * as it always was. `unit` is the unit's own name (a VP4 is driven the same
+ * way), `name` the block's, `at` the slot in the editor's words, and `slug`
+ * the block's kind.
+ */
+const onOwnWire = (r) => !!r && r.ok === false && typeof r.arrived === 'boolean'
+/** The two blocks that came to the AM4 with its firmware 3.00 (10 December 2026): an older one has no such block to put there. */
+const NEW_IN_AM4_3 = Object.freeze(['nam', 'pitch'])
+export const notAddedWords = (r, { unit = 'AM4', name, at, slug = '' }) =>
+  !onOwnWire(r)
+    ? null
+    : !r.arrived
+      ? `${name} didn’t get through to the ${unit}, so nothing was added at ${at}. Tap it again.`
+      : `The ${unit} got the message but left ${at} as it was. ${unit === 'AM4' && NEW_IN_AM4_3.includes(slug) ? `${name} needs firmware 3.00 or later on the AM4.` : `Try again, or add ${name} on the ${unit} itself.`}`
+/** The same for a block being taken out. */
+export const notRemovedWords = (r, { unit = 'AM4', at }) =>
+  !onOwnWire(r) ? null : !r.arrived ? `That didn’t get through to the ${unit}, so ${at} still holds its block. Tap Remove again.` : `The ${unit} got the message, but ${at} still holds a block. Try again, or take it out on the ${unit} itself.`
+/** And for a move, whose every block is one of these messages: how many never got there, or that they all did. */
+export const notMovedWords = (answers, { unit = 'AM4' }) => {
+  const own = (answers || []).filter(onOwnWire)
+  if (!own.length) return null
+  const lost = own.filter((r) => !r.arrived).length
+  return lost ? `${lost} of the ${answers.length} steps didn’t get through to the ${unit}. Try the move again.` : `The ${unit} got every step. Try the move again.`
+}
+/** A swap puts one block over another in one message (lib/ampToNamHere, lib/swapBlockHere): one that never got there has changed nothing, and the old block is still in. */
+export const notSwappedWords = (r, { unit = 'AM4' } = {}) => (onOwnWire(r) && !r.arrived ? `That didn’t get through to the ${unit}, so nothing was changed. Try again.` : null)
+/** Whether the wire itself has seen the block in its slot, whatever a read of the chain after it came to. */
+export const seenInSlot = (r) => r?.ok === true && r.arrived === true
+/** The chain could not be read for the screen after it: what the wire itself knows of it (`seen`: seenInSlot), and the pedals follow, since the rig goes on asking (lib/rig chainMissed). */
+export const addedUnread = (name, at, seen = true) => `${seen ? `✓ Added ${name} at ${at}.` : `Sent ${name} to ${at}.`} The chain hasn’t been read back yet; the app is asking for it again.`
+/** And for one taken out. */
+export const removedUnread = (at, seen = true) => `${seen ? `✓ ${at.charAt(0).toUpperCase()}${at.slice(1)} is empty now.` : `Sent the remove for ${at}.`} The chain hasn’t been read back yet; the app is asking for it again.`
+
 /** The cell holds a block, and it is not the one that was asked for. */
 export const otherWords = (name, at, put) => `${at} holds another block, and the unit has ${name} at ${put}. Nothing was added there.`
 

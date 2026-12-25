@@ -7232,6 +7232,10 @@ console.log('\nAn AM4 over Bluetooth, quicker: its pedals asked close together, 
 const { run: am4Quick } = await import('./am4-quick.mjs')
 am4Quick(test)
 
+console.log('\nAn AM4 over a link that loses things: every change followed until it has arrived, and every question asked until it is answered')
+const { run: am4Sure } = await import('./am4-sure.mjs')
+am4Sure(test)
+
 test('both file kinds are listed and told apart', async () => {
   // A .syx goes back to the unit verbatim; a design re-validates first. Load
   // treating one as the other would either corrupt or silently no-op.
