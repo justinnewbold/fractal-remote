@@ -91,7 +91,7 @@ export function run(test) {
 
   test('the title row: the magnifier and More beside Done, More as ⋮ on Android, and Find a control only while asked for', () => {
     const edit = flat(code(read('mobile/src/screens/Edit.js')))
-    assert.match(edit, /\{vp4Bench\(\) \|\| tucked \? null : \( <RoundButton icon=\{searchIcon\} label=\{FIND_LABEL\} on=\{finding\} onPress=\{\(\) => setFinding\(\(was\) => !was\)\} \/> \)\} \{tucked \? null : \( <RoundButton icon=\{Platform\.OS === 'android' \? moreAndroidIcon : moreIcon\} label=\{MORE_LABEL\} on=\{moreOpen\} onPress=\{\(\) => setMoreOpen\(true\)\} \/> \)\} \{pending \? <SaveButton s=\{saveTo\} waiting \/> : null\} <\/View> <Press label="Done" height=\{40\} onPress=\{onBack\} \/>/)
+    assert.match(edit, /\{vp4Bench\(\) \|\| tucked \? null : \( <RoundButton icon=\{searchIcon\} label=\{FIND_LABEL\} on=\{finding\} onPress=\{\(\) => setFinding\(\(was\) => !was\)\} \/> \)\} \{tucked \? null : \( <RoundButton icon=\{Platform\.OS === 'android' \? moreAndroidIcon : moreIcon\} label=\{MORE_LABEL\} on=\{moreOpen\} onPress=\{\(\) => setMoreOpen\(true\)\} \/> \)\} \{pending \? <SaveButton s=\{saveTo\} waiting \/> : null\} <\/View> \{doneLeft \? null : <Press label="Done" height=\{40\} onPress=\{onBack\} \/>\}/)
     for (const icon of ['search', 'more', 'more-vertical']) {
       const png = readFileSync(new URL(`../mobile/assets/icons/${icon}.png`, import.meta.url))
       assert.equal(png.readUInt32BE(16), 96)
@@ -124,18 +124,21 @@ export function run(test) {
      */
     assert.match(edit, /const HEAD_SIDE = \{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: space\.sm \}/)
     assert.ok(!/const HEAD_SIDE = \{[^}]*flexWrap/.test(edit), 'the row that holds Done wraps')
-    assert.match(edit, /<View style=\{HEAD_SIDE\}> <View style=\{HEAD_BUTTONS\}> \{vp4Bench\(\) \|\| tucked \? null : \( <RoundButton icon=\{searchIcon\} label=\{FIND_LABEL\} on=\{finding\} onPress=\{\(\) => setFinding\(\(was\) => !was\)\} \/> \)\} \{tucked \? null : \( <RoundButton icon=\{Platform\.OS === 'android' \? moreAndroidIcon : moreIcon\} label=\{MORE_LABEL\} on=\{moreOpen\} onPress=\{\(\) => setMoreOpen\(true\)\} \/> \)\} \{pending \? <SaveButton s=\{saveTo\} waiting \/> : null\} <\/View> <Press label="Done" height=\{40\} onPress=\{onBack\} \/> <\/View> <\/View> <SaveNotes s=\{saveTo\} \/>/)
+    assert.match(edit, /<View style=\{HEAD_SIDE\}> <View style=\{HEAD_BUTTONS\}> \{vp4Bench\(\) \|\| tucked \? null : \( <RoundButton icon=\{searchIcon\} label=\{FIND_LABEL\} on=\{finding\} onPress=\{\(\) => setFinding\(\(was\) => !was\)\} \/> \)\} \{tucked \? null : \( <RoundButton icon=\{Platform\.OS === 'android' \? moreAndroidIcon : moreIcon\} label=\{MORE_LABEL\} on=\{moreOpen\} onPress=\{\(\) => setMoreOpen\(true\)\} \/> \)\} \{pending \? <SaveButton s=\{saveTo\} waiting \/> : null\} <\/View> \{doneLeft \? null : <Press label="Done" height=\{40\} onPress=\{onBack\} \/>\} <\/View> <\/View> <SaveNotes s=\{saveTo\} \/>/)
+    /* Two places for it and never both: on the left of Split View it is first in the row, before the title (lib/doneSide, "Move Done to the left in Edit too"), and everywhere else last. */
+    assert.match(edit, /const doneLeft = useDoneLeft\(\)/)
+    assert.match(edit, /gap: space\.md \}\} > \{doneLeft \? <Press label="Done" height=\{40\} onPress=\{onBack\} \/> : null\} <View style=\{HEAD_TITLE\}>/, 'Edit’s Done is not by the screen’s edge on the left of Split View')
     /* Done is drawn once in the head, after the group has closed and never inside it. Counted over the WHOLE head, the title's side too: a third reader put a second Done there and nothing failed. */
     const whole = edit.slice(edit.indexOf('<View onLayout={(e) => setHeadWide('), edit.indexOf('<SaveNotes s={saveTo} />'))
     assert.ok(whole.includes('<View style={HEAD_TITLE}>') && whole.includes('<View style={HEAD_SIDE}>'), 'the head was not found whole')
-    assert.equal((whole.match(/label="Done"/g) || []).length, 1, 'Done is drawn twice in the head')
-    assert.equal((whole.match(/onBack/g) || []).length, 1, 'something else in the head leaves the page')
+    assert.equal((whole.match(/label="Done"/g) || []).length, 2, 'Done is drawn a third time in the head')
+    assert.equal((whole.match(/onBack/g) || []).length, 2, 'something else in the head leaves the page')
     /* And the four styles are what their literals say: nothing is assigned to them afterwards. */
     assert.ok(!/\bHEAD_(SIDE|BUTTONS|TITLE|NAMES)\s*(\.|\[)[^;\n]*=[^=]|Object\.assign\(\s*HEAD_/.test(edit), 'a head style is changed after it is made')
     const head = edit.slice(edit.indexOf('<View style={HEAD_SIDE}>'), edit.indexOf('<SaveNotes s={saveTo} />'))
     assert.equal((head.match(/<Press label="Done"/g) || []).length, 1)
-    assert.ok(head.indexOf('</View> <Press label="Done"') > head.indexOf('<SaveButton'), 'Done is inside the group that wraps')
-    const group = head.slice(head.indexOf('<View style={HEAD_BUTTONS}>'), head.indexOf('</View> <Press label="Done"'))
+    assert.ok(head.indexOf('</View> {doneLeft ? null : <Press label="Done"') > head.indexOf('<SaveButton'), 'Done is inside the group that wraps')
+    const group = head.slice(head.indexOf('<View style={HEAD_BUTTONS}>'), head.indexOf('</View> {doneLeft ? null : <Press label="Done"'))
     assert.ok(!/label="Done"|onBack/.test(group), 'Done is inside the group that wraps')
     /* The group may wrap, among its own three, upwards and against the right: the Save button, its last, takes the upper line, the magnifier and More the lower, and Done stands centred beside the two. */
     assert.match(edit, /const HEAD_BUTTONS = \{ flexDirection: 'row', flexWrap: 'wrap-reverse', justifyContent: 'flex-end', flexShrink: 1, gap: space\.sm \}/)
@@ -160,7 +163,7 @@ export function run(test) {
     assert.match(edit, /import \{ headTucked \} from '\.\.\/lib\/editHead'/)
     assert.match(edit, /const \[headWide, setHeadWide\] = useState\(null\)/)
     assert.match(edit, /const tucked = headTucked\(headWide, pending && \(saveTo\.armed \|\| saveTo\.saving\)\)/)
-    assert.match(edit, /<View onLayout=\{\(e\) => setHeadWide\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\} style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space\.md \}\} > <View style=\{HEAD_TITLE\}> <Text accessibilityRole="header" accessibilityLabel="Edit, beta"/)
+    assert.match(edit, /<View onLayout=\{\(e\) => setHeadWide\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\} style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space\.md \}\} > \{doneLeft \? <Press label="Done" height=\{40\} onPress=\{onBack\} \/> : null\} <View style=\{HEAD_TITLE\}> <Text accessibilityRole="header" accessibilityLabel="Edit, beta"/)
 
     /* RULE 3. The title's side takes what the right side leaves and never less than its floor. `flex: 1`, not a shrink factor: a shared shrink takes a point off the buttons and wraps one where everything fitted. */
     const min = /const HEAD_TITLE_MIN = (\d+)/.exec(edit)

@@ -776,6 +776,8 @@ testing anymore. Android. It's all production now"). So:
 
 **A computer that drops off: since 3.0.49 (23 December 2026) it says how it has been doing.** His VP4 on the Pi 3: a minute of two to twelve second answers, a file write among them, then nothing for half a minute, and the Pi's own socket made again (the server's log, 15:20:46 UTC); the phone's never broke. WHY IS NOT KNOWN: the Pi out of breath or its Wi-Fi. ForgeFX a3ae6ca keeps a quarter of an hour of health and answers GET /pulse; the phone asks after a bad spell (lib/pulse, lib/pulse-rules) and logs "[computer] raspberry pi 3: it struggled: …". READ THAT LINE FIRST in his next log. The relay's heartbeat on a computer is 12 s, not 25. It needs the computer app from 3.0.49; an older one says it cannot say.
 
+**Done is at the outer edge of every tool on the left of Split View, Edit too since 3.0.60 (25 December 2026).** "Move Done to the left in Edit too" (lib/doneSide; first in Edit's row, so lib/editHead's rule 1 stands). Scenes four across on the folded Duo: shown a picture, "I think we're good the way it is". Do not offer it again.
+
 **Two Android Bluetooth crashes are mended in docs/pending/android-midi-ready.patch (25 December 2026), and wait for the next build.** Google Play, version code 17: one report each, NullPointerException in FractalBleMidiModule adopt and removed. Android can hand a MIDI device over before it has told it what it is. docs/pending/README.md has the whole of it. Not seen on a phone. Expo's Play tool lists such crashes but gave no trace, and drops them from the list after some days.
 
 **Apple signing was renewed on 22 December 2026.** The Apple Distribution
