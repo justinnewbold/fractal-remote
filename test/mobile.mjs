@@ -477,7 +477,7 @@ async function rigOnTheBench(over = {}) {
   files['blockCatalog.js'] = `export const blockCatalog = ${read('mobile/src/data/blocks.json')}\n`
   /* The gate a tap asks while the link is down, and the rules its deadline and its words come from: both real, as they are. */
   /* And the colours, which rig.js tells which unit answered (lib/looks), with the colour sums the palettes use (lib/ink). */
-  for (const f of ['beatBus.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'vp4Knobs.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
+  for (const f of ['beatBus.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
     files[f] = esm(lib(f))
   }
   files['device.js'] = clocked(esm(lib('device.js')))
@@ -5705,7 +5705,7 @@ export function run(test) {
     assert.match(read('desktop/forgefx.lock.json'), /\+am4scenes/, 'the computer app does not carry the device server that answers /presets/{n}/scenes')
     assert.match(
       device,
-      /export async function presetBlocks\(\) \{[\s\S]*?const marked = markNewBlocks\(list\)[\s\S]*?const named = chainNamer \? chainNamer\(marked\) : marked[\s\S]*?const out = Array\.isArray\(named\) && named\.length === marked\.length \? named : marked\s*sayNewBlocks\(out\)\s*return vp4KnobsHeld\(out, chainCaps\)\s*\}/,
+      /export async function presetBlocks\(\) \{[\s\S]*?const marked = markNewBlocks\(list\)[\s\S]*?const named = chainNamer \? chainNamer\(marked\) : marked[\s\S]*?const out = Array\.isArray\(named\) && named\.length === marked\.length \? named : marked\s*sayNewBlocks\(out\)\s*return out\s*\}/,
       'the read itself is filtering again, so the edit screen cannot see the ends of the chain'
     )
 
@@ -16868,6 +16868,8 @@ export function run(test) {
     const start = dev.indexOf('export async function setParamConfirmed(')
     const body = dev.slice(start, dev.indexOf('\n}\n', start) + 2).replace('export async function', 'async function')
     const asked = dev.match(/^const askedAs = .*$/m)[0]
+    /* Which units go one way only: the file's own line. */
+    const oneWayLine = dev.match(/^const oneWayKnobs = .*$/m)[0]
     /* An AM4's own levels (lib/am4-level), as device.js has them: the real lines, with the real rules. Off an AM4 they answer no, and everything here is as it was. */
     const levels = dev.slice(dev.indexOf('const onAm4 = '), dev.indexOf('export async function setParamConfirmed(')).replace(/^export function /gm, 'function ')
     assert.ok(levels.includes('function setAm4Level('), 'the AM4 level lines are no longer straight before setParamConfirmed: the bench needs telling')
@@ -16911,14 +16913,13 @@ export function run(test) {
           return a
         },
         preferredEncoding: () => preferred,
-        oneWayKnobs: () => oneWay,
         rememberEncoding: (eid, id, continuous) => remembered.push(continuous),
         logDebug: (...line) => logs.push(line.join(' ')),
         READ_BACK_AGAIN_MS: 0,
         setTimeout: (f) => f()
       }
       const plain = dev.slice(dev.indexOf('export function setParam('), dev.indexOf('\n}\n', dev.indexOf('export function setParam(')) + 2).replace('export function', 'function')
-      const made = new Function(...Object.keys(env), `${asked}\n${levels}\n${plain}\n${body}\nreturn { setParamConfirmed, setParam, onAm4, am4LevelHere, am4LevelShut, am4LevelsNoted, am4LevelsMissed, am4Computer, forgetAm4Levels }`)(...Object.values(env))
+      const made = new Function(...Object.keys(env), `${asked}\n${oneWayLine}\n${levels}\n${plain}\n${body}\nreturn { setParamConfirmed, setParam, onAm4, am4LevelHere, am4LevelShut, am4LevelsNoted, am4LevelsMissed, am4Computer, forgetAm4Levels }`)(...Object.values(env))
       const run = made.setParamConfirmed
       return { run: (value = 1.312, param = { name: 'Look-Ahead Time', min: 0, max: 2 }) => run(46, 15, value, param), made, sent, values, bodies, logs, remembered, reads: () => reads }
     }
@@ -16970,7 +16971,7 @@ export function run(test) {
     assert.deepEqual(await g.run(), { ok: false, continuous: null, retried: false, actual: 2 })
     assert.deepEqual(g.sent, [true], 'a gen-3 knob through the computer was sent the typed way after a miss')
     assert.equal(g.reads(), 2)
-    assert.ok(g.logs.some((l) => /did not take .*a gen-3 knob is never sent the other way/.test(l)), g.logs.join(' | '))
+    assert.ok(g.logs.some((l) => /did not take .*a knob of this unit’s is never sent the other way/.test(l)), g.logs.join(' | '))
     /* A typed way remembered for it from before is not used either: its place goes first, and alone. */
     const h = bench({ answers: [1.312], oneWay: true, preferred: false })
     assert.deepEqual(await h.run(), { ok: true, continuous: true, retried: false })
@@ -16979,8 +16980,17 @@ export function run(test) {
     const q = bench({ answers: [quiet(), quiet()], oneWay: true })
     assert.deepEqual(await q.run(), { ok: false, continuous: null, retried: false, unverified: true, actual: null })
     assert.deepEqual(q.sent, [true])
-    /* Which units: the computer's own word for the gen-3 units, kept from the last detect. */
-    assert.match(dev, /^const oneWayKnobs = \(\) => chainCaps\?\.gridRouting === true$/m)
+    /* AND AN AM4, OR A VP4 DRIVEN AS ONE (20 December 2026): an Attack of 0.525 ms the unit had taken, read back as 1, was sent again and went to 100. Over a computer and over Bluetooth, whatever way was remembered. */
+    for (const over of [false, true]) {
+      const am4 = bench({ answers: [1, 1, 100, 100], caps: { slotModel: 'linear', slotCount: 4 }, preferred: false, over })
+      assert.deepEqual(await am4.run(0.525, { name: 'Attack Time', min: 0.1, max: 100 }), { ok: false, continuous: null, retried: false, actual: 1 })
+      assert.deepEqual(am4.sent, [true], 'an AM4’s knob was sent the typed way')
+    }
+    /* An Axe-Fx II (a grid, and no cables laid) keeps its second way. */
+    const two = bench({ answers: [2, 2, 1.312], caps: { slotModel: 'grid', gridRouting: false } })
+    assert.deepEqual(await two.run(), { ok: true, continuous: false, retried: true })
+    /* The browser's rule is the same. */
+    assert.match(read('src/lib/forgefx.js'), /const oneWay = lastCaps\?\.gridRouting === true \|\| \(!mock && lastCaps\?\.slotModel === 'linear' && lastCaps\?\.slotCount === 4\)/)
     assert.match(dev, /^  chainCaps = res\?\.capabilities \?\? null$/m)
 
     /* A setting the unit keeps as a whole number (gen3-edit isWhole): 10.46 is asked as 10, sent as 10's place, and a read of 10 is a write that took, not a miss. */
@@ -17078,10 +17088,10 @@ export function run(test) {
       { path: '/preset/blocks/42/params/0', value: 83.14 / 100, continuous: true }
     ])
     assert.deepEqual(f1.remembered, [true])
-    /* And an AM4's own blocks keep both ways. */
+    /* And an AM4's own blocks go one way too. */
     const a1 = bench({ answers: [2, 2, 1.312], caps: AM4 })
-    assert.deepEqual(await a1.made.setParamConfirmed(58, 15, 1.312, { name: 'Gain', min: 0, max: 2 }), { ok: true, continuous: false, retried: true })
-    assert.deepEqual(a1.sent, [true, false])
+    assert.deepEqual(await a1.made.setParamConfirmed(58, 15, 1.312, { name: 'Gain', min: 0, max: 2 }), { ok: false, continuous: null, retried: false, actual: 2 })
+    assert.deepEqual(a1.sent, [true])
     assert.match(dev, /^const onAm4 = \(\) => !demoDevice\(\) && !onVp4 && chainCaps\?\.slotModel === 'linear' && chainCaps\?\.slotCount === 4$/m)
     assert.match(dev, /^import \{ AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level \} from '\.\/am4-level'$/m)
   })
