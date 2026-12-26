@@ -5,7 +5,7 @@
  * What each knob does, as the computer app answers GET /help/blocks/<slug>
  * for an FM3, FM9 and Axe-Fx III, for the phone to answer over Bluetooth.
  */
-export const GEN3_HELP_FROM = {"forgefx":"a3ae6caea4baf2b125dc850c129969220294673a","codec":"a17eb4a51d6d86985d8d8040966caa8da295f364"}
+export const GEN3_HELP_FROM = {"forgefx":"87ed4b0f77191a470027b1d1e5ece6e2dd21ffad","codec":"a17eb4a51d6d86985d8d8040966caa8da295f364"}
 
 /** Every distinct piece of help, once: { blurb, tip? }. */
 export const HELP_TEXTS = [

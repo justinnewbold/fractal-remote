@@ -3,6 +3,14 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-26",
+      "version": "3.0.61",
+      "lines": [
+        "AM4 and VP4: step on a footswitch on the unit and the pedal changes in the app too, a moment later. Over Bluetooth it works with this update; through a computer or a Pi, once its app has updated.",
+        "AM4 and VP4 over Bluetooth: if the connection stalls for a few seconds, the pedals you tapped no longer flip on and off by themselves when it comes back."
+      ]
+    },
+    {
       "date": "2026-12-24",
       "version": "3.0.60",
       "lines": [
