@@ -3,7 +3,7 @@
  * new pin; a test holds the commits below to the lock. */
 
 /** The commits these tables were read from. */
-export const TOOLS_FROM = {"forgefx":"aa9a18575c0e1c8840dd85dadfb052e83bac6bc3","codec":"d7a125513391cb0fdcc977d6de51edd52615d2f5"}
+export const TOOLS_FROM = {"forgefx":"419c601196b493e366b778f8a22c944bdc30a683","codec":"d7a125513391cb0fdcc977d6de51edd52615d2f5"}
 
 /** The cab IR names, one list per distinct bank; a unit names its banks by their place here (GEN3_TOOLS[unit].irs). */
 export const IR_BANKS = [

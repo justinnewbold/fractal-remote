@@ -255,7 +255,7 @@ export function run(test) {
     assert.match(tuner, /export function TunerSide\(\{ onClose, down = false \}\)/)
     assert.match(tuner, /footnote=\{TUNER_MUTES\}/, 'the tuner side does not say the unit decides whether it mutes')
     assert.match(code(read('mobile/src/components/Sides.js')), /sideWidths\(\{ width: frame\?\.width, left: frame\?\.left, right: frame\?\.right, playOnRight, tool, share \}\)/)
-    assert.match(tuner, /onLayout=\{\(e\) => setRoom\(e\.nativeEvent\.layout\.width\)\}/)
+    assert.match(tuner, /onLayout=\{\(e\) => setRoom\(\{ width: e\.nativeEvent\.layout\.width, height: e\.nativeEvent\.layout\.height \}\)\}/)
     assert.equal(tuner.match(/<Press label="Stop tuner"/g).length, 1, 'the pane is drawn twice over, so the two drift apart')
   })
 

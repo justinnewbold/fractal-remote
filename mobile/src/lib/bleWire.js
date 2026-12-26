@@ -25,6 +25,7 @@
  * are in here, the "auto" setting tries one and checks, and whichever worked
  * is remembered on the phone (`remember`). The check panel can force either.
  */
+import { AM4_CC_SETTINGS, AM4_TUNER_NONE, AM4_VOLUME_CCS, buildAm4CcRead, buildAm4TunerSet, freeTunerCc } from './am4-tuner-set.js'
 import { SAVE_NOT_OPEN, buildSave, saveAllowed, saveElsewhere, saveShaped } from './bleSave.js'
 import { buildPresetName, buildSceneName, cleanName, nameAllowed, nameShaped } from './bleNames.js'
 import { GLOBAL_BLOCK, LOOPER_BUTTONS, buildFcRead, buildLooperButton, buildLooperPosition, buildLooperWave, buildUnitClick, buildUnitClickRead, readFcValue, readLooperPosition, readLooperWave, readUnitClick, toolAllowed, toolShaped } from './bleTools.js'
@@ -687,7 +688,7 @@ export const ownEditOf = (edit, level) => (level === true && edit?.withNam ? edi
  * read, nothing short goes at all. Anything else is logged and dropped.
  * 'sent', 'refused' or 'failed' (the adapter would not take it).
  */
-export function am4Sender(send, log = () => {}, learned = () => null, placed = () => null, saving = () => null, slotting = () => null, naming = () => null, newBlocks = () => false, capturing = () => null, placesNam = () => false, leveling = () => null, oneNam = false) {
+export function am4Sender(send, log = () => {}, learned = () => null, placed = () => null, saving = () => null, slotting = () => null, naming = () => null, newBlocks = () => false, capturing = () => null, placesNam = () => false, leveling = () => null, oneNam = false, tuning = () => null) {
   return (bytes) => {
     const sysex = Array.isArray(bytes) && bytes[0] === 0xf0
     /* A block a newer firmware brought (fractal-sysex AM4_NEW_BLOCKS: the NAM Player) is sent nothing for an account it is not open to, whatever the lists below say. */
@@ -721,7 +722,7 @@ export function am4Sender(send, log = () => {}, learned = () => null, placed = (
         ? saveAllowed(bytes, MODELS.am4, saving())
         : nameShaped(bytes, MODELS.am4)
           ? nameAllowed(bytes, naming())
-          : am4Allowed(bytes) || am4EditAllowed(bytes, placed()) || am4SlotAllowed(bytes, slotting(), placesNam() === true, oneNam)
+          : am4Allowed(bytes) || am4EditAllowed(bytes, placed()) || am4SlotAllowed(bytes, slotting(), placesNam() === true, oneNam) || (tuning() || []).some((f) => sameBytes(f, bytes)) /* the player's tap that gives the Tuner setting a number (lib/am4-tuner-set), and only while it runs */
       : am4ShortAllowed(bytes, learned())
     if (!ok) {
       log(`refused to send the AM4 ${toHex(bytes)}: it is not one of the messages the AM4 is ever sent`)
@@ -1260,7 +1261,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * (gen3Sender).
    */
   const sendFrame = am4
-    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null), oneNam)
+    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null), oneNam, () => tuner.unitGiving)
     : gen3Sender(send, say, model, () => (editOn() ? editHeld() : null), () => (readerOn() && readerOpen !== null && Array.isArray(editPlaced) && editPlaced.includes(readerOpen) ? readerOpen : null), namOn, () => (saveOn() ? savingSlot : null), () => (captureOn() ? capturing : null), orderOr(() => (chainOn() ? chainHand.now() : null)), () => (namesOn() ? namingFrame : null), () => (looperOn() || clickOn() || modsOn() || fcOn() ? toolsInHand() : null), isLooperBlock, isSetupBlock, () => (backupsOn() ? loadHand : null))
 
   const handlers = new Set()
@@ -4692,6 +4693,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     unitKeepAt: 0,
     unitKeepNote: null,
     unitKeepAway: null,
+    unitGiving: null,
     pushQuiet: false
   }
   /* The app off screen (screenOff/screenOn, from the link's AppState): the AM4's own tuner is not kept up meanwhile. */
@@ -7834,6 +7836,61 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return { ok: true, unitTuner: says }
   }
 
+  /*
+   * THE TUNER SETTING GIVEN A NUMBER, on the player's tap and never by
+   * itself (lib/am4-tuner-set). The other functions' numbers are read, one
+   * free of them is written, and the setting read again: what the unit then
+   * says is the number, whatever was asked for, since the editor's tables
+   * disagree whether this list counts from 0 or 1. One another function is
+   * on goes back to NONE. No deadline: nobody is playing, he is waiting.
+   */
+  async function giveUnitTuner() {
+    const reads = AM4_CC_SETTINGS.map((k) => ({ out: buildAm4CcRead(k), match: (f) => parseAm4GlobalLong(f, k), ms: WAIT.am4Tempo, what: `which MIDI number setting ${k} is on`, back: 64 }))
+    const hand = [...reads.map((q) => q.out)]
+    tuner.unitGiving = hand
+    try {
+      const got = await askEach(reads, { priority: 'write' })
+      const taken = (Array.isArray(got) ? got : []).map((a) => (a && !rejected(a) ? am4TunerCcNamed(a) : null))
+      if (AM4_VOLUME_CCS.some((k) => (taken[AM4_CC_SETTINGS.indexOf(k)] ?? null) === null)) {
+        say('asked to give the AM4’s Tuner setting a number, but it did not say which ones its volumes are on: nothing is written')
+        return false
+      }
+      const cc = freeTunerCc(taken)
+      if (cc === null) return false
+      const write = async (n) => {
+        const out = buildAm4TunerSet(n)
+        hand.push(out)
+        await ex(out, { ms: WAIT.am4Settle, what: `the AM4’s Tuner setting, to ${n === AM4_TUNER_NONE ? 'NONE' : `CC ${n}`}`, priority: 'write' })
+      }
+      await write(cc)
+      let { named, words } = await askTunerNumber()
+      if (named === null || named === 'none') ({ named, words } = await askTunerNumber())
+      tuner.unitAsk = true
+      if (am4CcOk(named) && !taken.includes(named)) {
+        say(`the player asked for it, so the AM4’s Tuner setting reads ${words} now; its other functions are on ${taken.filter((n) => typeof n === 'number').join(', ') || 'none'}`)
+        return true
+      }
+      say(`the AM4’s Tuner setting was written to CC ${cc} and reads ${words || 'nothing'}: ${typeof named === 'number' ? 'put back to NONE' : 'it did not take'}`)
+      if (typeof named === 'number') await write(AM4_TUNER_NONE)
+      return false
+    } finally {
+      tuner.unitGiving = null
+    }
+  }
+
+  async function am4TunerGive() {
+    if (!tuner.on) await am4TunerOpen()
+    if (tuner.unitSays === 'none' && (await giveUnitTuner())) {
+      try {
+        tuner.unitSays = await openUnitTuner(tuner.run, null)
+      } catch (err) {
+        say(`the AM4’s own tuner was not opened: ${err?.message || err}`)
+      }
+    }
+    const says = tuner.unitSays || 'unknown'
+    return { ok: true, unitTuner: says, assigned: says === 'opened' }
+  }
+
   async function am4TunerClose() {
     if (tuner.on) {
       tuner.on = false
@@ -7858,8 +7915,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * phone's closed.
    */
   let am4TunerTurns = Promise.resolve()
-  function am4TunerInTurn(on, deadline = null) {
-    const turn = am4TunerTurns.then(() => (on ? am4TunerOpen(deadline) : am4TunerClose()))
+  function am4TunerInTurn(on, deadline = null, give = false) {
+    const turn = am4TunerTurns.then(() => (on && give ? am4TunerGive() : on ? am4TunerOpen(deadline) : am4TunerClose()))
     am4TunerTurns = turn.catch(() => {})
     return turn
   }
@@ -8247,10 +8304,10 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   /* ================================================================ */
 
   /* In turn, on and off alike, on every unit (see am4TunerInTurn and gen3TunerInTurn). */
-  async function writeTuner(on) {
+  async function writeTuner(on, give = false) {
     /* An open's deadline, taken now: its turn comes after request() has let go of it (see am4TunerOpen and gen3TunerOpen). */
     const deadline = on === true ? tapUntil : null
-    if (am4) return am4TunerInTurn(on === true, deadline)
+    if (am4) return am4TunerInTurn(on === true, deadline, give)
     return gen3TunerInTurn(on === true, deadline)
   }
 
@@ -8378,7 +8435,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       if (path === '/tempo') return () => (am4 ? am4WriteTempo(body?.bpm) : gen3WriteTempo(body?.bpm))
       /* The AM4 has no tap message; the phone works the BPM out and sends that. */
       if (path === '/tempo/tap') return am4 ? null : gen3Tap
-      if (path === '/tuner') return () => writeTuner(body?.on === true)
+      if (path === '/tuner') return () => writeTuner(body?.on === true, body?.assign === true)
       if (part[0] === 'preset' && part[1] === 'blocks' && isNum(part[2]) && part.length === 4) {
         const eid = Number(part[2])
         if (part[3] === 'bypass') return () => (am4 ? am4WriteBypass(eid, body?.bypassed) : gen3WriteBypass(eid, body?.bypassed))

@@ -113,8 +113,8 @@
   "forgefx": {
     "repo": "justinnewbold/forgefx",
     "upstream": "sKuhLight/forgefx",
-    "tag": "v0.7.5-beta+rename+host+tuner+dumphdr+presetloc+dumpcache+meterGate+cacheclear+reopen+diag+midifirst+readback+chslice+dumpdrain+axe2+am4scenes+looper+gridgen+am4tempo+am4fw+am4tempoparam+am4tunercc+relayheal+quietMeters+vp4midi+am4dumpretry+alsaseqin+am4structnames+linuxmidi+am4boosttap+am4crossedcopy+am4keywrite+am4tunerkeep+am4tunerlease+serverguard+deviceorigins+replug+fcread+ownblocks+namcaptures+namonepiece+namheads+nambyte+gridcable+unitbeat+ownchannels+name60+am4nam+am4pitch+am4rates+evthost+am4snapshot+am4levels+am4quietread+fm9nam+keepfirst+vp4am4+vp4name+pulse+am4foot+fw2026",
-    "commit": "aa9a18575c0e1c8840dd85dadfb052e83bac6bc3",
+    "tag": "v0.7.5-beta+rename+host+tuner+dumphdr+presetloc+dumpcache+meterGate+cacheclear+reopen+diag+midifirst+readback+chslice+dumpdrain+axe2+am4scenes+looper+gridgen+am4tempo+am4fw+am4tempoparam+am4tunercc+relayheal+quietMeters+vp4midi+am4dumpretry+alsaseqin+am4structnames+linuxmidi+am4boosttap+am4crossedcopy+am4keywrite+am4tunerkeep+am4tunerlease+serverguard+deviceorigins+replug+fcread+ownblocks+namcaptures+namonepiece+namheads+nambyte+gridcable+unitbeat+ownchannels+name60+am4nam+am4pitch+am4rates+evthost+am4snapshot+am4levels+am4quietread+fm9nam+keepfirst+vp4am4+vp4name+pulse+am4foot+fw2026+tunergive",
+    "commit": "419c601196b493e366b778f8a22c944bdc30a683",
     "branch": "claude/intelligent-keller-854qlw"
   },
   "forgefx-midi": {

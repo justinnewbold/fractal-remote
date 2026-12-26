@@ -3771,6 +3771,32 @@ export async function writeTuner(on, at = Date.now()) {
   }
 }
 
+/**
+ * The player's tap under the tuner that opens the unit's own as well, where
+ * its Tuner setting has no MIDI number: the unit is given a free one
+ * (lib/am4-tuner-set). `unitTuner` says how it goes: asking, then given,
+ * failed, or old for a computer app that does not know how.
+ */
+export async function giveUnitTuner() {
+  if (!state.tunerOn || !['none', 'failed'].includes(state.unitTuner)) return false
+  const press = tunerPress
+  const mine = () => press === tunerPress && state.tunerOn
+  set({ unitTuner: 'asking' })
+  try {
+    const res = await device.giveTuner()
+    if (!mine()) return false
+    const now = res?.assigned === true ? 'given' : res?.assigned === false ? 'failed' : 'old'
+    set({ unitTuner: now })
+    logDebug('tuner', `asked to give the unit's Tuner setting a MIDI number: ${now}`)
+    if (now === 'given') keepUnitTuner(press, res?.keepMs)
+    return now === 'given'
+  } catch (err) {
+    logDebug('tuner', `asked to give the unit's Tuner setting a MIDI number: ${err?.message || err}`)
+    if (mine()) set({ unitTuner: 'failed' })
+    return false
+  }
+}
+
 /*
  * WHEN A PRESET'S SELECT IS ANSWERED, for whoever has to say so before the
  * reads behind it are done: Siri (lib/siri), which must be answered within

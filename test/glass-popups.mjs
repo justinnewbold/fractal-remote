@@ -110,7 +110,7 @@ export function run(test) {
       assert.doesNotMatch(body, /rgba\(255,255,255,0\.14\)/, `${file} still has the old white rim`)
     }
     /* The panes keep their own opaque panel, corner and border width; the rim and the lift are the glass's. */
-    assert.match(flat(TUNER), /paddingHorizontal: space\.lg, borderRadius: radius\.lg \* 2, borderWidth: 1, borderColor: paneRim\(\), boxShadow: color\.glassLift, backgroundColor: color\.panel, overflow: 'hidden' \}\}/, 'the tuner’s pane is not opaque glass')
+    assert.match(flat(TUNER), /paddingHorizontal: space\.lg, borderRadius: radius\.lg \* 2, borderWidth: 1, borderColor: paneRim\(\), boxShadow: color\.glassLift, backgroundColor: color\.panel, overflow: 'hidden' \}, roomy \? null : \{ gap: space\.md, paddingVertical: space\.lg \}\]\}/, 'the tuner’s pane is not opaque glass')
     assert.match(flat(VOLUME), /paddingHorizontal: space\.lg, borderRadius: radius\.lg \* 2, borderWidth: 1, borderColor: paneRim\(\), boxShadow: color\.glassLift, backgroundColor: color\.panel \}\}/, 'the volume’s pane is not opaque glass')
     /* The meter and the slider are drawn as they were: the needle's bar, and the amber track and white knob. */
     assert.match(flat(TUNER), /height: 22, borderRadius: radius\.pill, backgroundColor: 'rgba\(0,0,0,0\.35\)', borderWidth: 1, borderColor: 'rgba\(255,255,255,0\.12\)', justifyContent: 'center' \}\}/, 'the tuner’s needle bar changed')
