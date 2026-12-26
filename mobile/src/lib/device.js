@@ -29,7 +29,6 @@ import { logDebug } from './debugLog'
 import { tapTime } from './tapTimes'
 import { chainFromZero, withGridEdit } from './chainShape'
 import { deviceSlug } from './device-slug'
-import { vp4KnobsHeld } from './vp4Knobs'
 import { withMarkTwo } from './slots'
 import { markTwoSettled } from './markTwo'
 import { AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
@@ -431,7 +430,7 @@ export async function presetBlocks() {
   /* A namer names; it never drops or adds a block. One that answered anything else is not listened to. */
   const out = Array.isArray(named) && named.length === marked.length ? named : marked
   sayNewBlocks(out)
-  return vp4KnobsHeld(out, chainCaps)
+  return out
 }
 
 
@@ -1617,8 +1616,15 @@ export const READ_BACK_AGAIN_MS = 400
  */
 const askedAs = (value, param) => (param?.whole === true && Number.isFinite(value) ? Math.round(value) : value)
 
-/* A unit whose every knob goes one way only (setParamConfirmed): the three gen-3 units, by the computer's own word for them. */
-const oneWayKnobs = () => chainCaps?.gridRouting === true
+/*
+ * A unit whose every knob goes one way only (setParamConfirmed): the three
+ * gen-3 units, by the computer's own word for them, and an AM4 (and a VP4
+ * driven as one). The other way is taken in the setting's OWN units there
+ * too: an Attack of 0.525 ms that a rounded read called a miss was sent
+ * again and went to 100 ms (his VP4, 20 December 2026). VP4-Edit sends a
+ * knob its place and never anything else.
+ */
+const oneWayKnobs = () => chainCaps?.gridRouting === true || onAm4()
 
 /*
  * AN AM4'S OWN LEVELS (lib/am4-level: its Preset Level and its four scene
@@ -1853,7 +1859,7 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
   }
 
   if (oneWay) {
-    logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}; ${level ? 'an AM4’s level' : 'a gen-3 knob'} is never sent the other way`)
+    logDebug('set', `${who} did not take`, `asked ${value}, unit holds ${actual === null ? 'nothing readable' : actual}; ${level ? 'an AM4’s level' : 'a knob of this unit’s'} is never sent the other way`)
     return { ok: false, continuous: null, retried: false, actual }
   }
 

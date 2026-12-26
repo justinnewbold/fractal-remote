@@ -4350,7 +4350,7 @@ export function run(test) {
     assert.equal(e.shown(rate, Math.round(0.6756 * 65534)), 2.24)
     assert.equal(e.shown(rate, Math.round(0.3132 * 65534)), 0.42)
     /* A tone's frequency is still a whole number, as the codec and AM4-Edit show it. */
-    assert.equal(e.placesOf({ unit: 'hz', min: 20, max: 20000 }), 0)
+    assert.equal(e.placesOf({ unit: 'hz', min: 20, max: 20000 }, 4000), 0)
     assert.equal(e.placesOf({ unit: 'hz', min: 0.2, max: 20 }), 2)
     assert.equal(e.placesOf({ unit: 'db', min: -80, max: 20 }), 1)
   })
@@ -7313,7 +7313,7 @@ export function run(test) {
       'store.js': 'const kept = new Map()\nexport const sync = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)) } }\nexport const hydrate = async () => {}\n',
       'lineage.js': 'export const withLineage = (slug, x) => x\n'
     }
-    for (const f of ['device-slug.js', 'markTwo.js', 'bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'vp4Knobs.js', 'device.js', 'bleVp4.js', 'fractal-sysex.mjs']) {
+    for (const f of ['device-slug.js', 'markTwo.js', 'bleSwitch.js', 'nam-travel.js', 'am4-level.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'firmware.js', 'param-fixes.js', 'grid-plan.js', 'new-block.js', 'unit.mjs', 'slots.js', 'presetName.js', 'encoding.js', 'scale.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'device.js', 'bleVp4.js', 'fractal-sysex.mjs']) {
       files[f] = esm(lib(f))
     }
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -24120,10 +24120,11 @@ export function run(test) {
       assert.equal(said.cabIrs, true)
       assert.deepEqual(said.modifiers, { bind: true, overWire: true })
       assert.equal(said.fc.liveState, kind === 'fm3')
-      /* A cab's list is ForgeFX's own for the unit (an FM3's 45 DynaCabs; an FM9's and an Axe-Fx III's is empty there too, and the picker lists their DynaCabs from the cab state). */
+      /* A cab's list is ForgeFX's own for the unit (an FM3's 45 DynaCabs, an FM9's and an Axe-Fx III's 66, by the numbers the cab's own state uses). */
       const { GEN3_TOOLS } = await import('../mobile/src/lib/gen3-tools.js')
       assert.deepEqual(await asEdit(open, '/blocks/cab/types'), GEN3_TOOLS[kind].cabTypes)
-      assert.equal(GEN3_TOOLS[kind].cabTypes.length, kind === 'fm3' ? 45 : 0)
+      assert.equal(GEN3_TOOLS[kind].cabTypes.length, kind === 'fm3' ? 45 : 66)
+      assert.deepEqual(GEN3_TOOLS[kind].cabTypes.map((m) => [m.value, m.name]), GEN3_TOOLS[kind].cab.dynaOptions.map((o) => [o.value, o.label]))
       if (kind !== 'fm3') for (const path of ['/fc/model', '/fc/state?layout=0&view=0&switch=0', '/fc/current', '/fc/names']) await assert.rejects(open.get(path), (e) => e.unsupported === true, `${kind} ${path}`)
       /* Modifiers and the cab picker are Edit's: not answered to a request that is not Edit's, or with Edit shut. */
       open.sent.length = 0

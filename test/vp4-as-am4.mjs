@@ -15,18 +15,49 @@ const VP4_STRUCTURE = H(`f0 00 01 74 14 01 4e 01 00 00 1f 00 00 00 40 01 01 00 0
 const VP4_FLANGER_OFF = H('f0 00 01 74 14 01 52 00 03 00 01 00 00 00 04 00 00 00 10 03 78 2f f7')
 
 export function run(test) {
-  test('a VP4 driven as an AM4 has knobs on its NAM block only, and every block keeps its on and off', async () => {
-    const { vp4KnobsHeld, VP4_KNOB_BLOCKS } = await import('../mobile/src/lib/vp4Knobs.js')
-    const chain = [{ effectId: 46, slug: 'compressor' }, { effectId: 0xd1, slug: 'nam' }, { effectId: 70, slug: 'delay' }, { effectId: 0xd2, slug: 'nam' }]
-    /* "Issues using edit" (20 December 2026): a VP4's Compressor knobs landed elsewhere. */
-    const held = vp4KnobsHeld(chain, { likeAm4: true, shownAs: 'VP4' })
-    assert.deepEqual(held.map((b) => b.knobs), [false, undefined, false, undefined])
-    assert.equal(held.length, chain.length, 'no block is dropped')
-    assert.deepEqual(VP4_KNOB_BLOCKS, [0xd1, 0xd2])
-    assert.equal(vp4KnobsHeld(chain, { gen: 1 }), chain, 'a real AM4 is untouched')
-    assert.equal(vp4KnobsHeld(chain, null), chain)
+  /*
+   * EVERY BLOCK'S KNOBS, since 3.0.65. For a week only the NAM block had them:
+   * his Compressor's Attack, Look-Ahead and Q were taken for knobs that landed
+   * somewhere else. They had landed where they were sent (0.525 read as 1,
+   * 0.385 as 0, 2.129 as 2: the codec's rounding), and the second write that
+   * followed is what moved them. These are the VP4's own answers to VP4-Edit's
+   * question for one setting (his recording, 16 December 2026), each with the
+   * VP4's words for its value in it.
+   */
+  test('a VP4’s settings are the AM4’s own, by the VP4’s own words for them, and every block has its knobs', async () => {
+    const { editBlock, settingsOf, readAm4One, shown } = await import('../mobile/src/lib/am4-edit.js')
+    const said = [
+      H('f0 00 01 74 14 01 2e 00 00 00 0d 00 00 00 28 00 7f 67 6e 26 4a 00 00 20 1f 4d 25 63 01 01 48 42 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3f f7'),
+      H('f0 00 01 74 14 01 42 00 01 00 0d 00 00 00 28 00 4c 56 2d 47 2b 18 67 33 1f 0c 66 52 71 40 40 25 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 12 f7'),
+      H('f0 00 01 74 14 01 46 00 01 00 0d 00 00 00 28 00 66 13 0d 47 29 4e 33 19 1f 0c 66 02 71 40 40 25 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 23 f7'),
+      H('f0 00 01 74 14 01 4e 00 01 00 0d 00 00 00 28 00 7f 5f 6d 47 28 00 00 00 1f 4d 26 02 71 40 40 25 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7a f7'),
+      H('f0 00 01 74 14 01 52 00 0b 00 0d 00 00 00 28 00 61 53 2d 47 29 5e 0f 1b 1f 0c 05 63 11 54 60 20 24 1e 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 5d f7'),
+      H('f0 00 01 74 14 01 5a 00 0c 00 0d 00 00 00 28 00 79 5e 2d 47 2f 23 4f 73 1f 0c 05 63 41 64 6e 20 24 1e 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7a f7'),
+      H('f0 00 01 74 14 01 76 00 0b 00 0d 00 00 00 28 00 3d 45 05 55 22 23 33 23 1e 4c 05 63 41 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44 f7')
+    ]
+    const words = []
+    for (const frame of said) {
+      const f = [...frame]
+      f[4] = 0x15
+      f[f.length - 2] ^= 0x01
+      const [code, setting] = [f[6] | (f[7] << 7), f[8] | (f[9] << 7)]
+      const one = readAm4One(f, code, setting)
+      const row = settingsOf(editBlock(code).slug).find((p) => p.pidHigh === setting)
+      assert.ok(one && row, `block ${code}, setting ${setting}`)
+      words.push(`${editBlock(code).slug} ${row.label} ${one.text}`)
+      assert.ok(Math.abs(shown(row, one.wire) - parseFloat(one.text)) <= 0.051, `${editBlock(code).slug} ${row.label}: the VP4 says ${one.text}, the app ${shown(row, one.wire)}`)
+    }
+    assert.deepEqual(words, ['compressor Level 5.0 dB', 'reverb Mix 35.0 %', 'delay Mix 30.0 %', 'chorus Mix 50.0 %', 'flanger Rate 0.250 Hz', 'phaser Rate 0.897 Hz', 'drive Gain 0.80'])
+    /* His three knobs of 20 December: what was asked is what a check reads, within the check's own tolerance. */
+    const comp = settingsOf('compressor')
+    for (const [label, asked] of [['Attack Time', 0.525], ['Look-Ahead Time', 0.385], ['Q', 2.129]]) {
+      const p = comp.find((x) => x.label === label)
+      const place = p.log ? Math.log(asked / p.min) / Math.log(p.max / p.min) : (asked - p.min) / (p.max - p.min)
+      assert.ok(Math.abs(shown(p, Math.round(place * 65534)) - asked) <= 0.05, `${label}: asked ${asked}, read ${shown(p, Math.round(place * 65534))}`)
+    }
+    /* And nothing holds a VP4's knobs back. */
     const src = readFileSync(new URL('../mobile/src/lib/device.js', import.meta.url), 'utf8')
-    assert.match(src, /return vp4KnobsHeld\(out, chainCaps\)\n\}/, 'the chain read does not hold a VP4\'s knobs')
+    assert.doesNotMatch(src, /vp4KnobsHeld/)
   })
   test('the computer\'s window calls a VP4 driven as an AM4 a VP4, and its rules still read it as an AM4', async () => {
     const { readFileSync } = await import('node:fs')

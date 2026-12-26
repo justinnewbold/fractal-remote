@@ -1163,7 +1163,8 @@ export async function setParamConfirmed(eid, paramId, value, param) {
    * nought. So a gen-3 knob is sent its place, checked once, and a miss is
    * said as one with no second write.
    */
-  const oneWay = lastCaps?.gridRouting === true
+  /* And an AM4, or a VP4 driven as one (four slots in a line): the same fault there (an Attack of 0.525 ms sent again and put at 100, 20 December 2026; mobile/src/lib/device.js oneWayKnobs). */
+  const oneWay = lastCaps?.gridRouting === true || (!mock && lastCaps?.slotModel === 'linear' && lastCaps?.slotCount === 4)
   const first = oneWay ? true : preferredEncoding(eid, paramId)
 
   const a = await setParam(eid, paramId, value, param, first)

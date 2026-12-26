@@ -1,7 +1,7 @@
 {
  "pins": {
-  "forgefx": "419c601196b493e366b778f8a22c944bdc30a683",
-  "codec": "d7a125513391cb0fdcc977d6de51edd52615d2f5"
+  "forgefx": "97f6c4a8dde6bad9f94c52b4fb5bb4173a888480",
+  "codec": "1a08216d2d9c71c2806c177c54dceec43f54149b"
  },
  "pretend": {
   "cab": 62,
@@ -762,6 +762,90 @@
        {
         "value": 44,
         "label": "8x10 SV BASS"
+       },
+       {
+        "value": 45,
+        "label": "1x12 BLANKENSHIP"
+       },
+       {
+        "value": 46,
+        "label": "1x12 BRIT JM T652 PRE-ROLA"
+       },
+       {
+        "value": 47,
+        "label": "1x12 CITRUS"
+       },
+       {
+        "value": 48,
+        "label": "1x12 CLASS-A 15W"
+       },
+       {
+        "value": 49,
+        "label": "1x12 SUHR ACE50"
+       },
+       {
+        "value": 50,
+        "label": "2x12 CITRUS JR CV30"
+       },
+       {
+        "value": 51,
+        "label": "2x12 CLASS-A 30W PRE-ROLA"
+       },
+       {
+        "value": 52,
+        "label": "2x12 MATCHBOX D-30 25W"
+       },
+       {
+        "value": 53,
+        "label": "2x12 MATCHBOX D-30 30W"
+       },
+       {
+        "value": 54,
+        "label": "4x12 1960B CREAMBACK"
+       },
+       {
+        "value": 55,
+        "label": "4x12 1960B T1221 PRE-ROLA"
+       },
+       {
+        "value": 56,
+        "label": "4x12 1960B T75"
+       },
+       {
+        "value": 57,
+        "label": "4x12 CITRUS 1970S"
+       },
+       {
+        "value": 58,
+        "label": "1x12 JM G12H PRE-ROLA"
+       },
+       {
+        "value": 59,
+        "label": "1x12 MR Z G12H"
+       },
+       {
+        "value": 60,
+        "label": "2x12 DSL K100"
+       },
+       {
+        "value": 61,
+        "label": "2x12 JAZZ 120"
+       },
+       {
+        "value": 62,
+        "label": "4x10 1965B G10L"
+       },
+       {
+        "value": 63,
+        "label": "4x12 BASKETWEAVE T1511"
+       },
+       {
+        "value": 64,
+        "label": "4x12 UBER T75"
+       },
+       {
+        "value": 65,
+        "label": "4x12 UBER V30"
        }
       ],
       "slots": [
@@ -793,8 +877,8 @@
         "irIndex": 700,
         "irName": "#700",
         "dyna": {
-         "value": 44,
-         "label": "8x10 SV BASS"
+         "value": 65,
+         "label": "4x12 UBER V30"
         }
        }
       ]
@@ -1110,6 +1194,38 @@
        {
         "value": 57,
         "label": "4x12 CITRUS 1970S"
+       },
+       {
+        "value": 58,
+        "label": "1x12 JM G12H PRE-ROLA"
+       },
+       {
+        "value": 59,
+        "label": "1x12 MR Z G12H"
+       },
+       {
+        "value": 60,
+        "label": "2x12 DSL K100"
+       },
+       {
+        "value": 61,
+        "label": "2x12 JAZZ 120"
+       },
+       {
+        "value": 62,
+        "label": "4x10 1965B G10L"
+       },
+       {
+        "value": 63,
+        "label": "4x12 BASKETWEAVE T1511"
+       },
+       {
+        "value": 64,
+        "label": "4x12 UBER T75"
+       },
+       {
+        "value": 65,
+        "label": "4x12 UBER V30"
        }
       ],
       "slots": [
@@ -1141,8 +1257,8 @@
         "irIndex": 700,
         "irName": "#700",
         "dyna": {
-         "value": 57,
-         "label": "4x12 CITRUS 1970S"
+         "value": 65,
+         "label": "4x12 UBER V30"
         }
        }
       ]

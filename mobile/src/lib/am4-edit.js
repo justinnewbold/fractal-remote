@@ -51,7 +51,7 @@ const WIRE_FULL = 65534
 
 /*
  * How many places each kind of knob shows: forgefx-midi am4/params.ts
- * DISPLAY_PRECISION, which matches AM4-Edit's own display. Every unit the
+ * DISPLAY_PRECISION, which matches AM4-Edit's own display but where it says 0 (placesOf). Every unit the
  * catalog uses is here (a test holds the two together).
  */
 export const PRECISION = {
@@ -332,23 +332,30 @@ function fromInternal(p, internal) {
 }
 
 /*
- * A SLOW RATE KEEPS TWO PLACES. The codec rounds every Hz to a whole number,
- * which is right for a tone's frequency (20 to 20,000) and wrong for a
- * chorus's or a tremolo's Rate (0.1 to 10): his AM4 took Rate 2.245 Hz and
- * 0.423 Hz, the app read them back as 2 and 0, said the knob did not take,
- * sent it again and put the knob back (21 November 2026, "Control knob
- * changes didn't save to unit"). On purpose unlike the pinned codec.
- * THROUGH A COMPUTER THE SERVER HAS THIS SAME RULE (ForgeFX 219fbc6,
- * server/src/am4Rates.ts isAm4SlowRate, from the computer release that
- * carries it; an older computer app still reads such a rate whole): THE TWO
+ * WHAT THE CODEC ROUNDS WHOLE KEEPS ITS DECIMALS, as the unit shows them
+ * ("32.8 %", "0.897 Hz", "90.0 deg"): two places under 10, one under 1000,
+ * and two for a rate in Hz whatever its size. His AM4 took Rate 2.245 Hz and
+ * 0.423 Hz and the app read them back as 2 and 0 (21 November 2026,
+ * "Control knob changes didn't save to unit"); his VP4 took an Attack of
+ * 0.525 ms, read back as 1, and the second write that followed put it at its
+ * maximum (20 December 2026, taken at the time for a VP4 whose knobs are
+ * somewhere else). On purpose unlike the pinned codec.
+ * THROUGH A COMPUTER THE SERVER HAS THIS SAME RULE (ForgeFX
+ * server/src/am4Rates.ts am4Places; an older computer app has it for slow
+ * rates alone, or not at all): THE TWO
  * ARE CHANGED TOGETHER.
  */
-export const placesOf = (p) => (p.unit === 'hz' && typeof p.max === 'number' && p.max <= 20 ? 2 : PRECISION[p.unit])
+export function placesOf(p, value = 0) {
+  if (PRECISION[p.unit] !== 0) return PRECISION[p.unit]
+  if (p.unit === 'hz' && typeof p.max === 'number' && p.max <= 20) return 2
+  const size = Math.abs(value)
+  return size < 10 ? 2 : size < 1000 ? 1 : 0
+}
 
 /* forgefx-midi roundDisplayValue: to the places the AM4 shows, and never -0. */
 function rounded(p, v) {
   if (typeof v !== 'number' || p.unit === 'enum') return v
-  const factor = 10 ** placesOf(p)
+  const factor = 10 ** placesOf(p, v)
   const r = Math.round(v * factor) / factor
   return Object.is(r, -0) ? 0 : r
 }
