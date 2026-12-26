@@ -33,7 +33,11 @@ export function run(test) {
     /* An FM3 on 13.0 has the amps, drives and choruses an FM9 on 12.0 has, by the same numbers. */
     for (const slug of ['amp', 'drive', 'chorus']) assert.deepEqual(fm3[slug].map((r) => [r[0], r[1]]), fm9[slug].map((r) => [r[0], r[1]]), slug)
     assert.deepEqual(iii.filter.slice(-3).map((r) => [r[0], r[1]]), [[17, 'Touch-Wah'], [18, 'Ladder Filter'], [19, 'Touch-Ladder']])
-    assert.equal(fm9.filter.length, 18, 'an FM9 on 12.0 has no Ladder filter')
+    /* An FM9 on 13.00 and an Axe-Fx III on 34.00, both in beta when this was written: the same names by the same numbers as an AM4 on 3.00, which has the same DynaCab file. */
+    assert.deepEqual(fm9.filter.slice(-3).map((r) => [r[0], r[1]]), iii.filter.slice(-3).map((r) => [r[0], r[1]]))
+    const am4Cabs = Object.values(list('amp', 'Cab', 0))
+    const { GEN3_TOOLS } = await lib('gen3-tools.js')
+    for (const kind of ['fm9', 'axefx3']) assert.deepEqual(GEN3_TOOLS[kind].cabTypes.map((m) => m.name.replace('MAGIK', 'MAGICK')), am4Cabs, kind)
   })
 
   test('how far an AM4’s boost level goes is told by its own words, and never guessed', async () => {
