@@ -2,7 +2,7 @@
  * computer app carries (desktop/forgefx.lock.json). Do not edit: run the
  * script on the pinned codec. A test holds AM4_KNOBS_FROM to the lock. */
 
-export const AM4_KNOBS_FROM = 'd7a125513391cb0fdcc977d6de51edd52615d2f5'
+export const AM4_KNOBS_FROM = '05ddcb86e8602566fca5867a4877085e8a7141cc'
 
 /* What a knob shows beside its number, by the catalog's unit (ForgeFX AM4_UNIT_LABEL). */
 export const AM4_UNIT_LABEL = {"db":"dB","hz":"Hz","ms":"ms","seconds":"s","percent":"%","bipolar_percent":"%","degrees":"°","pf":"pF"}

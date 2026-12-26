@@ -24120,10 +24120,11 @@ export function run(test) {
       assert.equal(said.cabIrs, true)
       assert.deepEqual(said.modifiers, { bind: true, overWire: true })
       assert.equal(said.fc.liveState, kind === 'fm3')
-      /* A cab's list is ForgeFX's own for the unit (an FM3's 45 DynaCabs; an FM9's and an Axe-Fx III's is empty there too, and the picker lists their DynaCabs from the cab state). */
+      /* A cab's list is ForgeFX's own for the unit (an FM3's 45 DynaCabs, an FM9's and an Axe-Fx III's 66, by the numbers the cab's own state uses). */
       const { GEN3_TOOLS } = await import('../mobile/src/lib/gen3-tools.js')
       assert.deepEqual(await asEdit(open, '/blocks/cab/types'), GEN3_TOOLS[kind].cabTypes)
-      assert.equal(GEN3_TOOLS[kind].cabTypes.length, kind === 'fm3' ? 45 : 0)
+      assert.equal(GEN3_TOOLS[kind].cabTypes.length, kind === 'fm3' ? 45 : 66)
+      assert.deepEqual(GEN3_TOOLS[kind].cabTypes.map((m) => [m.value, m.name]), GEN3_TOOLS[kind].cab.dynaOptions.map((o) => [o.value, o.label]))
       if (kind !== 'fm3') for (const path of ['/fc/model', '/fc/state?layout=0&view=0&switch=0', '/fc/current', '/fc/names']) await assert.rejects(open.get(path), (e) => e.unsupported === true, `${kind} ${path}`)
       /* Modifiers and the cab picker are Edit's: not answered to a request that is not Edit's, or with Edit shut. */
       open.sent.length = 0
