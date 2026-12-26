@@ -23,6 +23,7 @@
  * The clock is a pretend one the tests turn by hand, so a 1.5 second timeout
  * costs nothing to wait for.
  */
+import { AM4_CC_SETTINGS as AM4_CCS } from '../mobile/src/lib/am4-tuner-set.js'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -1147,6 +1148,18 @@ function fakeAm4(sx, o) {
         if (lv.damage === which) f[f.length - 2] ^= 0x01
         return say(f, quiet ? lv.late[which] : lv.slow ?? (writes ? 3 : undefined))
       }
+    }
+    /* `ccs`: which MIDI number each of its other functions is on, by setting ('silent' for one that says nothing). With it, the Tuner setting takes a number too (`ccPlace`: what it makes of the one written). */
+    const at = opt.ccs && b.length >= 18 && b[5] === 0x01 && b[6] === 1 && b[7] === 0 ? { pidHigh: b[8] | (b[9] << 7), action: b[10] } : {}
+    if (at.action === 0x0d && AM4_CCS.includes(at.pidHigh)) {
+      const on = opt.ccs[at.pidHigh] ?? 'none'
+      return on === 'silent' ? undefined : say(long(b, on === 'none' ? setting(128, 'NONE') : setting(on, `CC #${on}`)))
+    }
+    if (at.pidHigh === 0x0049 && at.action === 0x0001) {
+      const n = sx.am4ReadFloat(b, 16)
+      ;(state.tunerWrites ??= []).push(n)
+      state.tunerCc = n === 128 ? 'none' : (opt.ccPlace ?? ((x) => x))(n)
+      return receipt(b, n)
     }
     if (!sx.isAllowedAm4(b) && !editFrame(b)) {
       /* What the real one did with a message it did not expect: stopped answering. */
@@ -5141,6 +5154,42 @@ export function run(test) {
     }
   })
 
+  test('the Tuner setting is given a free MIDI number on the player’s tap, on an AM4 and on a VP4, and never without it', async () => {
+    for (const vp4 of [false, true]) {
+      const t = await onTheLine('am4', { ccs: {}, vp4 })
+      assert.deepEqual(await t.post('/tuner', { on: true }), { ok: true, unitTuner: 'none' })
+      await advance(t.clock, 500)
+      assert.equal(t.unit.state.tunerWrites, undefined, 'written without the tap')
+      assert.deepEqual(await t.post('/tuner', { on: true, assign: true }), { ok: true, unitTuner: 'opened', assigned: true })
+      assert.deepEqual(t.unit.state.tunerWrites, [15])
+      assert.equal(t.unit.state.tunerOpen, true, 'its own tuner is not up')
+      assert.deepEqual(await t.post('/tuner', { on: true, assign: true }), { ok: true, unitTuner: 'opened', assigned: true })
+      assert.deepEqual(t.unit.state.tunerWrites, [15], 'a second tap wrote again')
+      await t.post('/tuner', { on: false })
+      assert.equal(t.unit.state.tunerOpen, false)
+      assert.equal(t.unit.state.frozen, false)
+    }
+    /* [the other functions' numbers, what the setting makes of one written, what is written, whether it opened, the CC it opened on] */
+    for (const [why, ccs, ccPlace, writes, assigned, cc] of [
+      ['the tempo is on 15', { 0x48: 15 }, undefined, [14], true, 14],
+      ['a list that counts from 0', {}, (n) => n + 1, [15], true, 16],
+      ['it lands on a scene’s number', { 0x4a: 16 }, (n) => n + 1, [15, 128], false, null],
+      ['a volume that does not say', { 0x47: 'silent' }, undefined, undefined, false, null],
+      ['it does not take', {}, () => 'none', [15], false, null]
+    ]) {
+      const t = await onTheLine('am4', { ccs, ccPlace })
+      assert.deepEqual(await t.post('/tuner', { on: true, assign: true }), { ok: true, unitTuner: assigned ? 'opened' : 'none', assigned }, why)
+      assert.deepEqual(t.unit.state.tunerWrites, writes, why)
+      assert.deepEqual(t.frames().filter((f) => f[0] !== 0xf0).map((f) => f[1]), cc === null ? [] : [cc], why)
+      assert.equal(t.unit.state.frozen, false, why)
+    }
+    /* And its frames: the choices and NONE, and none of them on the lists the AM4 is sent by. */
+    const { AM4_CC_SETTINGS, AM4_TUNER_CHOICES, buildAm4CcRead, buildAm4TunerSet } = await import('../mobile/src/lib/am4-tuner-set.js')
+    const sx = await import(SX)
+    for (const n of [0, 1, 7, 32, 120, 127, 129]) assert.throws(() => buildAm4TunerSet(n))
+    for (const f of [...AM4_CC_SETTINGS.map(buildAm4CcRead), ...AM4_TUNER_CHOICES.map(buildAm4TunerSet)]) assert.equal(sx.isAllowedAm4(f), false, 'allowed with no tap')
+  })
+
   test('an AM4 whose Tuner setting is NONE is sent no CC at all, the answer says so, and the phone still tunes', async () => {
     const t = await onTheLine('am4')
     assert.deepEqual(await t.post('/tuner', { on: true }), { ok: true, unitTuner: 'none' })
@@ -7147,7 +7196,8 @@ export function run(test) {
     assert.deepEqual(imports(read('fractal-sysex.mjs')), [], 'the codec imports something')
     assert.deepEqual(imports(read('bleSwitch.js')), [], 'the switch imports something')
     /* The gear file's words (presetMissLine) are plain data with no imports of their own, and so are Play's settle waits (own-echo, for REREAD_MAX_MS). */
-    assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-askings.js', './am4-chain.js', './am4-edit.js', './am4-level.js', './am4-nam.js', './am4-receipt.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
+    assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-askings.js', './am4-chain.js', './am4-edit.js', './am4-level.js', './am4-nam.js', './am4-receipt.js',
+                                                                                                                                                   './am4-tuner-set.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
     /* The chain's messages (test/gen3-grid.mjs): the frame helpers and nothing else, so they reach a unit only through the wire that builds them. */
     assert.deepEqual(imports(read('gen3-grid.js')), ['./fractal-sysex.mjs'], 'the grid’s messages import something')
     assert.deepEqual(imports(read('am4-chain.js')), ['./fractal-sysex.mjs'], 'the AM4’s slot message imports something')

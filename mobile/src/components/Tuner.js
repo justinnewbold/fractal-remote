@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Modal, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 import { BlurView } from 'expo-blur'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { at as tint } from '../lib/vivid'
@@ -11,7 +11,8 @@ import Note from './Note'
 import Press from './Press'
 import { useBluetoothOn, useBluetoothUnit } from '../lib/bluetooth'
 import { tunerQuietLine } from '../lib/bluetooth-gear'
-import { useRig } from '../lib/rig'
+import { unitTunerSays } from '../lib/am4-tuner-set'
+import { giveUnitTuner, useRig } from '../lib/rig'
 import { NOT_CONNECTED } from '../lib/relay-rules'
 import { deviceNoun } from '../lib/device-word'
 import { TUNER_MUTES } from '../lib/twoSides'
@@ -19,8 +20,7 @@ import { TUNER_MUTES } from '../lib/twoSides'
 const ofUnitTuner = (s) => s.unitTuner
 const ofTuning = (s) => s.tuning
 const ofTunerOn = (s) => s.tunerOn
-/* In the words on the AM4's own menus, so he can find the setting from here. */
-const NO_UNIT_TUNER = 'The AM4’s own tuner stays as it is: its Tuner setting has no MIDI number (SETUP > MIDI/Remote > Tuner).'
+const ofUnitName = (s) => s.deviceName
 
 const face = Platform.select(mono)
 
@@ -107,7 +107,7 @@ export default function Tuner({ reading, on, onClose, down = false }) {
  * word, without "Tap anywhere to close", since in a side Stop tuner is the
  * way out and a tap beside the pane does nothing.
  */
-export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose = false, footnote = null }) {
+export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose = false, footnote = null, roomy = true }) {
   const [stalled, setStalled] = useState(false)
   /* Over Bluetooth there is no computer to blame: the unit itself is quiet. */
   const bluetooth = useBluetoothOn()
@@ -115,11 +115,13 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
   const quietLine = tunerQuietLine(useBluetoothUnit())
   /*
    * Whether the AM4's own tuner screen came up with this one. The phone opens
-   * it with the number set under the AM4's Tuner setting, the one a MIDI
-   * pedal uses; with none set there, the AM4 stays on its preset and this
-   * says where to set one.
+   * it with the number set under the unit's Tuner setting, the one a MIDI
+   * pedal uses; with none set there, the unit stays on its preset, and this
+   * offers to set one (lib/am4-tuner-set), by the unit's own name.
    */
   const unitTuner = useRig(ofUnitTuner)
+  const own = unitTunerSays(on ? unitTuner : null, useRig(ofUnitName))
+  const big = roomy ? 160 : 96
   const lastAt = useRef(0)
 
   useEffect(() => {
@@ -149,7 +151,7 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
 
   return (
     <View
-      style={{
+      style={[{
         width: dial,
         alignItems: 'center',
         gap: space.lg,
@@ -166,7 +168,7 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
         boxShadow: color.glassLift,
         backgroundColor: color.panel,
         overflow: 'hidden'
-      }}
+      }, roomy ? null : { gap: space.md, paddingVertical: space.lg }]}
     >
       {/* ------------------------------------------------------- note */}
       <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
@@ -175,9 +177,9 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
           accessibilityLiveRegion="polite"
           style={{
             color: reading?.note ? ink : color.silkFaint,
-            fontSize: Math.min(dial * 0.5, 160),
+            fontSize: Math.min(dial * 0.5, big),
             fontWeight: '800',
-            lineHeight: Math.min(dial * 0.55, 176)
+            lineHeight: Math.min(dial * 0.55, big * 1.1)
           }}
         >
           {reading?.note || '—'}
@@ -266,7 +268,8 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
         </Note>
       ) : null}
 
-      {on && unitTuner === 'none' ? <Note>{NO_UNIT_TUNER}</Note> : null}
+      {own ? <Note tone={own.tone}>{own.words}</Note> : null}
+      {own?.button ? <Press label={own.button} height={TAP} tone="signal" onPress={giveUnitTuner} style={{ alignSelf: 'stretch' }} /> : null}
 
       <Press label="Stop tuner" height={TAP} tone="live" onPress={onClose} style={{ alignSelf: 'stretch' }} />
       {tapToClose ? <Text style={{ color: color.silkFaint, fontSize: font.micro }}>Tap anywhere to close</Text> : null}
@@ -286,14 +289,20 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
 export function TunerSide({ onClose, down = false }) {
   const reading = useRig(ofTuning)
   const on = useRig(ofTunerOn)
-  const [room, setRoom] = useState(0)
+  const [{ width: room, height: tall }, setRoom] = useState({ width: 0, height: 0 })
   const dial = Math.min(Math.max(0, room - space.lg * 2), 420)
   return (
     <View
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, backgroundColor: color.chassis }}
-      onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
+      style={{ flex: 1, backgroundColor: color.chassis }}
+      onLayout={(e) => setRoom({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
     >
-      {dial > 0 ? <TunerPane dial={dial} reading={reading} on={on} onClose={onClose} down={down} footnote={TUNER_MUTES} /> : null}
+      {/* A side can be shorter than the pane (the Duo held upright): a smaller note, and it scrolls, so it never runs under the buttons over it. */}
+      <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', padding: space.lg }}>
+        {/* Centred by its margins, which give way where it is taller than the side. */}
+        <View style={{ marginVertical: 'auto' }}>
+      {dial > 0 ? <TunerPane dial={dial} reading={reading} on={on} onClose={onClose} down={down} footnote={TUNER_MUTES} roomy={tall >= 640} /> : null}
+        </View>
+      </ScrollView>
     </View>
   )
 }

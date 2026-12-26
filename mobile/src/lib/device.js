@@ -1261,6 +1261,9 @@ export const looperTelemetry = (eid) => remoteRequest(`/preset/looper?eid=${eid}
  */
 export const setTuner = (on, opts) => post('/tuner', { on }, tapOf(opts))
 
+/** The same, and the AM4's or VP4's Tuner setting given a free MIDI number where it has none (lib/am4-tuner-set). The answer's `assigned` says whether it took; a computer app from before 3.0.63 answers without it. */
+export const giveTuner = () => post('/tuner', { on: true, assign: true })
+
 /**
  * Keep the AM4's own tuner up a while longer, on a computer whose open said
  * it would (`keepMs`; see rig.keepUnitTuner). It opens nothing: with the
