@@ -194,6 +194,41 @@ export function run(test) {
     assert.equal(t.unit.state.frozen, false)
   })
 
+  test('a pedal changed by something else, over and over: the log counts the AM4’s answers against what this app sent, and says nothing of the app’s own, resent ones too', async () => {
+    const line = /^the AM4 answered (\d+) changes? to block 42’s on and off in \d+ ms, and this app sent (\d+): something else is changing it, or messages are going round \(the last it said: (.*)\)$/
+    let lost = () => false
+    const t = await jack({ loses: (f) => lost(f) })
+    await warm(t)
+    /* Its own, one receipt lost and so sent twice: nothing to say. */
+    lost = first(1, isReceipt)
+    await drive(t.clock, tap(t, 0x42, false))
+    await advance(t.clock, 12000)
+    assert.ok(!t.logs.some((l) => line.test(l)), t.logs.join('\n'))
+    /* One tap, and then answers to changes nobody here sent, as in a customer's video. */
+    await drive(t.clock, tap(t, 0x42, true))
+    const [off, on] = [PAIRS[0][2], PAIRS[1][2]].map((r) => {
+      const f = bytes(r)
+      f[4] = 0x15
+      f[6] = 0x42
+      f[63] = 0
+      f[62] = f.slice(0, 62).reduce((x, b) => x ^ b, 0) & 0x7f
+      f[63] = 0xf7
+      return f
+    })
+    const from = t.sent.length
+    for (let i = 0; i < 20; i++) {
+      t.say(i % 2 ? off : on)
+      await advance(t.clock, 250)
+    }
+    const said = t.logs.map((l) => line.exec(l)).filter(Boolean)
+    /* Twice as many more each time, so a long burst is a few lines and never a log full. */
+    assert.ok(said.length >= 3 && said.length <= 6, t.logs.slice(-12).join('\n'))
+    assert.equal(said[0][2], '1')
+    assert.match(said.at(-1)[3], /on, off/)
+    /* Nothing is sent to the pedal for it. */
+    assert.equal(sentOf(t, isPedal, from).length, 0)
+  })
+
   test('a receipt lost on the way back: the change goes once more, which does nothing twice, and the pedals are right', async () => {
     let lost = () => false
     const t = await jack({ loses: (f) => lost(f) })
