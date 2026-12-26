@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-26",
     "day": "26 December 2026",
-    "version": "3.0.62",
+    "version": "3.0.63",
     "lines": [
+      {
+        "text": "AM4 and VP4: if the tuner opens in the app but not on the unit, the tuner now has a button that sets the unit up for it. Through a computer or a Pi, once its app has updated.",
+        "only": null
+      },
       {
         "text": "New models by name, to see and to pick. AM4: its seven new choruses, three Brit JVM Crunch amps, two Ladder filters and 21 new cabs. FM3 on 13.0: five amps, Swedish Metal and nine choruses. Axe-Fx III: two Ladder filters and 13 new cabs. Through a computer or a Pi, once its app has updated.",
         "only": null

@@ -22362,8 +22362,42 @@ export function run(test) {
 
     /* And the line on the tuner itself, in the AM4's own menu words, only while it is open. */
     const tuner = read('mobile/src/components/Tuner.js').replace(/\s+/g, ' ')
-    assert.match(tuner, /const NO_UNIT_TUNER = 'The AM4’s own tuner stays as it is: its Tuner setting has no MIDI number \(SETUP > MIDI\/Remote > Tuner\)\.'/)
-    assert.match(tuner, /\{on && unitTuner === 'none' \? <Note>\{NO_UNIT_TUNER\}<\/Note> : null\}/)
+    assert.match(tuner, /unitTunerSays\(on \? unitTuner : null, useRig\(ofUnitName\)\)/)
+    assert.match(tuner, /\{own\?\.button \? <Press label=\{own\.button\} height=\{TAP\} tone="signal" onPress=\{giveUnitTuner\}/)
+  })
+
+  /* "On the VP4, it shows the tuner here, but it doesn't open the tuner on the device." (Justin, 26 December 2026) */
+  test('with no MIDI number on the unit’s Tuner setting, one tap asks for one to be given, and says how it went', async () => {
+    const { rig, unit } = await rigOnTheBench({ tunerAnswer: (body) => (body.on ? { ok: true, screen: 'none' } : { ok: true }) })
+    const asked = []
+    const giving = (answer) => {
+      unit.tunerAnswer = (body) => {
+        asked.push(body)
+        if (body.assign && answer instanceof Error) throw answer
+        return body.assign ? answer : body.on ? { ok: true, screen: 'none' } : { ok: true }
+      }
+    }
+    for (const [answer, says] of [[{ ok: true, screen: 'opened', assigned: true }, 'given'], [{ ok: true, screen: 'none', assigned: false }, 'failed'], [{ ok: true, screen: 'none' }, 'old'], [new Error('gone'), 'failed']]) {
+      giving(answer)
+      assert.equal(await rig.giveUnitTuner(), false, 'asked with no tuner open')
+      await rig.writeTuner(true)
+      asked.length = 0
+      const going = rig.giveUnitTuner()
+      assert.equal(rig.getState().unitTuner, 'asking')
+      assert.equal(await rig.giveUnitTuner(), false, 'a second tap asked again')
+      assert.equal(await going, says === 'given')
+      assert.equal(rig.getState().unitTuner, says)
+      assert.deepEqual(asked, [{ on: true, assign: true }])
+      await rig.writeTuner(false)
+      assert.equal(rig.getState().unitTuner, null)
+    }
+    const { unitTunerSays } = await import('../mobile/src/lib/am4-tuner-set.js')
+    for (const state of ['none', 'asking', 'given', 'failed', 'old']) {
+      const own = unitTunerSays(state, 'VP4')
+      assert.ok(own.words.includes('VP4') && !own.words.includes('AM4'), `${state}: ${own.words}`)
+      assert.equal(!!own.button, state === 'none' || state === 'failed', state)
+    }
+    for (const state of [null, 'opened', 'unknown']) assert.equal(unitTunerSays(state, 'VP4'), null)
   })
 
   test('a scene tapped on the phone costs one small read and no preset dump', async () => {
