@@ -10,6 +10,21 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-26",
+    "day": "26 December 2026",
+    "version": "3.0.61",
+    "lines": [
+      {
+        "text": "AM4 and VP4: step on a footswitch on the unit and the pedal changes in the app too, a moment later. Over Bluetooth it works with this update; through a computer or a Pi, once its app has updated.",
+        "only": null
+      },
+      {
+        "text": "AM4 and VP4 over Bluetooth: if the connection stalls for a few seconds, the pedals you tapped no longer flip on and off by themselves when it comes back.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-24",
     "day": "24 December 2026",
     "version": "3.0.60",

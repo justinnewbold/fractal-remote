@@ -2332,6 +2332,25 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * that rule is not used again (`inOrder`).
    */
   let owed = []
+  /*
+   * A LINK THAT HAS GONE QUIET IS NOT FED COPIES (a customer's AM4 through a
+   * WIDI Jack, 26 December 2026: "The app and device go into a death spiral
+   * of communications ... You can see the reverb block going on/off/on/off").
+   * A Bluetooth link that stalls loses nothing: it hands everything over
+   * when it comes back, in its order. So a change sent again and again into
+   * the silence, and each new press of the same pedal sent after them, were
+   * all played by the AM4 later, one after another: ten presses over six
+   * seconds of nothing were 27 messages, and the pedal went on and off by
+   * itself. So once two of a change have gone and NOTHING AT ALL has come in
+   * since, the AM4 is asked how it stands in place of a third: a question
+   * switches nothing, however late it lands. And a newer press of a setting
+   * whose last change is still in that silence is held (`held`) until the
+   * AM4 has said something, with only the newest of them ever sent.
+   */
+  let lineHeard = -Infinity
+  /* When the first change to each setting went that nothing has come back since, by that setting; and the newest press of one that waits for the link. */
+  const lastWent = new Map()
+  const held = new Map()
   /* The changes whose receipts came in the last LATE_MS, to know a second one by. */
   let lately = []
   const receipts = { inOrder: true, changes: 0, again: 0, lost: 0 }
@@ -2457,6 +2476,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       block: how.block ?? null,
       question: how.question ?? null,
       proves: how.proves ?? null,
+      asks: how.look ?? how.probe ?? null,
       heard: how.heard ?? null
     }
     e.settled = new Promise((resolve) => (e.finish = resolve))
@@ -2467,6 +2487,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return Object.assign(carry(e, how, first), { entry: e })
   }
   async function carry(e, { wait, by = null, within = SURE_MS, send = {}, sent = null, look = null, tells = true }, first) {
+    const before = held.get(e.key)
+    if (before) settle(before, 'over')
     for (const o of [...owed]) {
       if (o.key !== e.key) continue
       if (o.state === 'out') settle(o, 'over')
@@ -2480,11 +2502,37 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         sent: (t) => {
           e.at = t
           e.sends += 1
+          /* The first of them that nothing at all has come back since. */
+          if (!(lastWent.get(e.key) > lineHeard)) lastWent.set(e.key, t)
           if (e.state === 'out' && !owed.includes(e)) owed.push(e)
           sent?.(t)
         }
       })
     const over = () => settle(e, 'over')
+    /* The change before this one to the same setting went into a silence that has not ended: held until the AM4 says something. */
+    const silentSince = lastWent.get(e.key)
+    if (e.blind && e.asks && silentSince !== undefined && silentSince > lineHeard && time.now() - silentSince > wait) {
+      held.set(e.key, e)
+      say(`${e.what}: nothing has come back since the last one to it went ${Math.round(time.now() - silentSince)} ms ago, so it is not sent on top of it: the AM4 is asked first`)
+      let stands = null
+      try {
+        while (stands === null && lineHeard < silentSince && time.now() < until && e.state === 'out' && !closed) stands = await e.asks(e).catch(() => null)
+      } finally {
+        if (held.get(e.key) === e) held.delete(e.key)
+      }
+      const stop = closed ? notConnected() : e.state === 'out' && lineHeard < silentSince ? neverArrived() : null
+      if (stop) {
+        over()
+        first.reject(stop)
+        throw stop
+      }
+      if (stands === 'done') settle(e, 'in')
+      else if (stands === 'moved') over()
+      if (e.state !== 'out') {
+        first.resolve(null)
+        return null
+      }
+    }
     let r = null
     try {
       r = await go()
@@ -2509,8 +2557,26 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       if (closed) throw notConnected()
       if (e.state !== 'out') return null
       const last = e.sends >= RECEIPT_TRIES || time.now() + WAIT.am4Settle >= until
+      /* Two gone, and not one byte since the last: the link stands still, and what is sent into it lands later all the same. */
+      const still = e.sends >= 2 && lineHeard < e.at
+      const careful = !e.blind || still
       if (word === 'elsewhere' && !last) verdict = 'again'
-      else if (last || !e.blind) {
+      else if (e.blind && still && !last) {
+        verdict = e.asks ? await e.asks(e).catch(() => null) : null
+        if (closed) throw notConnected()
+        if (e.state !== 'out') return null
+        if (verdict === 'done' && look) {
+          noReceiptFrom(e)
+          settle(e, 'in')
+          return null
+        }
+        if (verdict === 'moved') {
+          over()
+          return null
+        }
+        /* Answered, by whatever it was: the link is back, and it goes again. */
+        if (lineHeard >= e.at) verdict = 'again'
+      } else if (last || !e.blind) {
         verdict = look ? await look(e).catch(() => null) : null
         if (closed) throw notConnected()
         if (e.state !== 'out') return null
@@ -2528,7 +2594,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       }
       if (last) break
       /* Not to be sent again on no word at all: its receipt is given its time again, and then another look. */
-      if (!e.blind && verdict !== 'again') continue
+      if (careful && verdict !== 'again') continue
       e.why = word
       receipts.again += 1
       if (receipts.again <= 12 || receipts.again % 10 === 0) {
@@ -2611,7 +2677,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   }
   /* What was pressed on the scene being left is not sent again on the next. */
   const leaveBehind = (kinds) => {
-    for (const e of [...owed]) if (kinds.includes(e.kind)) settle(e, 'over')
+    for (const e of [...owed, ...held.values()]) if (kinds.includes(e.kind)) settle(e, 'over')
   }
   /* Until every change sent to that block has arrived, or been given up on: what is read of it next is after them. */
   const changesIn = (block) => Promise.all(owed.filter((e) => e.state === 'out' && e.block === block).map((e) => e.settled))
@@ -2655,6 +2721,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     }
     if (!real) return
     const now = time.now()
+    lineHeard = now
     const job = current
     /* For the question that is out, if it goes unanswered (cameBack): never a timing clock's. */
     if (job && job.came) {
@@ -5074,7 +5141,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   /* Until nothing that would change these is on its way: a scene, a preset, a press of one of them. */
   async function nothingOnItsWay(list) {
     while (moveOut()) await move.done
-    await Promise.all(owed.filter((e) => e.state === 'out' && e.question && list.some((q) => q.pressed === e.question)).map((e) => e.settled))
+    await Promise.all([...owed, ...held.values()].filter((e) => e.state === 'out' && e.question && list.some((q) => q.pressed === e.question)).map((e) => e.settled))
   }
 
   /*
@@ -5145,7 +5212,21 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    */
   /* The AM4 blocks this app has no name for, as last said in the log (am4Placed): said again only when they change. */
   let am4StrangersSaid = ''
+  /*
+   * WHAT PLAY WAS LAST TOLD OF EACH PEDAL (am4PedalWatch): by the question
+   * that reads it, for the preset and scene of `moves`. A read of the pedals
+   * sets it, and so does a press that landed, which Play shows already.
+   */
+  const told = { moves: -1, by: new Map() }
+  const tell = (at, q, value) => {
+    if (told.moves !== at) {
+      told.moves = at
+      told.by = new Map()
+    }
+    if (value !== null && value !== undefined && !rejected(value)) told.by.set(q.pressed, value)
+  }
   async function am4Placed({ known = null, still = null } = {}) {
+    const reading = moves
     let s = known || (await readStructure())
     /* Slots not believed yet (see believeSlots): asked once more, and believed if the two agree. */
     if (s && !s.slots) s = await readStructure({ fresh: true })
@@ -5186,6 +5267,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       again.forEach((i, k) => (said[i] = now[k]))
     }
     if (clean && after && !after.looked && agreed[after.kind] < AM4_LOOKS && soon < AM4_AFTER[after.kind].given && moves === after.moves) lookAgain(after, soon, list, said)
+    if (moves === reading) list.forEach((q, i) => tell(reading, q, said[i]))
     const out = []
     const strangers = []
     for (let i = 0; i < s.slots.length; i++) {
@@ -5507,6 +5589,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     })
     forgetEdits(eid)
     if (rejected(r)) throw refusedBy(r.rejected)
+    if (q && moves === at && r === null) tell(at, q, off)
     emit({ type: 'changed', scope: 'grid' })
     return { ok: true }
   }
@@ -5527,7 +5610,13 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const at = moves
     if (moveOut()) await moveLanded()
     if (moves !== at) throw tooLate()
-    const r = await sure(buildAm4AmpBoost(on), `amp boost ${on ? 'on' : 'off'}`, { wait: RECEIPT_MS.press, by, send: BESIDE })
+    const r = await sure(buildAm4AmpBoost(on), `amp boost ${on ? 'on' : 'off'}`, {
+      wait: RECEIPT_MS.press,
+      by,
+      send: BESIDE,
+      /* The boost itself cannot be read over Bluetooth: the amp's own switch is asked for, only to know that the AM4 is there. */
+      probe: async () => ((await ask(offOf(eid).out, offOf(eid).match, WAIT.am4Again, offOf(eid).what)) === null ? null : 'again')
+    })
     if (rejected(r)) throw refusedBy(r.rejected)
     return { ok: true }
   }
@@ -5552,6 +5641,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     })
     forgetEdits(eid)
     if (rejected(r)) throw refusedBy(r.rejected)
+    if (q && moves === at) tell(at, q, c)
     return { ok: true }
   }
 
@@ -8412,6 +8502,45 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     }
   }
 
+  /*
+   * A PEDAL PRESSED ON THE AM4 ITSELF. "The app doesn't reflect the latest
+   * state if you're pressing on a footswitch ... I'd think your app would
+   * still check state every once in a while - 'oh, the Reverb is off! change
+   * state on the app'" (a customer, 26 December 2026: an AM4 over a WIDI
+   * Jack). An AM4 says nothing of its own footswitches, and this watch asked
+   * for its preset and scene alone. A gen-3 unit has been asked since 17
+   * December (gen3Poll). So with the preset and scene where they were, the
+   * AM4 is asked how each pedal stands, and every fourth time which channel
+   * it is on, and one that is not as Play was last told has Play read them
+   * all afresh.
+   *
+   * IT GIVES WAY TO EVERYTHING. Not while a press, a scene or a preset is on
+   * its way, nothing it asks is asked twice, and where an answer does not
+   * come it leaves the link alone for five turns: a poor link is the one
+   * that can least spare it. A pedal pressed here while it was asking is
+   * not judged (doubtful).
+   */
+  const pedalWatch = { turn: 0, rest: 0 }
+  async function am4PedalWatch() {
+    if (pedalWatch.rest > 0) return void pedalWatch.rest--
+    const at = moves
+    const busy = () => moveOut() || held.size > 0 || owed.some((e) => e.state === 'out')
+    if (told.moves !== at || !slotsKnown || busy()) return
+    const all = pedalWatch.turn++ % 4 === 3
+    const list = (slotsKnown.slots || [])
+      .filter((code) => code && am4Known(code))
+      .flatMap((code) => (all ? [offOf(code), channelOf(code)] : [offOf(code)]))
+      .filter((q) => told.by.has(q.pressed))
+    if (!list.length) return
+    const said = await askEach(list, { priority: 'poll', again: false, still: () => moves === at && !busy() && !closed })
+    if (!said || said === SKIPPED || moves !== at || busy()) return
+    if (said.some((v) => v === null)) pedalWatch.rest = 5
+    const now = list.filter((q, i) => said[i] !== null && !rejected(said[i]) && !doubtful(q) && told.by.has(q.pressed) && told.by.get(q.pressed) !== said[i])
+    if (!now.length) return
+    say(`switched at the AM4 itself (${now.map((q) => q.what).join(', ')}): Play reads the pedals again`)
+    emit({ type: 'changed', scope: 'grid' })
+  }
+
   async function am4Poll() {
     /* A scene or a preset of this device's on its way: where the AM4 is meanwhile is no news (`sure` finds out what became of it). */
     if (moveOut()) return
@@ -8424,6 +8553,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     }
     notePreset({ number: s.location, name: s.name }, false)
     noteScene(s.scene, true)
+    await am4PedalWatch()
   }
 
   /*

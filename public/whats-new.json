@@ -1,6 +1,21 @@
 {
   "days": [
     {
+      "date": "2026-12-26",
+      "day": "26 December 2026",
+      "version": "3.0.61",
+      "lines": [
+        {
+          "text": "AM4 and VP4: step on a footswitch on the unit and the pedal changes in the app too, a moment later. Over Bluetooth it works with this update; through a computer or a Pi, once its app has updated.",
+          "only": null
+        },
+        {
+          "text": "AM4 and VP4 over Bluetooth: if the connection stalls for a few seconds, the pedals you tapped no longer flip on and off by themselves when it comes back.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-24",
       "day": "24 December 2026",
       "version": "3.0.60",
@@ -203,25 +218,6 @@
         },
         {
           "text": "The quick preset numbers over the preset list now end on the unit’s last preset too: 1023 on an Axe-Fx III with 1,024, 511 on an FM3 or FM9, 103 on an AM4.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-12-13",
-      "day": "13 December 2026",
-      "version": "3.0.8",
-      "lines": [
-        {
-          "text": "Axe-Fx III: all 1,024 presets now show as soon as it connects, with nothing to switch on. An original Axe-Fx III (not a Mark II or Turbo) holds 512: the app asks it once and goes to 512 by itself when it says so, or switch the rest off in Settings → My rig → Axe-Fx III presets.",
-          "only": null
-        },
-        {
-          "text": "Settings → Account has Email me about big updates: a few emails a year when something big comes out, like a new version. It’s off unless you turn it on, and every email has a link to stop them.",
-          "only": null
-        },
-        {
-          "text": "If you share what gear works, the app now also notes when you get or play a NAM capture (never which capture), and asks you once more before it does.",
           "only": null
         }
       ]
