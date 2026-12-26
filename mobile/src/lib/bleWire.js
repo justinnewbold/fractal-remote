@@ -108,7 +108,7 @@ import {
   toHex
 } from './fractal-sysex.mjs'
 import { outlineChain } from './chain-outline.js'
-import { am4EditAllowed, asksOf, blockParamsOf, buildAm4ReadAll, buildAm4ReadOne, chunksFromEach, editBlock, knobFrame, modelFrame, modelsOf, readAllCollector, readAm4One, readEach, readsOf, registerFromEach, settingsOf } from './am4-edit.js'
+import { am4EditAllowed, askBoostLevel, asksOf, blockParamsOf, boostTopOf, OUT_BOOST, withBoostTop, buildAm4ReadAll, buildAm4ReadOne, chunksFromEach, editBlock, knobFrame, modelFrame, modelsOf, readAllCollector, readAm4One, readEach, readsOf, registerFromEach, settingsOf } from './am4-edit.js'
 import * as fm3Edit from './fm3-edit.js'
 import * as fm9Edit from './fm9-edit.js'
 import * as axefx3Edit from './axefx3-edit.js'
@@ -5749,6 +5749,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * said on screen. The amp's cab section is a second register: nothing from
    * that one leaves its knobs out, and says so in the log.
    */
+  /* How far this unit's amp boost level goes, once its own words have said (lib/am4-edit OUT_BOOST). */
+  let boostTop = null
   async function am4Params(eid) {
     const code = blockNumber(eid)
     const b = am4KnobsShut(code) ? null : editBlock(code)
@@ -5758,12 +5760,18 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     /* Kept from a moment ago (editKept): nothing to send, or only the registers written since. */
     const kept = editKept.get(code)
     const fresh = !!kept && time.now() - kept.at < EDIT_FRESH_MS && time.now() - kept.whole < EDIT_WHOLE_MS
-    if (fresh && !kept.stale.size) return blockParamsOf(code, kept.chunks, { channel: kept.channel, bypassed: kept.bypassed })
+    if (fresh && !kept.stale.size) return withBoostTop(blockParamsOf(code, kept.chunks, { channel: kept.channel, bypassed: kept.bypassed }), boostTop)
     /* A scene or preset changed while this was read: given up on where there is more of it to read (movedUnder), else answered but not kept for the next read, which is the new scene's (moved). */
     const at = moves
     await placedHere(code)
     const started = time.now()
-    const [ch, off] = fresh ? [kept.channel, kept.bypassed] : await askEach([channelOf(code), offOf(code)], { priority: 'editRead' })
+    /* And how the amp's boost level is worded, until it has said how far it goes on this unit (boostTopOf). */
+    const boost = code === OUT_BOOST.block && boostTop === null ? [{ out: askBoostLevel(), match: (f) => readAm4One(f, OUT_BOOST.block, OUT_BOOST.setting), ms: WAIT.am4Bypass, what: 'the amp’s boost level', back: 64 }] : []
+    const [ch, off, one] = fresh ? [kept.channel, kept.bypassed] : await askEach([channelOf(code), offOf(code), ...boost], { priority: 'editRead' })
+    if (one && !rejected(one) && boostTop === null) {
+      boostTop = boostTopOf(one)
+      if (boostTop !== null) say(`the amp’s boost level goes to +${boostTop} dB on this AM4 (“${one.text}”)`)
+    }
     const chunks = fresh ? new Map(kept.chunks) : new Map()
     for (const r of readsOf(code)) {
       if (fresh && chunks.has(r.key) && !kept.stale.has(r.key)) continue
@@ -5791,7 +5799,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     const channel = Number.isInteger(ch) ? ch : 0
     const bypassed = typeof off === 'boolean' ? off : undefined
     if (moves === at) editKept.set(code, { at: time.now(), whole: fresh ? kept.whole : time.now(), channel, bypassed, chunks, stale: new Set() })
-    const out = blockParamsOf(code, chunks, { channel, bypassed })
+    const out = withBoostTop(blockParamsOf(code, chunks, { channel, bypassed }), boostTop)
     say(`read the ${b.slug}’s settings in ${((time.now() - started) / 1000).toFixed(1)} s${fresh ? ' (the register written)' : ''}: ${out.named.length} knobs, channel ${Number.isInteger(ch) ? CH[ch] : 'A (not read)'}`)
     return out
   }

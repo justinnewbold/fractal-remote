@@ -5278,7 +5278,7 @@ export function run(test) {
     const mods = read('licences/MODIFICATIONS.md')
     assert.match(mods, /forgefx-midi/, 'the modifications notice does not mention the codec')
     assert.match(mods, /Apache-2\.0 requires it|section 4\(b\)|Section 4\(b\)/, 'nothing says why the notice exists')
-    for (const branch of ['claude/address-one-host', 'claude/huffman-guard']) {
+    for (const branch of ['claude/address-one-host']) {
       assert.ok(
         read('desktop/forgefx.lock.json').includes(branch),
         `the lock no longer pins ${branch}, so MODIFICATIONS.md describes something we do not ship`

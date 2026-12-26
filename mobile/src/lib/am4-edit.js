@@ -457,6 +457,30 @@ export function blockParamsOf(code, chunks, { channel = 0, bypassed, capture } =
   return out
 }
 
+/**
+ * THE AMP'S OUT BOOST LEVEL WENT TO +4 dB UNTIL FIRMWARE 2.02 AND GOES TO +10
+ * FROM 3.00 (10 December 2026), and a knob is read and sent as a place along
+ * its travel. So by the old top the app said 4 dB and the unit gave 10. The
+ * unit does not say its firmware here, but it words the value ("5.0 dB"), and
+ * its words over its place are the top: `boostTopOf` of one setting read on
+ * its own (readAm4One), null where the knob is at nought and cannot tell.
+ * `withBoostTop` puts a block's answer right for it; not known, it is 10, the
+ * way round that can never be louder than the screen says.
+ */
+export const OUT_BOOST = Object.freeze({ block: 0x3a, setting: 8, tops: Object.freeze([4, 10]) })
+export const askBoostLevel = () => am4Frame({ pidLow: OUT_BOOST.block, pidHigh: OUT_BOOST.setting, action: AM4.READ_LONG })
+export function boostTopOf(one) {
+  const words = /^\s*([+-]?\d+(?:\.\d+)?)/.exec(one?.text ?? '')
+  const place = Number(one?.wire) / 65534
+  if (!words || !(place > 0.02)) return null
+  const top = Number(words[1]) / place
+  return top > 3 && top < 5 ? 4 : top > 8.5 && top < 11.5 ? 10 : null
+}
+export function withBoostTop(out, top) {
+  if (top !== 4 || out?.slug !== 'amp') return out
+  return { ...out, named: out.named.map((k) => (k.id === OUT_BOOST.setting ? { ...k, max: top, value: Math.round(k.norm * top * 10) / 10 } : k)) }
+}
+
 /** The models a block offers, as GET /blocks/<slug>/types answers on the computer: ForgeFX's blockTypes. */
 export function modelsOf(slug) {
   const t = settingsOf(slug).find((p) => p.key === 'type')
