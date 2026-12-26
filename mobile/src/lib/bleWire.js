@@ -2358,8 +2358,46 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   const sorts = { value: { seen: 0, silent: 0, off: false, what: 'a change' }, command: { seen: 0, silent: 0, off: false, what: 'a save or a name' } }
   const sortOf = (e) => (e.kind === 'save' || e.kind === 'name' ? sorts.command : sorts.value)
   const VOUCHED = 4
+  const TALLY_MS = 10000
   /* The block and the setting a change is to. */
   const settingOf = (out) => out.slice(6, 10).join(',')
+
+  /*
+   * WHO ELSE IS CHANGING IT. An AM4 answers every change it takes, whoever
+   * sent it, so more answers for one setting than this app sent changes is
+   * something else sending to it, or messages going round in a loop. A
+   * customer's video (26 December 2026): Reverb tapped on once, and the AM4's
+   * own screen flipped it on and off eleven times in five seconds, where the
+   * app sends "on" six times at the most and never "off". Nothing in a log
+   * could say where the rest came from. Written down only: nothing is sent
+   * for it and nothing on screen changes. A count starts afresh once nothing
+   * has gone or come for that setting for TALLY_MS.
+   */
+  const tallies = new Map()
+  function tallyOf(key) {
+    const now = time.now()
+    let t = tallies.get(key)
+    if (!t || now - t.at > TALLY_MS) tallies.set(key, (t = { sent: 0, heard: 0, said: 0, from: now, at: now, values: [] }))
+    t.at = now
+    return t
+  }
+  function tallyHeard(f) {
+    if (f.length !== 64 || f[10] !== 1 || f[11] !== 0) return
+    const block = f[6] | (f[7] << 7)
+    const setting = f[8] | (f[9] << 7)
+    /* A block's on and off and its channel: what this app sends nowhere but through `sure`. */
+    if ((setting !== 0x0003 && setting !== 0x07d2) || !am4Known(block)) return
+    const t = tallyOf(settingOf(f))
+    t.heard += 1
+    t.values.push(setting === 0x0003 ? (f[19] || f[20] ? 'off' : 'on') : toHex(f.slice(18, 21)))
+    if (t.values.length > 8) t.values.shift()
+    const extra = t.heard - t.sent
+    if (extra <= 0 || extra < t.said * 2) return
+    t.said = extra
+    say(
+      `the AM4 answered ${t.heard} change${t.heard === 1 ? '' : 's'} to block ${toHex([block])}’s ${setting === 0x0003 ? 'on and off' : 'channel'} in ${Math.round(time.now() - t.from)} ms, and this app sent ${t.sent}: something else is changing it, or messages are going round (the last it said: ${t.values.join(', ')})`
+    )
+  }
 
   function settle(e, state) {
     if (e.state !== 'out') return
@@ -2377,6 +2415,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   /* A frame from the AM4 that is a receipt: noted on the change it is for, and true. Any other frame is left for whoever asked for it. */
   function takeReceipt(f, now) {
     if (f.length !== 64 && f.length !== 18) return false
+    tallyHeard(f)
     owed = owed.filter((e) => e.state === 'out' || now - e.at < (e.state === 'gone' ? GONE_MS : LATE_MS))
     lately = lately.filter((e) => now - e.inAt < LATE_MS)
     const same = (e) => receiptOf(f, e.out) === 'same'
@@ -2503,6 +2542,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         sent: (t) => {
           e.at = t
           e.sends += 1
+          tallyOf(e.key).sent += 1
           /* The first of them that nothing at all has come back since. */
           if (!(lastWent.get(e.key) > lineHeard)) lastWent.set(e.key, t)
           if (e.state === 'out' && !owed.includes(e)) owed.push(e)
