@@ -1223,7 +1223,8 @@ function fakeAm4(sx, o) {
       const ch = state.channel.get(pidLow === 0x3e ? 0x3a : pidLow) ?? 0
       const wire = chunk.values[ch * (chunk.count / 4) + pidHigh]
       state.onesAsked = (state.onesAsked ?? 0) + 1
-      const raw = forty(0, `${wire}`)
+      /* `worded(block, setting, wire)`: how this unit words it, where a test says. */
+      const raw = forty(0, opt.worded?.(pidLow, pidHigh, wire) ?? `${wire}`)
       raw[0] = wire & 0xff
       /* A switch's number is in the low byte, with bits of something else over it at times (Bypass Mode, in the recording). */
       raw[1] = pidHigh === 4 && wire < 0x100 ? 0x7f : (wire >> 8) & 0xff
@@ -17706,7 +17707,7 @@ export function run(test) {
     await drive(t.clock, t.wire.request('/scene', { method: 'POST', body: JSON.stringify({ index: 2 }) }))
     const scene = t.frames().length
     await ask('/preset/blocks/58/params')
-    assert.deepEqual(kinds(scene).filter((k) => k !== 'preset'), ['ask 7dd', 'ask 3', 'read 3a', 'read 3e'])
+    assert.deepEqual(kinds(scene).filter((k) => k !== 'preset'), ['ask 7dd', 'ask 3', 'ask 8', 'read 3a', 'read 3e'], 'and how far the boost level goes, asked until the unit has said (lib/am4-edit OUT_BOOST)')
     /* And kept only a moment: five seconds after its last read, it is read whole. */
     await advance(t.clock, 6000)
     const later = t.frames().length

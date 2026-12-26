@@ -687,7 +687,8 @@ export function run(test) {
       assert.equal(told(await drive(t.clock, open(t, 0x76))), told(await (async () => (await advance(t.clock, 6000), drive(t.clock, open(t, 0x76))))()))
       await advance(t.clock, 6000)
     }
-    assert.equal(t.unit.state.onesAsked ?? 0, 0, 'a setting was asked for by itself where the block could be read whole')
+    /* The amp's boost level alone, once at each opening: its words say how far it goes (lib/am4-edit OUT_BOOST). */
+    assert.equal(t.unit.state.onesAsked ?? 0, 3, 'a setting was asked for by itself where the block could be read whole')
   })
 
   test('a block whose settings never come back whole is asked for one setting at a time, and shows the very same knobs', async () => {
@@ -712,7 +713,7 @@ export function run(test) {
     lost = () => false
     const from = t.unit.state.onesAsked
     assert.equal(told(await drive(t.clock, open(t, 0x3a))), right.get(0x3a))
-    assert.equal(t.unit.state.onesAsked, from)
+    assert.equal(t.unit.state.onesAsked, from + 1, 'only the boost level’s words')
   })
 
   test('a knob turned over a link that drops one of its messages ends where it was left, and is never sent onto another preset', async () => {

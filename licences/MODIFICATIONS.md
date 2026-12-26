@@ -74,6 +74,7 @@ no reason to care about because upstream has no phone on the other end.
 | Drive a VP4 as an AM4 when the computer app says so (`server/src/drivers/modelSwap.ts`, `POST /vp4/as-am4`, the registry's detect): the AM4 driver over a transport that swaps the model byte 0x15 for the VP4's 0x14 each way, check byte and all; off by default | A recording of VP4-Edit showed it sends a VP4 the AM4's own messages with that one byte different, so a VP4 can have the AM4's editing, saving, names, levels and NAM through the computer. Off unless asked for, so every other VP4 is driven as it was |
 | Say how the computer has been doing (`server/src/pulse.ts`, `GET /pulse`): a quarter of an hour of how late the server ran, memory, swap, load, heat, low power, Wi-Fi signal and each loss of the relay; and a 12 s relay heartbeat in place of 25 | A Raspberry Pi went slow and then silent for half a minute, and nothing could say whether the Pi or its network was the cause. Nothing is asked of the unit, and no network or address is named |
 | Say every pedal pressed on an AM4 itself (`server/src/drivers/am4.ts` `#switchedAtUnit`, `server/src/am4Nam.ts` `switchOf`): the edit watch asks each placed block its on and off beside its channel, and says `changed` when one moved | The edited bit the watch went by goes on at the first press and stays on until a save, so a phone was told of that press and of none after it. A read only, by the question every AM4 block answers; the server's own presses are not told back. |
+| Tell which top an AM4's amp Out Boost Level has (`server/src/am4BoostTop.ts`, and the AM4 driver's `blockParams`), from the unit's own words for the value | It is +4 dB until firmware 2.02 and +10 from 3.00, and the setting travels as a place along that travel, so one of the two was always said wrong. Asked once for a unit, and nothing is written. |
 
 ## forgefx-midi — the preset codec
 
@@ -83,6 +84,8 @@ no reason to care about because upstream has no phone on the other end.
 | What we changed | Why |
 |---|---|
 | Guard the gen-3 Huffman tree builder against an empty or truncated bitstream | The reader answers 0 past the end of its buffer and a 0 bit means "internal node, read two more subtrees", so it recursed for ever. Six slots of one FM3 answered every summary request with a stack overflow. |
+| Drive every Axe-Fx II, not only the XL+ | Every gen-2 message was addressed to the XL+'s model byte, and a unit ignores messages meant for another model. |
+| Add the models newer firmware brought: an AM4's choruses (2.01), three amps (2.02), two Ladder filters, 21 DynaCabs and an Out Boost Level to +10 dB (3.00); an FM3's five amps, one drive and nine choruses (13.0); an Axe-Fx III's two Ladder filters and thirteen DynaCabs (33.00) | A preset on one of them showed no name for it, and it could not be picked. Every name is appended after the ones that were there, in the order Fractal's own files and release notes give; none that was there moved. |
 
 Its `NOTICE` file is reproduced at
 [`forgefx-midi-NOTICE.txt`](forgefx-midi-NOTICE.txt), as its author wrote
