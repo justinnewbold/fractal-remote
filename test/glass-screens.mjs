@@ -338,7 +338,7 @@ export function run(test) {
   })
 
   test('glass screens: the words on these screens say nothing a glass pass may not', () => {
-    /* Edit (Beta) is another feature, and keeps its word; Bluetooth is never a beta. */
+    /* Bluetooth is never a beta. */
     const betaBluetooth = (s) => /bluetooth[^.]*\bbeta\b|\bbeta\b[^.]*bluetooth/i.test(s)
     const misses = []
     for (const file of FILES) {
