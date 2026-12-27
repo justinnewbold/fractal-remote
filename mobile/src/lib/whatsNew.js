@@ -12,10 +12,10 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-26",
     "day": "26 December 2026",
-    "version": "3.0.65",
+    "version": "3.0.67",
     "lines": [
       {
-        "text": "VP4: every block has its knobs in Edit and in the pop-up when you hold a pedal, not only NAM.",
+        "text": "Hold a pedal and tap its model’s name to pick another, like one drive for a different drive. And on a VP4, every block has its knobs there and in Edit now, not only NAM.",
         "only": null
       },
       {

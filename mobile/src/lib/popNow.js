@@ -27,3 +27,18 @@ export function popNowLine({ channel = '', capture = '', model = '' } = {}) {
 
 /** Whether a channel tap leaves the pop-up up: only where it has knobs and this account has the line. */
 export const popStaysOpen = ({ knobs = false, on = false } = {}) => knobs === true && on === true
+
+/*
+ * AND THE LINE IS A BUTTON WHERE THE BLOCK HAS OTHER MODELS (components/
+ * PopModel): one drive for another without leaving Play. Not a cab, whose
+ * model is chosen through its cab state (Edit's cab picker), and not a NAM
+ * block, whose sound is a capture. Only once the block's read has named the
+ * model it is on: no list is asked for before that.
+ */
+export const popModelFor = ({ slug = '', type = null } = {}) => Boolean(slug) && slug !== 'cab' && slug !== 'nam' && Boolean(type?.name)
+
+/** The small line on that button: what a tap does, or what the unit is being changed to. */
+export const popModelSub = (changing = '') => (changing ? `Changing to ${changing}…` : 'Pick another model ▾')
+
+/** The list's heading. */
+export const popModelTitle = (name = '') => `${name || 'Block'} models`

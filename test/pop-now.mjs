@@ -33,9 +33,28 @@ export async function run(test) {
     /* Drawn only in the pop-up's own knobs (`bare`), once the block has answered, from what its read said: nothing new is asked of the block. */
     const edit = read('mobile/src/screens/Edit.js')
     assert.match(edit, /const popNow = usePopNow\(\) && bare\n/)
-    assert.match(edit, /\{popNow && answered \? <PopNow channel=\{block\.channel\} slot=\{block\.slug === 'nam' \? capture\?\.slot : null\} model=\{block\.slug === 'nam' \? '' : current\?\.name\} \/> : null\}/)
+    assert.match(edit, /\{popNow && answered && !popPick \? <PopNow channel=\{block\.channel\} slot=\{block\.slug === 'nam' \? capture\?\.slot : null\} model=\{block\.slug === 'nam' \? '' : current\?\.name\} \/> : null\}/)
     /* The line's own file reaches a unit only for a capture's name. */
     const comp = read('mobile/src/components/PopNow.js')
     assert.deepEqual([...comp.matchAll(/from '\.\.\/lib\/([^']+)'/g)].map((m) => m[1]).sort(), ['captureList', 'captureListHere', 'popNow', 'theme'])
+  })
+
+  test('pop model: the line is a button for a block with a model to change, never a cab or a NAM block, and the way back is kept for it', () => {
+    const type = { value: 3, name: 'Micro Boost' }
+    assert.equal(n.popModelFor({ slug: 'drive', type }), true)
+    assert.equal(n.popModelFor({ slug: 'amp', type }), true)
+    for (const no of [{ slug: 'cab', type }, { slug: 'nam', type }, { slug: 'drive', type: null }, { slug: 'drive', type: { value: 3 } }, { type }, undefined]) assert.equal(n.popModelFor(no), false)
+    assert.equal(n.popModelSub(), 'Pick another model ▾')
+    assert.equal(n.popModelSub('Rat Distortion'), 'Changing to Rat Distortion…')
+    assert.equal(n.popModelTitle('Drive'), 'Drive models')
+    /* It asks and never writes: a pick is Edit's own. */
+    const comp = read('mobile/src/components/PopModel.js')
+    assert.doesNotMatch(comp, /lib\/device|lib\/rig/)
+    assert.match(comp, /m\.value === current\?\.value \? onOpen\(false\) : onPick\(m\)/, 'a tap on the model it is already on sends it again')
+    /* The Undo Edit offers after a pick has somewhere to live: only for the block and the load it was made under. */
+    const pop = read('mobile/src/components/PopKnobs.js')
+    assert.match(pop, /modelUndo=\{modelUndo && modelUndo\.eid === eid && modelUndo\.rev === bufferRev \? modelUndo\.snap : null\}/)
+    assert.match(pop, /restoring=\{restoring\[eid\] \|\| null\}/)
+    assert.match(pop, /undoSaid=\{undoSaid && undoSaid\.eid === eid && undoSaid\.rev === bufferRev \? undoSaid : null\}/)
   })
 }

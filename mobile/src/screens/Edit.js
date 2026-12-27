@@ -121,6 +121,8 @@ import Sheet from '../components/Sheet'
 import BlockSettings from '../components/BlockSettings'
 import BlockMenu from '../components/BlockMenu'
 import CapturePicker from '../components/CapturePicker'
+import PopModel from '../components/PopModel'
+import { popModelFor } from '../lib/popNow'
 import PopNow from '../components/PopNow'
 import { usePopNow } from '../lib/usePopNow'
 import QuickBuild from '../components/QuickBuild'
@@ -1094,11 +1096,12 @@ export function BlockPanel({
    * DRAWN IN PLAY'S HOLD POP-UP (components/PopKnobs; lib/holdPop): "have
    * the knobs only pop up above the channels" (Justin, 10 November 2026).
    * The knobs and their pages, read and written by the same code, and
-   * nothing else (lib/holdPop POP_LEAVES_OUT). The pop-up draws it as the
+   * the model as a button over them (components/PopModel, 26 December 2026),
+   * and nothing else (lib/holdPop POP_LEAVES_OUT). The pop-up draws it as the
    * panel below too, which takes out the name's row, Copy channel and the
    * on/off button, and hands it no channels, since its own are under the
-   * knobs. What `bare` adds is the rest: no model list and no cab state
-   * are asked for, so no model and no IR picker are drawn, and the Level
+   * knobs. What `bare` adds is the rest: no cab state is asked for, so no
+   * cab and no IR picker are drawn, and the Level
    * is left to Edit. False everywhere else.
    */
   bare = false,
@@ -1169,6 +1172,8 @@ export function BlockPanel({
   const [picking, setPicking] = useState(false)
   /* What is typed into the model find box. */
   const [hunt, setHunt] = useState('')
+  /* The name of the model just picked, while the unit is changing to it (the pop-up's button says it). */
+  const [changing, setChanging] = useState('')
   const [loading, setLoading] = useState(false)
   /* The block's read has come back at least once (for the line that says its knobs need a newer computer app, below). */
   const [answered, setAnswered] = useState(false)
@@ -1292,7 +1297,7 @@ export function BlockPanel({
       try {
         const [p, t] = await Promise.all([
           live.firstRead(eid),
-          /* The pop-up's knobs (`bare`) draw no model, so no list of them is asked for. */
+          /* The pop-up's (`bare`) list of models is asked for once its knobs are in, below, so it never holds them up. */
           bare ? [] : blockTypes(block.slug).catch(() => [])
         ])
         /* After the params, not beside them: both are a read of the whole
@@ -1309,6 +1314,13 @@ export function BlockPanel({
         setModels(t || [])
         setType_(p?.type ?? null)
         setCab(c)
+        /* The pop-up's own model button (components/PopModel): a list that will not come leaves the plain line that names the model. */
+        if (bare && popModelFor({ slug: block.slug, type: p?.type }))
+          blockTypes(block.slug)
+            .then((list) => {
+              if (!stop) setModels(list || [])
+            })
+            .catch(() => {})
       } catch (err) {
         if (!stop) {
           onError(err.message)
@@ -1770,13 +1782,16 @@ export function BlockPanel({
     }
   }
 
-  const swap = async (value) => {
+  const swap = async (value, name = '') => {
     setPicking(false)
     setHunt('')
+    setChanging(name)
     try {
       await live.during(() => applyModel(value))
     } catch (err) {
       onError(err.message)
+    } finally {
+      setChanging('')
     }
   }
 
@@ -1896,6 +1911,8 @@ export function BlockPanel({
   const namPicker = namOnUnit && pickerOn && Number.isInteger(capture?.slot)
   /* The model picker in that row (a panel wide enough): then it is not under the knobs. */
   const modelUp = tidy && headShape(wide).model && models.length > 0
+  /* The pop-up's own button for the model, over the knobs (components/PopModel), in place of the one under them. */
+  const popPick = popNow && models.length > 0 && popModelFor({ slug: block.slug, type })
   /* The i beside the model, for a kind Amp & pedal names has a page for (lib/editMore gearStart): only the Edit screen hands onModelInfo over. */
   const infoAt = onModelInfo ? gearStart(block.slug, current?.name) : null
   const modelInfo = infoAt ? () => onModelInfo(infoAt) : null
@@ -2086,7 +2103,28 @@ export function BlockPanel({
       {/* One the computer answers the knobs of (lib/ownBlocks `turns`), on a computer app from before it could: its read came back with none. */}
       {block.turns === true && answered && !loading && !params.length ? <Note>{OWN_KNOBS_NEED_COMPUTER}</Note> : null}
 
-      {popNow && answered ? <PopNow channel={block.channel} slot={block.slug === 'nam' ? capture?.slot : null} model={block.slug === 'nam' ? '' : current?.name} /> : null}
+      {/* In the pop-up: the model it is on, a button where there are others to pick (components/PopModel), and otherwise the line alone. */}
+      {popPick ? (
+        <PopModel
+          name={titled(block.name)}
+          channel={block.channel}
+          current={current}
+          matches={matches}
+          more={more}
+          hunt={hunt}
+          onHunt={setHunt}
+          open={picking}
+          onOpen={(up) => {
+            setHunt('')
+            setPicking(up)
+          }}
+          changing={changing}
+          disabled={!!restoring}
+          note={modelNote}
+          onPick={(m) => swap(m.value, m.name)}
+        />
+      ) : null}
+      {popNow && answered && !popPick ? <PopNow channel={block.channel} slot={block.slug === 'nam' ? capture?.slot : null} model={block.slug === 'nam' ? '' : current?.name} /> : null}
       {/* A NAM block's capture, first: it is the block's sound, as a model is an amp's. */}
       {namPicker ? <CapturePicker slot={capture.slot} choosing={capturing} disabled={!!restoring || capturing !== null || rereading} onPick={pickCapture} block={block} onChanged={captureChanged} /> : null}
 
@@ -2296,7 +2334,7 @@ export function BlockPanel({
           {modelInfo ? <ModelInfo onPress={modelInfo} /> : null}
         </View>
       ) : null}
-      {models.length && !modelUp ? (
+      {models.length && !modelUp && !popPick ? (
         <View style={{ gap: space.sm }}>
           <Press
             caption="Model"
