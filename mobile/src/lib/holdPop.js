@@ -70,10 +70,12 @@ export const popKnobsFor = (on, block) => on === true && Boolean(block) && block
  * name for its title), the channels (the pop-up's own are under the knobs,
  * always on screen), Copy channel, the on/off button (one tap on the block
  * does it; on an AM4's amp, whose tap is its boost, the pop-up has a button
- * of its own for it over the channels, components/AmpOnOff), the read-only Level, the model and the IR. A block's own knob
+ * of its own for it over the channels, components/AmpOnOff), the read-only Level and the IR. The model is in it since 26 December
+ * 2026, as a button over the knobs (components/PopModel): "like a different
+ * drive pedal ... if I'm on drive". A block's own knob
  * pages stay: they are how its other knobs are reached.
  */
-export const POP_LEAVES_OUT = ['name', 'colour', 'channels', 'copy', 'engaged', 'level', 'model', 'ir']
+export const POP_LEAVES_OUT = ['name', 'colour', 'channels', 'copy', 'engaged', 'level', 'ir']
 
 /** How tall each channel is with the knobs over it: a thumb's 44 and a little, where alone it is 72. Every point saved is a knob's. */
 export const POP_CHANNEL_TALL = 56

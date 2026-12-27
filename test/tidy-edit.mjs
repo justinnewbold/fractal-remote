@@ -200,7 +200,7 @@ export function run(test) {
     assert.match(panel, /width: cell \|\| '30%'/, 'a knob’s cell is not its old share of the row where the tidier Edit is closed')
     assert.match(panel, /onScrollLock=\{onScrollLock\} \{\.\.\.\(cell \? \{ size: knobSize\(cell\) \} : null\)\} onHold=\{onHoldKnob \? \(\) => onHoldKnob\(eid, p\.id\) : null\} \/>/)
     assert.match(panel, /\{panel \|\| tidy \|\| \['input', 'output'\]\.includes\(block\.slug\) \? null : \( <Press label=\{unsure \? 'Turn it off' : engaged \? 'Engaged' : 'Bypassed'\}/)
-    assert.match(panel, /\{models\.length && !modelUp \? \( <View style=\{\{ gap: space\.sm \}\}> <Press caption="Model"/)
+    assert.match(panel, /\{models\.length && !modelUp && !popPick \? \( <View style=\{\{ gap: space\.sm \}\}> <Press caption="Model"/)
     /* The one row has everything the rows it replaces had: the name, the channels (not during an Undo), the on/off (never on the chain's two ends), the model where it fits, and Color under the knobs. */
     const row = panel.slice(panel.indexOf('{tidy ? ( <View style={TIDY_HEAD}>'), panel.indexOf('{modelUp && picking ?'))
     assert.ok(row.length > 200, 'the block’s one row is not drawn')

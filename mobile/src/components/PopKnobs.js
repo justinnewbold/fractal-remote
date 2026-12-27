@@ -17,9 +17,6 @@ const ofScene = (s) => s.sceneIndex
 const ofBufferRev = (s) => s.bufferRev
 const ofCaps = (s) => s.capabilities
 
-/* The pop-up's knobs pick no model, so the three things Edit keeps for a model pick have nothing to keep. */
-const nothing = () => {}
-
 /*
  * THE KNOBS IN PLAY'S HOLD POP-UP, over its channels (lib/holdPop says
  * where a hold gets them; screens/Stage draws the pop-up).
@@ -36,8 +33,8 @@ const nothing = () => {}
  * door (lib/editDoor) and held by the same rules for what Edit may send.
  * Nothing new goes down the wire.
  *
- * WHAT IS IN IT: the block's knobs, and its pages where it has more than
- * one. Nothing else (lib/holdPop POP_LEAVES_OUT). The channels are the
+ * WHAT IS IN IT: the model as a button (components/PopModel), the block's
+ * knobs, and its pages where it has more than one. Nothing else (lib/holdPop POP_LEAVES_OUT). The channels are the
  * pop-up's own, under this, and work the moment it opens: this part reads
  * after it is up, says it is reading while it does, and says so in Edit's
  * own words if the unit would not answer, with the channels still there.
@@ -79,6 +76,16 @@ export default function PopKnobs({
 
   const [error, setError] = useState(null)
   const eid = block ? idOf(block) : null
+  /* What Edit keeps over its own block view for a model pick, kept here the same way (as components/BlockSide does): the way back outlives the view, which is drawn again at every channel and scene change. Each says which block and which load it was made under. */
+  const [modelUndo, setModelUndo] = useState(null)
+  useEffect(() => setModelUndo(null), [eid, bufferRev])
+  const [restoring, setRestoring] = useState({})
+  const [undoSaid, setUndoSaid] = useState(null)
+  useEffect(() => {
+    if (!undoSaid || undoSaid.bad) return undefined
+    const t = setTimeout(() => setUndoSaid(null), 10000)
+    return () => clearTimeout(t)
+  }, [undoSaid])
   /* Another block held: the last one's complaint is not this one's. */
   useEffect(() => setError(null), [eid])
 
@@ -113,12 +120,19 @@ export default function PopKnobs({
           focus={null}
           onError={setError}
           onScrollLock={lock}
-          modelUndo={null}
-          onModelUndo={nothing}
-          restoring={null}
-          onRestoring={nothing}
-          undoSaid={null}
-          onUndoSaid={nothing}
+          modelUndo={modelUndo && modelUndo.eid === eid && modelUndo.rev === bufferRev ? modelUndo.snap : null}
+          onModelUndo={(snap) => setModelUndo((u) => (snap ? { eid, rev: bufferRev, snap } : u && u.eid === eid ? null : u))}
+          restoring={restoring[eid] || null}
+          onRestoring={(p) =>
+            setRestoring((all) => {
+              const next = { ...all }
+              if (p) next[eid] = p
+              else delete next[eid]
+              return next
+            })
+          }
+          undoSaid={undoSaid && undoSaid.eid === eid && undoSaid.rev === bufferRev ? undoSaid : null}
+          onUndoSaid={(said) => setUndoSaid(said ? { ...said, eid, rev: bufferRev } : null)}
           overBle={viaBle}
         />
       )}

@@ -81,7 +81,7 @@ export function run(test) {
     assert.equal(r.popKnobsFor(1, { name: 'Drive 1' }), false)
 
     /* His "the knobs only": what the pop-up leaves out of Edit's block view, and a thumb's channel under them. */
-    assert.deepEqual(r.POP_LEAVES_OUT, ['name', 'colour', 'channels', 'copy', 'engaged', 'level', 'model', 'ir'])
+    assert.deepEqual(r.POP_LEAVES_OUT, ['name', 'colour', 'channels', 'copy', 'engaged', 'level', 'ir'])
     assert.ok(r.POP_CHANNEL_TALL >= 44, 'a channel under the knobs is smaller than a thumb')
   })
 
@@ -216,9 +216,12 @@ export function run(test) {
     const panel = edit.slice(edit.indexOf('export function BlockPanel('), edit.indexOf('function BlockColour('))
     assert.match(panel, /onUndoSaid,\s+bare = false,\s+overBle = false,\s+panel = false,[^]*?onModelInfo = null,\s+onHoldKnob = null\n\}\) \{/)
     assert.match(panel, /\{channels\?\.length > 1 && !tidy \? \(\s+<View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>\s+\{channels\.map\(/, 'Edit’s channel row is drawn with no channels handed to it')
-    assert.match(panel, /bare \? \[\] : blockTypes\(block\.slug\)\.catch\(\(\) => \[\]\)/, 'the pop-up asks for the model list')
+    assert.match(panel, /bare \? \[\] : blockTypes\(block\.slug\)\.catch\(\(\) => \[\]\)/, 'the pop-up’s knobs wait for the model list')
+    assert.match(panel, /setCab\(c\)\s+if \(bare && popModelFor\(\{ slug: block\.slug, type: p\?\.type \}\)\)\s+blockTypes\(block\.slug\)\s+\.then\(\(list\) => \{\s+if \(!stop\) setModels\(list \|\| \[\]\)\s+\}\)\s+\.catch\(\(\) => \{\}\)/, 'the pop-up’s models are not asked for after its knobs')
+    assert.match(panel, /const popPick = popNow && models\.length > 0 && popModelFor\(\{ slug: block\.slug, type \}\)/)
+    assert.match(panel, /onPick=\{\(m\) => swap\(m\.value, m\.name\)\}/, 'the pop-up changes a model by a way of its own')
     assert.match(panel, /setModels\(t \|\| \[\]\)/)
-    assert.match(panel, /\{models\.length && !modelUp \? \(\s+<View style=\{\{ gap: space\.sm \}\}>\s+<Press\s+caption="Model"/, 'the model is drawn with no models to choose from')
+    assert.match(panel, /\{models\.length && !modelUp && !popPick \? \(\s+<View style=\{\{ gap: space\.sm \}\}>\s+<Press\s+caption="Model"/, 'the model is drawn with no models to choose from')
     assert.match(panel, /const c = bare \? null : block\.slug === 'cab' \? await readCab\(\(\) => cabState\(eid\), p\) : null/, 'the pop-up asks for the cab state')
     assert.match(panel, /const irList = cab && block\.slug === 'cab' && irs \? irBanks\(cab, irs, \{ named: params \}\) : \[\]/)
     assert.match(panel, /\{irHere && irList\.length \? \(/)
@@ -234,7 +237,7 @@ export function run(test) {
     assert.match(panel, /const sceneRows = sceneRowsFor\(block\.slug, params, levelsOpen && !bare\)\n/)
     /* And once for the line that says what the channel plays, which is the pop-up's alone (lib/popNow, his account until its switch). */
     assert.match(panel, /const popNow = usePopNow\(\) && bare\n/)
-    assert.equal(panel.match(/\bbare\b/g).length, 10, '`bare` changes something else in Edit’s block view')
+    assert.equal(panel.match(/\bbare\b/g).length, 11, '`bare` changes something else in Edit’s block view')
     /* The knobs themselves, and the pages, are not behind `bare` at all: the same lines Edit draws. */
     assert.match(panel, /\{pages\.length > 1 \? \(\s+<SideScroll/)
     assert.match(panel, /<Knob\s+param=\{p\}\s+label=\{p\.label \|\| p\.name\}\s+value=\{valueOf\(p\)\}/)
