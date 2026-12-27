@@ -6,7 +6,7 @@
  * like that these four other buttons are just taking up space on the screen"
  * (Justin, 10 November 2026). Edit opens on a block with its knobs showing;
  * Amp & pedal names, Edit chain, Modifiers and Rename preset and scenes are in
- * More beside Done, with the beta note; Find a control is the magnifier; and
+ * More beside Done; Find a control is the magnifier; and
  * the preset's name, a + tile at the end of the chain, an i beside the model
  * and a knob held still are the shortcuts.
  *
@@ -58,7 +58,7 @@ export function run(test) {
     assert.match(edit, /if \(openEid !== null && presetNumber !== null\) keptOpen\.set\(presetNumber, openEid\)/)
   })
 
-  test('More holds the four buttons that sat under the knobs, by their old rules, and the beta note', async () => {
+  test('More holds the four buttons that sat under the knobs, by their old rules', async () => {
     const { MORE_ROWS } = await rules()
     assert.deepEqual(Object.keys(MORE_ROWS), ['chain', 'modifiers', 'rename', 'gear'])
     assert.deepEqual(
@@ -74,8 +74,8 @@ export function run(test) {
     }
     assert.match(more, /\{onOpenGear \? \( <Press label=\{MORE_ROWS\.gear\.label\}/)
     assert.match(more, /\{vp4Bench\(\) \? <Note tone="hint">\{VP4_NO_EDITS\}<\/Note> : viaBle && noChainLine\(quickBuildHere\(\{ on: quickOn, caps \}\), \{ editor: caps\?\.chainEditor === true, tools: caps\?\.namesWritable === true, mods: caps\?\.modifiers\?\.overWire === true \}\) \? <Note tone="hint">\{noChainLine\(quickBuildHere\(\{ on: quickOn, caps \}\), \{ editor: caps\?\.chainEditor === true, tools: caps\?\.namesWritable === true, mods: caps\?\.modifiers\?\.overWire === true \}\)\}<\/Note> : null\}/)
-    assert.match(more, /<Note tone="warn">\{BETA_NOTE\}<\/Note>/)
-    /* None of the four is a button on the page any more, and the beta note is not a box at its foot. */
+    assert.doesNotMatch(more, /beta/i)
+    /* None of the four is a button on the page any more. */
     const page = edit.slice(edit.indexOf('export default function Edit('), edit.indexOf('<Sheet open={moreOpen}'))
     assert.doesNotMatch(page, /label="Amp & pedal names"|label="Edit chain"|label="Modifiers"|label="Rename preset and scenes"|betaNoteUp/, 'one of the four is back on the page')
     /* The tool opened shows under the chain in the open block's place, until its Close. */
@@ -163,13 +163,13 @@ export function run(test) {
     assert.match(edit, /import \{ headTucked \} from '\.\.\/lib\/editHead'/)
     assert.match(edit, /const \[headWide, setHeadWide\] = useState\(null\)/)
     assert.match(edit, /const tucked = headTucked\(headWide, pending && \(saveTo\.armed \|\| saveTo\.saving\)\)/)
-    assert.match(edit, /<View onLayout=\{\(e\) => setHeadWide\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\} style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space\.md \}\} > \{doneLeft \? <Press label="Done" height=\{40\} onPress=\{onBack\} \/> : null\} <View style=\{HEAD_TITLE\}> <Text accessibilityRole="header" accessibilityLabel="Edit, beta"/)
+    assert.match(edit, /<View onLayout=\{\(e\) => setHeadWide\(Math\.round\(e\.nativeEvent\.layout\.width\)\)\} style=\{\{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space\.md \}\} > \{doneLeft \? <Press label="Done" height=\{40\} onPress=\{onBack\} \/> : null\} <View style=\{HEAD_TITLE\}> <Text accessibilityRole="header"/)
 
     /* RULE 3. The title's side takes what the right side leaves and never less than its floor. `flex: 1`, not a shrink factor: a shared shrink takes a point off the buttons and wraps one where everything fitted. */
     const min = /const HEAD_TITLE_MIN = (\d+)/.exec(edit)
     assert.ok(min, 'the title’s least width is gone')
-    /* Wide enough for "(Beta)", the wider of its two words, on a line of its own; and with plain Save showing on a 375-point phone the four buttons want about 236 of the row’s 343, so a floor over 95 would wrap one where everything fits today. */
-    assert.ok(Number(min[1]) >= 56 && Number(min[1]) <= 90, `${min[1]}: too narrow for “(Beta)” on one line, or wide enough to wrap a button on a 375-point phone with Save showing`)
+    /* Wide enough for "Edit" on a line of its own; and with plain Save showing on a 375-point phone the four buttons want about 236 of the row’s 343, so a floor over 95 would wrap one where everything fits today. */
+    assert.ok(Number(min[1]) >= 56 && Number(min[1]) <= 90, `${min[1]}: too narrow for “Edit” on one line, or wide enough to wrap a button on a 375-point phone with Save showing`)
     assert.match(edit, /const HEAD_TITLE = \{ flex: 1, minWidth: HEAD_TITLE_MIN \}/)
     assert.ok(!/HEAD_TITLE = \{[^}]*flexShrink/.test(edit), 'the title’s side shrinks by a factor again')
     /* The names under the title are a button no wider than their own words: the gap to the buttons is not a place to tap. */

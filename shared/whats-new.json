@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-27",
+      "version": "3.0.68",
+      "lines": [
+        "Edit is out of beta. The word is gone from its title, and so is the note under More."
+      ]
+    },
+    {
       "date": "2026-12-26",
       "version": "3.0.67",
       "lines": [

@@ -10,7 +10,7 @@
  * So Edit opens on a block, its knobs already on the screen (`firstOpen`),
  * and the four buttons that sat under the knobs (Amp & pedal names, Edit
  * chain, Modifiers, Rename preset and scenes) are in one More button beside
- * Done, with the beta note. Find a control is the magnifier beside it. And
+ * Done. Find a control is the magnifier beside it. And
  * three of them have a shortcut where a player would look for them: the
  * preset's name renames, the ＋ tile at the end of the chain edits it, the
  * i beside a model opens Amp & pedal names on that model (`gearStart`), and

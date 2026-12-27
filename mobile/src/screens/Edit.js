@@ -662,7 +662,7 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
        */
     >
       {/*
-        THE TITLE KEEPS ITS WORDS, AND DONE KEEPS ITS PLACE. "Edit (Beta)" came
+        THE TITLE KEEPS ITS WORDS, AND DONE KEEPS ITS PLACE. The title, "Edit (Beta)" then, came
         out one letter to a line (15 November 2026, a 375-point window with
         Confirm changes showing): the buttons took what they needed and the
         title got the seven points left over. lib/editHead has the three
@@ -675,20 +675,12 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
         {/* First in the row, before the title: the buttons on the right still cannot come to where it stands (lib/editHead, rule 1). */}
         {doneLeft ? <Press label="Done" height={40} onPress={onBack} /> : null}
         <View style={HEAD_TITLE}>
-          {/*
-            (BETA), because it is. "I don't feel like the edit screen is ready
-            yet can we add to the screen that it's a beta feature. Next to edit
-            on the edit screen have (Beta) then have a notice at the bottom of
-            the page." Smaller and in the accent colour, so the screen's name
-            is still the first thing read. The notice is at the foot of the
-            page (BETA_NOTE).
-          */}
+          {/* No longer (Beta), since 27 December 2026: "I think we're good enough now that we can take it out of beta." */}
           <Text
             accessibilityRole="header"
-            accessibilityLabel="Edit, beta"
             style={{ color: color.silk, fontSize: font.title, fontWeight: '700' }}
           >
-            Edit <Text style={{ color: color.signal, fontSize: font.lead, fontWeight: '700' }}>(Beta)</Text>
+            Edit
           </Text>
           {/*
             WHERE YOU ARE, not a sentence about it.
@@ -1003,8 +995,7 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
         10 November 2026, by the same rules (`chainTools`, `modsHere`,
         `renameHere`), and what Edit cannot do here said once, where the
         chain editor's row would be (VP4_NO_EDITS on a VP4, lib/editWords noChainLine over
-        Bluetooth or a USB cable). And the beta note, which was a box at the
-        foot of the page.
+        Bluetooth or a USB cable).
       */}
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={MORE_TITLE}>
         <View style={{ gap: space.sm }}>
@@ -1022,7 +1013,6 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
             />
           ) : null}
           {vp4Bench() ? <Note tone="hint">{VP4_NO_EDITS}</Note> : viaBle && noChainLine(quickBuildHere({ on: quickOn, caps }), { editor: caps?.chainEditor === true, tools: caps?.namesWritable === true, mods: caps?.modifiers?.overWire === true }) ? <Note tone="hint">{noChainLine(quickBuildHere({ on: quickOn, caps }), { editor: caps?.chainEditor === true, tools: caps?.namesWritable === true, mods: caps?.modifiers?.overWire === true })}</Note> : null}
-          <Note tone="warn">{BETA_NOTE}</Note>
         </View>
       </Sheet>
     </ScrollView>
@@ -1034,16 +1024,6 @@ export default function Edit({ onBack, onOpenGear, jump = null, beside = false, 
 
 /* The tidier Edit's page: the page's own padding, with the smaller gap between its rows. */
 const PAGE_TIDY = { padding: space.lg, gap: space.md, paddingBottom: space.xxl }
-
-/**
- * What the foot of the Edit screen says, while it is a beta.
- *
- * Plain about what can go wrong (a control that is missing, or that moves
- * differently from the unit) and where to say so, rather than a word that
- * only says "unfinished". Feedback is the row in Settings.
- */
-const BETA_NOTE =
-  'Edit is a beta feature. Some blocks and controls may be missing, or may not change the same way they do on your unit yet. If something looks wrong, tell us with Feedback in Settings.'
 
 /*
  * WHAT EDIT DOES OVER BLUETOOTH, said once at the foot of the page (at the
@@ -4000,8 +3980,8 @@ const TIDY_NAME = { flex: 1, minWidth: 0, borderLeftWidth: 4, paddingLeft: space
 /*
  * The head of the page (lib/editHead has the rules). The title's side takes
  * whatever the right side leaves (`flex: 1`, so the buttons are never
- * squeezed while it has room), but never less than a width "Edit" and
- * "(Beta)" each fit in at the standard text size. NOT two shrink factors: the buttons' share of a
+ * squeezed while it has room), but never less than a width "Edit" fits
+ * in with room to spare. NOT two shrink factors: the buttons' share of a
  * shared shrink is a point or two, and a point is enough to wrap a button
  * on a phone where everything fitted.
  *

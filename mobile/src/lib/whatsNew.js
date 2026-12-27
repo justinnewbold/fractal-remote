@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-27",
+    "day": "27 December 2026",
+    "version": "3.0.68",
+    "lines": [
+      {
+        "text": "Edit is out of beta. The word is gone from its title, and so is the note under More.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-26",
     "day": "26 December 2026",
     "version": "3.0.67",

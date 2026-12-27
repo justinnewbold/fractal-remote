@@ -33,7 +33,7 @@
  *    keeps them away, and a search box that was open stays open (picking a
  *    result closes it).
  * 3. THE TITLE'S SIDE takes what the right side leaves and never less than
- *    72 points, which its two words fit in at the standard text size
+ *    72 points, which "Edit" fits in with room to spare
  *    (Edit.js `HEAD_TITLE`). If that is still too much, the three buttons
  *    that may wrap do, upwards: the Save button takes the upper line, the
  *    magnifier and More the lower, and Done stands centred beside the two.
@@ -47,12 +47,10 @@
  *   and Done, the button's one-line label is CUT SHORT ("Confirm chan…"):
  *   on a 320-point window at any text size, on a 375-point one from about
  *   the second size above standard. The warning under the head stays whole;
- * - that the title is whole at large text: "(Beta)" outgrows 72 points at
- *   about one and a half times the text size;
  * - anything by the text size at all: `HEAD_ROOM` is worked out at the
  *   standard size, so a wide row (an iPad) at a large one keeps all four
  *   buttons, wraps them and squeezes the title to its floor.
- * A head of two lines at large text sizes would mend all four, and is a
+ * A head of two lines at large text sizes would mend all three, and is a
  * change to see before it is made. What IS promised is rule 1, at every
  * width and text size either reader tried: where Done was there is Done or
  * nothing.
@@ -63,7 +61,8 @@
 /**
  * The widest row (in points) that cannot hold all four buttons with Confirm
  * changes showing beside a title on one line: 40 + 40 + 157 + 70 and three
- * gaps of 8 is 331, a gap of 12, and about 104 for "Edit (Beta)". Every
+ * gaps of 8 is 331, a gap of 12, and about 104 for the title, "Edit (Beta)" until 27 December
+ * 2026 and shorter since. Every
  * phone held upright is under it (a 440-point window has a 408-point row);
  * an iPad, and a half of one in Split View, is over.
  */

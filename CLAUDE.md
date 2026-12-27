@@ -1047,8 +1047,9 @@ test first, and under these rules:
   says it is in beta: the Settings row and the page are "Bluetooth", the
   note at the foot of the page points at Report a Bluetooth problem
   (`REPORT_NOTE`), and the store texts, the guide, the support, privacy
-  and /bluetooth pages and the setup email say no beta either. (Edit (Beta)
-  is another feature, and keeps its word.) The ledger's "Bluetooth (beta)
+  and /bluetooth pages and the setup email say no beta either. Nor is Edit
+  a beta since 3.0.68 ("we can take it out of beta", 27 December 2026):
+  no (Beta) in its title and no note under More. The ledger's "Bluetooth (beta)
   for customers" marker stays, as a record, not words on a screen.
 - **What has been tried is ours, not the customer's.** "We don't need to
   mention really whether or not something has been tested or not, we just

@@ -1619,22 +1619,14 @@ export function run(test) {
     }
   })
 
-  test('the Edit screen says it is a beta, by its name and in More', () => {
-    /* "I don't feel like the edit screen is ready yet can we add to the screen
-       that it's a beta feature. Next to edit on the edit screen have (Beta)
-       then have a notice at the bottom of the page." The notice moved into
-       More on 10 November 2026, with the four buttons that sat over it
-       ("these four other buttons are just taking up space on the screen"):
-       test/edit-more.mjs. */
-    const edit = read('mobile/src/screens/Edit.js').replace(/\s+/g, ' ')
-    assert.match(edit, /Edit <Text style=\{[^}]*\}\}>\(Beta\)<\/Text>/, 'the Edit title lost its (Beta)')
-    assert.match(edit, /accessibilityLabel="Edit, beta"/, 'a screen reader hears the title without the beta')
-    assert.match(edit, /const BETA_NOTE = 'Edit is a beta feature\./, 'the beta notice is gone')
-    /* In More, last, under the rows it is about. */
-    const more = edit.slice(edit.indexOf('<Sheet open={moreOpen}'), edit.indexOf('</Sheet>'))
-    assert.match(more, /<Note tone="warn">\{BETA_NOTE\}<\/Note> <\/View> $/, 'the beta notice is not the last thing in More')
-    /* And it points at a way to say what is wrong that exists. */
-    assert.match(read('mobile/src/screens/Settings.js'), /title="Feedback"/, 'the notice sends people to a Feedback row that is gone')
+  test('the Edit screen is not a beta any more, by its name or in More', () => {
+    /* "Let's remove the word beta from the edit screen. I think we're good
+       enough now that we can take it out of beta." (27 December 2026.) It had
+       been (Beta), with a notice, since "I don't feel like the edit screen is
+       ready yet". */
+    const edit = read('mobile/src/screens/Edit.js').replace(/\{?\/\*[\s\S]*?\*\/\}?/g, ' ').replace(/\s+/g, ' ')
+    assert.match(edit, /<Text accessibilityRole="header" style=\{[^}]*\}\} > Edit <\/Text>/, 'the title is not plain Edit')
+    assert.doesNotMatch(edit, /\bbeta\b|BETA_NOTE/i, 'Edit says beta again')
   })
 
   test('Connect a computer is three numbered steps, and names the three computers once, in step 1', () => {
@@ -2628,10 +2620,10 @@ export function run(test) {
      * that these four other buttons are just taking up space on the screen".
      * So nothing is drawn between the title and the chain but what cannot
      * wait, and the search box (behind the magnifier) only while it is asked
-     * for; the four buttons and the beta note are in More (test/edit-more.mjs).
+     * for; the four buttons are in More (test/edit-more.mjs).
      */
     const edit = withoutComments(read('mobile/src/screens/Edit.js')).replace(/\s+/g, ' ')
-    const body = edit.slice(edit.indexOf('export default function Edit('), edit.indexOf('const BETA_NOTE ='))
+    const body = edit.slice(edit.indexOf('export default function Edit('), edit.indexOf('const PAGE_TIDY ='))
     const at = (piece) => {
       const i = body.indexOf(piece)
       assert.ok(i !== -1, `Edit lost: ${piece}`)
@@ -11544,9 +11536,7 @@ export function run(test) {
      * Beta in the note's own terms. Changed on purpose, not to get it to pass.
      */
     const edit = read('mobile/src/screens/Edit.js')
-    assert.match(edit, /Edit <Text[^>]*>\(Beta\)<\/Text>/)
     assert.match(read('mobile/src/screens/Stage.js'), /label="Edit"/)
-    assert.match(edit, /Some blocks and controls may be missing, or may not change the same way they do on your unit yet\./, 'the Beta note on Edit changed; read the 1.87.11 notes against it again')
     assert.ok(!/works fully/.test(pasted), 'the 1.87.11 notes say Edit works fully, and its own Beta note says blocks and controls may be missing')
     assert.match(pasted, /Edit \(Beta\)\.[\s\S]{0,200}Everything it shows works, in the demo too\./, 'the 1.87.11 notes do not say Edit works, in the demo too')
     assert.match(pasted, /marked Beta because it does not yet cover every block and control of\s+every unit, and a control may not yet move quite the way it does on the\s+unit itself/, 'the 1.87.11 notes do not say why Edit is a Beta, in the terms its own note uses')
