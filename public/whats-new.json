@@ -3,8 +3,16 @@
     {
       "date": "2026-12-27",
       "day": "27 December 2026",
-      "version": "3.0.68",
+      "version": "3.0.69",
       "lines": [
+        {
+          "text": "AM4 and VP4: a Pitch block’s Shift shows the right number and stays where you put it. It took on the unit, but the app misread it. Through a computer or a Pi, once its app has updated.",
+          "only": null
+        },
+        {
+          "text": "VP4: Multitap Delay has its name, its on and off, its channels and its knobs. It showed as “0X4” and did nothing when tapped. Megatap, Plex, Formant, Synth, Ring Modulator and Resonator have their names, on and off and channels too.",
+          "only": null
+        },
         {
           "text": "Edit is out of beta. The word is gone from its title, and so is the note under More.",
           "only": null

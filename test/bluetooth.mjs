@@ -4358,7 +4358,8 @@ export function run(test) {
   test('the AM4’s NAM Player block (0xD1, firmware 3.00) is named, switched and has its channel changed where it is open, and is a number asked nothing where it is not', async () => {
     const sx = await import('../mobile/src/lib/fractal-sysex.mjs')
     /* And the Pitch block of the same firmware, by the gen-3 units' number for it: likely, not read off a unit (19 November 2026, "I don't care if it freezes"). */
-    assert.deepEqual(sx.AM4_NEW_BLOCKS, { nam: 0xd1, pitch: 0x6e })
+    assert.deepEqual(sx.AM4_NEW_BLOCKS, { nam: 0xd1, pitch: 0x6e, multitap: 0x4a, formant: 0x62, synth: 0x82, megatap: 0x8a, ringmod: 0x96, resonator: 0xa2, plex: 0xb2 })
+    assert.deepEqual([sx.am4Block(0x4a).slug, sx.am4Block(0x46).slug, sx.am4Block(0x92).slug, sx.am4Block(0x5e).slug], ['multitap', 'delay', 'gate', 'wah'])
     assert.deepEqual(sx.am4Block(0x6e), { slug: 'pitch', base: 0x6e, copy: 0, own: true })
     assert.deepEqual(sx.am4Block(0xd1), { slug: 'nam', base: 0xd1, copy: 0, own: true })
     assert.deepEqual(sx.am4Block(0xd2), { slug: 'nam', base: 0xd1, copy: 1, own: true })
@@ -25776,6 +25777,24 @@ export function run(test) {
       assert.equal(new Set(rows.map((r) => r[3])).size, rows.length, 'a Pitch setting is listed twice')
       assert.ok(!rows.some((r) => [2, 3, 4].includes(r[3])), 'the balance, the on and off or the bypass mode is among the Pitch block’s settings')
       assert.ok(rows.every((r) => r[2] === 0x6e))
+      /* A shift is answered as the whole number itself, signed (his VP4, 27 December 2026: 12 was drawn as -24 and -12 as 24), and written as a place just past the number. */
+      {
+        const e = await import('../mobile/src/lib/am4-edit.js')
+        const out = e.blockParamsOf(0x6e, e.chunksFromEach(0x6e, new Map([[25, 65524], [26, 12], [1, 65534]])), {})
+        const said = Object.fromEntries(out.named.map((k) => [k.name, k]))
+        assert.deepEqual([said['Shift 1'].value, said['Shift 1'].norm, said['Shift 1'].whole, said['Shift 2'].value, said.Mix.value, said.Mix.whole], [-12, 0.25, true, 12, 100, undefined])
+        const s = e.settingsOf('pitch').find((x) => x.label === 'Shift 1')
+        for (let n = -24; n <= 24; n++) {
+          const to = e.wholePlace(s, (n + 24) / 48) * 48 - 24
+          assert.ok(Math.round(to) === n && Math.trunc(to + Math.sign(n) * 1e-9) === n, `a shift of ${n} is sent as ${to}`)
+        }
+        assert.match(e.knobFrame(0x6e, 25, { value: 33 / 48 }).what, /to 0\.6917$/, 'a shift goes as its bare place')
+        /* A VP4's Multitap Delay has its own list; its other own blocks have none. */
+        assert.equal(e.editBlock(0x4a).slug, 'multitap')
+        assert.equal(e.editBlock(0xb2), null)
+        const mt = own.AM4_OWN_KNOBS.multitap.params
+        assert.deepEqual([mt.length, new Set(mt.map((r) => r[3])).size, new Set(mt.map((r) => r[0])).size], [19, 19, 19])
+      }
       assert.equal(drawn.bypassed, false)
       assert.ok(!p.logs.some((l) => /refused to send|no name for yet/.test(l)), p.logs.join(' | '))
       assert.ok(!p.unit.state.frozen)

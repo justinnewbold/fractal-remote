@@ -1167,6 +1167,8 @@ export async function setParamConfirmed(eid, paramId, value, param) {
   const oneWay = lastCaps?.gridRouting === true || (!mock && lastCaps?.slotModel === 'linear' && lastCaps?.slotCount === 4)
   const first = oneWay ? true : preferredEncoding(eid, paramId)
 
+  /* One the unit keeps as a whole number (a Pitch block's shift) is asked for as the number it will be: 9.4 lands on 9, and that is no miss. */
+  if (param?.whole === true && Number.isFinite(value)) value = Math.round(value)
   const a = await setParam(eid, paramId, value, param, first)
   const checkA = await landed(eid, paramId, value)
   recordCheck({

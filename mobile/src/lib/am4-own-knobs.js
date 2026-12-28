@@ -61,9 +61,14 @@ const NAM = AM4_NEW_BLOCKS.nam
  * number, and "THE APP'S RANGE IS WRONG for …" where they differ. READ
  * THOSE LINES FIRST in his first log. The two voices only (a Quad type's
  * third and fourth are not here), and no setting that runs along a
- * logarithmic travel. IN STEP WITH ForgeFX server/src/am4Nam.ts.
+ * logarithmic travel.
+ * THE NUMBERS ARE RIGHT (his VP4, 27 December 2026: every one worded as
+ * named). A SHIFT IS ANSWERED AS THE WHOLE NUMBER ITSELF, signed, not a
+ * place along the travel (12 came as 12 and was drawn as -24), and written as a
+ * place all the same (am4-edit `isWholeAm4`). IN STEP WITH ForgeFX server/src/am4Nam.ts.
  */
 const PITCH = AM4_NEW_BLOCKS.pitch
+const MULTITAP = AM4_NEW_BLOCKS.multitap
 const HARMONY = { 0: '-25', 1: '-24', 2: '-23', 3: '-22', 4: '-21', 5: '-20', 6: '-19', 7: '-18', 8: '-17', 9: '-16', 10: '-15', 11: '-14', 12: '-13', 13: '-12', 14: '-11', 15: '-10', 16: '-9', 17: '-8', 18: '-7', 19: '-6', 20: '-5', 21: '-4', 22: '-3', 23: '-2', 24: '1', 25: '2', 26: '3', 27: '4', 28: '5', 29: '6', 30: '7', 31: '8', 32: '9', 33: '10', 34: '11', 35: '12', 36: '13', 37: '14', 38: '15', 39: '16', 40: '17', 41: '18', 42: '19', 43: '20', 44: '21', 45: '22', 46: '23', 47: '24', 48: '25' }
 const PITCH_PARAMS = [
   ['level', 'Level', PITCH, 0, 'db', -80, 20, 0],
@@ -91,6 +96,23 @@ const PITCH_PARAMS = [
   ['pitch_quantize', 'Pitch Quantize', PITCH, 20, 'enum', 0, 1, 0, { 0: 'SMOOTH', 1: 'STEPPED' }]
 ]
 
+/*
+ * A VP4'S MULTITAP DELAY (0x4A), by the rule that got Pitch right, from the
+ * FM3's: its delays 1 to 4 are 11 to 14, levels 19 to 22, feedbacks 23 to 26,
+ * pans 27 to 30, Input Gain 36 + 10 - 5. NOT READ OFF A UNIT: its log line
+ * words each. Only what its page names once; the type has no list of names.
+ */
+const four = (key, name, from, unit, min, max) => [1, 2, 3, 4].map((n) => [`${key}_${n}`, `${name} ${n}`, MULTITAP, from + n - 1, unit, min, max, 0])
+const MULTITAP_PARAMS = [
+  ['level', 'Level', MULTITAP, 0, 'db', -80, 20, 0],
+  ['mix', 'Mix', MULTITAP, 1, 'percent', 0, 100, 0],
+  ...four('delay', 'Delay', 11, 'ms', 1, 2000),
+  ...four('level', 'Level', 19, 'bipolar_percent', -100, 100),
+  ...four('feedback', 'Feedback', 23, 'bipolar_percent', -100, 100),
+  ...four('pan', 'Pan', 27, 'bipolar_percent', -100, 100),
+  ['input_gain', 'Input Gain', MULTITAP, 41, 'percent', 0, 100, 0]
+]
+
 export const AM4_OWN_KNOBS = Object.freeze({
   nam: {
     each: true,
@@ -107,5 +129,6 @@ export const AM4_OWN_KNOBS = Object.freeze({
       ['tone_stack_type', 'Tone Stack Type', NAM, 14, 'enum', 0, 11, 0, { 0: 'ACTIVE', 1: 'BROWNFACE', 2: 'BLACKFACE', 3: 'BASSGUY', 4: 'TOP BOOST', 5: 'PLEXI', 6: 'USA MARK IV', 7: 'USA PRE LD2', 8: 'RECTO ORANGE', 9: 'RECTO RED', 10: 'SKYLINE', 11: 'PVH 6160' }]
     ]
   },
-  pitch: { each: true, reads: [PITCH], params: PITCH_PARAMS }
+  pitch: { each: true, reads: [PITCH], params: PITCH_PARAMS },
+  multitap: { each: true, reads: [MULTITAP], params: MULTITAP_PARAMS }
 })

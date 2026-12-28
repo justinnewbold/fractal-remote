@@ -360,9 +360,25 @@ function rounded(p, v) {
   return Object.is(r, -0) ? 0 : r
 }
 
+/*
+ * A PITCH BLOCK'S SHIFT IS ANSWERED AS THE WHOLE NUMBER IT IS, signed in 16
+ * bits (12 as 12, -12 as 65524), not as a place along its travel: read as one,
+ * 12 was drawn as -24 and -12 as 24, and every turn "did not take" (his VP4,
+ * 27 December 2026). It is WRITTEN as a place (0.6958 made it 9), so the
+ * place sent is a little past the number, which lands on it whether the unit
+ * rounds or cuts. IN STEP WITH ForgeFX server/src/am4Nam.ts.
+ */
+export const isWholeAm4 = (p) => p?.unit === 'semitones'
+export function wholePlace(p, norm) {
+  const span = p.max - p.min
+  const n = Math.round(p.min + norm * span)
+  return Math.max(0, Math.min(1, (n + Math.sign(n) * 0.2 - p.min) / span))
+}
+
 /** A value off the wire, as the display shows it: the switch's name for a switch (or its number, when it has none). */
 export function shown(p, wire) {
   if (p.unit === 'enum') return p.enumValues?.[wire] ?? wire
+  if (isWholeAm4(p)) return Math.max(p.min, Math.min(p.max, wire > 0x7fff ? wire - 0x10000 : wire))
   return rounded(p, fromInternal(p, wire / WIRE_FULL))
 }
 
@@ -446,6 +462,7 @@ export function blockParamsOf(code, chunks, { channel = 0, bypassed, capture } =
     knob.min = p.min
     knob.max = p.max
     if (p.log) knob.log = true
+    if (isWholeAm4(p)) knob.whole = true
     named.push(knob)
   })
   const once = (list) => {
@@ -555,7 +572,8 @@ export function knobFrame(code, id, body) {
     return { frame: buildAm4SetValue(pidLow, pidHigh, v), what: `${p.label} on block ${code} to ${p.enumValues[v]}`, register: p.pidLow }
   }
   if (!Number.isFinite(v)) return { refused: `${p.label} needs a number.` }
-  const norm = Math.max(0, Math.min(1, v))
+  const place = Math.max(0, Math.min(1, v))
+  const norm = isWholeAm4(p) ? wholePlace(p, place) : place
   return { frame: buildAm4SetNorm(pidLow, pidHigh, norm), what: `${p.label} on block ${code} to ${norm.toFixed(4)}`, register: p.pidLow }
 }
 

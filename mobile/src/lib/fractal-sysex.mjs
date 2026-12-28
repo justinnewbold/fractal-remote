@@ -546,8 +546,13 @@ export const AM4_BLOCKS = {
  * save the slot was a Chorus (21 November 2026). If a 3.00 unit's log ever
  * says "no name for yet ... holds 0xNN" with a Pitch block in the preset,
  * that is its number and this one is wrong.
+ *
+ * The rest are a VP4's own (its manual names them; no AM4 has them), each by
+ * the same gen-3 number, as Pitch and all seventeen above are. Multitap,
+ * 0x4A, was seen in his VP4's preset Q03 (27 December 2026: a pedal called
+ * "0X4" that would not go off); the others have not been seen.
  */
-export const AM4_NEW_BLOCKS = { nam: 0xd1, pitch: 0x6e }
+export const AM4_NEW_BLOCKS = { nam: 0xd1, pitch: 0x6e, multitap: 0x4a, formant: 0x62, synth: 0x82, megatap: 0x8a, ringmod: 0x96, resonator: 0xa2, plex: 0xb2 }
 
 /**
  * {slug, base, copy} for a block code the AM4 reports, or null for none or
