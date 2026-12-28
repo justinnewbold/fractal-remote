@@ -119,5 +119,8 @@ class WordsTest {
         assertEquals("Install or update Fractal Remote on your phone.", Words.GET_PHONE_APP)
         assertEquals("Fractal Remote on a Wear OS watch works with an Android phone.", Words.NEEDS_ANDROID)
         assertTrue(Words.KEEP_PLAY_OPEN.contains("Play screen"))
+        /* Android stops the app on a locked phone, and nothing the watch asks can be done there: said, not left to be found out. */
+        assertTrue(Words.KEEP_PLAY_OPEN.contains("unlocked"))
+        assertEquals("Your phone isn’t answering.", Words.NOT_ANSWERING)
     }
 }

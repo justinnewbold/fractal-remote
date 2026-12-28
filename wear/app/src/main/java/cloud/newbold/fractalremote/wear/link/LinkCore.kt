@@ -37,6 +37,10 @@ class LinkCore(
     private var screenOn = false
     /* When a request last really went: the check-in is counted from here, so somebody tapping away sends none. */
     private var lastSent: Long? = null
+    /* Requests in a row with no answer at all, and nothing live heard between them (missed, below). */
+    private var unanswered = 0
+    /* The clocks of the requests still waiting for one. */
+    private val waits = mutableSetOf<Cancel>()
     /* The newest picture drawn, by the phone's own clock (the picture's `at`), and the newest live one. */
     private var newestAt: Double? = null
     private var newestLiveAt: Double? = null
@@ -72,6 +76,8 @@ class LinkCore(
         hereTimer = null
         lookTimer?.invoke()
         lookTimer = null
+        waits.toList().forEach { it() }
+        waits.clear()
         transport.quiet()
     }
 
@@ -101,7 +107,8 @@ class LinkCore(
         newestAt = maxOf(newestAt ?: fresh.at, fresh.at)
         if (source == Source.LIVE) newestLiveAt = fresh.at
         /* A live picture is sent by Play itself, so Play is open: whatever an earlier answer said. */
-        update { if (source == Source.LIVE) it.copy(picture = fresh, playClosed = false) else it.copy(picture = fresh) }
+        if (source == Source.LIVE) unanswered = 0
+        update { if (source == Source.LIVE) it.copy(picture = fresh, playClosed = false, silent = false) else it.copy(picture = fresh) }
         /* A live picture proves the phone is there, whatever the last look said: look again so requests have somewhere to go. */
         if (source == Source.LIVE && phone == null) look()
         /*
@@ -112,7 +119,7 @@ class LinkCore(
          * the next check-in twenty seconds off.
          */
         if (source == Source.KEPT) {
-            if (phone == null) look() else if (shown.value.playClosed) send(WatchCommand.Hello)
+            if (phone == null) look() else if (shown.value.playClosed || shown.value.silent) send(WatchCommand.Hello)
         }
     }
 
@@ -183,9 +190,9 @@ class LinkCore(
         val ask = pickPhone(near) ?: return
         if (probing) return
         probing = true
-        transport.request(ask.id, WEAR_PATH_CMD, WatchCommand.Here.json.toByteArray(Charsets.UTF_8)) { reply ->
+        ask(ask, WatchCommand.Here.json.toByteArray(Charsets.UTF_8), counts = false) { reply ->
             probing = false
-            if (!started || reply == null || phone != null) return@request
+            if (reply == null || phone != null) return@ask
             proven = ask.id
             phone = ask
             update { it.copy(phone = PhoneSide.FOUND) }
@@ -224,9 +231,8 @@ class LinkCore(
         if (!shown.value.reachable) return
         lastSent = ticker.now()
         val body = command.json.toByteArray(Charsets.UTF_8)
-        transport.request(to.id, WEAR_PATH_CMD, body) { reply ->
-            if (!started) return@request
-            if (reply != null) return@request answered(reply)
+        ask(to, body) { reply ->
+            if (reply != null) return@ask answered(reply)
             /*
              * A check-in that did not go is due again at the next tick, two
              * seconds on, rather than twenty: it is never tried a second
@@ -245,18 +251,58 @@ class LinkCore(
              * beat that was never played, a late knob would land over a newer
              * one, and the next check-in is two seconds off.
              */
-            if (command.once) return@request
+            if (command.once) return@ask
             ticker.after(WEAR_RETRY_MS) {
                 /* Only to a phone still in reach (there is a phone exactly when it is): the look above may have found it gone. */
                 val again = phone
                 if (started && again != null) {
-                    transport.request(again.id, WEAR_PATH_CMD, body) { reply2 ->
-                        if (!started) return@request
+                    ask(again, body) { reply2 ->
                         if (reply2 != null) answered(reply2) else look()
                     }
                 }
             }
         }
+    }
+
+    /*
+     * ONE REQUEST, AND ONE ANSWER TO IT: the phone's, or null when it did not
+     * go or nothing came back in WEAR_ANSWER_MS. Google's own word can be
+     * half a minute coming, or never come, and a tap somebody is waiting on
+     * is long lost by then. An answer that comes after that still says the
+     * phone is there.
+     */
+    private fun ask(to: PhoneNode, body: ByteArray, counts: Boolean = true, done: (ByteArray?) -> Unit) {
+        var over = false
+        var clock: Cancel = {}
+        fun finish(reply: ByteArray?) {
+            clock()
+            waits.remove(clock)
+            if (!started) return
+            if (over) {
+                if (counts && reply != null) answered(reply)
+                return
+            }
+            over = true
+            if (counts && reply == null) missed()
+            done(reply)
+        }
+        clock = ticker.after(WEAR_ANSWER_MS) { finish(null) }
+        waits += clock
+        transport.request(to.id, WEAR_PATH_CMD, body) { reply -> finish(reply) }
+    }
+
+    /*
+     * NOTHING CAME BACK. The phone is "in reach" by Google's list alone, and
+     * that list says it of a phone that answers nothing, so the pages stayed
+     * up, lit as if live, over taps that went nowhere: "It just shows like
+     * it's connected, but then isn't responsive at all" (Justin, 28 December
+     * 2026). One lost request is a lost request; the second in a row, with
+     * nothing heard between, is a phone that is not answering, and the watch
+     * says so and goes on asking (askSoon) until it hears one word.
+     */
+    private fun missed() {
+        unanswered += 1
+        if (unanswered >= WEAR_SILENT_AFTER) update { it.copy(silent = true) }
     }
 
     /*
@@ -267,8 +313,9 @@ class LinkCore(
      */
     private fun answered(reply: ByteArray) {
         val listening = reply.isNotEmpty() && reply[0] == WEAR_REPLY_LISTENING
-        val was = shown.value.playClosed
-        update { it.copy(playClosed = !listening) }
+        val was = shown.value.playClosed || shown.value.silent
+        unanswered = 0
+        update { it.copy(playClosed = !listening, silent = false) }
         if (was && listening) send(WatchCommand.Hello)
     }
 
@@ -306,13 +353,14 @@ class LinkCore(
     /*
      * ON THE WAITING PAGE THE WATCH ASKS EVERY FOUR SECONDS, not every
      * twenty: somebody is looking at it, wondering. No phone found is looked
-     * for again; one whose Play was shut is asked again, so the pages come up
-     * within a few seconds of Play being opened there. Only while the app is
+     * for again; one whose Play was shut, or that answered nothing, is asked
+     * again, so the pages come up within a few seconds of Play being opened
+     * there. Only while the app is
      * on the watch's screen, and never once the pages are up.
      */
     private fun askSoon(): Boolean {
         val found = shown.value.reachable
-        if (found && !shown.value.playClosed) return false
+        if (found && !shown.value.playClosed && !shown.value.silent) return false
         val last = askedAt
         if (last != null && ticker.now() - last < WEAR_ASK_MS) return true
         askedAt = ticker.now()

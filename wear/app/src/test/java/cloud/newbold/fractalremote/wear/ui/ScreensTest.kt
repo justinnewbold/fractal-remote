@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -197,6 +198,54 @@ abstract class ScreenPictures {
     }
 
     /*
+     * A FINGER ON A TILE ASKS THE PHONE, on every page as it is drawn in the
+     * app: inside the pager, whose own hold on the finger comes first. "It
+     * will let you actually switch screens, but still will not respond to any
+     * touches" (Justin, 28 December 2026): swipes had a test and taps had
+     * none.
+     */
+    private fun tapped(page: WatchPage, on: SemanticsMatcher, state: WatchState = sample): List<WatchCommand> {
+        val sent = mutableListOf<WatchCommand>()
+        compose.setContent { Screens(view = linked(state), send = { sent += it }, openOnPhone = {}, startPage = page, clock = { 0L }) }
+        compose.waitForIdle()
+        compose.onNode(on).performTouchInput { click() }
+        compose.waitForIdle()
+        return sent
+    }
+
+    @Test fun aFingerOnASceneAsksForIt() {
+        val to = sample.scenes.indices.first { it != sample.scene }
+        assertEquals(listOf<WatchCommand>(WatchCommand.Scene(to)), tapped(WatchPage.SCENES, hasText(sample.scenes[to])))
+    }
+
+    @Test fun aFingerOnAPedalThatIsOnTurnsItOff() {
+        val pedal = sample.pedals.first { it.on }
+        assertEquals(listOf<WatchCommand>(WatchCommand.Pedal(pedal.id, false)), tapped(WatchPage.PEDALS, spokenOf(pedal.name)))
+    }
+
+    @Test fun aFingerOnAPedalThatIsOffTurnsItOn() {
+        val pedal = sample.pedals.first { !it.on }
+        assertEquals(listOf<WatchCommand>(WatchCommand.Pedal(pedal.id, true)), tapped(WatchPage.PEDALS, spokenOf(pedal.name)))
+    }
+
+    @Test fun aFingerOnAnAm4sTilesAsksThePhone() {
+        val state = sample.am4Demo
+        val pedal = state.pedals.first()
+        assertEquals(listOf<WatchCommand>(WatchCommand.Pedal(pedal.id, !pedal.on)), tapped(WatchPage.PEDALS, spokenOf(pedal.name), state))
+    }
+
+    @Test fun aFingerOnNextAsksForThePreset() =
+        assertEquals(listOf<WatchCommand>(WatchCommand.Preset(1)), tapped(WatchPage.PRESETS, hasContentDescription(Words.NEXT_PRESET)))
+
+    @Test fun aFingerOnTapIsOneTap() =
+        assertEquals(listOf<WatchCommand>(WatchCommand.Tap), tapped(WatchPage.TEMPO, hasContentDescription(Words.TAP_SPOKEN)))
+
+    @Test fun aFingerOnStartTuningStartsTheTuner() =
+        assertEquals(listOf<WatchCommand>(WatchCommand.Tuner(true)), tapped(WatchPage.TUNER, hasText(Words.START_TUNING)))
+
+    private fun spokenOf(name: String) = hasContentDescription("$name, ", substring = true)
+
+    /*
      * A SWIPE TO THE RIGHT CLOSES WHAT A HOLD OPENED, and lands on the Pedals
      * page it was opened from: a held pedal's channels, and its quick edit.
      * On the first emulator run the picture taken after that swipe still
@@ -287,6 +336,11 @@ abstract class ScreenPictures {
         "waiting-not-connected",
         screen(LinkView(picture = sample.copy(linked = false), reachable = true, phone = PhoneSide.FOUND), WatchPage.SCENES)
     )
+    @Test fun waitingOnAPhoneThatDoesNotAnswer() {
+        shot("waiting-not-answering", screen(linked(sample).copy(silent = true), WatchPage.SCENES))
+        compose.onNodeWithText(Words.NOT_ANSWERING).assertExists()
+        compose.onNodeWithText(Words.NOT_ANSWERING_DO).assertExists()
+    }
     @Test fun waitingToUpdate() = shot("waiting-update", screen(LinkView(picture = sample.copy(v = 99), reachable = true, phone = PhoneSide.FOUND), WatchPage.SCENES))
     @Test fun waitingForTheApp() = shot("waiting-get-app", screen(LinkView(phone = PhoneSide.NO_APP), WatchPage.SCENES))
     @Test fun waitingAfterOpening() = shot("waiting-opened", screen(LinkView(phone = PhoneSide.NO_APP, opening = Opening.OPENED), WatchPage.SCENES))

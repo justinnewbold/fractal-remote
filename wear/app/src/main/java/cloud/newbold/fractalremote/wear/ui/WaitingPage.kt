@@ -26,6 +26,8 @@ import cloud.newbold.fractalremote.wear.model.Words
  *   OPEN_ON_PHONE        the usual one: open Fractal Remote on the phone, on
  *                        Play, and keep it open there (an Android phone's app
  *                        is not woken by the watch, as an iPhone's is).
+ *   NOT_ANSWERING        the phone counts as in reach, and the last things the
+ *                        watch asked had no answer: say so, and what mends it.
  *   PHONE_NOT_CONNECTED  the phone is there, the unit is not linked to it yet.
  *   UPDATE_WATCH         the phone is newer than this watch.
  *   GET_PHONE_APP        a phone with no Fractal Remote, or one too old to
@@ -48,6 +50,7 @@ fun WaitingPage(waiting: Waiting, opening: Opening, openOnPhone: () -> Unit) {
         if (waiting == Waiting.UPDATE_WATCH) UpdateMark(Quiet, mark) else PhoneMark(Quiet, mark)
         val (first, second) = when (waiting) {
             Waiting.OPEN_ON_PHONE -> Words.OPEN_ON_PHONE to Words.KEEP_PLAY_OPEN
+            Waiting.NOT_ANSWERING -> Words.NOT_ANSWERING to Words.NOT_ANSWERING_DO
             Waiting.PHONE_NOT_CONNECTED -> Words.PHONE_NOT_CONNECTED to null
             Waiting.UPDATE_WATCH -> Words.UPDATE_WATCH to null
             Waiting.GET_PHONE_APP -> Words.GET_PHONE_APP to null

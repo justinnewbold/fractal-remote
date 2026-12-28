@@ -220,6 +220,131 @@ class LinkCoreTest {
         assertFalse(l.view.value.playClosed)
     }
 
+    /* The phone locked, or another app over Play: it answers with nothing from then on, and the first tap brings the page that says so, not a tile that lights and goes back. */
+    @Test fun aTapOnAPhoneWhosePlayHasGoneSaysSoAtOnce() {
+        val (l, t, _) = link()
+        l.start()
+        t.events!!.picture(picture(1.0), kept = false)
+        assertTrue(l.view.value.pagesUp)
+        t.listening = false
+        l.send(WatchCommand.Pedal(58, true))
+        assertFalse("the pages stayed up over taps nobody hears", l.view.value.pagesUp)
+        assertEquals(Waiting.OPEN_ON_PHONE, l.view.value.waiting)
+    }
+
+    // A PHONE IN REACH THAT ANSWERS NOTHING
+
+    /* "It just shows like it's connected, but then isn't responsive at all" (28 December 2026): Google's list says the phone is there, and nothing comes back. */
+    @Test fun aPhoneThatAnswersNothingTwiceIsNotDrawnAsLive() {
+        val (l, t, k) = link()
+        l.start()
+        l.onScreen(true)
+        t.events!!.picture(picture(1.0), kept = false)
+        t.answers = { false }
+        l.send(WatchCommand.Pedal(58, true))
+        assertTrue("one lost request took the pages away", l.view.value.pagesUp)
+        k.advance(WEAR_RETRY_MS)
+        assertFalse("the pages stayed up, live, over a phone that answers nothing", l.view.value.pagesUp)
+        assertEquals(Waiting.NOT_ANSWERING, l.view.value.waiting)
+        assertTrue("Google's list still has the phone: only its answers are missing", l.view.value.reachable)
+        /* It goes on asking, and the first word brings the pages back, with a hello for the picture as it is now. */
+        val asked = t.sent.count { it == here }
+        k.advance(3 * WEAR_ASK_MS)
+        assertTrue(t.sent.count { it == here } >= asked + 2)
+        t.answers = { true }
+        val hellos = t.sent.count { it == hello }
+        k.advance(WEAR_ASK_MS + WATCH_HERE_TICK_MS)
+        assertTrue(l.view.value.pagesUp)
+        assertEquals(hellos + 1, t.sent.count { it == hello })
+    }
+
+    @Test fun oneLostRequestBetweenAnswersIsOnlyALostRequest() {
+        val (l, t, k) = link()
+        l.start()
+        t.events!!.picture(picture(1.0), kept = false)
+        for (n in 0..5) {
+            t.answers = { false }
+            l.send(WatchCommand.Tap)
+            assertTrue(l.view.value.pagesUp)
+            t.answers = { true }
+            l.send(WatchCommand.Tap)
+        }
+        k.advance(10_000)
+        assertTrue(l.view.value.pagesUp)
+        /* And a live picture between two lost ones is the phone, there. */
+        t.answers = { false }
+        l.send(WatchCommand.Tap)
+        t.events!!.picture(picture(20_000.0), kept = false)
+        l.send(WatchCommand.Tap)
+        assertTrue(l.view.value.pagesUp)
+    }
+
+    @Test fun aRequestGoogleNeverSpeaksOfIsGivenUpOn() {
+        val (l, t, k) = link()
+        l.start()
+        t.events!!.picture(picture(1.0), kept = false)
+        t.hangs = { true }
+        l.send(WatchCommand.Scene(2))
+        l.send(WatchCommand.Scene(3))
+        k.advance(WEAR_ANSWER_MS - 1)
+        assertTrue(l.view.value.pagesUp)
+        k.advance(1)
+        assertFalse("a tap that is never spoken of again left the pages up", l.view.value.pagesUp)
+        /* Its answer, come late, is still the phone speaking; a failure come late is counted once and not again. */
+        t.answerHeld(byteArrayOf(WEAR_REPLY_LISTENING))
+        assertTrue(l.view.value.pagesUp)
+        val (l2, t2, k2) = link()
+        l2.start()
+        t2.events!!.picture(picture(1.0), kept = false)
+        t2.hangs = { true }
+        l2.send(WatchCommand.Tap)
+        k2.advance(WEAR_ANSWER_MS)
+        t2.answerHeld(null)
+        assertTrue("one request was counted lost twice", l2.view.value.pagesUp)
+        /* Stopped, nothing is left waiting. */
+        l2.send(WatchCommand.Tap)
+        l2.stop()
+        assertEquals(0, k2.pending)
+    }
+
+    @Test fun aLivePictureOrAKeptOneThatChangesEndsTheSilence() {
+        fun silent(): Pair<LinkCore, FakeTransport> {
+            val (l, t, k) = link()
+            l.start()
+            t.events!!.picture(picture(1.0), kept = false)
+            t.answers = { false }
+            l.send(WatchCommand.Scene(1))
+            k.advance(WEAR_RETRY_MS)
+            assertTrue(l.view.value.silent)
+            return l to t
+        }
+        val (l, t) = silent()
+        t.events!!.picture(picture(20_000.0), kept = false)
+        assertTrue(l.view.value.pagesUp)
+        val (l2, t2) = silent()
+        t2.answers = { true }
+        t2.events!!.picture(picture(20_000.0), kept = true)
+        assertTrue("Play had just written a picture and was not asked", l2.view.value.pagesUp)
+    }
+
+    /* A phone without the app answers nothing because there is nothing to answer: that is "get the app", never "not answering". */
+    @Test fun askingAPhoneForTheAppIsNotCountedAsSilence() {
+        val (l, t, k) = link(look = left)
+        t.answers = { false }
+        l.start()
+        l.onScreen(true)
+        k.advance(60_000)
+        assertFalse(l.view.value.silent)
+        assertEquals(Waiting.GET_PHONE_APP, l.view.value.waiting)
+        /* And one Google never speaks of does not stop the next being asked. */
+        val (l2, t2, k2) = link(look = left)
+        t2.hangs = { true }
+        l2.start()
+        l2.onScreen(true)
+        k2.advance(3 * (WEAR_ASK_MS + WATCH_HERE_TICK_MS))
+        assertTrue("the first probe's silence was the last", t2.sent.size >= 2)
+    }
+
     // A SECOND TRY, AND THE ONES THAT NEVER GET ONE
 
     @Test fun anUnansweredCommandIsTriedOnceMoreASecondLater() {

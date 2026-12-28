@@ -47,6 +47,8 @@ class FakeTransport : Transport {
     var answers: (String) -> Boolean = { true }
     /** Whether Play is open on the phone: what an answered request says (WEAR_REPLY_LISTENING, or nothing). */
     var listening = true
+    /** A request Google says nothing of at all, neither answered nor failed, until `answerHeld`. */
+    var hangs: (String) -> Boolean = { false }
     /** Hold look answers until `answerLooks` (to see that two looks are never out at once). */
     var holdLooks = false
     var keptPicture: String? = null
@@ -58,6 +60,7 @@ class FakeTransport : Transport {
     var quieted = false
     private val heldLooks = mutableListOf<(PhoneLook) -> Unit>()
     private var heldKept: ((String?) -> Unit)? = null
+    private val hung = mutableListOf<(ByteArray?) -> Unit>()
 
     val sent: List<String> get() = requests.map { it.second }
 
@@ -78,7 +81,17 @@ class FakeTransport : Transport {
         check(path == WEAR_PATH_CMD) { "a command went to $path" }
         val json = String(body, Charsets.UTF_8)
         requests += nodeId to json
+        if (hangs(json)) {
+            hung += done
+            return
+        }
         done(if (!answers(json)) null else if (listening) byteArrayOf(WEAR_REPLY_LISTENING) else ByteArray(0))
+    }
+
+    fun answerHeld(reply: ByteArray?) {
+        val now = hung.toList()
+        hung.clear()
+        now.forEach { it(reply) }
     }
 
     override fun kept(done: (String?) -> Unit) {
