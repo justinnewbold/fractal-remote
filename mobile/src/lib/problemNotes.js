@@ -27,9 +27,9 @@ const tally = createTally({
   insert: async (row) => (await shareDb()).from('problem_notes').insert(row)
 })
 
-const inDemo = () => rigState().simulated === true || linkVia() === 'demo'
+export const inDemo = () => rigState().simulated === true || linkVia() === 'demo'
 
-function factsNow() {
+export function factsNow() {
   const phone = deviceFacts()
   const via = linkVia() === 'bluetooth' && cableNow() ? 'usb' : linkVia()
   const on = rigState().unit === 'present'

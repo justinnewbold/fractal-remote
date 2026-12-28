@@ -47,6 +47,7 @@ import GearShareNotice from './src/components/GearShareNotice'
 import HowConnect from './src/components/HowConnect'
 import { setSharing, shareQuestionDue, startGearShare } from './src/lib/gearShare'
 import { startProblemNotes } from './src/lib/problemNotes'
+import { startAutoLog } from './src/lib/autoLog'
 import { startPulse } from './src/lib/pulse'
 import { startReviews } from './src/lib/reviews'
 import { startTrialGear } from './src/lib/trialGear'
@@ -266,6 +267,8 @@ export default function App() {
     startReviews()
     /* And while a free trial runs, which unit and adapter it is being tried with, told to the account server (lib/trialGear). */
     startTrialGear()
+    /* And the log itself, by itself, when something went wrong, where the Yes was to words that say so (lib/autoLog). */
+    startAutoLog()
   }, [])
   const [screen, setScreen] = useState('stage')
   /*

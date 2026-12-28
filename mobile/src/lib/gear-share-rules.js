@@ -61,8 +61,8 @@ export const SHARE_TITLE = 'Help make Fractal Remote better?'
  * device-word.mjs): this iPad, this tablet.
  */
 export const shareWords = () => [
-  `When your unit connects, this ${deviceNoun()} shares which gear it is, how well it connected, when you play a NAM capture, and once a day what went wrong in the app, to build a list of what works and fix what doesn’t.`,
-  'Never your presets, anything you type, where you are, or who you are.',
+  `When your unit connects, this ${deviceNoun()} shares which gear it is, how well it connected, when you play a NAM capture, and what goes wrong in the app. When something does, the app’s log goes too, with your account, so we can fix it.`,
+  'Never your password, any sound, or where you are.',
   'Off unless you tap Yes, share. Change it any time in Settings → Troubleshooting.'
 ]
 
@@ -85,7 +85,7 @@ export const SHARE_DETAILS_URL = 'https://fractal.newbold.cloud/privacy.html#whi
  * card's own words, and until it is answered the phone sends only what those
  * words promised (createGearSharer `given`).
  */
-export const SHARE_AGAIN = 'It now also shares problems the app runs into, so they can be fixed without you reporting them. Since December it shares when you get or play a NAM capture, and since November when you use a USB cable and how fast your unit answers. Until you answer, nothing new is sent.'
+export const SHARE_AGAIN = 'New: when something goes wrong, the app sends its log by itself, so you don’t have to report it. It goes with your account, so we can help you. It also shares problems the app runs into, when you get or play a NAM capture, when you use a USB cable and how fast your unit answers. Until you answer, nothing new is sent.'
 
 export const SHARE_YES = 'Yes, share'
 export const SHARE_NO = 'No thanks'
@@ -94,7 +94,7 @@ export const SHARE_NO = 'No thanks'
 export const SHARE_ROW = 'Share gear and problems'
 export const shareRowLine = (on) =>
   on
-    ? 'On. When your unit connects through a computer, Bluetooth or a USB cable, a short note says which gear it was, whether it answered and how quickly, and when you get or play a NAM capture. Once a day or so, another says what went wrong in the app and how many times. Not linked to you.'
+    ? 'On. When your unit connects through a computer, Bluetooth or a USB cable, a short note says which gear it was, whether it answered and how quickly, and when you get or play a NAM capture. Once a day or so, another says what went wrong in the app and how many times. Those don’t say who you are. When something goes wrong, the app’s log is sent too, with your account, so it can be fixed.'
     : 'Off. Nothing about your gear or what goes wrong is sent. Turn it on to help build the list of gear that works and get problems fixed.'
 
 /* ------------------------------------------------------------------------ */
@@ -130,6 +130,13 @@ export const SHARE_CAPTURES_KEY = 'fractal.gearShare.captures'
  * more, and no problem is counted or sent until then (`problemsOn`).
  */
 export const SHARE_PROBLEMS_KEY = 'fractal.gearShare.problems'
+/*
+ * AND WHETHER IT WAS GIVEN TO WORDS THAT SAY THE LOG GOES BY ITSELF, with the
+ * account (27 December 2026, lib/auto-log-rules), the same way: until those
+ * words were said Yes to, the card promised the opposite, so no log goes
+ * before the card has been answered again (`logsOn`).
+ */
+export const SHARE_LOGS_KEY = 'fractal.gearShare.logs'
 /** Which combinations were sent, and when: { key: ms }. Never sent anywhere. */
 export const SENT_KEY = 'fractal.gearShare.sent.v1'
 
@@ -625,11 +632,19 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     return problems === 'yes'
   }
 
+  /* And 'yes' once it was given to the words that say the log goes. */
+  let logs
+  async function logsOn() {
+    if (!sharing(await getAnswer())) return false
+    if (logs === undefined) logs = answerFrom(await read(SHARE_LOGS_KEY))
+    return logs === 'yes'
+  }
+
   async function owed() {
     const a = await getAnswer()
     if (a === null) return 'first'
     if (a !== 'yes') return false
-    return given === 'before' || !(await capturesOn()) || !(await problemsOn()) ? 'again' : false
+    return given === 'before' || !(await capturesOn()) || !(await problemsOn()) || !(await logsOn()) ? 'again' : false
   }
 
   async function setAnswer(yes) {
@@ -637,10 +652,12 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     given = 'now'
     captures = answer
     problems = answer
+    logs = answer
     await write(SHARE_KEY, answer)
     await write(SHARE_KEY_BEFORE, answer)
     await write(SHARE_CAPTURES_KEY, answer)
     await write(SHARE_PROBLEMS_KEY, answer)
+    await write(SHARE_LOGS_KEY, answer)
     log(yes ? 'sharing what gear works: on' : 'sharing what gear works: off')
     return answer
   }
@@ -699,7 +716,7 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     return run
   }
 
-  return { answer: getAnswer, owed, setAnswer, report, capturesOn, problemsOn }
+  return { answer: getAnswer, owed, setAnswer, report, capturesOn, problemsOn, logsOn }
 }
 
 /* ------------------------------------------------------------------------ */

@@ -445,7 +445,7 @@ Tracking Transparency entirely.
 | User Content → **Photos or Videos** | Yes | Yes | Screenshots and photos somebody chooses to add to a bug report (up to five, pasted or picked on a phone, picked on the website; three until 7 November 2026, a number the label does not carry, so nothing to publish for it), and from 29 October 2026 one video picked on a phone or tablet, sent only when they press Send. Linked unless they untick Include my email. And from 7 November 2026 the profile photo an account may add in the phone app (Settings → your account → Add a photo), kept with the account and deleted with it: the same data type, linked, App Functionality, so nothing to publish for it. Added 22 October 2026: on the live label since 1 November 2026 |
 | User Content → **Customer Support** | Yes | Yes | What somebody writes in a bug report or suggestion: the Feedback form, and the note beside Send logs to developer. It was true before the note came, and was never on the label; add it with Photos or Videos. on the live label since 1 November 2026 |
 | Identifiers → **User ID** | Yes | Yes | The account id that ties your setlists to you, and the number RevenueCat files purchases under. App Functionality and **Analytics** (RevenueCat's own guidance: say how the id is used, as for Purchase History). Analytics added 25 October 2026: on the live label since 1 November 2026 |
-| Diagnostics → **Other Diagnostic Data** | Yes | Yes | The debug log, and only when somebody presses Send on a bug report |
+| Diagnostics → **Other Diagnostic Data** | Yes | Yes | The debug log, when somebody presses Send on a bug report, and, for somebody who said Yes to it, by itself when something went wrong (27 December 2026) |
 | Purchases → **Purchase History** | Yes | Yes | The unlock. RevenueCat keeps the purchase record so it follows the account to other devices. App Functionality and **Analytics**: RevenueCat's App Privacy page says "All RevenueCat users must select these two options", because its dashboard charts the purchases. Analytics added 25 October 2026: on the live label since 1 November 2026 |
 | Identifiers → **Device ID** | Yes | Yes | The random number Expo's update check carries for that install, made up the first time the app runs, so Expo can tell one install from another. App Functionality and **Analytics**: Expo's dashboard counts the installs that took each update and the ones that crashed, by this number, which is measuring audience size in Apple's words. **Linked since 7 November 2026**: the free trial reads that same number and sends it, with the signed-in account, to the `trial` function, which keeps a salted hash of it beside the account's trial (one trial per device). Play's Data safety declares it too (*Device or other IDs*, below), and the privacy page describes it, its counts and the trial. Added 25 October 2026, on the live label since 1 November 2026; Linked published by Justin on 7 November 2026, on App Store Connect and Play's Data safety |
 | Diagnostics → **Performance Data** | Yes | No | How long the unit took to connect and, through a computer, how quickly it answered a tap, rounded, in a What works gear note, sent only after somebody said Yes, share. **Analytics** only, not tracking. Added 4 November 2026: on the live label since 5 November 2026, Justin published it (*What works: the gear notes*, below) |
@@ -632,6 +632,15 @@ is declared for App Functionality and Analytics, and Crash Data for App
 Functionality, which is Apple's purpose for minimizing crashes. Google:
 Diagnostics (optional; App functionality, Analytics) and Crash logs (App
 functionality) are both declared.
+
+### The log, by itself (27 December 2026)
+
+Under the same Yes, once it was given to words that say the log goes and that
+it goes with the account (a Yes from before is asked once more): the debug
+log, after something went wrong (public.auto_logs, lib/auto-log-rules, linked,
+kept 30 days). **Neither store's form changes.** Apple: Other Diagnostic Data
+is declared Linked, for App Functionality and Analytics. Google: Diagnostics,
+optional, App functionality and Analytics.
 
 ### What works: the gear notes (26 October 2026)
 

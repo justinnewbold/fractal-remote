@@ -49,7 +49,7 @@
   <body>
     <main>
       <h1>Privacy</h1>
-      <p class="when">Fractal Remote · last updated 27 December 2026</p>
+      <p class="when">Fractal Remote · last updated 28 December 2026</p>
 
       <p class="lead">
         <strong>This app collects as little as it can.</strong> Your phone talks to your unit
@@ -287,8 +287,7 @@
         they also name the part of the app&rsquo;s own code it stopped in. It also says which unit it
         was, how it was connected, the Bluetooth adapter&rsquo;s or cable&rsquo;s name as above, which
         system your phone or tablet runs and its version, its make and model on Android, and the
-        app&rsquo;s and the computer app&rsquo;s versions. <strong>It is never the log itself</strong>,
-        which leaves your device only when you press Send. So that several notes from one day count
+        app&rsquo;s and the computer app&rsquo;s versions. So that several notes from one day count
         as one device, each carries a random tag the app makes up for that day and then throws away;
         nothing joins one day to the next. They are stored with the date and not the time, and deleted
         after 90 days. The builder goes through them each day with the help of an AI assistant (Claude, from
@@ -296,7 +295,7 @@
         problems, the app asks you once more, and counts and sends none of this until you answer.
       </p>
       <p>
-        <strong>It is not linked to you.</strong> The note has no account, no email address, no name
+        <strong>Those notes are not linked to you.</strong> A note has no account, no email address, no name
         you gave your device and no install number, and it is sent without signing in, so nothing in
         it or with it says whose it was, and the internet address it came from is not stored with it.
         Supabase, which stores the notes, keeps its own record of every request it receives, with the
@@ -309,6 +308,23 @@
         whose it was. Turning it off stops any more notes; because nothing in a note says whose it
         was, the ones already sent cannot be picked out to delete, and they go at the end of their two
         years like the rest.
+      </p>
+      <p id="auto-logs">
+        <strong>When something goes wrong, the app&rsquo;s log goes too, and it is linked to your
+        account.</strong> So a problem can be found and fixed, and you can be helped, without you
+        having to report it. With the same Yes, and only while you are signed in, the phone and tablet
+        app sends its debug log by itself after one of the problems above: a couple of minutes later,
+        as the app leaves the screen, or the next time it opens after a crash. At most once an hour
+        and six times a day, and never when nothing went wrong. It is the same log a bug report
+        carries (see below), with the names of your preset, computer and adapter in it, and the kinds
+        of problem, your unit, how it is connected, your phone or tablet&rsquo;s model and system and
+        the app&rsquo;s version beside it. Never your password, any sound, or where you are. Only the
+        person who builds the app reads it, with the help of the AI assistant named above. It is kept
+        30 days, at most the last 20 for an account, and deleted with your account. It is never used
+        for advertising, never given or sold to anyone, and never used to find whose the notes above
+        were. Turning Share gear and problems off stops it, and you can write to have the ones already
+        sent deleted. If you said yes before 28 December 2026, when the question said no log would go,
+        the app asks you once more, and sends no log by itself until you answer.
       </p>
 
       <h3 id="computer-updates">How the computer app&rsquo;s own update is going</h3>
@@ -345,7 +361,7 @@
         <tr><td><strong>The debug log</strong></td><td>yes, untick it to leave it out</td><td>yes, and you can turn it off</td><td><strong>never</strong></td></tr>
       </table>
       <p>
-        The log is a record of what the app did — buttons pressed, requests made, errors. It is
+        The log is a record of what the app did — buttons pressed, requests made, errors. For a report it is
         gathered the moment you press Send and at no other time, you can read the whole thing
         first (See what is sent), and you can send the report without it. A suggestion from the
         website never carries one, and the database itself refuses to store one against a
@@ -463,7 +479,7 @@
           and what TONE3000 keeps, are TONE3000&rsquo;s: to delete them, ask TONE3000.</li>
       </ul>
       <p>
-        The app&rsquo;s own debug log, which stays on your device unless you send it with a report,
+        The app&rsquo;s own debug log, which stays on your device unless you send it with a report or said yes to the app sending it when something goes wrong,
         names the tones you open and the captures you preview or get, by TONE3000&rsquo;s number
         and name, and the slots they went to. Never the sign-in, and never what you searched
         for.
@@ -477,7 +493,7 @@
           (the notes about your gear and what went wrong, described under <em>Which gear works, and what goes wrong</em>, are sent only if you
           say yes, and name nobody):
           the debug log described above stays on your phone or computer unless you send it with a
-          report. What is counted names nobody, and these counts are what the App Store's privacy
+          report, or said yes to the app sending it when something goes wrong. What is counted names nobody, and these counts are what the App Store's privacy
           label means by Analytics. The builder's own pages, described below, count how many
           accounts there are and how many were made lately, and how many were used lately, on
           which kinds of device, app versions and versions of the phone's system, from the sign-in
@@ -657,6 +673,8 @@
         <li><strong>The notes about which gear works, and about captures</strong> — two years from when each was sent,
           then deleted. The list on your device of what it has sent keeps each entry for 30 days.</li>
         <li><strong>The notes about what went wrong</strong> — 90 days, then deleted.</li>
+        <li><strong>A log the app sent by itself</strong>, if you said yes — 30 days, then deleted, or
+          with the account if that is sooner.</li>
         <li><strong>How a computer app&rsquo;s update is going</strong> — until that computer has not been heard from for 90 days.</li>
         <li><strong>Whether you asked for news emails</strong> — with the account, until you change it or delete the account.</li>
         <li><strong>Screenshots added to a report</strong> — the stored copy is deleted a week after it
