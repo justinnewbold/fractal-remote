@@ -76,6 +76,12 @@ const val WEAR_REPLY_LISTENING: Byte = 1
  */
 const val WEAR_AWAY_MS = 8_000L
 
+/* How long Google's answer to "which phones are about?" is waited for. One that never comes counts as no answer, and the watch asks again. */
+const val WEAR_LOOK_MS = 10_000L
+
+/* On the waiting page, with the app on the watch's screen: how often the watch looks for the phone again, or asks again whether Play is open there (LinkCore askSoon). */
+const val WEAR_ASK_MS = 4_000L
+
 /** Which phone the watch has found, as far as it can tell. */
 enum class PhoneSide {
     /** Not asked yet, or Google's watch link did not answer the question: nothing is said about the phone. */
@@ -196,7 +202,9 @@ data class PhoneLook(
     /** Whether any phone at all is connected to the watch, with the app or without. */
     val anyPhone: Boolean,
     /** Google's watch link did not answer the question (Play services missing, or busy). */
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** Every phone connected to the watch, with the app or without: asked itself when the list above is empty (LinkCore probe). */
+    val near: List<PhoneNode> = emptyList()
 )
 
 /** The phone to talk to: a near one before one reached through the cloud, then the first, as Google advises. */

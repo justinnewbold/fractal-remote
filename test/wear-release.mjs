@@ -24,6 +24,9 @@ import { join } from 'node:path'
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const RELEASE = '../scripts/wear-release.mjs'
 const KEYSTORE = '../scripts/wear-keystore.mjs'
+/* The watch app's version as it is now, and the code Play knows it by (scripts/wear-release.mjs wearVersionCode, target 35): a watch release moves both, and the tests with them. */
+const { version: VERSION, rebuild: REBUILD } = JSON.parse(read('wear/version.json'))
+const CODE = (await import(RELEASE)).wearVersionCode({ version: VERSION, rebuild: REBUILD }, 35)
 const APP = '/androidpublisher/v3/applications/cloud.newbold.fractalremote'
 const ROBOT = 'fractal-remote-listing@fractal-remote.iam.gserviceaccount.com'
 const WEAR_ROBOT = 'fractal-remote-wear@fractal-remote.iam.gserviceaccount.com'
@@ -67,7 +70,7 @@ function pretendGoogle({ track = { track: 'wear:internal', releases: [] }, track
     if (step === 'edit') return answer(200, { id: 'edit-1' })
     if (step === 'read') return track ? answer(200, track) : answer(404, { error: { message: 'Track not found.' } })
     if (step === 'list') return answer(200, { tracks: tracks.map((t) => ({ track: t })) })
-    if (step === 'upload') return answer(200, { versionCode: 350300000, sha256: 'x' })
+    if (step === 'upload') return answer(200, { versionCode: CODE, sha256: 'x' })
     if (step === 'track') return answer(200, JSON.parse(call.body))
     if (step === 'commit') {
       commits++
@@ -94,7 +97,7 @@ const lines = () => {
 const BUNDLE = Buffer.from('PK pretend bundle')
 const go = async (over = {}) => {
   const { run } = await import(RELEASE)
-  return run({ aab: 'app-release.aab', code: 350300000, notes: '', env: { GOOGLE_PLAY_KEY: keyFile() }, read: () => BUNDLE, log: lines(), now: 1_800_000_000_000, ...over })
+  return run({ aab: 'app-release.aab', code: CODE, notes: '', env: { GOOGLE_PLAY_KEY: keyFile() }, read: () => BUNDLE, log: lines(), now: 1_800_000_000_000, ...over })
 }
 const refusal = async (fn) => {
   try {
@@ -158,7 +161,7 @@ export function run(test) {
     assert.equal(upload.headers.Authorization, 'Bearer ya29.pretend-token')
     assert.deepEqual(JSON.parse(put.body), {
       track: 'wear:internal',
-      releases: [{ name: '3.0.0 (350300000)', versionCodes: ['350300000'], status: 'completed', releaseNotes: [{ language: 'en-US', text: 'Watch release one.' }] }]
+      releases: [{ name: `${VERSION} (${CODE})`, versionCodes: [String(CODE)], status: 'completed', releaseNotes: [{ language: 'en-US', text: 'Watch release one.' }] }]
     })
     assert.equal(done.held, false)
     assert.deepEqual(g.calls.at(-1).query, { changesInReviewBehavior: 'ERROR_IF_IN_REVIEW' }, 'a commit could cancel a review in progress (Google’s default does)')
@@ -194,10 +197,10 @@ export function run(test) {
 
   test('wear release: a bundle whose code is not wear/version.json’s, or not above the track’s, goes nowhere', async () => {
     const g = pretendGoogle()
-    const said = await refusal(() => go({ fetch: g.fetch, code: 350300010 }))
-    assert.match(said, /version code is 350300010, and wear\/version\.json makes 350300000/)
+    const said = await refusal(() => go({ fetch: g.fetch, code: CODE + 10 }))
+    assert.match(said, new RegExp(`version code is ${CODE + 10}, and wear/version\\.json makes ${CODE}`))
     assert.equal(g.calls.length, 0)
-    for (const have of [350300000, 350300010]) {
+    for (const have of [CODE, CODE + 10]) {
       const g2 = pretendGoogle({ track: { track: 'wear:internal', releases: [{ versionCodes: [String(have)], status: 'completed' }] } })
       const why = await refusal(() => go({ fetch: g2.fetch }))
       assert.match(why, new RegExp(`already has version code ${have}`))

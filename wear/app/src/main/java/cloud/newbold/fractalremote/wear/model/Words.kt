@@ -67,6 +67,8 @@ object Words {
     const val START_TUNING = "Start tuning"
     const val STOP_TUNING = "Stop tuning"
     const val PLAY_A_STRING = "Play a string"
+    /** The tuner shown on the unit alone, as chosen on the phone. */
+    const val TUNER_ON_UNIT = "On the unit"
     fun cents(cents: Int) = "${if (cents > 0) "+" else ""}$cents cents"
 
     // While the phone is out of reach, and the waiting page.

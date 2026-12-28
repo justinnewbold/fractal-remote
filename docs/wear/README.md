@@ -107,7 +107,8 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
   to each other when both come from Play with the listing's one signing
   key. So a watch app put on by hand will not find a phone app from Play,
   and the internal testing tracks are the way to try it.
-- **Its version** is wear/version.json, 3.0.0 to start, and it moves one
+- **Its version** is wear/version.json (3.0.1 since 28 December 2026: it finds its
+  phone by itself when Google's list is late; 3.0.0 to start), and it moves one
   step in the last place for each watch release (Claude does that in the
   pull request). Its version code is worked out from it so it never meets
   a phone's: 3.0.0 is 350300000.

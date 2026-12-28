@@ -25,6 +25,13 @@ class LinkCore(
     private var phone: PhoneNode? = null
     private var looking = false
     private var lookAgain = false
+    private var lookTimer: Cancel? = null
+    /* Whether a phone Google's list left out is being asked itself (probe, below): one at a time. */
+    private var probing = false
+    /* The phone that answered when asked itself, for as long as it is connected: the list may go on leaving it out. */
+    private var proven: String? = null
+    /* When the watch last looked, or asked a phone whose Play was shut, by itself (askSoon). */
+    private var askedAt: Long? = null
     private var awayTimer: Cancel? = null
     private var hereTimer: Cancel? = null
     private var screenOn = false
@@ -63,6 +70,8 @@ class LinkCore(
         awayTimer = null
         hereTimer?.invoke()
         hereTimer = null
+        lookTimer?.invoke()
+        lookTimer = null
         transport.quiet()
     }
 
@@ -95,6 +104,16 @@ class LinkCore(
         update { if (source == Source.LIVE) it.copy(picture = fresh, playClosed = false) else it.copy(picture = fresh) }
         /* A live picture proves the phone is there, whatever the last look said: look again so requests have somewhere to go. */
         if (source == Source.LIVE && phone == null) look()
+        /*
+         * A kept picture that has just changed was written by Play a moment
+         * ago, or a while ago and only now delivered: it cannot say which. So
+         * it draws no conclusion, it asks: a phone not found is looked for,
+         * and one that said Play was shut is asked again, now rather than at
+         * the next check-in twenty seconds off.
+         */
+        if (source == Source.KEPT) {
+            if (phone == null) look() else if (shown.value.playClosed) send(WatchCommand.Hello)
+        }
     }
 
     private fun stale(at: Double, source: Source): Boolean = when (source) {
@@ -111,20 +130,33 @@ class LinkCore(
             return
         }
         looking = true
-        transport.look { result ->
+        askedAt = ticker.now()
+        var answered = false
+        fun finish(result: PhoneLook) {
+            if (answered) return
+            answered = true
             looking = false
-            if (!started) return@look
+            lookTimer?.invoke()
+            lookTimer = null
+            if (!started) return
             heard(result)
             if (lookAgain) {
                 lookAgain = false
                 look()
             }
         }
+        /* Google's answer is waited for only so long: one that never came would have been the last look this app ever made. */
+        lookTimer = ticker.after(WEAR_LOOK_MS) {
+            lookTimer = null
+            finish(PhoneLook(app = emptyList(), anyPhone = false, failed = true))
+        }
+        transport.look { result -> finish(result) }
     }
 
     private fun heard(look: PhoneLook) {
         val iphone = store.paired() == PairedPhone.IPHONE
-        phone = if (iphone) null else pickPhone(look.app)
+        if (look.near.none { it.id == proven }) proven = null
+        phone = if (iphone) null else pickPhone(look.app) ?: look.near.firstOrNull { it.id == proven }
         val side = when {
             iphone -> PhoneSide.IPHONE
             phone != null -> PhoneSide.FOUND
@@ -134,6 +166,32 @@ class LinkCore(
         }
         update { it.copy(phone = side) }
         reach(phone != null)
+        if (phone == null && !iphone) probe(look.near)
+    }
+
+    /*
+     * A PHONE THAT IS CONNECTED AND NOT ON GOOGLE'S LIST IS ASKED ITSELF. The
+     * list (the capability) is Play services' own note of which phone has
+     * Fractal Remote, and it can be late or empty after an app is updated or
+     * a watch is paired again; the watch then said to install an app that
+     * was there, and sent nothing. So the phone is asked a check-in, which
+     * means nothing to it: Fractal Remote's listener answers one whether the
+     * app is open or not, and nothing else does. An answer is the phone
+     * found; none, and it is as the list said.
+     */
+    private fun probe(near: List<PhoneNode>) {
+        val ask = pickPhone(near) ?: return
+        if (probing) return
+        probing = true
+        transport.request(ask.id, WEAR_PATH_CMD, WatchCommand.Here.json.toByteArray(Charsets.UTF_8)) { reply ->
+            probing = false
+            if (!started || reply == null || phone != null) return@request
+            proven = ask.id
+            phone = ask
+            update { it.copy(phone = PhoneSide.FOUND) }
+            /* Says hello as it comes into reach, and that answer says whether Play is open. */
+            reach(true)
+        }
     }
 
     private fun reach(now: Boolean) {
@@ -240,9 +298,26 @@ class LinkCore(
         hereTimer = ticker.after(WATCH_HERE_TICK_MS) {
             hereTimer = null
             /* onScreen(false) and stop() cancel this clock, so it only ever runs on the screen. */
-            checkIn()
+            if (!askSoon()) checkIn()
             tick()
         }
+    }
+
+    /*
+     * ON THE WAITING PAGE THE WATCH ASKS EVERY FOUR SECONDS, not every
+     * twenty: somebody is looking at it, wondering. No phone found is looked
+     * for again; one whose Play was shut is asked again, so the pages come up
+     * within a few seconds of Play being opened there. Only while the app is
+     * on the watch's screen, and never once the pages are up.
+     */
+    private fun askSoon(): Boolean {
+        val found = shown.value.reachable
+        if (found && !shown.value.playClosed) return false
+        val last = askedAt
+        if (last != null && ticker.now() - last < WEAR_ASK_MS) return true
+        askedAt = ticker.now()
+        if (found) send(WatchCommand.Here) else look()
+        return true
     }
 
     private fun checkIn() {

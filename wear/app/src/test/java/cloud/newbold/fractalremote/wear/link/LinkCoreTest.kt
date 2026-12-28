@@ -461,6 +461,110 @@ class LinkCoreTest {
         assertEquals(1, t.sent.count { it == hello })
     }
 
+    // A PHONE GOOGLE'S LIST LEAVES OUT, AN ANSWER THAT NEVER COMES, AND ASKING SOONER
+
+    private val left = PhoneLook(app = emptyList(), anyPhone = true, near = listOf(PHONE))
+
+    /* Google's list of which phones have the app can be empty with the app there: the connected phone is asked itself. */
+    @Test fun aPhoneMissingFromTheListIsAskedItselfAndUsed() {
+        val (l, t, _) = link(look = left)
+        l.start()
+        assertEquals(listOf(PHONE.id to here, PHONE.id to hello), t.requests)
+        assertEquals(PhoneSide.FOUND, l.view.value.phone)
+        assertTrue(l.view.value.reachable)
+        /* The list still leaves it out at the next look: it is kept, and not asked again. */
+        l.woke()
+        assertTrue(l.view.value.reachable)
+        assertEquals(1, t.sent.count { it == here })
+        l.send(WatchCommand.Scene(1))
+        assertEquals(PHONE.id to WatchCommand.Scene(1).json, t.requests.last())
+        /* Disconnected, it is gone like any other. */
+        t.look = NOTHING
+        t.events!!.phonesChanged()
+        assertFalse(l.view.value.reachable)
+    }
+
+    @Test fun aPhoneThatDoesNotAnswerIsStillOneWithoutTheApp() {
+        val (l, t, k) = link(look = left)
+        t.answers = { false }
+        l.start()
+        k.advance(WEAR_AWAY_MS)
+        assertEquals(PhoneSide.NO_APP, l.view.value.phone)
+        assertEquals(Waiting.GET_PHONE_APP, l.view.value.waiting)
+        assertEquals("only ever asked the check-in, which means nothing", listOf(here), t.sent.distinct())
+    }
+
+    @Test fun anIphoneIsNeverAsked() {
+        val (l, t, _) = link(look = left, store = FakeStore(PairedPhone.IPHONE))
+        l.start()
+        assertTrue(t.requests.isEmpty())
+    }
+
+    @Test fun aLookThatIsNeverAnsweredIsGivenUpAndAskedAgain() {
+        val (l, t, k) = link()
+        t.holdLooks = true
+        l.start()
+        l.onScreen(true)
+        assertEquals(1, t.looks)
+        t.holdLooks = false
+        k.advance(WEAR_LOOK_MS + WEAR_ASK_MS)
+        assertTrue("the first look's silence was the end of looking", l.view.value.reachable)
+        /* The lost answer, come at last: nothing it says is taken over the newer one. */
+        val was = l.view.value
+        t.look = NOTHING
+        t.answerLooks()
+        assertEquals(was, l.view.value)
+    }
+
+    @Test fun onTheWaitingPageThePhoneIsLookedForEveryFewSeconds() {
+        val (l, t, k) = link(look = NOTHING)
+        l.start()
+        l.onScreen(true)
+        t.look = WITH_APP
+        k.advance(WEAR_ASK_MS + WATCH_HERE_TICK_MS)
+        assertTrue(l.view.value.reachable)
+        /* Found: no more looking by the clock. */
+        val looks = t.looks
+        k.advance(60_000)
+        assertEquals(looks, t.looks)
+        /* And off the watch's screen, none at all. */
+        t.look = NOTHING
+        t.events!!.phonesChanged()
+        l.onScreen(false)
+        val then = t.looks
+        k.advance(60_000)
+        assertEquals(then, t.looks)
+    }
+
+    @Test fun playShutOnThePhoneIsAskedAgainWithinSeconds() {
+        val (l, t, k) = link()
+        t.keptPicture = picture(1.0)
+        t.listening = false
+        l.start()
+        l.onScreen(true)
+        assertFalse(l.view.value.pagesUp)
+        t.listening = true
+        k.advance(WEAR_ASK_MS + WATCH_HERE_TICK_MS)
+        assertTrue("Play had been open for six seconds and the watch still said to open it", l.view.value.pagesUp)
+    }
+
+    @Test fun aKeptPictureThatChangesAsksWhetherPlayIsOpen() {
+        val (l, t, _) = link()
+        t.keptPicture = picture(1.0)
+        t.listening = false
+        l.start()
+        assertTrue(l.view.value.playClosed)
+        t.listening = true
+        t.events!!.picture(picture(2.0), kept = true)
+        assertFalse(l.view.value.playClosed)
+        /* And with no phone found, it looks for one. */
+        val (l2, t2, _) = link(look = NOTHING)
+        l2.start()
+        t2.look = WITH_APP
+        t2.events!!.picture(picture(2.0), kept = true)
+        assertTrue(l2.view.value.reachable)
+    }
+
     // LOOKING, STOPPING, OPENING
 
     @Test fun neverTwoLooksAtOnceAndAMissedOneIsAskedAfter() {

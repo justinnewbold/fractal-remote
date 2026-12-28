@@ -252,6 +252,7 @@ abstract class ScreenPictures {
     @Test fun tunerOff() = shot("tuner-off", screen(linked(sample), WatchPage.TUNER))
     @Test fun tunerOn() = shot("tuner-on", screen(linked(sample.answering(WatchCommand.Tuner(true))), WatchPage.TUNER))
     @Test fun tunerInTune() = shot("tuner-in-tune", screen(linked(sample.copy(tuner = WatchTuner(true, "A", 2, 1, true))), WatchPage.TUNER))
+    @Test fun tunerOnTheUnitAlone() = shot("tuner-on-unit", screen(linked(sample.copy(tuner = WatchTuner(true, "", -1, 0, false, onUnit = true))), WatchPage.TUNER))
     @Test fun tunerWaitingForAString() = shot("tuner-no-note", screen(linked(sample.copy(tuner = WatchTuner(true, "", -1, 0, false))), WatchPage.TUNER))
     @Test fun reconnecting() = shot("reconnecting", screen(LinkView(picture = sample, reachable = false, phone = PhoneSide.FOUND), WatchPage.SCENES))
     /* The word takes the heading's band: the heading is not drawn under it. */

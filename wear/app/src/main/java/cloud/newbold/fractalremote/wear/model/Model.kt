@@ -126,7 +126,13 @@ data class WatchTuner(
     val note: String,
     val octave: Int,
     val cents: Int,
-    val inTune: Boolean
+    val inTune: Boolean,
+    /*
+     * The tuner is shown on the unit alone, as chosen on the phone
+     * (shared/watch-link.mjs tunerOnUnit); none for a tuner the phone and the
+     * watch show too, and from a phone that never says.
+     */
+    val onUnit: Boolean? = null
 )
 
 /** The metronome's word to the watch: tap on every beat at this tempo, or not. */

@@ -112,6 +112,9 @@ export const WEAR_KEEP = [
   'The tuner and the wrist metronome keep the screen on by themselves while they run.'
 ]
 
+/** The watch's check (lib/watchCheck), while no watch has been found: the two apps only talk when both are Google Play's. */
+export const WEAR_CHECK_MISSING = 'Not found yet. Check that the watch is connected to your phone, and that Fractal Remote is from Google Play on both.'
+
 /** The metronome page's switch, under its heading. */
 export const WEAR_TAP_LINE = 'A buzz on every beat, and the edge of the screen lights up, while the Fractal Remote app is open on the watch.'
 

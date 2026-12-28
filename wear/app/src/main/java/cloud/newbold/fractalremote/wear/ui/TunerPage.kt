@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
@@ -41,6 +42,8 @@ import cloud.newbold.fractalremote.wear.model.needleOffset
  * "Start tuning". On: the note, the needle, the cents, and a red "Stop
  * tuning". Never "Tuner on" or "Tuner off" as a button's words: those read as
  * the state.
+ *
+ * And on the unit alone (`tuner.onUnit`): "On the unit" and the same red Stop.
  *
  * Off until tapped, never started by being swiped to: a unit set to mute
  * while it tunes is not muted by a swipe past. Leaving the page turns it off
@@ -59,15 +62,27 @@ fun TunerPage(state: WatchState, send: (WatchCommand) -> Unit, reachable: Boolea
         view.tapFelt()
         send(WatchCommand.Tuner(on))
     }
-    FixedPage(if (tuner.on) null else Words.TUNER) {
+    FixedPage(if (tuner.on && tuner.onUnit != true) null else Words.TUNER) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (tuner.on && showing) Modifier.keepScreenOn() else Modifier),
+                .then(if (tuner.on && tuner.onUnit != true && showing) Modifier.keepScreenOn() else Modifier),
             verticalArrangement = Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (tuner.on) {
+            if (tuner.on && tuner.onUnit == true) {
+                /* Shown on the unit alone, by the phone's choice: where it is, and the way to stop it. No needle: nothing here is reading the string. */
+                Text(
+                    text = Words.TUNER_ON_UNIT,
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Capsule(fill = StopFill, enabled = reachable, tall = 44, onClick = { ask(false) }) {
+                    Text(Words.STOP_TUNING, color = StopInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            } else if (tuner.on) {
                 val live = tuner.note.isNotEmpty()
                 Text(
                     text = if (live) tuner.note else Words.NO_NUMBER,
