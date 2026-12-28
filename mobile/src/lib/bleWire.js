@@ -4364,33 +4364,42 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * preset changes. Only for the preset that is loaded: a gen-3 unit can only
    * name the scenes it is playing.
    */
-  async function gen3SceneNames(n) {
+  async function gen3SceneNames(n, { whole = false } = {}) {
     if (sceneNamesOff || !Number.isInteger(n) || n < 0 || n !== last.preset) throw unsupported()
     if (sceneCache && sceneCache.number === n) return sceneCache.names
-    const names = []
-    let missing = 0
-    for (let i = 0; i < 8; i++) {
-      const got = await ask(
-        buildGetSceneName(model, i),
-        (f) => {
-          const s = parseSceneName(f, model)
-          return s && s.index === i ? s : null
-        },
-        WAIT.sceneName,
-        `scene ${i + 1}’s name`
-      )
-      if (rejected(got)) {
-        sceneNamesOff = true
-        throw unsupported()
+    const names = Array(8).fill(null)
+    /* Every one asked, and any that brought back nothing asked once more: a lost answer read as a scene with no name, and was written down as one. */
+    for (const round of [0, 1]) {
+      for (let i = 0; i < 8; i++) {
+        if (names[i] !== null) continue
+        const got = await ask(
+          buildGetSceneName(model, i),
+          (f) => {
+            const s = parseSceneName(f, model)
+            return s && s.index === i ? s : null
+          },
+          WAIT.sceneName,
+          `scene ${i + 1}’s name`
+        )
+        if (rejected(got)) {
+          sceneNamesOff = true
+          throw unsupported()
+        }
+        /* The unit is on another preset: the rest would be that one's names. */
+        if (n !== last.preset) throw unsupported()
+        /* The first one unanswered: a busy unit, not one to wait eight seconds on. */
+        if (!got && i === 0 && round === 0) throw timedOut()
+        if (got) names[i] = got.name
       }
-      /* The first one unanswered: a busy unit, not one to wait eight seconds on. */
-      if (!got && i === 0) throw timedOut()
-      if (!got) missing++
-      names.push(got ? got.name : '')
     }
-    if (n !== last.preset) throw unsupported()
-    if (!missing) sceneCache = { number: n, names }
-    return names
+    const missing = names.filter((name) => name === null).length
+    const read = names.map((name) => name ?? '')
+    if (missing) {
+      say(`${missing} of the 8 scene names of preset ${n} never came`)
+      /* What is kept is checked against a whole read only (`whole`, GET /presets/n/scenes). */
+      if (whole) throw timedOut()
+    } else sceneCache = { number: n, names: read }
+    return read
   }
 
   /* ---- scene ---- */
@@ -8465,7 +8474,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         if (part.length === 3 && part[2] === 'summary') {
           return async () => ({ number: n, name: last.name, scenes: await gen3SceneNames(n) })
         }
-        if (part.length === 3 && part[2] === 'scenes') return async () => ({ number: n, names: await gen3SceneNames(n) })
+        if (part.length === 3 && part[2] === 'scenes') return async () => ({ number: n, names: await gen3SceneNames(n, { whole: true }) })
       }
       return null
     }
