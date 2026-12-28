@@ -111,6 +111,7 @@ export function run(test) {
       hidden: [],
       tempo: { bpm: 120, canTap: true },
       tunerStays: false,
+      tunerOnUnit: true,
       quickEdit: true,
       quick: { id: 1, knobs: [{ key: 'gain', name: 'Gain', text: '5.0', at: 0.5, min: 0, max: 10 }] },
       beat: { at: 1, bpm: 120, nudge: 0 },
@@ -134,7 +135,7 @@ export function run(test) {
       'quick.id', 'quick.knobs[].at', 'quick.knobs[].key', 'quick.knobs[].log', 'quick.knobs[].max', 'quick.knobs[].min', 'quick.knobs[].name', 'quick.knobs[].text', 'quick.knobs[].unit',
       'quickEdit', 'scene', 'scenes',
       'tempo.bpm', 'tempo.running', 'tempo.tap', 'tempo.why', 'tempo.wrist',
-      'tuner.cents', 'tuner.inTune', 'tuner.note', 'tuner.octave', 'tuner.on',
+      'tuner.cents', 'tuner.inTune', 'tuner.note', 'tuner.octave', 'tuner.on', 'tuner.onUnit',
       'tunerStays', 'v'
     ], 'what a watch is sent has changed: the privacy page lists it')
     /*
@@ -151,7 +152,7 @@ export function run(test) {
       .split(',')
       .map((p) => p.trim().split('=')[0].trim())
       .filter(Boolean)
-    assert.deepEqual(params, ['preset', 'label', 'scene', 'sceneNames', 'sceneCount', 'pedals', 'tunerOn', 'tuning', 'linked', 'canPrevious', 'canNext', 'metronome', 'pages', 'hidden', 'tempo', 'tunerStays', 'quickEdit', 'quick', 'beat', 'at'], 'watchState takes something new: the privacy page lists what a watch is sent')
+    assert.deepEqual(params, ['preset', 'label', 'scene', 'sceneNames', 'sceneCount', 'pedals', 'tunerOn', 'tuning', 'linked', 'canPrevious', 'canNext', 'metronome', 'pages', 'hidden', 'tempo', 'tunerStays', 'tunerOnUnit', 'quickEdit', 'quick', 'beat', 'at'], 'watchState takes something new: the privacy page lists what a watch is sent')
     /* And what the page names is in it: preset, scenes, pedals, tempo, tuner, a held pedal's knobs. */
     for (const [said, field] of [
       [/the preset’s number and name/, 'preset.name'],
@@ -165,7 +166,9 @@ export function run(test) {
       [/with each one’s channels and colors/, 'pedals[].fill'],
       [/the metronome \(on or off, and where its beats fall\)/, 'metronome.beat.at'],
       [/the watch settings you choose on the phone, such as which pages show and in what order/, 'pages'],
-      [/the watch settings you choose on the phone/, 'tunerStays']
+      [/the watch settings you choose on the phone/, 'tunerStays'],
+      /* Whether the tuner is shown on the unit alone: chosen on the phone. */
+      [/the watch settings you choose on the phone/, 'tuner.onUnit']
     ]) {
       assert.match(li, said, `the page does not say ${said}`)
       assert.ok(keys(pic).includes(field), `${field} is no longer sent, and the page says it is`)

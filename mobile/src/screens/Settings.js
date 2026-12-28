@@ -81,6 +81,7 @@ import { siriPresent } from '../lib/siriPipe'
 import SiriHelp from '../components/SiriHelp'
 import WatchPageOrder from '../components/WatchPageOrder'
 import WatchTunerStays from '../components/WatchTunerStays'
+import WatchCheck from '../components/WatchCheck'
 import LineUp from '../components/LineUp'
 import { useWatchPages } from '../lib/watchPages'
 import { appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks } from '../lib/bluetooth'
@@ -2314,6 +2315,8 @@ export default function Settings({
                 day). Draws nothing until the watch has said it knows how
                 (components/WatchTunerStays). */}
             <WatchTunerStays />
+            {/* "How can we diagnose this?" (28 December 2026, of a Wear OS watch that did not answer): which half of the link is silent, with nothing sent to the unit. */}
+            <WatchCheck />
 
             <Section>What it does</Section>
             <Text style={{ color: color.silk, fontSize: font.body, lineHeight: 24 }}>

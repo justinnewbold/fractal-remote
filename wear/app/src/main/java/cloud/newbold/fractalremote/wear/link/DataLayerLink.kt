@@ -10,6 +10,7 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 
 /*
@@ -66,6 +67,23 @@ class GmsTransport(private val context: Context) : Transport {
         }
     }
 
+    /* What PhoneListener hands over. This link's own, so a link let go of late never takes a newer one's away (quiet). */
+    private val taker: (String) -> Unit = { json -> events?.picture(json, kept = false) }
+
+    /*
+     * AND THE LIVE PICTURE HEARD HERE AS WELL, while the app is open. Google
+     * has two ways to hear a message: a service the system starts
+     * (PhoneListener) and a listener an open app adds. The first asks the
+     * watch to start something for each message, which a watch saving its
+     * battery may not do: "It turns on the tuner on the phone, but it doesn't
+     * show it on the watch at all" (Justin, 17 December 2026) was live
+     * pictures that never came. The same picture heard both ways is drawn
+     * twice, and looks like once.
+     */
+    private val messageListener = MessageClient.OnMessageReceivedListener { event ->
+        if (event.path == WEAR_PATH_STATE) events?.picture(String(event.data, Charsets.UTF_8), kept = false)
+    }
+
     private fun pictureOf(item: DataItem): String? {
         if (item.uri.path != WEAR_PATH_PICTURE) return null
         return DataMapItem.fromDataItem(item).dataMap.getString(WEAR_PICTURE_KEY)
@@ -77,7 +95,8 @@ class GmsTransport(private val context: Context) : Transport {
                 val app = if (cap.isSuccessful) cap.result.nodes.map { PhoneNode(it.id, it.isNearby) } else emptyList()
                 /* Any phone at all, the app or not: which tells "no phone near" from "a phone without Fractal Remote". */
                 nodes.connectedNodes.addOnCompleteListener { all ->
-                    done(PhoneLook(app = app, anyPhone = all.isSuccessful && all.result.isNotEmpty(), failed = !cap.isSuccessful))
+                    val near = if (all.isSuccessful) all.result.map { PhoneNode(it.id, it.isNearby) } else emptyList()
+                    done(PhoneLook(app = app, anyPhone = near.isNotEmpty(), failed = !cap.isSuccessful, near = near))
                 }
             }
         } catch (_: RuntimeException) {
@@ -118,8 +137,9 @@ class GmsTransport(private val context: Context) : Transport {
 
     override fun listen(events: TransportEvents) {
         this.events = events
-        PhoneInbox.taker = { json -> this.events?.picture(json, kept = false) }
+        PhoneInbox.taker = taker
         try {
+            messages.addListener(messageListener)
             capabilities.addListener(capabilityListener, WEAR_CAPABILITY_PHONE)
             data.addListener(dataListener, pictureUri, DataClient.FILTER_LITERAL)
         } catch (_: RuntimeException) {
@@ -129,8 +149,10 @@ class GmsTransport(private val context: Context) : Transport {
 
     override fun quiet() {
         events = null
-        PhoneInbox.taker = null
+        /* Android may destroy the last screen after it has made the next one: only this link's own is taken back. */
+        if (PhoneInbox.taker === taker) PhoneInbox.taker = null
         try {
+            messages.removeListener(messageListener)
             capabilities.removeListener(capabilityListener, WEAR_CAPABILITY_PHONE)
             data.removeListener(dataListener)
         } catch (_: RuntimeException) {

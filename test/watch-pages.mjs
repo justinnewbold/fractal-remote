@@ -548,7 +548,9 @@ export function run(test) {
     )
     /* Every picture: made by the one function that knows what this watch is sent, and nowhere else. */
     assert.match(bridge, /const state = pictured\(lastFrom\.current\)/)
-    assert.equal((bridge.match(/watchState\(/g) || []).length, 1, 'a picture is made somewhere that does not ask what this watch is sent')
+    assert.equal((bridge.match(/watchState\(/g) || []).length, 2, 'a picture is made somewhere that does not ask what this watch is sent')
+    /* The other is the watch's check's pretend scenes (lib/watchCheck), and it asks. */
+    assert.match(bridge, /state = watchState\(checkPicture\(\{ scene, over, takesPages: pagesToSend\(\) !== null \}\)\)/)
     assert.doesNotMatch(bridge, /[{,]\s*(pages|hidden):/, 'the pages are put in the picture by hand')
     /* And a change to them, or to what the watch knows, draws the bridge again so the picture goes out. */
     assert.match(bridge, /\n  useWatchPages\(\)\n/)

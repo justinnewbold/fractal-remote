@@ -512,6 +512,8 @@ export function watchState({
   tempo = null,
   /* Whether the watch leaves the tuner on when its page is left, for a watch that has said it knows how; none (null) for any other, and then the field is not sent at all. */
   tunerStays = null,
+  /* Whether the tuner is shown on the unit alone, as chosen on the phone (lib/tunerWhere): the watch then says so, with Stop tuning and no needle. Sent only while it is; a watch from before reads no such field and draws the tuner with no note. */
+  tunerOnUnit = false,
   /* Whether a held pedal offers quick edit, and the open sheet's knobs (QUICK EDIT ON THE WRIST), for a watch that has said it knows how; none (null) for any other, and then neither field is sent at all. */
   quickEdit = null,
   quick = null,
@@ -568,7 +570,8 @@ export function watchState({
       note,
       octave: note && int(tuning?.octave) ? tuning.octave : -1,
       cents,
-      inTune: !!note && Math.abs(cents) <= WATCH_IN_TUNE_CENTS
+      inTune: !!note && Math.abs(cents) <= WATCH_IN_TUNE_CENTS,
+      ...(tunerOn && tunerOnUnit === true ? { onUnit: true } : null)
     },
     /* Tap on every beat, at this tempo — or not. See shared/metronome.mjs. And where the phone's beats fall, to a watch that knows it. */
     metronome: metronomeForWatch(metronome, beat),

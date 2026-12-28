@@ -3,8 +3,12 @@
     {
       "date": "2026-12-28",
       "day": "28 December 2026",
-      "version": "3.0.72",
+      "version": "3.0.73",
       "lines": [
+        {
+          "text": "New: if your watch won’t connect or doesn’t answer taps, its page in Settings → Help has Check the watch. It shows which part isn’t getting through, and nothing in it is sent to your unit.",
+          "only": null
+        },
         {
           "text": "FM3, FM9 and Axe-Fx III over Bluetooth: rename a scene on the unit or in Fractal’s editor and Play shows the new name the next time you load that preset. It kept showing the old one until you tapped Refresh names.",
           "only": null

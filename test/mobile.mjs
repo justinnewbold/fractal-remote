@@ -5136,6 +5136,7 @@ export function run(test) {
       /* Settings → Siri's links page for Android, the os === 'android' page, which Settings asks for with Platform.OS. */
       ['src/lib/siri-help.js', /^There are no voice commands on Android yet\.|Android cuts the connection while the app is in the background/, 'siriPage: the Android page alone, picked by the os Settings passes, Platform.OS'],
       /* A Wear OS watch's set-up lines (lib/wearHere WEAR_SETUP, 11 December 2026): drawn only where Settings' watch page asks onWear(), Platform.OS === 'android'. */
+      ['src/lib/wearHere.js', /is from Google Play on both/, 'WEAR_CHECK_MISSING: the watch’s check draws it only where onWear(), Platform.OS === android'],
       ['src/lib/wearHere.js', /from Google Play on your phone/, 'WEAR_SETUP: the watch page draws it only where onWear(), Platform.OS === android']
     ]
     /*

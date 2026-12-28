@@ -278,7 +278,8 @@ export function run(test) {
   test('wear phone: the bridge’s one guard comes before anything else on Play, and the Apple Watch’s order after it is as it was', () => {
     const bridge = code(read('mobile/src/lib/watchBridge.js')).replace(/\s+/g, ' ')
     assert.match(bridge, /useEffect\(\(\) => \{ if \(wearShut\(\)\) return undefined const watch = link\(\) if \(!watch\) return undefined if \(!awake\) return undefined/)
-    assert.equal((bridge.match(/wearShut\(\)/g) || []).length, 2, 'the Wear OS switch is asked somewhere besides the bridge’s guard and watchPaired')
+    assert.equal((bridge.match(/wearShut\(\)/g) || []).length, 3, 'the Wear OS switch is asked somewhere besides the bridge’s guard, watchPaired and the watch’s check')
+    assert.match(bridge, /export function startWatchCheck\(onHeard\) \{ const watch = link\(\) if \(!watch \|\| wearShut\(\) \|\| checking\) return null/)
     assert.match(bridge, /export function watchPaired\(\) \{ if \(wearShut\(\)\) return false try/)
     assert.match(bridge, /export const wearOpen = \(\) => wearAllowed\(\) && watchSupported\(\)/)
   })

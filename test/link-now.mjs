@@ -1048,10 +1048,10 @@ async function watchOnABench() {
   const files = {
     'package.json': '{ "type": "module" }',
     'clock.mjs': CLOCK,
-    'bench.mjs': 'export const bench = { rig: { tunerOn: false }, tuner: [], answers: [], onTuner: null, log: [], probes: 0, listener: null, effects: 0, waiting: 0, press: 0, gate: null }\n',
+    'bench.mjs': 'export const bench = { rig: { tunerOn: false }, tuner: [], answers: [], onTuner: null, log: [], probes: 0, listener: null, heard: [], sent: [], bypassed: [], scenes: [], effects: 0, waiting: 0, press: 0, gate: null }\n',
     'react.mjs': "import { bench } from './bench.mjs'\nexport const useEffect = (fn) => { if (bench.effects++ === 0) fn() }\nexport const useRef = (v) => ({ current: v })\n",
     'react-native.mjs': "import { bench } from './bench.mjs'\nexport const AppState = { currentState: 'active' }\nexport const Platform = { OS: 'ios' }\nbench.AppState = AppState\n",
-    'expo.mjs': "import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = () => ({ addListener: (name, fn) => { if (name === 'onCommand') bench.listener = fn; return { remove() {} } }, sendState() {} })\n",
+    'expo.mjs': "import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = () => ({ addListener: (name, fn) => { if (name === 'onCommand') { bench.listener = bench.listener || fn; bench.heard.push(fn) } return { remove() { bench.heard = bench.heard.filter((f) => f !== fn) } } }, sendState(json) { bench.sent.push(JSON.parse(json)) }, isPaired: () => true })\n",
     /* sameBlock and writeChannel are docs/pending/watch-channels.patch's, so this bench still runs once it is applied. */
     'stub.mjs': stub(['blockColor = () => ({})', 'idOf = (b) => b?.id', 'sameBlock = () => false', 'shortBlock = () => ""', 'metronome = () => ({ on: false })', 'boostPedals = (chain) => chain || []',
       /* lib/watchPages, for a watch that has not said it takes its pages from the phone: nothing kept, nothing sent. */
@@ -1067,7 +1067,7 @@ async function watchOnABench() {
     'link.mjs': "import * as clock from './clock.mjs'\nimport { bench } from './bench.mjs'\nexport const probeNow = () => { bench.probes++ }\nexport const untilConnected = (ms = 8000) => (bench.gate ? Promise.race([bench.gate.promise, new Promise((r) => clock.setTimeout(() => r(false), ms))]) : Promise.resolve(true))\n",
     'rig.mjs': `import { bench } from './bench.mjs'
       export const getState = () => bench.rig
-      export const writeScene = () => true
+      export const writeScene = (n) => { bench.scenes.push(n); return true }
       export const writeBypass = () => true
       export const boostNow = () => null
       export const pedalSlug = () => null
@@ -1100,7 +1100,8 @@ async function watchOnABench() {
       }
 `,
     'relay-rules.mjs': clocked(read('shared/relay-rules.mjs')),
-    'watch-link.mjs': clocked(read('shared/watch-link.mjs'))
+    'watch-link.mjs': clocked(read('shared/watch-link.mjs')),
+    'watchCheck.mjs': clocked(read('mobile/src/lib/watchCheck.js'))
   }
   let src = read('mobile/src/lib/watchBridge.js')
   for (const [from, to] of [
@@ -1118,6 +1119,7 @@ async function watchOnABench() {
     ["from './am4-boost'", "from './stub.mjs'"],
     ["from './watchPages'", "from './stub.mjs'"],
     ["from './watchQuickEdit'", "from './stub.mjs'"],
+    ["from './watchCheck'", "from './watchCheck.mjs'"],
     ["from './wearHere'", "from './stub.mjs'"]
   ]) {
     assert.ok(src.includes(from), `lib/watchBridge no longer imports ${from}: the bench needs telling`)
@@ -1140,6 +1142,7 @@ async function watchOnABench() {
       bench,
       clock,
       rig,
+      bridge,
       app: (status) => (bench.AppState.currentState = status),
       send: (msg) => bench.listener({ json: JSON.stringify(msg) })
     }
@@ -4302,6 +4305,37 @@ export function run(test) {
    * whatever the app thinks. Awake, the phone knows, and a close over a
    * tuner already off still does nothing (the test above).
    */
+  test('the watch’s check: pretend scenes go to the watch, what comes back is said, and not one tap reaches the unit', async () => {
+    const t = await watchOnABench()
+    const said = []
+    const stop = t.bridge.startWatchCheck((h) => said.push(h.tapped))
+    assert.equal(typeof stop, 'function')
+    assert.equal(t.bridge.startWatchCheck(() => {}), null, 'a second check ran beside the first')
+    const first = t.bench.sent.at(-1)
+    assert.deepEqual([first.preset.name, first.linked, first.scenes.join(), first.scene], ['WATCH TEST', true, 'Test 1,Test 2,Test 3,Test 4', 0])
+    /* Heard by Play's own listener and the check's alike, as a native event is. */
+    const tell = (msg) => [...t.bench.heard].forEach((fn) => fn({ json: JSON.stringify(msg) }))
+    assert.equal(t.bench.heard.length, 2)
+    tell({ do: 'hello', knows: [] })
+    tell({ do: 'here' })
+    tell({ do: 'scene', index: 1 })
+    tell({ do: 'pedal', id: 58, on: true })
+    tell({ do: 'tuner', on: true })
+    assert.deepEqual(said, [null, null, 'Test 2', null, null], 'the check did not say what came')
+    assert.equal(t.bench.sent.at(-1).scene, 1, 'the scene tapped is not lit on the watch')
+    assert.deepEqual([t.bench.scenes, t.bench.tuner], [[], []], 'a tap made during the check reached the unit')
+    stop()
+    assert.equal(t.bench.sent.at(-1).linked, false, 'the watch is left showing the pretend scenes')
+    assert.equal(t.bench.heard.length, 1)
+    assert.ok(t.bench.log.some((l) => /the watch check is over: a watch with the app is paired, heard the watch 5 times, first after [\d.]+ s, 1 scene tap$/.test(l)), 'the log does not say how the check ended')
+    const sent = t.bench.sent.length
+    stop()
+    assert.equal(t.bench.sent.length, sent, 'a check ended twice sends twice')
+    /* And Play's own taps go to the unit again. */
+    tell({ do: 'tuner', on: true })
+    assert.deepEqual(t.bench.tuner, [true])
+  })
+
   test('watch: Tuner off from a woken phone is sent even when the app thinks the tuner is off, and tried once more when it did not go', async () => {
     {
       const t = await watchOnABench()

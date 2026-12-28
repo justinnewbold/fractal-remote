@@ -15,6 +15,7 @@ import { boostPedals } from './am4-boost'
 import { boostNow, pedalSlug } from './rig'
 import { noteWatchKnows, pagesToSend, tunerStaysToSend, useWatchPages, watchChecksIn, watchHasTempo, watchKnowsBeat } from './watchPages'
 import { onQuickChange, quickAsked, quickFollows, quickHeard, quickToSend } from './watchQuickEdit'
+import { checkOver, checkPicture, checkTapped } from './watchCheck'
 import { onWear, wearAllowed, wearShut } from './wearHere'
 
 /*
@@ -185,6 +186,71 @@ export function watchPaired() {
   }
 }
 
+/*
+ * THE WATCH'S CHECK (lib/watchCheck, Settings → the watch's page): a page of
+ * pretend scenes goes to the watch, and whoever started it is told what comes
+ * back. `checking` stands Play's own bridge down while it runs, should Play be
+ * mounted beside it, so nothing tapped on the wrist reaches the unit.
+ */
+let checking = false
+export function startWatchCheck(onHeard) {
+  const watch = link()
+  if (!watch || wearShut() || checking) return null
+  checking = true
+  const began = Date.now()
+  const heard = { count: 0, firstMs: null, taps: 0 }
+  let scene = 0
+  let state = null
+  const show = (over = false) => {
+    state = watchState(checkPicture({ scene, over, takesPages: pagesToSend() !== null }))
+    try {
+      watch.sendState(JSON.stringify(state), true)
+    } catch {
+      /* A watch that is not there is what the check is for. */
+    }
+  }
+  const sub = watch.addListener?.('onCommand', (event) => {
+    let msg = null
+    try {
+      msg = JSON.parse(event?.json || 'null')
+    } catch {
+      msg = null
+    }
+    const cmd = watchCommand(msg, state)
+    heard.count++
+    if (heard.firstMs === null) heard.firstMs = Date.now() - began
+    if (cmd?.do === 'hello') noteWatchKnows(cmd.knows)
+    const tapped = checkTapped(cmd)
+    if (tapped) {
+      heard.taps++
+      scene = cmd.index
+    }
+    logDebug('watch', 'check', JSON.stringify(msg))
+    if (cmd && cmd.do !== 'here') show()
+    onHeard?.({ at: Date.now(), tapped })
+  })
+  logDebug('watch', 'the watch check has started')
+  show()
+  return () => {
+    if (!checking) return
+    checking = false
+    sub?.remove?.()
+    show(true)
+    logDebug('watch', checkOver({ paired: watchPaired(), ...heard }))
+  }
+}
+
+/* On an Android phone, whether a watch with the app has been found: one line in the log each time that changes, since a log with nothing from the watch could not say whether there was one. None found is said only once Google has had its few seconds to answer (`since`, when Play first asked). */
+let saidPaired = null
+let since = null
+function sayPaired() {
+  since = since ?? Date.now()
+  const now = watchPaired()
+  if (now === saidPaired || (!now && Date.now() - since < 5000)) return
+  saidPaired = now
+  logDebug('watch', now ? 'a Wear OS watch with Fractal Remote on it is paired' : 'no Wear OS watch with Fractal Remote on it has been found')
+}
+
 /**
  * Kept by the stage screen: `picture` is the watch's state as that screen
  * sees it now (watch-link's watchState input, with the stage's own blocks as
@@ -230,7 +296,10 @@ export function useWatchBridge(picture, step) {
     if (!watch) return undefined
     if (!awake) return undefined
     sender.current = createWatchSender({
-      send: (state, { urgent }) => watch.sendState(JSON.stringify(state), urgent),
+      /* Not while the watch's check has it (startWatchCheck). */
+      send: (state, { urgent }) => {
+        if (!checking) watch.sendState(JSON.stringify(state), urgent)
+      },
       /* On an Android phone, a Wear OS watch: every tuner picture goes the kept way too, so the note shows even where the live message does not arrive (shared/watch-link THE TUNER TURNED ON OR OFF). */
       keepTuner: Platform.OS === 'android'
     })
@@ -266,6 +335,7 @@ export function useWatchBridge(picture, step) {
       sender.current.push(last.current)
     })
     const sub = watch.addListener?.('onCommand', (event) => {
+      if (checking) return
       let msg = null
       try {
         msg = JSON.parse(event?.json || 'null')
@@ -507,6 +577,7 @@ export function useWatchBridge(picture, step) {
   /* Every render of the stage screen is a chance the picture moved. */
   useEffect(() => {
     if (!sender.current) return
+    if (onWear()) sayPaired()
     const { chain, channels, awake: seen, quickEdit, ...rest } = picture
     /* Each pedal with its channel and what a hold may switch it to: the
        stage screen's own list, empty wherever its own hold does nothing.
