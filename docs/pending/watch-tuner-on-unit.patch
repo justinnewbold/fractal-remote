@@ -1,0 +1,79 @@
+diff --git a/mobile/targets/watch/Model.swift b/mobile/targets/watch/Model.swift
+index 4a9dba59..55f4d6f3 100644
+--- a/mobile/targets/watch/Model.swift
++++ b/mobile/targets/watch/Model.swift
+@@ -62,6 +62,8 @@ struct WatchTuner: Codable, Equatable {
+     var octave: Int
+     var cents: Int
+     var inTune: Bool
++    /** On, and shown on the unit alone (the iPhone's Show the tuner on): no note comes here then. Optional: an iPhone that says nothing shows it here, as it always did. */
++    var onUnit: Bool? = nil
+ }
+ 
+ /** The metronome's word to the watch: tap on every beat at this tempo, or not. */
+@@ -654,6 +656,8 @@ enum TunerWords {
+     static let offSpoken = "Tuner is off"
+     static let start = "Start tuning"
+     static let stop = "Stop tuning"
++    /** On, and the unit's own screen is where the note is. The Wear OS app's words too. */
++    static let onUnit = "On the unit"
+ }
+ 
+ /** Where the tuner's needle sits, -1 (50 cents flat) to 1 (50 sharp). */
+diff --git a/mobile/targets/watch/Pages.swift b/mobile/targets/watch/Pages.swift
+index 07d2ba74..c8a0b93f 100644
+--- a/mobile/targets/watch/Pages.swift
++++ b/mobile/targets/watch/Pages.swift
+@@ -961,15 +961,22 @@ struct TunerPage: View {
+         let tuner = state.tuner
+         VStack(spacing: 6) {
+             if tuner.on {
+-                Text(tuner.note.isEmpty ? "—" : tuner.note)
+-                    .font(.system(size: 54, weight: .bold, design: .rounded))
+-                    .foregroundStyle(tuner.inTune ? signal : .white)
+-                    .frame(height: 60)
+-                Needle(cents: tuner.cents, live: !tuner.note.isEmpty, inTune: tuner.inTune)
+-                    .frame(height: 14)
+-                Text(tuner.note.isEmpty ? "Play a string" : "\(tuner.cents > 0 ? "+" : "")\(tuner.cents) cents")
+-                    .font(.footnote)
+-                    .foregroundStyle(.secondary)
++                if tuner.onUnit == true {
++                    /* The iPhone shows the tuner on the unit alone: no note comes, and a needle here would only stand still. */
++                    Text("TUNER").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
++                    Text(TunerWords.onUnit)
++                        .font(.system(size: 26, weight: .heavy))
++                } else {
++                    Text(tuner.note.isEmpty ? "—" : tuner.note)
++                        .font(.system(size: 54, weight: .bold, design: .rounded))
++                        .foregroundStyle(tuner.inTune ? signal : .white)
++                        .frame(height: 60)
++                    Needle(cents: tuner.cents, live: !tuner.note.isEmpty, inTune: tuner.inTune)
++                        .frame(height: 14)
++                    Text(tuner.note.isEmpty ? "Play a string" : "\(tuner.cents > 0 ? "+" : "")\(tuner.cents) cents")
++                        .font(.footnote)
++                        .foregroundStyle(.secondary)
++                }
+                 Button {
+                     tap()
+                     link.send(.tuner(on: false))
+diff --git a/mobile/watch-ci/Tests/WatchModelTests/WatchModelTests.swift b/mobile/watch-ci/Tests/WatchModelTests/WatchModelTests.swift
+index 0fd81c6a..e473e335 100644
+--- a/mobile/watch-ci/Tests/WatchModelTests/WatchModelTests.swift
++++ b/mobile/watch-ci/Tests/WatchModelTests/WatchModelTests.swift
+@@ -430,6 +430,16 @@ final class WatchModelTests: XCTestCase {
+         }
+     }
+ 
++    /* The tuner shown on the unit alone: the picture says so, and one from an iPhone that has never heard of it reads as it always did. */
++    func testTheTunerOnTheUnitAloneIsReadAndAnOlderPictureStillIs() throws {
++        let read = { (text: String) in try JSONDecoder().decode(WatchTuner.self, from: Data(text.utf8)) }
++        XCTAssertEqual(try read(#"{"on":true,"note":"","octave":-1,"cents":0,"inTune":false,"onUnit":true}"#).onUnit, true)
++        let older = try read(#"{"on":true,"note":"E","octave":2,"cents":-6,"inTune":false}"#)
++        XCTAssertNil(older.onUnit)
++        XCTAssertEqual(older, WatchTuner(on: true, note: "E", octave: 2, cents: -6, inTune: false))
++        XCTAssertEqual(TunerWords.onUnit, "On the unit")
++    }
++
+     // MARK: - The check-in
+ 
+     /* While the watch app is on its screen it says "here" every twenty seconds, so the iPhone stays awake while it is looked at. */

@@ -32,6 +32,7 @@ those must still pass the other.
 |---|---|---|
 | `store-review.patch` | Adds expo-store-review, so each store's own review stars can come up after a save | **android and ios** (the watch line does not move) |
 | `android-midi-ready.patch` | Two crashes on Android while a Bluetooth adapter connects or goes away | **android only** |
+| `watch-tuner-on-unit.patch` | The Apple Watch says “On the unit” while the tuner shows on the unit alone | **the watch only** (neither phone's line moves) |
 
 **store-review** (23 December 2026). "Seems like we're hardly getting any
 reviews", and, offered a button now and the stars pop-up in the next build,
@@ -1620,3 +1621,11 @@ ports, and with `hard` a `MIDIRestart()` too. The phone's half (lib/bluetooth
 nothing connected that the app can see. Whether either brings a port back in
 a process whose view has gone stale is not known; the log line "MIDI made
 afresh" says what each did.
+
+**watch-tuner-on-unit** (28 December 2026). The app can show the tuner on the
+unit alone (mobile/src/lib/tunerWhere.js, open to everyone since 3.0.74), and
+then sends the watch no note. The Wear OS app has the words since its 3.0.1;
+the Apple Watch says "—" and "Play a string" over a tuner that is on, with
+Stop tuning under it, until a build carries this. Swift only: one optional
+field in the tuner's picture (`onUnit`, which the iPhone sends already), one
+sentence and a test. NOT SEEN ON A WATCH.
