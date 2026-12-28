@@ -103,6 +103,8 @@ const initial = {
    * preset) or 'unknown'. Only the AM4 says; null for everything else.
    */
   unitTuner: null,
+  /* Whether the tuner that is on has had its answer: until then nobody knows whether the unit's own came up (lib/tunerWhere). */
+  tunerAnswered: false,
   /** 'idle' | 'reading' | 'ok' | 'failed' — a failed read and an empty preset are not the same. */
   chain: 'idle',
   /*
@@ -3783,7 +3785,7 @@ export async function writeTuner(on, at = Date.now()) {
   const card = linkCard()
   stopTunerKeep()
   otherTunerSaid = false
-  set({ tunerOn: on, tuning: on ? state.tuning : null, unitTuner: null, error: null, errorLink: false, dropped: null })
+  set({ tunerOn: on, tuning: on ? state.tuning : null, unitTuner: null, tunerAnswered: false, error: null, errorLink: false, dropped: null })
   if (!on) stopDemoTuner()
   /* An open is on its way until its answer, whatever tunerOn says meanwhile (tunerAskWaits). */
   const answered = on ? tunerAskWaits() : () => {}
@@ -3791,7 +3793,7 @@ export async function writeTuner(on, at = Date.now()) {
     const res = await device.setTuner(on, on ? { deadline: tapDeadline(at) } : undefined)
     /* Kept only while it is still the open tuner it is about, and so is the keep of the AM4's own. */
     if (on && press === tunerPress && state.tunerOn) {
-      set({ unitTuner: unitTunerOf(res) })
+      set({ unitTuner: unitTunerOf(res), tunerAnswered: true })
       keepUnitTuner(press, res?.keepMs)
     }
     /* Only once the unit has agreed, and only in the demo — on a real rig the

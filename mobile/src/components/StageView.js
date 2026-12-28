@@ -67,6 +67,8 @@ export default function StageView({
   /* The tuner: offered where the unit has one, on, the reading, and Play's own toggle. */
   tunerOffered = false,
   tunerOn = false,
+  /* Whether it is drawn here, as the strip: not while it shows on the unit alone (lib/tunerWhere). */
+  tunerHere = tunerOn,
   tuning = null,
   onTuner,
   /* The link to the rig is down, and how far Play dims for it. */
@@ -94,7 +96,7 @@ export default function StageView({
   const [notesUp, setNotesUp] = useState(false)
   const showNotes = notes && notesUp
   const pad = space.lg
-  const plan = stagePlan({ width: room.width, height: room.height, scenes: sceneCount, tuner: tunerOn, gap: STAGE_GAP, pad })
+  const plan = stagePlan({ width: room.width, height: room.height, scenes: sceneCount, tuner: tunerHere, gap: STAGE_GAP, pad })
   const next = stageNext({ setlist, canStep: canNext, ahead })
   const sceneSays = Number.isInteger(scene) && sceneCount > 0 ? [String(scene + 1), String(sceneNames[scene] || '').trim() || null].filter(Boolean).join(' · ') : ''
   /* With the notes up they take the lower part of the words' room, and the words fit themselves into what is left. */
@@ -246,7 +248,7 @@ export default function StageView({
                 {notes ? <Press label={NOTES_NAME} height={STAGE_TOP} tone="signal" on={notesUp} onPress={() => setNotesUp((up) => !up)} /> : null}
                 {tunerOffered ? <Press label={tunerOn ? 'Stop tuner' : 'Tuner'} height={STAGE_TOP} tone="live" on={tunerOn} onPress={onTuner} style={tunerOn ? undefined : faded} /> : null}
               </View>
-              {tunerOn ? <TunerStrip reading={tuning} down={down} tall={STAGE_TUNER} /> : null}
+              {tunerHere ? <TunerStrip reading={tuning} down={down} tall={STAGE_TUNER} /> : null}
               {words}
             </View>
             <View style={[{ width: cols.second - pad, gap: STAGE_GAP }, faded]}>
@@ -309,7 +311,7 @@ export default function StageView({
         </View>
 
         {/* ------------------------------------------------------ the tuner, as a strip */}
-        {tunerOn ? <TunerStrip reading={tuning} down={down} tall={STAGE_TUNER} /> : null}
+        {tunerHere ? <TunerStrip reading={tuning} down={down} tall={STAGE_TUNER} /> : null}
 
         {/* ------------------------------------------------------ the words, with Previous and Next */}
         {room.width > 0 ? (

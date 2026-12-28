@@ -8031,7 +8031,7 @@ export function run(test) {
      * page and its Stop button would vanish with Bluetooth still on.
      */
     /* openForCustomersHere since 7 December 2026: only for the look-only How to connect page (buyHelpHere), never the Bluetooth page's gate. */
-    assert.match(one, /import \{ appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks \} from '\.\.\/lib\/bluetooth'/)
+    assert.match(one, /import \{ appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks, useUnitsOnBluetoothCount \} from '\.\.\/lib\/bluetooth'/)
     assert.match(one, /const bluetoothAllowed = useBluetoothAllowed\(\)/)
     assert.ok(!/bluetoothAllowed = [^\n;]*account/.test(code('mobile/src/screens/Settings.js')), 'the row asks the account server whose phone this is')
     /* Every way onto the row and the page goes through that gate: no other mention of either. */
@@ -8056,7 +8056,8 @@ export function run(test) {
     assert.match(front.slice(rig, row), /<SetupRow\s+title=\{CONNECT_ROW\}/, 'something other than Connect your unit is drawn in My rig over the Bluetooth row')
     /* Phone & computer, which the Live pill opens, has one button to the page (26 October 2026), behind the row's gate as one name. */
     const link = settings.slice(settings.indexOf("{page === 'link' ? ("), settings.indexOf("{page === 'bluetooth'"))
-    assert.equal((link.match(/setPage\('bluetooth'\)/g) || []).length, 1, 'Phone & computer opens Bluetooth from more than one button')
+    /* And a unit's card under Which unit (28 December 2026), for one whose adapter has to be connected first. */
+    assert.equal((link.match(/setPage\('bluetooth'\)/g) || []).length, 2, 'Phone & computer opens Bluetooth from more than its button and the units’ cards')
     assert.match(link.replace(/\s+/g, ' '), /\{bluetoothOffered && !demo \? \( <Press/, 'Phone & computer’s Bluetooth button skips the gate')
     /* After the link page and before the metronome: outside every slice the other tests take. */
     const at = settings.indexOf("{page === 'bluetooth'")
@@ -8971,8 +8972,9 @@ export function run(test) {
      * one on Playing with no internet, the last two behind the same three as
      * one name.
      */
-    /* Five since 10 November 2026: Connect your unit's Bluetooth adapter and USB cable, both behind it too (below). */
-    assert.equal((settings.match(/setPage\('bluetooth'\)/g) || []).length, 5, 'something else on Settings opens the Bluetooth page')
+    /* Five since 10 November 2026: Connect your unit's Bluetooth adapter and USB cable, both behind it too (below). Six since 28 December 2026: a unit's card under Which unit whose adapter has to be connected first. */
+    assert.match(settings, /\{bluetoothOffered \? \( <BluetoothUnits up=\{bluetooth && link === 'connected'\} here=\{[^}]*\} disabled=\{switching !== null\} onPage=\{\(\) => setPage\('bluetooth'\)\} \/> \) : null\}/)
+    assert.equal((settings.match(/setPage\('bluetooth'\)/g) || []).length, 6, 'something else on Settings opens the Bluetooth page')
     for (const way of ['adapter', 'cable']) assert.ok(settings.includes(`${way}: bluetoothOffered ? () => setPage('bluetooth') : null,`), `Connect your unit’s ${way} opens the Bluetooth page from behind another gate`)
     assert.ok(settings.includes("{bluetoothOffered && !bluetooth ? <Press label={NO_SIGNAL_BLUETOOTH.go} tone=\"signal\" height={TAP} onPress={() => setPage('bluetooth')} /> : null}"), 'Playing with no internet opens the Bluetooth page from behind another gate')
     assert.ok(settings.includes(`const bluetoothOffered = ${GATE}`), 'Phone & computer’s Bluetooth button is behind another gate')
@@ -10894,7 +10896,7 @@ export function run(test) {
     assert.match(bar, /onPress=\{\(\) => fire\(`press the unit \([^`]*`, \(\) => \{ tick\(\) if \(bluetooth\) \{ setSaying\(\(open\) => !open\) return \}/, 'the pill does not open the note over Bluetooth')
     /* With Report a problem beside Turn off Bluetooth since 25 October 2026 (onReport, App's, through the page's gate). */
     /* And `quiet`, for Connect again, since 7 November 2026. */
-    assert.match(bar, /\{saying && bluetooth \? \( <Which link=\{link\} cable=\{cable\} \/\*[^*]*\*\/ quiet=\{!cable && bleUnit !== 'vp4' && !bleAnswered && link\?\.link === 'connected' && \(unitState === 'missing' \|\| unitState === 'silent'\)\} unit=\{bleUnit\} onClose=\{\(\) => setSaying\(false\)\} onReport=\{onReport\} onBluetoothPage=\{onBluetoothPage\} \/\*[^*]*\*\/ nothing=\{bleNothing\} \/> \) : null\}/)
+    assert.match(bar, /\{saying && bluetooth \? \( <Which link=\{link\} cable=\{cable\} \/\*[^*]*\*\/ quiet=\{!cable && bleUnit !== 'vp4' && !bleAnswered && link\?\.link === 'connected' && \(unitState === 'missing' \|\| unitState === 'silent'\)\} unit=\{bleUnit\} onClose=\{\(\) => setSaying\(false\)\} onReport=\{onReport\} onBluetoothPage=\{onBluetoothPage\} onSwitchUnit=\{onSwitchUnit\} \/\*[^*]*\*\/ nothing=\{bleNothing\} \/> \) : null\}/)
     assert.match(bar, /useEffect\(\(\) => \{ if \(!bluetooth\) setSaying\(false\) \}, \[bluetooth\]\)/, 'the note is left open, to come back by itself when Bluetooth next comes on')
     const ble = bar.slice(bar.indexOf('function Which('), bar.indexOf('function Saved('))
     assert.ok(ble.length > 0 && ble.includes('Connected over Bluetooth, through'), 'the Bluetooth note is not where this looks')
@@ -12613,10 +12615,10 @@ export function run(test) {
     const bar = flat('mobile/src/components/TopBar.js')
     /* And, since 6 November 2026, the Bluetooth page for a USB cable's Use a Bluetooth adapter instead (onBluetoothPage, App's gate). */
     /* And, since 7 November 2026, the account's photo beside the pill (onOpenAccount, App's openAccount). */
-    assert.match(bar, /export default function TopBar\(\{ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false \}\)/)
+    assert.match(bar, /export default function TopBar\(\{ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, onSwitchUnit = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false \}\)/)
     const ble = bar.slice(bar.indexOf('function Which('), bar.indexOf('function Saved('))
     /* `quiet` since 7 November 2026: Connect again, its own button too. */
-    assert.match(ble, /function Which\(\{ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null \}\)/)
+    assert.match(ble, /function Which\(\{ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null, onSwitchUnit = null \}\)/)
     assert.match(ble, /\{quiet \? \( <Pressable accessibilityRole="button" accessibilityLabel=\{CONNECT_AGAIN\}/)
     assert.match(ble, /fire\(`press \$\{CONNECT_AGAIN\}`, \(\) => connectBluetoothAgain\(\)\)/)
     /*
@@ -17503,7 +17505,7 @@ export function run(test) {
      * unit Bluetooth is on and the adapter by its name.
      */
     assert.match(flat('mobile/src/components/TopBar.js'), /const said = cable \? cableNote\(link\) : quiet \? silentNothing \? nothingBackLine\(unit, link\?\.macName\) : notAnsweringLine\(unit, link\?\.macName\) : link\?\.link === 'connected' \? `Connected over Bluetooth, through \$\{adapter\}\.`/)
-    assert.match(flat('mobile/src/components/TopBar.js'), /function Which\(\{ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null \}\)/)
+    assert.match(flat('mobile/src/components/TopBar.js'), /function Which\(\{ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null, onSwitchUnit = null \}\)/)
     assert.match(flat('mobile/src/components/TopBar.js'), /\(unitState === 'missing' \|\| unitState === 'silent'\)\} unit=\{bleUnit\} onClose=/)
     assert.match(flat('mobile/src/components/TopBar.js'), /import \{ CONNECT_AGAIN, FIX_STEP_BY_STEP, connectAgainSub, notAnAdapter, notAnsweringLine, nothingBackLine \} from '\.\.\/lib\/bluetooth-gear'/)
     /* The chain card in Settings says the same of a WIDI Master, and every other adapter's line is as it was. */
@@ -26861,6 +26863,47 @@ export function run(test) {
     await p.ble.restoreBluetooth()
     return p
   }
+
+  test('which unit: a tap on a unit’s Bluetooth card goes through that unit’s own adapter, from a computer and from another unit, and to Connect where the device cannot reach it by itself', async () => {
+    const JACK = { id: 'j1', name: 'WIDI Jack', driver: BT_DRIVER, offline: false }
+    const CABLE = { id: 'c1', name: 'U2MIDI Pro', driver: 'com.apple.AppleMIDIUSBDriver', offline: false }
+    const disk = (on, unit) => ({
+      'fractal.bluetooth': JSON.stringify({ on, unit, adapter: unit === 'fm3' ? U1 : JACK }),
+      'fractal.bluetooth.adapters': JSON.stringify({ fm3: U1, am4: JACK, fm9: CABLE })
+    })
+    const set = async ({ on = false, unit = 'am4', list = [U1, JACK, CABLE], rejoins = false }) => {
+      const m = movingModule(list)
+      if (rejoins) m.mod.rejoins = () => true
+      return onBench({ mod: m.mod, disk: disk(on, unit) })
+    }
+    const now = (b) => [b.bluetoothSettings().on, b.bluetoothSettings().unit, b.bluetoothSettings().adapter?.id ?? null]
+    /* The cards: each unit with an adapter of its own, in the page's order, and never the one on a USB cable. */
+    {
+      const p = await set({ list: [U1, { ...JACK, offline: true }] })
+      try {
+        assert.deepEqual(p.ble.useUnitsOnBluetooth().map((k) => [k.unit, k.connected]).sort(), [['am4', false], ['fm3', true]])
+        assert.equal(p.ble.useUnitsOnBluetoothCount(), 2)
+      } finally {
+        p.done()
+      }
+    }
+    for (const [why, opts, key, went, after] of [
+      ['from a computer, its adapter connected', {}, 'fm3', 'on', [true, 'fm3', 'u1']],
+      ['from a computer, not connected, on a build that connects it by itself', { list: [], rejoins: true }, 'fm3', 'on', [true, 'fm3', 'u1']],
+      ['from a computer, not connected, on a build that cannot', { list: [] }, 'fm3', 'off', [false, 'fm3', 'u1']],
+      ['from another unit over Bluetooth', { on: true }, 'fm3', 'on', [true, 'fm3', 'u1']],
+      ['the one in use', { on: true }, 'am4', 'on', [true, 'am4', 'j1']],
+      ['a unit nobody has', {}, 'nope', null, [false, 'am4', 'j1']]
+    ]) {
+      const p = await set(opts)
+      try {
+        assert.equal(p.ble.goToUnitOverBluetooth(key), went, why)
+        assert.deepEqual(now(p.ble), after, why)
+      } finally {
+        p.done()
+      }
+    }
+  })
 
   test('the same adapter back under a new id, however it is chosen again on an iPhone, keeps what it answered, where it was moved from, and the card’s place; another adapter, or one let go of, starts afresh', async () => {
     const U2 = { ...U1, id: 'u2' }

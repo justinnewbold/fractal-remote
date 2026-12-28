@@ -2542,7 +2542,7 @@ export function run(test) {
     assert.match(webApp, /onOpenUnit=\{\(\) => \{.*setSetupPage\(unitGoes === 'demo' \? 'demo' : 'link'\)/, 'the browser’s unit name no longer opens Phone & computer')
     /* And by the phone's own rule for where it goes: Which unit only with two computers and the link up. */
     assert.match(webApp, /const unitGoes = isDemo\(\) \? 'demo' : link\.role === 'remote' && link\.hosts\.length > 1 && link\.link === 'connected' \? 'which' : 'link'/, 'the browser’s pill opens Which unit over a link that is down')
-    assert.match(phoneApp, /const unitGoes = demo \? 'demo' : link\.hosts\?\.length > 1 && link\.link === 'connected' \? 'which' : 'link'/, 'the phone’s rule for where its pill goes changed; this check follows it')
+    assert.match(phoneApp, /const unitGoes = demo \? 'demo' : unitsToPick > 1 && link\.link === 'connected' \? 'which' : 'link'/, 'the phone’s rule for where its pill goes changed; this check follows it')
 
     /* One set of words for the chain, and both pages draw it. */
     /* Mapped on the phone alone for a unit on a USB cable (onTheCable, lib/cableWords cableChain): the same cards, the adapter's taken out. */

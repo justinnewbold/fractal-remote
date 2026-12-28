@@ -1337,8 +1337,48 @@ export function switchUnitNow(key) {
   setBluetooth(false)
   if (setBluetoothUnit(key) !== key) return null
   const kept = saved.adapter
-  const plan = switchPlan({ using, kept, devices: adapterDevices(), cable: !!kept && isCable(kept) })
-  logDebug('ble', plan === 'on' ? `switched to the ${unitName(key)}: its own adapter, ${adapterName(kept) || 'the one kept for it'}, is connected, so Bluetooth comes straight back on` : `switched to the ${unitName(key)}: ${kept ? `its own adapter, ${adapterName(kept) || 'the one kept for it'}, is not connected now` : 'no adapter is kept for it'}, so Connect is next`)
+  const plan = switchPlan({ using, kept, devices: adapterDevices(), cable: !!kept && isCable(kept), finds: findsAdapters() })
+  logDebug('ble', plan === 'on' ? `switched to the ${unitName(key)}: Bluetooth comes straight back on, through its own adapter, ${adapterName(kept) || 'the one kept for it'}` : `switched to the ${unitName(key)}: ${kept ? `its own adapter, ${adapterName(kept) || 'the one kept for it'}, is not connected now` : 'no adapter is kept for it'}, so Connect is next`)
+  if (plan !== 'on') return 'off'
+  return setBluetooth(true) ? 'on' : 'off'
+}
+
+/*
+ * EACH UNIT WITH A BLUETOOTH ADAPTER OF ITS OWN, for Which unit's cards
+ * (lib/unitSwitch bluetoothCards): in the page's order of units, only those
+ * this account is offered, and never one on a USB cable, which is plugged in
+ * rather than switched to. `connected`: the device lists that adapter as
+ * connected now.
+ */
+const ownAdapter = (key) => (key === saved.unit ? saved.adapter || byUnit[key] : byUnit[key]) || null
+const keptOverBluetooth = () => UNIT_KEYS.filter((key) => offered(key) && ownAdapter(key)?.id && !isCable(ownAdapter(key)))
+let keptWas = { key: '', list: [] }
+function readKept() {
+  const units = keptOverBluetooth()
+  const devices = units.length ? adapterDevices() : []
+  const list = units.map((unit) => ({ unit, name: unitName(unit), adapter: adapterName(ownAdapter(unit)), connected: devices.some((d) => d.id === ownAdapter(unit).id && !d.offline) }))
+  const key = JSON.stringify(list)
+  if (key !== keptWas.key) keptWas = { key, list }
+  return keptWas.list
+}
+export const useUnitsOnBluetooth = () => useSyncExternalStore(subscribeBluetooth, readKept, readKept)
+/** How many there are, which asks the device nothing: for the pill, which opens Which unit where there is more than one thing on it. */
+const countKept = () => keptOverBluetooth().length
+export const useUnitsOnBluetoothCount = () => useSyncExternalStore(subscribeBluetooth, countKept, countKept)
+
+/**
+ * A tap on one of those cards. From another unit over Bluetooth it is Switch
+ * unit's own tap (switchUnitNow); from a computer, the unit is picked and
+ * Bluetooth turned on through its own adapter, as the page's Connect does
+ * with one kept. 'on' when it is connecting, 'off' when the Bluetooth page's
+ * Connect is next, null when nothing was done.
+ */
+export function goToUnitOverBluetooth(key) {
+  if (saved.on) return key === saved.unit ? 'on' : switchUnitNow(key)
+  if (!UNIT_KEYS.includes(key) || !offered(key) || setBluetoothUnit(key) !== key) return null
+  const kept = saved.adapter
+  const plan = switchPlan({ kept, devices: adapterDevices(), cable: !!kept && isCable(kept), finds: findsAdapters() })
+  logDebug('ble', `the ${unitName(key)} was picked under Which unit: ${plan === 'on' ? `Bluetooth comes on, through its own adapter, ${adapterName(kept) || 'the one kept for it'}` : 'Connect is next'}`)
   if (plan !== 'on') return 'off'
   return setBluetooth(true) ? 'on' : 'off'
 }
@@ -2733,6 +2773,8 @@ export const appleScreenHint = () => (doneGoneHere() ? APPLE_SCREEN_HINT_SWIPE :
  * today has no such function and is asked nothing: there, nothing changes.
  * What the build says of it goes in the log.
  */
+/** Whether the app connects an adapter it knows by itself, with nothing to press: Android by its address, an iPhone where the build has the module's connector. */
+const findsAdapters = () => Platform.OS === 'android' || rejoinsHere()
 let rejoinHeard = false
 export function rejoinsHere() {
   if (Platform.OS !== 'ios') return false

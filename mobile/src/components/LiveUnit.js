@@ -11,6 +11,9 @@ import MissingPick from './MissingPick'
 import { BluetoothCard, NotUsingOne } from './UnitCard'
 import { HostUnitCard } from './HostUpdate'
 import { BLUETOOTH_WAYS_SHORT } from '../lib/bluetooth-gear'
+import { setBluetooth, useBluetoothOn } from '../lib/bluetooth'
+import BluetoothUnits from './BluetoothUnits'
+import Press from './Press'
 
 const ofPreset = (s) => s.preset
 const ofScene = (s) => s.sceneIndex
@@ -36,7 +39,8 @@ const ofUnit = (s) => s.unit
  * screen behind it is now a different rig, which is the thing worth looking
  * at.
  */
-export default function LiveUnit({ open, onClose, hosts = [], units = {}, chosen = null, missing = null, asking = false, onBluetooth = null }) {
+export default function LiveUnit({ open, onClose, hosts = [], units = {}, chosen = null, missing = null, asking = false, onBluetooth = null, up = false }) {
+  const bluetooth = useBluetoothOn()
   const [busy, setBusy] = useState(null)
   const [others, setOthers] = useState({})
   const preset = useRig(ofPreset)
@@ -67,7 +71,7 @@ export default function LiveUnit({ open, onClose, hosts = [], units = {}, chosen
   return (
     <Sheet open={open} onClose={onClose} title="Which unit" note="Tap one to switch">
       <View style={{ gap: space.md }}>
-        {unitCards(hosts, units, chosen, asking, { here, others }).map((card) => (
+        {(bluetooth ? [] : unitCards(hosts, units, chosen, asking, { here, others })).map((card) => (
           <HostUnitCard
             key={card.key}
             /* Its computer app's version is on the card itself (HostUnitCard). */
@@ -86,6 +90,18 @@ export default function LiveUnit({ open, onClose, hosts = [], units = {}, chosen
             }}
           />
         ))}
+        {/* And each unit this device has reached over Bluetooth, one tap away as well (28 December 2026), for whoever is offered the Bluetooth page. */}
+        {open && onBluetooth ? <BluetoothUnits up={bluetooth && up} here={here} disabled={busy !== null} onGone={onClose} onPage={onBluetooth} /> : null}
+        {/* Over Bluetooth, the way back to the computers, which are not asked anything meanwhile: the waiting screen's own button. */}
+        {bluetooth ? (
+          <Press
+            label="Use the computer instead"
+            onPress={() => {
+              setBluetooth(false)
+              onClose()
+            }}
+          />
+        ) : null}
         {/* The other way, from the Live pill too (Justin, 26 October 2026): for whoever is offered the Bluetooth page. */}
         {onBluetooth ? <BluetoothCard label="Connect over Bluetooth" sub={BLUETOOTH_WAYS_SHORT} onPress={onBluetooth} /> : null}
         {/* The pick that does not answer, grayed, with Forget. */}

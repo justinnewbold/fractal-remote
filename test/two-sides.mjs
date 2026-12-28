@@ -229,15 +229,15 @@ export function run(test) {
     const stage = code(read('mobile/src/screens/Stage.js'))
     const tuner = code(read('mobile/src/components/Tuner.js'))
     /* Picked from a bar, or brought back: by turning the tuner on, never by a tuner screen with the unit off. */
-    assert.match(app, /const openTool = \(tool\) => \(tool === 'tuner' \? writeTuner\(true\) : setScreen\(tool\)\)\n/)
+    assert.match(app, /const openTool = \(tool\) => \(tool === 'tuner' \? writeTuner\(!\(tunerOn && !tunerHere\)\) : setScreen\(tool\)\)\n/)
     assert.match(app, /onPick=\{openTool\}/)
     /* (Two sides, in the top bar with Play alone on a big screen: the tool that was beside it, or the list.) */
     assert.match(app, /onTwo=\{sideKept \? \(\) => openTool\(sideKept\) : \(\) => setSideList\('play'\)\}/)
     assert.match(app, /tunerOffered: \(demo \|\| link\.link === 'connected'\) && caps\?\.tuner !== false/)
     /* On: into the side. Off: the side closes. Its side gone: off, unless the window shrank. */
-    assert.match(app, /if \(!tunerOn\) \{\s*if \(screen === 'tuner'\) setScreen\(tunerGivesBack\(tunerLent\.current\)\)\s*return\s*\}/)
+    assert.match(app, /if \(!tunerHere\) \{\s*if \(screen === 'tuner'\) setScreen\(tunerGivesBack\(tunerLent\.current\)\)\s*return\s*\}/)
     assert.match(app, /tunerGoes\(\{ allowed: sidesAllowed, wide, screen \}\) === 'side'\) \{\s*tunerLent\.current = sideUnder\(screen, \{ blockLent: blockLent\.current \}\)\s*setScreen\('tuner'\)\s*\}/)
-    assert.match(app, /if \(tunerStops\(\{ was, now: screen, tunerOn \}\) && !\(laptopIs\.current\.up && screen === STAGE_VIEW\)\) writeTuner\(false\)/)
+    assert.match(app, /if \(tunerStops\(\{ was, now: screen, tunerOn: tunerHere \}\) && !\(laptopIs\.current\.up && screen === STAGE_VIEW\)\) writeTuner\(false\)/)
     /* Folded: what the tuner borrowed comes back when the window widens, never the tuner itself. */
     assert.match(app, /shrunk\.current = sideUnder\(to\.keep, \{ tunerLent: tunerLent\.current, blockLent: blockLent\.current \}\)/)
     /* The tuner is a screen only in a side: anywhere else, Play, and it goes off. */
@@ -248,9 +248,9 @@ export function run(test) {
     assert.match(app, /const tunerBeside = wide \|\| \(twoSidesUp && sideTool === 'tuner'\)\n/)
     assert.match(app, /tunerBeside=\{tunerBeside\}/)
     assert.match(stage, /tunerBeside = false,\n/)
-    assert.match(stage, /<Tuner on=\{tunerOn && !tunerBeside && !stageView\} reading=\{tuning\} onClose=\{\(\) => writeTuner\(false\)\} down=\{down\} \/>/)
+    assert.match(stage, /<Tuner on=\{tunerHere && !tunerBeside && !stageView\} reading=\{tuning\} onClose=\{\(\) => writeTuner\(false\)\} down=\{down\} \/>/)
     /* One pane, in both places; "Tap anywhere to close" only over everything, and the side's pane measured from the side. */
-    assert.match(tuner, /<TunerPane dial=\{dial\} reading=\{reading\} on=\{on\} onClose=\{onClose\} down=\{down\} tapToClose \/>/)
+    assert.match(tuner, /<TunerPane dial=\{dial\} reading=\{reading\} on=\{on\} onClose=\{onClose\} down=\{down\} tapToClose choose=\{height >= CHOICE_TALL\} \/>/)
     assert.match(tuner, /\{tapToClose \? <Text[^>]*>Tap anywhere to close<\/Text> : null\}/)
     assert.match(tuner, /export function TunerSide\(\{ onClose, down = false \}\)/)
     assert.match(tuner, /footnote=\{TUNER_MUTES\}/, 'the tuner side does not say the unit decides whether it mutes')
@@ -435,7 +435,7 @@ export function run(test) {
     assert.match(stage, /\{awake \? <ColoursNotice waiting=\{notesUp \|\| coach \|\| watchTip\} unanswered=\{coachPending \|\| watchPending\} onOpen=\{onOpenColours\} \/> : null\}/)
     assert.match(stage, /\{awake \? <DemoTrialNudge onUnlock=\{onUnlock\} waiting=\{notesUp \|\| coach \|\| watchTip\} \/> : null\}/)
     /* The watch's pages go down as when Play is not open, and come back afresh: told in the picture, so the call the watch tests pin stays as it was. */
-    assert.match(stage, /tuning,\s*awake,/)
+    assert.match(stage, /tunerOnUnit: tunerAt === 'unit',\s*awake,/)
     assert.match(bridge, /export function useWatchBridge\(picture, step\)/)
     assert.match(bridge, /const awake = picture\.awake !== false\n/)
     /* (`quickEdit` is taken out beside it since 12 November 2026: Play's answer for quick edit on the wrist, which goes to the watch only through lib/watchQuickEdit; test/watch-quick.mjs.) */
