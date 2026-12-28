@@ -470,7 +470,7 @@ async function rigOnTheBench(over = {}) {
     /* `keptNames` is what this phone's disk holds for a slot, from an earlier visit. */
     'sceneNameCache.js':
       `const kept = ${JSON.stringify(over.keptNames || {})}\n` +
-      'export const forgetSceneNames = () => true\nexport const recallSceneNames = async (owner, n) => ((kept[n] || []).some(Boolean) ? kept[n] : [])\nexport const written = []\nexport const rememberSceneNames = (owner, number, names) => { written.push({ owner, number, names: [...names] }); return true }\n' +
+      'export const forgotten = []\nexport const forgetSceneNames = (owner, number) => { forgotten.push({ owner, number }); return true }\nexport const recallSceneNames = async (owner, n) => ((kept[n] || []).some(Boolean) ? kept[n] : [])\nexport const written = []\nexport const rememberSceneNames = (owner, number, names) => { written.push({ owner, number, names: [...names] }); return true }\n' +
       'export const sceneNamesKnown = async (owner, n) => Object.prototype.hasOwnProperty.call(kept, n)\n'
   }
   /* The catalog the pedals are named from before the chain is read; see lib/chain-outline. */
@@ -598,8 +598,8 @@ async function rigOnTheBench(over = {}) {
     /* What the device's storage holds now (the bench's own, above). */
     const kept = (await import(at('store.js'))).kept
     /* Every slot's scene names written down for the next time it is chosen, as they were. */
-    const written = (await import(at('sceneNameCache.js'))).written
-    return { rig, clock, unit, wire: relay.wire, asked, nameOf, relay, heard, gate, device: deviceLayer, log, ble, beat, kept, written }
+    const { written, forgotten } = await import(at('sceneNameCache.js'))
+    return { rig, clock, unit, wire: relay.wire, asked, nameOf, relay, heard, gate, device: deviceLayer, log, ble, beat, kept, written, forgotten }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -5673,7 +5673,7 @@ export function run(test) {
     const rigSrc = read('mobile/src/lib/rig.js')
     /* Once, in the one read of a preset that the first read and every preset change share. */
     assert.equal((rigSrc.match(/followComputerNames\(\)\n/g) || []).length, 1, 'a preset load does not go back for the names the computer is still reading')
-    assert.match(rigSrc, /async function readChainAndNames\(\{ names = true \} = \{\}\) \{[\s\S]*?followComputerNames\(\)\n  await refreshTempo\(\)\n  return read\n\}/, 'the one read of a preset does not go back for the names the computer is still reading')
+    assert.match(rigSrc, /async function readChainAndNames\(\{ names = true \} = \{\}\) \{[\s\S]*?followComputerNames\(\)\n  await refreshTempo\(\)\n[^\n]*\n  if \(names && quick && read && state\.preset\?\.number === number\) checkKeptNames\(number\)[^\n]*\n  return read\n\}/, 'the one read of a preset does not go back for the names the computer is still reading')
     assert.match(rigSrc, /export const COMPUTER_NAMES_AFTER_MS = \[4000, 9000, 18000\]/)
     assert.match(rigSrc, /if \(state\.preset\?\.number !== number \|\| named\(\)\) return/, 'a late answer lands on the wrong preset, or over names already there')
 
@@ -24234,7 +24234,7 @@ export function run(test) {
    * phone asked the computer's store for scene names on every preset change
    * and again at 4, 9 and 18 seconds — a computer that was not there.
    */
-  test('over Bluetooth a preset change asks no computer’s store, and a preset whose names are kept is not read again', async () => {
+  test('over Bluetooth a preset change asks no computer’s store, and on an AM4 a preset whose names are kept is not read again', async () => {
     const BLE = { via: 'bluetooth', scenes: 4, sceneCount: 4, slotModel: 'linear' }
     const STORE_NAMES = /^GET \/store\/config\/scene-names/
     const SCENES = /^GET \/presets\/\d+\/scenes$/
@@ -24243,7 +24243,8 @@ export function run(test) {
     await fresh.clock.advance(30000)
     assert.equal(fresh.asked(STORE_NAMES), 0, 'a computer’s store was asked over Bluetooth')
 
-    const kept = await rigOnTheBench({ capabilities: BLE, namesInChain: false, scenes: ['', '', '', ''], keptNames: { 40: ['CLEAN', 'DRIVE', '', ''] } })
+    /* An AM4 says its names with every scene. A gen-3 unit's are checked once the preset has loaded: test/scene-names-checked.mjs. */
+    const kept = await rigOnTheBench({ short: 'AM4', capabilities: BLE, namesInChain: false, scenes: ['', '', '', ''], keptNames: { 40: ['CLEAN', 'DRIVE', '', ''] } })
     kept.rig.loadPreset(40)
     await kept.clock.advance(30000)
     assert.deepEqual(kept.rig.getState().sceneNames.slice(0, 2), ['CLEAN', 'DRIVE'])

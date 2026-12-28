@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-28",
+      "version": "3.0.72",
+      "lines": [
+        "FM3, FM9 and Axe-Fx III over Bluetooth: rename a scene on the unit or in Fractal’s editor and Play shows the new name the next time you load that preset. It kept showing the old one until you tapped Refresh names."
+      ]
+    },
+    {
       "date": "2026-12-27",
       "version": "3.0.71",
       "lines": [

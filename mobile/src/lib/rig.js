@@ -1615,7 +1615,58 @@ async function readChainAndNames({ names = true } = {}) {
   }
   followComputerNames()
   await refreshTempo()
+  /* Not waited for: the preset is loaded, and a tap goes ahead of it. */
+  if (names && quick && read && state.preset?.number === number) checkKeptNames(number).catch(() => {})
   return read
+}
+
+/*
+ * THE NAMES KEPT ARE CHECKED AGAINST THE UNIT, over Bluetooth or its USB cable.
+ *
+ * "The App doesn't show the own scenes names" (a customer's FM9 through a WIDI
+ * Master, 28 December 2026). Once this device had a preset's scene names it
+ * never asked the unit for them again, so scenes renamed on the unit or in
+ * FM9-Edit since kept their old names on Play until Refresh names was pressed.
+ * What is kept still goes up at once; then, with the preset loaded and the
+ * line quiet, the eight small questions go (about a third of a second), and
+ * what the unit says replaces what was kept. Not again for the same preset
+ * within NAMES_CHECK_MS: "it doesn't have to constantly be rereading them".
+ *
+ * A gen-3 unit only: an AM4 or a VP4 driven as one says its names with every
+ * scene answer (refreshScene). A whole read only: one with a name that never
+ * came changes nothing. And nothing over a name written meanwhile (a rename).
+ */
+export const NAMES_CHECK_MS = 60000
+const namesCheckedAt = new Map()
+async function checkKeptNames(number) {
+  if (!viaBluetooth() || bluetoothAm4() || device.vp4Here?.() || !Number.isInteger(number)) return
+  const key = keyFor(number)
+  const at = Date.now()
+  if (at - (namesCheckedAt.get(key) ?? -Infinity) < NAMES_CHECK_MS) return
+  namesCheckedAt.set(key, at)
+  const slug = state.deviceSlug
+  const era = unitEra
+  const shown = state.sceneNames
+  device.freshSceneNames?.()
+  const names = await device.unitSceneNames(number)
+  if (!sameUnit(slug, era) || state.preset?.number !== number || state.sceneNames !== shown) {
+    namesCheckedAt.delete(key)
+    return
+  }
+  if (names === null) {
+    namesCheckedAt.delete(key)
+    logDebug('scenes', `the scene names of ${number} could not be checked on the unit; showing the ones kept`)
+    return
+  }
+  const said = (list) => Array.from({ length: 8 }, (_, i) => (list?.[i] || '').trim()).join('\n')
+  if (said(names) === said(shown)) {
+    logDebug('scenes', `the scene names kept for ${number} are the unit's (${names.filter((n) => n).length} named)`)
+    return
+  }
+  set({ sceneNames: names })
+  if (names.length) rememberSceneNames(device.nameOwner(slug), number, names)
+  else forgetSceneNames(device.nameOwner(slug), number)
+  logDebug('scenes', `the scene names kept for ${number} were out of date: the unit's are up now (${names.filter((n) => n).length} named)`)
 }
 
 /*

@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-28",
+    "day": "28 December 2026",
+    "version": "3.0.72",
+    "lines": [
+      {
+        "text": "FM3, FM9 and Axe-Fx III over Bluetooth: rename a scene on the unit or in Fractal’s editor and Play shows the new name the next time you load that preset. It kept showing the old one until you tapped Refresh names.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-27",
     "day": "27 December 2026",
     "version": "3.0.71",
