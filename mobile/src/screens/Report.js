@@ -3,7 +3,7 @@ import { Alert, BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, T
 
 import { color, font, mono, radius, space } from '../lib/theme'
 import { glassCard, glassField } from '../lib/glass'
-import { MAX_MESSAGE, SENT_WORDS, context, logPreview, sendReport, shotsLostWords, videoLostWords } from '../lib/reports'
+import { MAX_MESSAGE, SENT_WORDS, computerPart, context, logPreview, sendReport, shotsLostWords, videoLostWords } from '../lib/reports'
 import { formMessage, headLines } from '../lib/report-rules'
 import { logHeader, runsBefore } from '../lib/logHead'
 import { pastRuns } from '../lib/logKeep'
@@ -65,6 +65,14 @@ export const REPORT_TITLE = 'Leave feedback or report a problem'
  * the app was saying when it was opened (`said`, a fault line), shown above
  * the box and sent under what was written.
  *
+ * THE BOX, A PICTURE AND SEND, AND THE REST BEHIND ONE LINE (27 December
+ * 2026). "It seems like a lot of work and confusing even for me. Should be
+ * simple like send feedback. Type a message and optionally a screen shot."
+ * The two tick boxes, See what is sent and the small print are under Change,
+ * beside a line that says what goes as it stands. Send works with nothing
+ * written while the log is going, so this one screen also does what the log
+ * page's Send logs does, the computer's own log with it.
+ *
  * Nothing is gathered while somebody types. The log is read when Send is
  * pressed and at no other moment, so a report half-written and abandoned
  * leaves no copy of anything anywhere.
@@ -77,6 +85,7 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
   const [includeMe, setIncludeMe] = useState(true)
   const [withLog, setWithLog] = useState(true)
   const [preview, setPreview] = useState(null)
+  const [more, setMore] = useState(false)
   const [shots, setShots] = useState([])
   const [video, setVideo] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -113,7 +122,8 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
   /* What the log carries besides its lines: the same head and runs before as the log screen's send. */
   const extra = () => ({ head: headLines(logHeader({ deviceName, preset, bluetooth })), before: runsBefore(before) })
 
-  const somethingToSend = !!message.trim() || shots.length > 0 || !!video
+  /* The log by itself is a report: it is what the developer asks for. */
+  const somethingToSend = withLog || !!message.trim() || shots.length > 0 || !!video
   const anonymous = !!account && !includeMe
 
   const send = async () => {
@@ -122,6 +132,8 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
     setError(null)
     setMoved(null)
     try {
+      /* The computer's own log too, when there is a computer: five seconds at most, and words if it does not answer. */
+      const computer = withLog ? await computerPart() : ''
       const done = await sendReport({
         kind: KIND,
         /* What they wrote, with a line under it when Bluetooth or a fault opened this (shared/report-rules formMessage). */
@@ -130,6 +142,7 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
         anonymous,
         context: context({ deviceName }),
         withLog,
+        computer,
         ...extra(),
         shots,
         video,
@@ -206,6 +219,10 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
     padding: space.md
   }
 
+  /* What goes as it stands, in one line: the boxes under Change say each in full. */
+  const goes = [withLog ? 'the log' : null, 'your unit', `your ${deviceNoun()}’s model`, account && includeMe ? (email ? 'your email' : 'your account') : null].filter(Boolean)
+  const goesLine = `Goes with it: ${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}.${withLog ? '' : ' No log.'}${anonymous ? ' Sent anonymously.' : ''}`
+
   /* While a video goes, how much of it has: a minute of video on a phone's connection is not a moment. */
   const sending = moved === null ? 'Sending…' : `Sending… ${Math.round(moved * 100)}%`
 
@@ -249,7 +266,7 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
               multiline
               maxLength={MAX_MESSAGE}
               textAlignVertical="top"
-              placeholder="What happened, or what would you like it to do?"
+              placeholder="What happened, or what would you like it to do? (optional)"
               placeholderTextColor={color.silkFaint}
               accessibilityLabel="Your message"
               style={{ ...box, minHeight: 140, lineHeight: 22 }}
@@ -257,6 +274,32 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
 
             <Attach shots={shots} onShots={setShots} video={video} onVideo={setVideo} disabled={busy} />
 
+            {account === null ? (
+              <TextInput
+                value={contact}
+                onChangeText={setContact}
+                editable={!busy}
+                placeholder="Email, if you want an answer (optional)"
+                placeholderTextColor={color.silkFaint}
+                accessibilityLabel="Your email, if you want an answer"
+                autoCapitalize="none"
+                autoCorrect={false}
+                inputMode="email"
+                style={box}
+              />
+            ) : null}
+
+            <Press label={busy ? sending : 'Send'} tone="signal" on={!busy && somethingToSend} disabled={busy || !somethingToSend} onPress={send} />
+
+            {error ? <Note tone="fault">{error}</Note> : null}
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <Text style={{ flex: 1, color: color.silkDim, fontSize: font.small, lineHeight: font.small * 1.4 }}>{goesLine}</Text>
+              <Press label={more ? 'Hide' : 'Change'} height={44} accessibilityLabel={more ? 'Hide what goes with it' : 'Change what goes with it'} onPress={() => setMore(!more)} />
+            </View>
+
+            {more ? (
+            <>
             <View style={{ gap: space.xs, padding: space.md, borderWidth: 1, ...glassCard({ bordered: true }) }}>
               {account ? (
                 <TickBox
@@ -271,19 +314,6 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
                   }
                   disabled={busy}
                   onPress={() => setIncludeMe(!includeMe)}
-                />
-              ) : account === null ? (
-                <TextInput
-                  value={contact}
-                  onChangeText={setContact}
-                  editable={!busy}
-                  placeholder="Email, if you want an answer (optional)"
-                  placeholderTextColor={color.silkFaint}
-                  accessibilityLabel="Your email, if you want an answer"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  inputMode="email"
-                  style={box}
                 />
               ) : null}
 
@@ -320,8 +350,6 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
               ) : null}
             </View>
 
-            {error ? <Note tone="fault">{error}</Note> : null}
-
             <Text style={{ color: color.silkFaint, fontSize: font.micro, lineHeight: 18 }}>
               Your version, your {deviceNoun()}&rsquo;s model and OS, and which unit you&rsquo;re on are sent too, so it
               can be looked into.
@@ -334,6 +362,8 @@ export default function Report({ onBack, bluetooth = false, said = null }) {
                   ? ' It is linked to your account, so deleting the account deletes it too.'
                   : ''}
             </Text>
+            </>
+            ) : null}
           </>
         )}
       </ScrollView>

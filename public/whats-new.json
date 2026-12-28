@@ -3,8 +3,12 @@
     {
       "date": "2026-12-27",
       "day": "27 December 2026",
-      "version": "3.0.69",
+      "version": "3.0.70",
       "lines": [
+        {
+          "text": "Sending feedback or a problem is simpler: it’s on the front of Settings now. Type a message if you like, add a picture if it helps, and tap Send. The log goes with it.",
+          "only": null
+        },
         {
           "text": "AM4 and VP4: a Pitch block’s Shift shows the right number and stays where you put it. It took on the unit, but the app misread it. Through a computer or a Pi, once its app has updated.",
           "only": null

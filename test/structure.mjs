@@ -1583,7 +1583,7 @@ export function run(test) {
      * not: the row is drawn only behind its gate (test/bluetooth.mjs).
      */
     /* And over them both, in no section, right under the account card: "Put it right below the profile menu" (12 November 2026). */
-    assert.deepEqual(titles.slice(0, 3), ['Amp & pedal names', 'Bluetooth', 'PAIR_TITLE'], `the phone's Setup opens on ${titles.join(', ')}`)
+    assert.deepEqual(titles.slice(0, 4), ['Amp & pedal names', 'Feedback', 'Bluetooth', 'PAIR_TITLE'], `the phone's Setup opens on ${titles.join(', ')}`)
     assert.ok(titles.includes('Amp & pedal names'), 'the amp and pedal names left Settings')
 
     /* The row's own component, not a colour pasted per row: one place to be
@@ -1654,6 +1654,8 @@ export function run(test) {
       [
         /* Its own button, in no section, right under the account card, as on the phone (12 November 2026). */
         'Amp & pedal names',
+        /* On the front, in no section: "just seems buried in a lot of menus right now" (27 December 2026). */
+        'Feedback',
         '# My rig',
         /* "Phone & computer", or "iPad & computer" on an iPad: the phone's own name for it (shared/device-word.mjs pairTitle). */
         'PAIR_TITLE',
@@ -1672,8 +1674,6 @@ export function run(test) {
         'Get it on your phone or tablet',
         '# Help',
         'Troubleshooting',
-        /* The feedback form one tap from Settings, as on the phone; Troubleshooting keeps it too. */
-        'Feedback',
         'REPLAY',
         /*
          * About and Developer list their rows themselves since 2 November
