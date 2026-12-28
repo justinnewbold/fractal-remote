@@ -213,10 +213,29 @@ export function am4PitchInPalette(list, deviceSlug, open) {
  * comes as `pitch` already and is left as it is.
  */
 const PITCH_SENT_AS = ['', '0x6e']
+/*
+ * And a VP4's own (lib/fractal-sysex AM4_NEW_BLOCKS), called by their
+ * numbers the same way: his preset Q03 had a pedal named "0X4" (27 December
+ * 2026). Left held in the chain editor (`fixed`): nobody has seen a slot
+ * given one from here. Only the Multitap Delay has knobs.
+ */
+const VP4_OWN = Object.freeze({ 0x4a: ['multitap', 'Multitap Delay'], 0x62: ['formant', 'Formant'], 0x82: ['synth', 'Synth'], 0x8a: ['megatap', 'Megatap Delay'], 0x96: ['ringmod', 'Ring Modulator'], 0xa2: ['resonator', 'Resonator'], 0xb2: ['plex', 'Plex Delay'] })
+const vp4Own = (b) => {
+  const at = VP4_OWN[b?.effectId]
+  const slug = String(b?.slug || '').toLowerCase()
+  if (!at || !['', `0x${b.effectId.toString(16)}`, at[0]].includes(slug) || b.family === at[0]) return null
+  const { unknown, ...rest } = b
+  return { ...rest, slug: at[0], family: at[0], name: at[1], onPlay: true, fixed: true, ...(at[0] === 'multitap' ? { turns: true } : { knobs: false }) }
+}
 export function nameAm4Pitch(blocks, deviceSlug, open) {
   if (open !== true || !Array.isArray(blocks) || !isAm4(deviceSlug)) return blocks
   let named = false
   const out = blocks.map((b) => {
+    const own = vp4Own(b)
+    if (own) {
+      named = true
+      return own
+    }
     if (!b || b.effectId !== AM4_PITCH_CODE || !PITCH_SENT_AS.includes(String(b.slug || '').toLowerCase())) return b
     named = true
     const { unknown, ...rest } = b

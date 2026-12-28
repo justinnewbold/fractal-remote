@@ -3441,6 +3441,14 @@ export function run(test) {
       assert.equal(called.turns, true)
       assert.equal(nameAm4Nam(numbered, 'fm3', true, false, false)[0].name, '0x6e', 'another unit’s block 110 was named Pitch')
       assert.equal(nameAm4Nam(numbered, 'am4', false, false, false)[0].name, '0x6e')
+      /* A VP4's own: his Multitap Delay was a pedal called 0x4a that would not go off (27 December 2026). Named by an older computer app or a newer one, once, and held in the chain editor; only it has knobs. */
+      {
+        const [mt, plex] = nameAm4Nam([{ effectId: 0x4a, slug: '0x4a', name: '0x4a', bypassed: null }, { effectId: 0xb2, slug: 'plex', name: 'Plex Delay', bypassed: false }], 'vp4am4', true, true)
+        assert.deepEqual([mt.name, mt.slug, mt.turns, mt.knobs, mt.fixed, mt.onPlay], ['Multitap Delay', 'multitap', true, undefined, true, true])
+        assert.deepEqual([plex.name, plex.knobs, plex.turns, plex.bypassed], ['Plex Delay', false, undefined, false])
+        assert.equal(nameAm4Nam([mt], 'vp4am4', true, true)[0], mt)
+        assert.equal(nameAm4Nam([{ effectId: 0x4a, slug: 'multitap', name: 'Multitap 1' }], 'fm3', true)[0].name, 'Multitap 1')
+      }
       /* One a computer app that knows the block has already named is left as it came. */
       const known = [{ effectId: 0x6e, slug: 'pitch', name: 'Pitch', row: 1, col: 1, bypassed: false }]
       assert.equal(nameAm4Nam(known, 'am4', true, false, false), known)

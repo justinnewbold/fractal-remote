@@ -653,7 +653,7 @@ const realClock = {
 
 /* What the stage never shows over Bluetooth: no volume, no looper, no input. */
 /* What an AM4's newer blocks are called on screen (fractal-sysex AM4_NEW_BLOCKS has their codes; am4-chain's places spell them the same). */
-const AM4_OWN_NAMES = { nam: 'NAM', pitch: 'Pitch' }
+const AM4_OWN_NAMES = { nam: 'NAM', pitch: 'Pitch', multitap: 'Multitap Delay', formant: 'Formant', synth: 'Synth', megatap: 'Megatap Delay', ringmod: 'Ring Modulator', resonator: 'Resonator', plex: 'Plex Delay' }
 const OFF_STAGE = ['input', 'output', 'looper']
 
 /*
@@ -1120,8 +1120,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   let levelEverAnswered = false
   let levelSaidFirst = false
   let levelFirstWrite = true
-  /* The AM4's own blocks that have a list of settings read one at a time (lib/am4-own-knobs): the NAM Player and, since 24 November 2026, Pitch. */
-  const AM4_EACH = ['nam', 'pitch']
+  /* The AM4's own blocks that have a list of settings read one at a time (lib/am4-own-knobs): the NAM Player, Pitch, and a VP4's Multitap Delay. */
+  const AM4_EACH = ['nam', 'pitch', 'multitap']
   const am4KnobsShut = (code) => am4Block(code)?.own === true && (!am4NamKnobsOn() || !AM4_EACH.includes(am4Block(code).slug))
   /* The block at this code as this account's AM4 knows it: one a newer firmware brought only where it is open. */
   const am4Known = (code) => {
@@ -5872,15 +5872,20 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (!all) throw movedUnder()
     const [ch, off, ...said] = all
     const got = new Map()
+    const unsaid = []
     const words = []
     const odd = []
     list.forEach((p, i) => {
       const a = said[i]
       if (rejected(a)) throw refusedBy(a.rejected)
+      /* A setting that did not answer is left out where the numbers are worked out, not read off a unit (Pitch, Multitap), as the computer app does. */
+      if (!a && b.slug !== 'nam') return unsaid.push(p.label)
       if (!a) throw failure(`The AM4 didn’t send the ${b.slug}’s ${p.label}. Try again.`, 504)
       got.set(p.pidHigh, a.wire)
       words.push(`${p.label} “${a.text}”`)
     })
+    if (!got.size) throw failure(`The AM4 didn’t send the ${b.slug}’s settings. Try again.`, 504)
+    if (unsaid.length) say(`not answered, left out of the ${b.slug}’s settings: ${unsaid.join(', ')}`)
     const chunks = chunksFromEach(code, got)
     const channel = Number.isInteger(ch) ? ch : 0
     const bypassed = typeof off === 'boolean' ? off : undefined
