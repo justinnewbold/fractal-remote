@@ -99,6 +99,8 @@ const subscribe = (fn) => {
 }
 /** Whether the Yes on this device names problems (lib/problemNotes), and hearing when the answer changes. */
 export const sharingProblems = () => sharer.problemsOn()
+/** And whether it says the app's log goes by itself (lib/autoLog). */
+export const sharingLogs = () => sharer.logsOn()
 export const onSharing = subscribe
 const readOn = () => sharing(answer)
 /** Whether sharing is on, for the Settings row. Off until storage has answered. */

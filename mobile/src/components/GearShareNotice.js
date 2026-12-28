@@ -10,8 +10,9 @@ import Press from './Press'
  *
  * The question behind Developer → What works (lib/gear-share-rules.js): may
  * this device send a short note about which gear connected and whether it
- * answered. Our own question, not Apple's tracking prompt, because nothing
- * here is tracking: no account, no install number, nothing to anybody else.
+ * answered. And, since 27 December 2026, whether the app's log
+ * may go by itself, with the account, when something went wrong. Our own
+ * question, not Apple's tracking prompt: nothing goes to anybody else.
  *
  * WHERE IT COMES. Drawn by App.js in place of Play, never over it, and only
  * once everything before it is done: after the "An independent app" card,

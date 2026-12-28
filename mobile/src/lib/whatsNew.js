@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-27",
     "day": "27 December 2026",
-    "version": "3.0.70",
+    "version": "3.0.71",
     "lines": [
+      {
+        "text": "Help make Fractal Remote better? now covers the app’s log too: if you say yes, it’s sent by itself when something goes wrong, so you don’t have to report it. If you said yes before, the app asks once more. Settings → Troubleshooting turns it off.",
+        "only": null
+      },
       {
         "text": "Sending feedback or a problem is simpler: it’s on the front of Settings now. Type a message if you like, add a picture if it helps, and tap Send. The log goes with it.",
         "only": null

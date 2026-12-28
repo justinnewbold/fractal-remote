@@ -556,6 +556,21 @@ export async function noteTrialGear({ unit, via, adapter } = {}) {
 }
 
 /**
+ * The app's log, sent by itself when something went wrong (lib/autoLog;
+ * supabase/migrations/20261228_auto_logs.sql). True kept, false the server's
+ * own no, null not asked: signed out, or no answer.
+ */
+export async function noteLog({ log, problems, facts } = {}) {
+  try {
+    if (!(await sessionAccount())) return null
+    const { data, error } = await supabase().rpc('note_log', { log_text: log, what: problems || {}, how: facts || {} })
+    return error || typeof data !== 'boolean' ? null : data
+  } catch {
+    return null
+  }
+}
+
+/**
  * EMAILS ABOUT BIG UPDATES (Settings → Account; supabase/migrations/
  * 20261213_captures_and_news.sql). Whether the account signed in asked for
  * them: true, false, or null where the server could not be asked. Off unless

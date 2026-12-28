@@ -430,7 +430,7 @@ export function run(test) {
     assert.equal(r.SHARE_YES, 'Yes, share')
     assert.equal(r.SHARE_NO, 'No thanks')
     const [what, never, change] = r.shareWords()
-    for (const want of ['which gear it is', 'how well it connected', 'what went wrong in the app', 'a list of what works']) {
+    for (const want of ['which gear it is', 'how well it connected', 'what goes wrong in the app', 'the app’s log goes too, with your account']) {
       assert.ok(what.includes(want), `the card does not say it sends ${want}`)
     }
     /* Short enough to fit on a phone's screen with both buttons (Justin, 6 November 2026), the rest one tap away. */
@@ -438,7 +438,7 @@ export function run(test) {
     assert.equal(r.SHARE_DETAILS_URL, 'https://fractal.newbold.cloud/privacy.html#which-gear')
     assert.match(read('public/privacy.html'), /<h3 id="which-gear">Which gear works/, 'the card’s link lands nowhere on the privacy page')
     assert.match(read('mobile/src/components/GearShareNotice.js'), /Linking\.openURL\(SHARE_DETAILS_URL\)[\s\S]*\{SHARE_DETAILS\}/, 'the card does not link to the whole list')
-    for (const want of ['presets', 'anything you type', 'where you are', 'who you are']) {
+    for (const want of ['password', 'any sound', 'where you are']) {
       assert.ok(never.includes(want), `the card does not say ${want}`)
     }
     assert.match(change, /Off unless you tap Yes, share/)
@@ -462,7 +462,7 @@ export function run(test) {
     const card = read('mobile/src/components/GearShareNotice.js')
     assert.match(card, /const \[what, never, change\] = shareWords\(\)/)
     assert.match(card, /\{again \? <Text[^\n]*\{SHARE_AGAIN\}<\/Text> : null\}/, 'the card shown again does not say why')
-    for (const want of ['problems the app runs into', 'a USB cable', 'how fast your unit answers', 'nothing new is sent']) {
+    for (const want of ['sends its log by itself', 'with your account', 'problems the app runs into', 'a USB cable', 'how fast your unit answers', 'nothing new is sent']) {
       assert.ok(r.SHARE_AGAIN.includes(want), `the card shown again does not say ${want}`)
     }
     assert.match(read('mobile/App.js'), /<GearShareNotice\n\s+again=\{shareDue === 'again'\}/, 'the card shown again looks like the first time')
@@ -567,7 +567,8 @@ export function run(test) {
       'Which gear works, and what goes wrong — only if you say yes',
       'It is off unless you tap Yes, share',
       'Settings → Troubleshooting → Share gear and problems',
-      'It is not linked to you.',
+      'Those notes are not linked to you.',
+      'the app’s log goes too, and it is linked to your account.',
       'at most once every 30 days',
       'two years from when each was sent',
       'through the computer app, Bluetooth or a USB cable',
@@ -1179,7 +1180,9 @@ export function run(test) {
       [{ 'fractal.gearShare.v2': 'yes' }, 'again', true],
       /* And one given before 22 December 2026, when it said nothing of problems. */
       [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes' }, 'again', true],
-      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes' }, false, true],
+      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes' }, 'again', true],
+      /* And one given before 28 December 2026, when it promised no log. */
+      [{ 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes', 'fractal.gearShare.logs': 'yes' }, false, true],
       [{ 'fractal.gearShare.v2': 'no', 'fractal.gearShare.captures': 'no' }, false, false]
     ]) {
       const s = r.createGearSharer({ storage: memory({ start }), insert: async () => ({}) })

@@ -4,8 +4,9 @@
   "days": [
     {
       "date": "2026-12-27",
-      "version": "3.0.70",
+      "version": "3.0.71",
       "lines": [
+        "Help make Fractal Remote better? now covers the app’s log too: if you say yes, it’s sent by itself when something goes wrong, so you don’t have to report it. If you said yes before, the app asks once more. Settings → Troubleshooting turns it off.",
         "Sending feedback or a problem is simpler: it’s on the front of Settings now. Type a message if you like, add a picture if it helps, and tap Send. The log goes with it.",
         "AM4 and VP4: a Pitch block’s Shift shows the right number and stays where you put it. It took on the unit, but the app misread it. Through a computer or a Pi, once its app has updated.",
         "VP4: Multitap Delay has its name, its on and off, its channels and its knobs. It showed as “0X4” and did nothing when tapped. Megatap, Plex, Formant, Synth, Ring Modulator and Resonator have their names, on and off and channels too.",

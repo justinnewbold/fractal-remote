@@ -85,7 +85,7 @@ export function run(test) {
     assert.ok(!/for select/.test(sql))
     assert.match(sql, /problem_notes where day < \(now\(\) at time zone 'utc'\)::date - 90/)
     const page = read('public/privacy.html').replace(/\s+/g, ' ')
-    for (const want of ['It is never the log itself', 'the date and not the time', 'after 90 days', 'counts and sends none of this until you answer']) assert.ok(page.includes(want), want)
+    for (const want of ['the date and not the time', 'after 90 days', 'counts and sends none of this until you answer']) assert.ok(page.includes(want), want)
   })
 
   test('problem notes: once a day with nothing wrong, again when something is, the same note never twice, and a crash the next time the app opens', async () => {
