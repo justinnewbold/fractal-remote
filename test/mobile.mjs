@@ -12722,6 +12722,8 @@ export function run(test) {
        * first under the account card.
        */
       'Amp & pedal names',
+      /* On the front, in no section: "just seems buried in a lot of menus right now" (27 December 2026). */
+      'Feedback',
       '# My rig',
       /*
        * "Move the Bluetooth card from the phone and computer menu to its own
@@ -12739,12 +12741,6 @@ export function run(test) {
       'Metronome',
       '# Help',
       'Troubleshooting',
-      /*
-       * "Super easy for all users to submit bugs and feedback" (25 October
-       * 2026): the Feedback form one tap from Settings, under Troubleshooting,
-       * which keeps its own Feedback row too.
-       */
-      'Feedback',
       'REPLAY',
       'Apple Watch',
       /* "When you click on that, it shows the sub menus instead of just another
@@ -13026,6 +13022,11 @@ export function run(test) {
     assert.match(phoneForm, /const \[includeMe, setIncludeMe\] = useState\(true\)/, 'Include my email does not start ticked')
     assert.match(phoneForm, /const \[withLog, setWithLog\] = useState\(true\)/, 'the log does not start ticked')
     assert.match(phoneForm, /<TickBox on=\{withLog\} label="Include the log and what I’m using"/)
+    /* Send with nothing written, while the log goes: one screen for a message and for the log, the computer's log with it. */
+    assert.match(phoneForm, /const somethingToSend = withLog \|\| !!message\.trim\(\) \|\| shots\.length > 0 \|\| !!video/)
+    assert.match(phoneForm, /const computer = withLog \? await computerPart\(\) : '' const done = await sendReport\(\{/)
+    assert.match(phoneForm, /withLog, computer, \.\.\.extra\(\),/)
+    assert.ok(phoneForm.indexOf('{more ? (') < phoneForm.indexOf('<TickBox on={includeMe}'), 'the tick boxes are not under Change')
     assert.match(phoneForm, /label=\{email \? 'Include my email' : 'Include my account'\}/)
     assert.match(phoneForm, /'Only what you wrote, and any picture or video, goes\.'/, 'nothing under the log’s tick box says what unticked sends')
     assert.match(phoneForm, /'Sent anonymously: no name, no email, no account\.'/, 'nothing under Include my email says what unticked means')

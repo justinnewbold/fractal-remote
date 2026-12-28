@@ -24,7 +24,7 @@
 
 /* My rig's is the Phone & computer row's own line (pairLine, below), and
    About's the version, or "Update ready" on the phone. */
-export const HELP_HINT = 'Troubleshooting, feedback, and how to use it'
+export const HELP_HINT = 'Troubleshooting, and how to use it'
 export const PLAY_SCREEN_HINT = 'Tiles, colors, light or dark'
 
 /*
@@ -40,7 +40,7 @@ export const DEVELOPER_HINT_BROWSER = 'Messages, customers, what’s live'
 /* ------------------------------------------------------------------ */
 
 export const TROUBLE_LINE = 'What to try, the log, and telling us'
-export const FEEDBACK_LINE = 'Something broken, or something you want'
+export const FEEDBACK_LINE = 'Report a problem, or ask for something'
 /* Under Show the walkthrough. Not "three-step": the walkthroughs have four steps. */
 export const REPLAY_LINE = 'The setup, from the start'
 export const FOOTSWITCHES_LINE = 'What each switch does'

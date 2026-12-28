@@ -6187,6 +6187,18 @@ export default function App() {
                 }} />
             </div>
 
+            {/*
+              FEEDBACK, ITS OWN BUTTON ON THE FRONT, at both ends. "Can we make
+              it easier to send logs? ... Just seems buried in a lot of menus
+              right now." (Justin, 27 December 2026.) It was a row inside Help.
+              Troubleshooting keeps its own Feedback row, word for word, because
+              the fixed help sentence (shared/affiliation.mjs), the website's
+              pages and the store text all name that path.
+            */}
+            <div className="setup-rows setup-door">
+              <SetupRow key="feedback" title="Feedback" status={FEEDBACK_LINE} onClick={() => setSetupPage('feedback')} />
+            </div>
+
             <SetupGroup title="My rig" hint={pairSaid}>
               <div className="setup-rows">
                 {/* One row for the whole chain: this end, the computer, and the unit plugged into it. */}
@@ -6242,14 +6254,6 @@ export default function App() {
             <SetupGroup title="Help" hint={HELP_HINT}>
               <div className="setup-rows">
                 <SetupRow key="help" title="Troubleshooting" status={TROUBLE_LINE} onClick={() => setSetupPage('help')} />
-                {/*
-                  THE FEEDBACK FORM, ONE TAP FROM SETTINGS, as on the phone:
-                  "super easy for all users to submit bugs and feedback" (25
-                  October 2026). It stays under Troubleshooting too, word for
-                  word, because the fixed help sentence (shared/affiliation.mjs)
-                  names that path; this is another way in to the same form.
-                */}
-                <SetupRow key="feedback" title="Feedback" status={FEEDBACK_LINE} onClick={() => setSetupPage('feedback')} />
                 <SetupRow
                   key="walkthrough"
                   title={REPLAY}

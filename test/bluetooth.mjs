@@ -12661,20 +12661,22 @@ export function run(test) {
     assert.match(src('mobile/src/lib/bleSwitch.js'), /export const overBluetooth = \(caps\) => caps\?\.via === 'bluetooth'/)
   })
 
-  test('Settings has Report a problem or idea under Help, and Troubleshooting → Feedback stays where the help sentence says it is', async () => {
+  test('Settings has Feedback on its front at both ends, over My rig, and Troubleshooting → Feedback stays where the help sentence says it is', async () => {
     const settings = flat('mobile/src/screens/Settings.js')
     const front = settings.slice(settings.indexOf("{page === null ? ("), settings.indexOf("{page === 'account' ? ("))
     const help = front.slice(front.indexOf('<Group title="Help"'), front.indexOf('<Group title="About"'))
-    assert.match(help, /\{onOpenReport \? \( <SetupRow title="Feedback" status=\{FEEDBACK_LINE\} onPress=\{onOpenReport\} \/> \) : null\}/)
+    /* "Just seems buried in a lot of menus right now" (27 December 2026): on the front, and not a second time under Help. */
+    assert.match(front.slice(0, front.indexOf('<Group title="My rig"')), /\{onOpenReport \? \( <GlassCard clip bare> <SetupRow title="Feedback" status=\{FEEDBACK_LINE\} onPress=\{onOpenReport\} \/> <\/GlassCard> \) : null\}/)
+    assert.doesNotMatch(help, /title="Feedback"/)
     /* Troubleshooting still holds Feedback, the path the fixed help sentence names. */
     const trouble = settings.slice(settings.indexOf("{page === 'trouble' ? ("))
     assert.match(trouble, /<SetupRow title="Feedback" status=\{FEEDBACK_LINE\} onPress=\{onOpenReport\} \/>/)
-    /* The line under both is the one both ends say (shared/settings-words.mjs), and the browser has the same row under Help since 3 November 2026. */
+    /* The line under both is the one both ends say (shared/settings-words.mjs), and the browser has the same row. */
     const { FEEDBACK_LINE } = await import('../shared/settings-words.mjs')
-    assert.equal(FEEDBACK_LINE, 'Something broken, or something you want')
+    assert.equal(FEEDBACK_LINE, 'Report a problem, or ask for something')
     const web = flat('src/App.jsx')
-    const webHelp = web.slice(web.indexOf('<SetupGroup title="Help"'), web.indexOf('<SetupGroup title="About"'))
-    assert.match(webHelp, /<SetupRow key="feedback" title="Feedback" status=\{FEEDBACK_LINE\} onClick=\{\(\) => setSetupPage\('feedback'\)\} \/>/, 'the browser has no Feedback row under Help')
+    const webFront = web.slice(web.indexOf('title="Amp & pedal names"'), web.indexOf('<SetupGroup title="My rig"'))
+    assert.match(webFront, /<SetupRow key="feedback" title="Feedback" status=\{FEEDBACK_LINE\} onClick=\{\(\) => setSetupPage\('feedback'\)\} \/>/, 'the browser has no Feedback row on the front of Settings')
     const { SUPPORT_LINE } = await import('../shared/affiliation.mjs')
     assert.match(SUPPORT_LINE, /Settings → Troubleshooting → Feedback/)
   })

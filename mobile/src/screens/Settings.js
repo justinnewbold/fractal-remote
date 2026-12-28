@@ -835,6 +835,20 @@ export default function Settings({
             <SetupRow title={T3K_FRONT_TITLE} status={T3K_FRONT_LINE} onPress={() => setPage('tone3000')} />
           </GlassCard>
 
+          {/*
+            FEEDBACK, ITS OWN BUTTON ON THE FRONT, at both ends. "Can we make
+            it easier to send logs? ... Just seems buried in a lot of menus
+            right now." (Justin, 27 December 2026.) It was a row inside Help.
+            Troubleshooting keeps its own Feedback row, word for word, because
+            the fixed help sentence (shared/affiliation.mjs), the website's
+            pages and the store text all name that path.
+          */}
+          {onOpenReport ? (
+            <GlassCard clip bare>
+              <SetupRow title="Feedback" status={FEEDBACK_LINE} onPress={onOpenReport} />
+            </GlassCard>
+          ) : null}
+
           <Group title="My rig" hint={pairStatus}>
             {/*
               CONNECT YOUR UNIT, FIRST, since 10 November 2026: "easier for a
@@ -965,18 +979,6 @@ export default function Settings({
                 is now one tap from Settings, not two. */}
             {onOpenFixes || onOpenLog || onOpenReport ? (
               <SetupRow title="Troubleshooting" status={TROUBLE_LINE} onPress={() => setPage('trouble')} />
-            ) : null}
-            {/*
-              THE FEEDBACK FORM, ONE TAP FROM SETTINGS. "Super easy for all
-              users to submit bugs and feedback" (25 October 2026). It was
-              Settings → Troubleshooting → Feedback, the last row of a page
-              about fixes. That stays where it is, word for word, because the
-              fixed help sentence (shared/affiliation.mjs), the website's
-              support and Pi pages and the store text all name that path; this
-              is another way in to the same form, not a move.
-            */}
-            {onOpenReport ? (
-              <SetupRow title="Feedback" status={FEEDBACK_LINE} onPress={onOpenReport} />
             ) : null}
             {onReplay ? <SetupRow title={REPLAY} status={REPLAY_LINE} onPress={onReplay} /> : null}
             {/* "Add a watch section to the iOS app so that people know how to
