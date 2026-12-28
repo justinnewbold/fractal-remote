@@ -731,15 +731,17 @@ export const unitReportsHeard = () => (bluetoothWire()?.reportsHeard?.() ?? 0) >
 const READING = Object.freeze({ reading: true })
 /* What is said where the reader cannot run: through the computer, in the demo, on a VP4. */
 export const READER_NEEDS_THE_WIRE = 'The reader works through an adapter, or with the unit’s USB cable plugged into this device.'
-const readerAsks = (path) => {
+const readerAsks = (path, more = null) => {
   const ble = demoDevice() || onVp4 ? null : bluetoothWire()
   if (!ble) return Promise.reject(Object.assign(new Error(READER_NEEDS_THE_WIRE), { status: 501 }))
-  return ble.request(path, READING)
+  return ble.request(path, more ? { ...READING, ...more } : READING)
 }
 /** What it may be pointed at: the blocks of the preset the unit is on, [{effectId, name, known}], the ones Edit has no knobs for first. */
 export const readerBlocks = () => readerAsks('/reader/blocks')
 /** One block, read whole and asked about itself: {block, settings, asked, stopped, bulk, channel, channels, bypassed, unit}. */
 export const describeBlockHere = (eid) => readerAsks(`/reader/blocks/${eid}`)
+/** The developer's screen test (lib/screenTest): one page number to an AM4 or a VP4, and what it said of it: { ok, code }. */
+export const sendUnitPage = (n) => readerAsks(`/reader/page/${n}`, { method: 'POST', body: {} })
 
 /*
  * AN AXE-FX III'S NAM CAPTURES, FROM THIS DEVICE: the first empty slot, a

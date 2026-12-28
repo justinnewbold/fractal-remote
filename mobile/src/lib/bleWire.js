@@ -118,6 +118,7 @@ import { createAskings } from './am4-askings.js'
 import { receiptOf } from './am4-receipt.js'
 import { AM4_LEVEL, AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SETTINGS, AM4_LEVEL_UNREAD, am4LevelAllowed, am4LevelDb, am4LevelFromPlace, am4LevelGuess, am4LevelName, am4LevelRow, am4LevelShaped, am4SceneOf, buildAm4LevelRead, buildAm4LevelWrite, isAm4LevelSetting, readAm4Level, readAm4LevelSet } from './am4-level.js'
 import { ANSWER_MS, describeAllowed, describeBlock, describeEcho } from './gen3-describe.js'
+import { buildAm4Page, parseAm4Page } from './screenTest.js'
 import {
   FM9_NAM_NOT_YET,
   NAM_BLOCKS,
@@ -1221,6 +1222,9 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   /* The developer's reader (gen3Describe): his account's, on a gen-3 unit, and the one block whose whole read it has out. */
   const readerOn = () => !am4 && !!g3Edit && typeof reader === 'function' && reader() === true
   let readerOpen = null
+  /* The developer's screen test (lib/screenTest): his account's, on an AM4 or a VP4 driven as one, and the one page message it has in hand. */
+  const pagesOn = () => am4 && typeof reader === 'function' && reader() === true
+  let pageHand = null
   /*
    * AN AXE-FX III'S CAPTURES (lib/nam-install; namEmptySlot, namInstall,
    * namPick below): on an Axe-Fx III, and on an FM9 that has listed a NAM block (namOffered, above). `capturing` is
@@ -1261,7 +1265,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * (gen3Sender).
    */
   const sendFrame = am4
-    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null), oneNam, () => tuner.unitGiving)
+    ? am4Sender(send, say, () => tuner.unitCc, () => (editOn() ? (Array.isArray(editPlaced) ? editPlaced.filter((c) => !am4KnobsShut(c)) : editPlaced) : null), () => (saveOn() ? savingSlot : null), () => (chainOn() ? chainHand.now() : null), () => (namesOn() ? namingFrame : null), () => am4NamOn(), () => (captureOn() ? capturing : null), () => am4NamAddOn(), () => (levelOn() ? levelHand : null), oneNam, () => (pageHand ? [...(tuner.unitGiving || []), pageHand] : tuner.unitGiving))
     : gen3Sender(send, say, model, () => (editOn() ? editHeld() : null), () => (readerOn() && readerOpen !== null && Array.isArray(editPlaced) && editPlaced.includes(readerOpen) ? readerOpen : null), namOn, () => (saveOn() ? savingSlot : null), () => (captureOn() ? capturing : null), orderOr(() => (chainOn() ? chainHand.now() : null)), () => (namesOn() ? namingFrame : null), () => (looperOn() || clickOn() || modsOn() || fcOn() ? toolsInHand() : null), isLooperBlock, isSetupBlock, () => (backupsOn() ? loadHand : null))
 
   const handlers = new Set()
@@ -7932,6 +7936,19 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     }
   }
 
+  /* THE DEVELOPER'S SCREEN TEST: one page number, once, on his tap (lib/screenTest). What the unit said of it, or null for nothing. */
+  async function am4Page(n) {
+    const out = buildAm4Page(n)
+    pageHand = out
+    try {
+      const got = await ex(out, { ms: 800, match: parseAm4Page, what: `the ${spec.name}’s page ${n}`, priority: 'write' })
+      say(`the screen test sent page ${n}: ${got ? `answered with code ${got.code}` : 'no answer'}`)
+      return { ok: true, code: got ? got.code : null }
+    } finally {
+      pageHand = null
+    }
+  }
+
   async function am4TunerGive() {
     if (!tuner.on) await am4TunerOpen()
     if (tuner.unitSays === 'none' && (await giveUnitTuner())) {
@@ -8397,6 +8414,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (editing && method === 'GET' && part[0] === 'blocks' && part.length === 3 && part[2] === 'types') {
       return editRoute(() => (am4 ? modelsOf(decodeURIComponent(part[1])) : gen3Models(decodeURIComponent(part[1]))))
     }
+    /* The developer's screen test, the same way: his account's alone, and only a request that says it is his page's. */
+    if (opts?.reading === true && pagesOn() && method === 'POST' && part.length === 3 && part[0] === 'reader' && part[1] === 'page' && isNum(part[2])) return () => am4Page(Number(part[2]))
     /* The developer's reader, only when the request says it is the reader's and it is open to this account (readerOn): his alone. */
     if (opts?.reading === true && readerOn() && method === 'GET' && part[0] === 'reader' && part[1] === 'blocks') {
       if (part.length === 2) return editRoute(gen3ReaderList)

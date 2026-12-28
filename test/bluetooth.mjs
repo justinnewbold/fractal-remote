@@ -1161,6 +1161,12 @@ function fakeAm4(sx, o) {
       state.tunerCc = n === 128 ? 'none' : (opt.ccPlace ?? ((x) => x))(n)
       return receipt(b, n)
     }
+    /* `pages`: a unit asked to show a page by its number (the developer's screen test), with what it says of each: 0 taken, 4 not known, 'silent'. Without it, a message it does not expect. */
+    if (opt.pages && b.length === 9 && b[5] === 0x12) {
+      ;(state.pages ??= []).push(b[6])
+      const code = opt.pages[b[6]] ?? 4
+      return code === 'silent' ? undefined : say(close([0xf0, 0x00, 0x01, 0x74, b[4], 0x64, 0x12, code]))
+    }
     if (!sx.isAllowedAm4(b) && !editFrame(b)) {
       /* What the real one did with a message it did not expect: stopped answering. */
       state.frozen = true
@@ -7198,7 +7204,7 @@ export function run(test) {
     assert.deepEqual(imports(read('bleSwitch.js')), [], 'the switch imports something')
     /* The gear file's words (presetMissLine) are plain data with no imports of their own, and so are Play's settle waits (own-echo, for REREAD_MAX_MS). */
     assert.deepEqual(imports(read('bleWire.js')).sort(), ['./am4-askings.js', './am4-chain.js', './am4-edit.js', './am4-level.js', './am4-nam.js', './am4-receipt.js',
-                                                                                                                                                   './am4-tuner-set.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js'])
+                                                                                                                                                   './am4-tuner-set.js', './axefx3-edit.js', './bleNames.js', './bleSave.js', './bleTools.js', './bleVp4.js', './bluetooth-gear.js', './chain-outline.js', './fm3-edit.js', './fm9-edit.js', './fractal-sysex.mjs', './gen3-describe.js', './gen3-grid.js', './gen3-help.js', './gen3-tools.js', './gen3Catalog.js', './metronome-rules.js', './nam-install.js', './own-echo.js', './presetDump.js', './screenTest.js'])
     /* The chain's messages (test/gen3-grid.mjs): the frame helpers and nothing else, so they reach a unit only through the wire that builds them. */
     assert.deepEqual(imports(read('gen3-grid.js')), ['./fractal-sysex.mjs'], 'the grid’s messages import something')
     assert.deepEqual(imports(read('am4-chain.js')), ['./fractal-sysex.mjs'], 'the AM4’s slot message imports something')
@@ -7210,6 +7216,7 @@ export function run(test) {
     assert.deepEqual(imports(read('am4-askings.js')), [], 'the list of what an AM4 was asked imports something')
     /* The developer's block reader (test/gen3-describe.mjs): the frame helpers and nothing else, so it reaches the unit only through the wire it is handed to. */
     assert.deepEqual(imports(read('gen3-describe.js')), ['./fractal-sysex.mjs'], 'the block reader imports something')
+    assert.deepEqual(imports(read('screenTest.js')), ['./fractal-sysex.mjs'], 'the screen test imports something')
     assert.deepEqual(imports(read('own-echo.js')), [], 'Play’s settle waits import something')
     /* The looper's and the unit click's messages (lib/bleTools): the frame helpers and nothing else. The tables for modifiers, cabs and footswitches (lib/gen3-tools, generated from ForgeFX itself) are plain data with no imports, and the metronome's shared rule (for the unit's own number of its Metronome switch) imports only the device's name for its words. */
     assert.deepEqual(imports(read('bleTools.js')), ['./fractal-sysex.mjs'], 'the looper’s and the click’s messages import something')
@@ -13579,6 +13586,48 @@ export function run(test) {
     await assert.rejects(reading(t, '/reader/blocks/201'), (e) => e.status === 400)
     assert.deepEqual(t.unit.state.described, [])
     assert.ok(!t.frames().some((f) => f[5] === 0x1f), 'a whole read went for a block that is not in the preset')
+  })
+
+  test('the screen test sends an AM4 or a VP4 one page number a tap, his account’s alone, says what the unit said, and leaves no way through for the next', async () => {
+    const st = await import('../mobile/src/lib/screenTest.js')
+    const page = (t, n, opts = { reading: true }) => drive(t.clock, t.wire.request(`/reader/page/${n}`, { method: 'POST', body: {}, ...opts }))
+    for (const vp4 of [false, true]) {
+      const t = await onTheLine('am4', { vp4, reader: () => true, pages: { 72: 0, 74: 'silent' } })
+      assert.deepEqual(await page(t, 72), { ok: true, code: 0 })
+      assert.deepEqual(await page(t, 3), { ok: true, code: 4 }, 'a number the unit does not know is not said as that')
+      assert.deepEqual(await page(t, 74), { ok: true, code: null })
+      assert.deepEqual(t.unit.state.pages, [72, 3, 74], 'more went than was tapped, or something went twice')
+      assert.equal(t.unit.state.frozen, false)
+      assert.deepEqual(t.frames().filter((f) => f[5] === 0x12)[0].slice(0, 7), [0xf0, 0x00, 0x01, 0x74, vp4 ? 0x14 : 0x15, 0x12, 72], 'not the frame VP4-Edit sent')
+      /* Not a page number: nothing goes. */
+      await assert.rejects(page(t, 128), (e) => e.status === 400)
+      assert.equal(t.unit.state.pages.length, 3)
+    }
+    /* Anybody else's wire, a request that does not say so, and a unit that is not an AM4: no such route. */
+    for (const [kind, options, opts] of [['am4', { reader: () => false }], ['am4', {}], ['am4', { reader: () => true }, {}], ['fm3', { reader: () => true }]]) {
+      const t = await onTheLine(kind, { ...options, pages: { 72: 0 } })
+      await assert.rejects(page(t, 72, opts), (e) => e.unsupported === true, kind)
+      assert.deepEqual(t.frames().filter((f) => f[5] === 0x12), [], kind)
+    }
+    /* On no list: the way out takes the one in hand and no other. */
+    const sx = await import(SX)
+    const { am4Sender } = await import(WIRE)
+    let hand = null
+    const went = []
+    const send = am4Sender((b) => went.push(b), () => {}, () => null, () => null, () => null, () => null, () => null, () => false, () => null, () => false, () => null, false, () => (hand ? [hand] : null))
+    for (const n of [0, 8, 30, 72, 127]) assert.equal(sx.isAllowedAm4(st.buildAm4Page(n)), false, `page ${n} is on the AM4’s list`)
+    assert.equal(send(st.buildAm4Page(72)), 'refused')
+    hand = st.buildAm4Page(72)
+    assert.equal(send(st.buildAm4Page(73)), 'refused')
+    assert.equal(send(st.buildAm4Page(72)), 'sent')
+    assert.equal(went.length, 1)
+    /* The words, and his account's page alone draws it. */
+    assert.equal(st.pageLine({ n: 72, code: 0, did: 'Nothing' }), '72 (0x48): the unit took it · screen: Nothing')
+    assert.equal(st.pageLine({ n: 8, code: null }), '8 (0x08): no answer')
+    assert.equal(st.pageAnswer(4), 'the unit refused it (code 4)')
+    const settings = src('mobile/src/screens/Settings.js')
+    assert.equal((settings.match(/<ScreenTest \/>/g) || []).length, 1)
+    assert.ok(settings.indexOf('<ScreenTest />') > settings.indexOf('<BlockReader />'))
   })
 
   test('the block reader is his account’s alone, and only for a request that says it is the reader’s; and it stops at a unit that goes quiet', async () => {

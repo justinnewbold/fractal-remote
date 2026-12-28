@@ -384,7 +384,10 @@ export function run(test) {
     /* And only a request that says it is the reader’s. */
     const device = code(read('mobile/src/lib/device.js'))
     assert.match(device, /const READING = Object\.freeze\(\{ reading: true \}\)/)
-    assert.equal((device.match(/\bREADING\b/g) || []).length, 2, 'something other than the reader asks as the reader')
+    /* Its own two asks, and the screen test's one, all through readerAsks (lib/screenTest). */
+    assert.match(device, /return ble\.request\(path, more \? \{ \.\.\.READING, \.\.\.more \} : READING\)/)
+    assert.equal((device.match(/\breaderAsks\(/g) || []).length, 3, 'something other than the reader’s two and the screen test asks as the reader')
+    assert.equal((device.match(/\bREADING\b/g) || []).length, 3, 'something other than the reader asks as the reader')
     assert.match(device, /const ble = demoDevice\(\) \|\| onVp4 \? null : bluetoothWire\(\)/, 'the reader is offered in the demo or to a VP4')
     const page = code(read('mobile/src/components/BlockReader.js'))
     assert.match(page, /READER_UNITS = Object\.freeze\(\['fm3', 'fm9', 'axefx3'\]\)/)

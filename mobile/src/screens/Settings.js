@@ -94,6 +94,7 @@ import { BLUETOOTH_ROW_OFF, BLUETOOTH_WAYS_SHORT, NO_SIGNAL_BLUETOOTH, quietCard
 import { overBluetooth } from '../lib/bleSwitch'
 import BluetoothPage, { BluetoothLimits, BluetoothTools, BluetoothTried, BluetoothTrouble, BluetoothWays } from './Bluetooth'
 import BlockReader from '../components/BlockReader'
+import ScreenTest from '../components/ScreenTest'
 import Tone3000Test from '../components/Tone3000Test'
 import { NAM_HELP_LINE, NAM_HELP_TITLE } from '../lib/namHelp'
 import { useTone3000SignedIn } from '../lib/useTone3000SignedIn'
@@ -1495,6 +1496,8 @@ export default function Settings({
               <BluetoothTools />
               {/* "Yes build the NAM reader now" (12 November 2026): a block the app has no knobs for, asked about itself. His account's, as this page is. */}
               <BlockReader />
+              {/* Whether the app can move an AM4's or a VP4's own screen (lib/screenTest, 28 December 2026). */}
+              <ScreenTest />
             </>
           ) : null}
         </>

@@ -881,7 +881,12 @@ export function run(test) {
      * "Where it says tuner on I feel like that means it on": the screen says
      * what the tuner IS, the buttons say what a tap will DO.
      */
-    assert.match(flat, /enum TunerWords \{ static let off = "Off" static let offSpoken = "Tuner is off" static let start = "Start tuning" static let stop = "Stop tuning" \}/)
+    assert.match(flat, /enum TunerWords \{ static let off = "Off" static let offSpoken = "Tuner is off" static let start = "Start tuning" static let stop = "Stop tuning"(?: \/\*\*[^*]*\*\/ static let onUnit = "On the unit")? \}/)
+    /* And, once docs/pending/watch-tuner-on-unit.patch is in, what it says while the tuner shows on the unit alone: in place of the note and the needle, never beside them. */
+    if (/onUnit/.test(flat + drawnPages)) {
+      assert.match(flat, /var inTune: Bool \/\*\*[^*]*\*\/ var onUnit: Bool\? = nil \}/, 'a picture from an iPhone that says nothing of it is refused')
+      assert.match(drawnPages, /if tuner\.on \{ if tuner\.onUnit == true \{ (?:\/\*[^*]*\*\/ )?Text\("TUNER"\)[^{}]*Text\(TunerWords\.onUnit\)[^{}]*\} else \{ Text\(tuner\.note\.isEmpty \? "—" : tuner\.note\)/)
+    }
     const tunerPage = drawnPages.slice(drawnPages.indexOf('struct TunerPage: View {'), drawnPages.indexOf('private struct Needle: View {'))
     assert.ok(tunerPage.length > 200)
     /* Off: TUNER (not read twice), "Off" read as "Tuner is off", and Start tuning on the app's green with the tuning fork. */
