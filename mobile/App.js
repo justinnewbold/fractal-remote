@@ -108,7 +108,7 @@ import SidesLead from './src/components/SidesLead'
 import PlayHead from './src/components/PlayHead'
 import { usePlayHead } from './src/lib/playHead'
 /* Whose sign-in is kept on this device, for the two sides: the same answer Bluetooth's gate reads. */
-import { useBluetoothAdmin } from './src/lib/bluetooth'
+import { useBluetoothAdmin, useUnitsOnBluetoothCount } from './src/lib/bluetooth'
 import { BLOCK, backUnwinds, blockGivesBack, holdGoes, leadReach, panelKeeps, phoneSidewaysOn, sideTools, sideUnder, splitSides, tunerGivesBack, tunerGoes, tunerStops, twoSidesOn, whenNarrow } from './src/lib/twoSides'
 import { askChainEditor } from './src/lib/chainTap'
 import BlockSide, { KnobsFollow } from './src/components/BlockSide'
@@ -140,6 +140,8 @@ import { duoOpenedHere, duoUprightHere, stackHere } from './src/lib/duoHere'
 import { LAPTOP_REST, laptopNext } from './src/lib/duoLaptop'
 import { useLaptopFold } from './src/lib/duoLaptopHere'
 import { TunerSide } from './src/components/Tuner'
+import TunerOnUnit from './src/components/TunerOnUnit'
+import { useTunerLetsGo, useTunerWhere } from './src/lib/tunerWhereHere'
 import { PLAY_ON_RIGHT, keepPlayOnRight, readPlayOnRight } from './src/lib/sidesKeep'
 import Paywall from './src/screens/Paywall'
 import { checkOwner, linkAccount, linkNewAccount, poseAsNewCustomer, startPurchases, trialOnOffer, unlinkAccount, usePurchase } from './src/lib/purchases'
@@ -709,6 +711,10 @@ export default function App() {
   const caps = useRig(ofCaps)
   /* Whether the unit's tuner is on: for the tuner's side, with two sides up. */
   const tunerOn = useRig(ofTunerOn)
+  /* And whether it is drawn here, or shown on the unit alone (lib/tunerWhere): only one drawn here borrows a side. */
+  const tunerAt = useTunerWhere()
+  const tunerHere = tunerAt === 'both'
+  useTunerLetsGo(tunerAt)
   /*
    * A read that failed, or the computer saying it has NO UNIT: either way
    * the unit has said all it is going to, so Play is drawn, never the
@@ -981,11 +987,11 @@ export default function App() {
    * borrowed. And its side gone any way at all, folding the Duo too, turns
    * it off at the unit, which it usually mutes (tunerStops).
    */
-  const tunerSeen = useRef({ on: tunerOn, wide })
+  const tunerSeen = useRef({ on: tunerHere, wide })
   useEffect(() => {
     const was = tunerSeen.current
-    tunerSeen.current = { on: tunerOn, wide }
-    if (!tunerOn) {
+    tunerSeen.current = { on: tunerHere, wide }
+    if (!tunerHere) {
       if (screen === 'tuner') setScreen(tunerGivesBack(tunerLent.current))
       return
     }
@@ -995,7 +1001,7 @@ export default function App() {
       tunerLent.current = sideUnder(screen, { blockLent: blockLent.current })
       setScreen('tuner')
     }
-  }, [tunerOn, wide, screen, sidesAllowed])
+  }, [tunerHere, wide, screen, sidesAllowed])
   /* What the Duo's fold has done to the screen (lib/duoLaptop laptopNext, asked below). */
   const laptopIs = useRef(LAPTOP_REST)
   const screenWas = useRef(screen)
@@ -1003,7 +1009,7 @@ export default function App() {
     const was = screenWas.current
     screenWas.current = screen
     /* Not as the Duo is propped up with the tuner on: Laptop mode has the tuner on its top screen (below). */
-    if (tunerStops({ was, now: screen, tunerOn }) && !(laptopIs.current.up && screen === STAGE_VIEW)) writeTuner(false)
+    if (tunerStops({ was, now: screen, tunerOn: tunerHere }) && !(laptopIs.current.up && screen === STAGE_VIEW)) writeTuner(false)
   }, [screen])
   /* Never the big pop-up while two sides can show: the tuner is in its side (docs/two-sides, critic 3). */
   const tunerBeside = wide || (twoSidesUp && sideTool === 'tuner')
@@ -1044,7 +1050,7 @@ export default function App() {
     notesOffered: notesOffered({ allowed: notesAllowed, source: sourceFor(rigSlug), lists: listsFor(rigSlug) })
   })
   /* A tool picked from that list, or brought back by Two sides: the tuner by turning it on, which opens its side (above); the rest by their screen. */
-  const openTool = (tool) => (tool === 'tuner' ? writeTuner(true) : setScreen(tool))
+  const openTool = (tool) => (tool === 'tuner' ? writeTuner(!(tunerOn && !tunerHere)) : setScreen(tool))
   const closeSide = () => setScreen('stage')
   /*
    * THE iPHONE DUO'S OWN EXTRAS (lib/duoExtras), his account only, behind
@@ -1382,7 +1388,10 @@ export default function App() {
    * computers nobody can reach, and Phone & computer has Look for the
    * computer again, the retry the word DISCONNECTED used to open.
    */
-  const unitGoes = demo ? 'demo' : link.hosts?.length > 1 && link.link === 'connected' ? 'which' : 'link'
+  /* And the units this device has reached over Bluetooth, where the Bluetooth page is offered: a computer and one of those are two to choose from as well (28 December 2026). */
+  const unitsOverBluetooth = useUnitsOnBluetoothCount()
+  const unitsToPick = (link.hosts?.length || 0) + (bluetoothOffered ? unitsOverBluetooth : 0)
+  const unitGoes = demo ? 'demo' : unitsToPick > 1 && link.link === 'connected' ? 'which' : 'link'
   /* Whether the stage is already saying the computer is on another account
      (WrongAccount): then "make sure the computer is awake" would be the wrong
      advice, and Waking keeps the same order. */
@@ -2161,6 +2170,8 @@ export default function App() {
               onUnlock={() => setBuying(true)}
               onOpenUnit={() => (unitGoes === 'demo' ? setPickUnit(true) : unitGoes === 'which' ? setPickLive(true) : openSettings('link'))}
               unitGoes={unitGoes}
+              /* Over Bluetooth, the note under the pill has the way to another unit reached that way. */
+              onSwitchUnit={bluetoothOffered && unitsOverBluetooth > 1 ? () => setPickLive(true) : null}
               /* Edit has its own Save; two on one screen would be one too many. So have a block's knobs, open from a hold (Derek's panel), and so has Edit in the third side (lib/threeSides). */
               saveHere={screen !== 'edit' && blockAt === null && !thirdEdit}
               /* The photo beside the pill: Settings → your account, its sheet open. Not on a phone held on its side while the bar's left holds the two sides' names or Play's preset (`low`, `sideLead`): Settings still has it. A big screen has the room, and keeps it. */
@@ -2188,6 +2199,7 @@ export default function App() {
               missing={link.missingPick}
               asking={link.unitsAsking}
               onBluetooth={bluetoothOffered ? () => (setPickLive(false), openSettings('bluetooth')) : null}
+              up={shownLink.link === 'connected'}
             />
             {/* Over the top of whatever is on screen, and gone again on a
                 tap. Nothing behind it is being withheld — they came looking
@@ -2224,6 +2236,8 @@ export default function App() {
             {/* The frame under the top bar, measured for the two sides: nothing drawn, nothing moved. */}
             {sidesAllowed ? <SidesFrame onFrame={setFrame} /> : null}
             {picked ? <Arrived picked={picked} /> : null}
+            {/* The tuner on the unit alone, and no Play on screen to say so. */}
+            {tunerAt === 'unit' && !playOnScreen && !stageViewUp && !playBeside ? <TunerOnUnit /> : null}
             {/* A downloaded update, offered as a restart. Here, in the column,
                 on every screen but Play; on Play it floats (below). When the
                 app takes it by itself instead, see lib/update-rule.js. */}

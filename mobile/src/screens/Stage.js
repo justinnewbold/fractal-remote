@@ -107,6 +107,7 @@ import { presetTag } from '../lib/colourPage'
 import { tagEdge } from '../components/PresetTag'
 import { shortBlock } from '../lib/shortName'
 import { useWatchBridge, watchHow, watchPaired } from '../lib/watchBridge'
+import { useTunerWhere } from '../lib/tunerWhereHere'
 import { WEAR_TIP_TITLE, onWear } from '../lib/wearHere'
 import { useSiriPlay } from '../lib/siri'
 import { findLooper } from '../lib/looper'
@@ -468,6 +469,9 @@ export default function Stage({
   const chainTap = chainTapOnPlay({ opens: !!onEditChain, chain, caps, elsewhere: chainNow.elsewhere || chainNow.known })
   const tunerOn = useRig(ofTunerOn)
   const tuning = useRig(ofTuning)
+  /* Whether the tuner is drawn here, or shown on the unit alone (lib/tunerWhere): the button says it is on either way. */
+  const tunerAt = useTunerWhere()
+  const tunerHere = tunerAt === 'both'
   const bpm = useRig(ofBpm)
   const device = useRig(ofSlug)
   /* On an AM4, what its amp's boost is: the amp's pedal shows it (lib/am4-boost). */
@@ -1773,7 +1777,7 @@ export default function Stage({
   useEffect(() => {
     const was = stageViewWas.current
     stageViewWas.current = stageView
-    if (was && !stageView && tunerOn) writeTuner(false)
+    if (was && !stageView && tunerHere) writeTuner(false)
   }, [stageView])
 
   /*
@@ -1797,7 +1801,9 @@ export default function Stage({
       /* And whether that hold offers quick edit on the wrist, the block's knobs under its channels (`watchQuick`, above): sent only to a watch that has said it knows how. */
       quickEdit: watchQuick,
       tunerOn,
-      tuning,
+      /* Shown on the unit alone, it is not read out on the wrist either. */
+      tuning: tunerHere ? tuning : null,
+      tunerOnUnit: tunerAt === 'unit',
       /* Down while Play is kept out of sight beside a tool filling the window (components/Sides), as when Play is not open at all. */
       awake,
       /*
@@ -2621,7 +2627,7 @@ export default function Stage({
 
       {/* Closing the tuner stops it at the unit, which is what the button does. It says NOT CONNECTED itself: nothing here is drawn over it. */}
       {/* Not over Stage view, which has the tuner as a strip of its own (below). */}
-      <Tuner on={tunerOn && !tunerBeside && !stageView} reading={tuning} onClose={() => writeTuner(false)} down={down} />
+      <Tuner on={tunerHere && !tunerBeside && !stageView} reading={tuning} onClose={() => writeTuner(false)} down={down} />
 
       {/* The Apple Watch's one-time tip, after the channel tip: a sheet like
           the others, so on the frame with them. On an Android phone it is a
@@ -2792,7 +2798,7 @@ export default function Stage({
           ahead={ahead}
           setlist={setlistOn(source, lists) !== null}
           bpm={bpm}
-          tunerOn={tunerOn}
+          tunerOn={tunerHere}
           tuning={tuning}
           down={down}
           dim={DOWN_DIM}
@@ -2823,6 +2829,7 @@ export default function Stage({
           bpm={bpm}
           tunerOffered={caps?.tuner !== false}
           tunerOn={tunerOn}
+          tunerHere={tunerHere}
           tuning={tuning}
           onTuner={() => writeTuner(!tunerOn)}
           down={down}
@@ -2951,7 +2958,8 @@ function PlayFoot({
     <Press
       grow
       label={tunerOn ? 'Stop tuner' : 'Tuner'}
-      icon={tunerIcon}
+      /* The longer words have the button to themselves: with the picture beside them they ran to its edge on a phone. */
+      icon={tunerOn ? undefined : tunerIcon}
       tone="live"
       on={tunerOn}
       height={foot}

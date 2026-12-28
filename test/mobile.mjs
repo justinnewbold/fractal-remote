@@ -17900,7 +17900,7 @@ export function run(test) {
     assert.match(flat, /pill\.mark === 'wait' \? color\.signal : color\.silkDim/, 'Looking and No computer are drawn in the faint grey')
     /* Where it goes, named once in App.js: Which unit only over a link that is up. */
     const app = read('mobile/App.js')
-    assert.match(app, /const unitGoes = demo \? 'demo' : link\.hosts\?\.length > 1 && link\.link === 'connected' \? 'which' : 'link'/, 'a pill tapped over a dropped link opens Which unit, with no way to look again')
+    assert.match(app, /const unitGoes = demo \? 'demo' : unitsToPick > 1 && link\.link === 'connected' \? 'which' : 'link'/, 'a pill tapped over a dropped link opens Which unit, with no way to look again')
     assert.match(flat, /export default function TopBar\(\{ link, onOpenSettings, onOpenUnit, unitGoes,/, 'the bar is not told where its pill goes')
     /* On a USB cable it opens the note that says how it is connected, with its one way back to the computer (lib/cableWords). */
     assert.match(flat, /const pillGoes = demo \? 'Change the demo unit' : toBluetooth \? 'Connect over Bluetooth' : cable \? 'How it’s connected' : bluetooth \? 'Which adapter' : unitGoes === 'which' \? 'Which unit' : 'Phone and computer'/, 'a screen reader is told Switch unit for a page with nothing to switch')
@@ -22336,10 +22336,14 @@ export function run(test) {
   test('the tuner keeps what the unit’s own tuner screen did, and only for the tuner it is about', async () => {
     const { rig, clock, unit } = await rigOnTheBench({ tunerAnswer: (body) => (body.on ? { ok: true, unitTuner: unit.says } : { ok: true }) })
     unit.says = 'none'
-    assert.equal(await rig.writeTuner(true), true)
+    const opening = rig.writeTuner(true)
+    assert.equal(rig.getState().tunerAnswered, false, 'the tuner is said to be answered before the unit has answered it')
+    assert.equal(await opening, true)
     assert.equal(rig.getState().unitTuner, 'none')
+    assert.equal(rig.getState().tunerAnswered, true)
     await rig.writeTuner(false)
     assert.equal(rig.getState().unitTuner, null, 'the note outlived the tuner')
+    assert.equal(rig.getState().tunerAnswered, false)
     unit.says = 'opened'
     await rig.writeTuner(true)
     assert.equal(rig.getState().unitTuner, 'opened')
@@ -22354,6 +22358,7 @@ export function run(test) {
       unit.tunerAnswer = () => answer
       await rig.writeTuner(true)
       assert.equal(rig.getState().unitTuner, null, JSON.stringify(answer))
+      assert.equal(rig.getState().tunerAnswered, true, `${JSON.stringify(answer)}: an open answered with no word of the unit’s own leaves the tuner drawn nowhere where the unit alone was chosen (lib/tunerWhere)`)
       await rig.writeTuner(false)
     }
     /* A slow answer to an open since closed and opened again is not shown under the new one. */
@@ -22372,7 +22377,7 @@ export function run(test) {
 
     /* And the line on the tuner itself, in the AM4's own menu words, only while it is open. */
     const tuner = read('mobile/src/components/Tuner.js').replace(/\s+/g, ' ')
-    assert.match(tuner, /unitTunerSays\(on \? unitTuner : null, useRig\(ofUnitName\)\)/)
+    assert.match(tuner, /const unitName = useRig\(ofUnitName\) const own = unitTunerSays\(on \? unitTuner : null, unitName\)/)
     assert.match(tuner, /\{own\?\.button \? <Press label=\{own\.button\} height=\{TAP\} tone="signal" onPress=\{giveUnitTuner\}/)
   })
 

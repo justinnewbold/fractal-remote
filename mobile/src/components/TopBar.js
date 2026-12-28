@@ -21,6 +21,7 @@ import { adapterInsteadOfCable, setBluetooth, useBluetoothAnsweredAs, useBluetoo
 import { speakerHere, volumeTarget } from '../lib/am4Volume'
 import { useAm4VolumeShut, useAm4VolumeWay } from '../lib/useAm4Volume'
 import { connectBluetoothAgain } from '../lib/bleLink'
+import { SWITCH_UNIT } from '../lib/unitSwitch'
 import { CONNECT_AGAIN, FIX_STEP_BY_STEP, connectAgainSub, notAnAdapter, notAnsweringLine, nothingBackLine } from '../lib/bluetooth-gear'
 import { CABLE_OFF, CABLE_TO_ADAPTER, CABLE_WHERE, cableNote } from '../lib/cableWords'
 import { idOf } from '../lib/device'
@@ -108,7 +109,7 @@ function Notes({ rail, children }) {
 }
 const LEAD_ROW = { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }
 
-export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false }) {
+export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, onSwitchUnit = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false }) {
   const unit = useRig(ofDeviceName)
   const unitState = useRig(ofUnitState)
   const blocks = useRig(ofAllBlocks)
@@ -854,6 +855,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
           onClose={() => setSaying(false)}
           onReport={onReport}
           onBluetoothPage={onBluetoothPage}
+          onSwitchUnit={onSwitchUnit}
           /* Nothing at all coming back: the note says so, and opens the page's reset steps (Which, `nothing`). */
           nothing={bleNothing}
         />
@@ -922,7 +924,7 @@ const ofAllBlocks = (s) => s.allBlocks
 /* The Bluetooth page's own button's words (screens/Bluetooth), for the way to it from the pill's note. */
 const DIFFERENT_ADAPTER = 'Use a different adapter'
 
-function Which({ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null }) {
+function Which({ link, cable = false, quiet = false, nothing = false, unit = null, onClose, onReport = null, onBluetoothPage = null, onSwitchUnit = null }) {
   const adapter = link?.macName || 'the adapter'
   /*
    * NOTHING AT ALL COMING BACK (`nothing`, 16 November 2026) is not "check
@@ -1022,6 +1024,21 @@ function Which({ link, cable = false, quiet = false, nothing = false, unit = nul
         >
           <Text style={{ color: color.silk, fontSize: font.body }}>{off}</Text>
         </Pressable>
+        {/* Another unit this device has reached over Bluetooth, on Which unit's own cards. */}
+        {onSwitchUnit ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={SWITCH_UNIT}
+            onPress={() => {
+              tick()
+              fire(`press ${SWITCH_UNIT}`, () => onSwitchUnit())
+              onClose()
+            }}
+            style={button}
+          >
+            <Text style={{ color: color.silk, fontSize: font.body }}>{SWITCH_UNIT}</Text>
+          </Pressable>
+        ) : null}
         {/*
           CONNECT AGAIN, with the adapter connected and the unit saying
           nothing: a fresh connection to the same adapter, the cure that took

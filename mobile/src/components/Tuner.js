@@ -9,6 +9,7 @@ import { paneRim } from '../lib/glass'
 import { ANY_WAY_UP, clearSides } from '../lib/screenShape'
 import Note from './Note'
 import Press from './Press'
+import TunerWhere from './TunerWhere'
 import { useBluetoothOn, useBluetoothUnit } from '../lib/bluetooth'
 import { tunerQuietLine } from '../lib/bluetooth-gear'
 import { unitTunerSays } from '../lib/am4-tuner-set'
@@ -16,11 +17,16 @@ import { giveUnitTuner, useRig } from '../lib/rig'
 import { NOT_CONNECTED } from '../lib/relay-rules'
 import { deviceNoun } from '../lib/device-word'
 import { TUNER_MUTES } from '../lib/twoSides'
+import { useDemo } from '../lib/demo'
+import { TUNER_WHERE_BACK, tunerHereInstead, unitTunes } from '../lib/tunerWhere'
+import { useTunerOnly } from '../lib/tunerWhereHere'
 
 const ofUnitTuner = (s) => s.unitTuner
 const ofTuning = (s) => s.tuning
 const ofTunerOn = (s) => s.tunerOn
 const ofUnitName = (s) => s.deviceName
+const ofSlug = (s) => s.deviceSlug
+const ofAnswered = (s) => s.tunerAnswered
 
 const face = Platform.select(mono)
 
@@ -50,7 +56,7 @@ const face = Platform.select(mono)
  * stream lights this up with no change here.
  */
 export default function Tuner({ reading, on, onClose, down = false }) {
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
 
   /* The dial is as wide as the phone allows, less a comfortable margin. Read
@@ -93,12 +99,15 @@ export default function Tuner({ reading, on, onClose, down = false }) {
             backgroundColor: tint(color.chassis, 0.94)
           }}
         >
-          <TunerPane dial={dial} reading={reading} on={on} onClose={onClose} down={down} tapToClose />
+          <TunerPane dial={dial} reading={reading} on={on} onClose={onClose} down={down} tapToClose choose={height >= CHOICE_TALL} />
         </BlurView>
       </Pressable>
     </Modal>
   )
 }
+
+/* The least window the choice of where the tuner shows is drawn in, over the whole screen: a phone on its side has the note and Stop tuner, and the choice in Settings. */
+const CHOICE_TALL = 600
 
 /**
  * THE TUNER'S PANE: the note, the bar, the cents and Stop tuner, `dial`
@@ -107,7 +116,7 @@ export default function Tuner({ reading, on, onClose, down = false }) {
  * word, without "Tap anywhere to close", since in a side Stop tuner is the
  * way out and a tap beside the pane does nothing.
  */
-export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose = false, footnote = null, roomy = true }) {
+export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose = false, footnote = null, roomy = true, choose = false }) {
   const [stalled, setStalled] = useState(false)
   /* Over Bluetooth there is no computer to blame: the unit itself is quiet. */
   const bluetooth = useBluetoothOn()
@@ -120,7 +129,17 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
    * offers to set one (lib/am4-tuner-set), by the unit's own name.
    */
   const unitTuner = useRig(ofUnitTuner)
-  const own = unitTunerSays(on ? unitTuner : null, useRig(ofUnitName))
+  const unitName = useRig(ofUnitName)
+  const own = unitTunerSays(on ? unitTuner : null, unitName)
+  /*
+   * Where the tuner shows (lib/tunerWhere): asked on the tuner itself, for a
+   * unit whose own can come up with it. Not over the words that set the
+   * unit's own up, which come first; and once the unit alone was chosen and
+   * its own did not open, the choice is here with the reason.
+   */
+  const only = useTunerOnly()
+  const chooses = choose && !useDemo() && unitTunes(useRig(ofSlug)) && !own
+  const instead = useRig(ofAnswered) && only && chooses
   const big = roomy ? 160 : 96
   const lastAt = useRef(0)
 
@@ -272,6 +291,7 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
       {own?.button ? <Press label={own.button} height={TAP} tone="signal" onPress={giveUnitTuner} style={{ alignSelf: 'stretch' }} /> : null}
 
       <Press label="Stop tuner" height={TAP} tone="live" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+      {chooses ? <TunerWhere middle says={instead ? tunerHereInstead(unitName) : TUNER_WHERE_BACK} /> : null}
       {tapToClose ? <Text style={{ color: color.silkFaint, fontSize: font.micro }}>Tap anywhere to close</Text> : null}
       {footnote ? <Text style={{ color: color.silkFaint, fontSize: font.micro, textAlign: 'center' }}>{footnote}</Text> : null}
     </View>
@@ -300,7 +320,7 @@ export function TunerSide({ onClose, down = false }) {
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', padding: space.lg }}>
         {/* Centred by its margins, which give way where it is taller than the side. */}
         <View style={{ marginVertical: 'auto' }}>
-      {dial > 0 ? <TunerPane dial={dial} reading={reading} on={on} onClose={onClose} down={down} footnote={TUNER_MUTES} roomy={tall >= 640} /> : null}
+      {dial > 0 ? <TunerPane dial={dial} reading={reading} on={on} onClose={onClose} down={down} footnote={TUNER_MUTES} roomy={tall >= 640} choose /> : null}
         </View>
       </ScrollView>
     </View>

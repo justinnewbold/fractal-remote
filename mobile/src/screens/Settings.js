@@ -82,9 +82,13 @@ import SiriHelp from '../components/SiriHelp'
 import WatchPageOrder from '../components/WatchPageOrder'
 import WatchTunerStays from '../components/WatchTunerStays'
 import WatchCheck from '../components/WatchCheck'
+import BluetoothUnits from '../components/BluetoothUnits'
+import TunerWhere from '../components/TunerWhere'
+import { TUNER_WHERE_BOTH_SAYS, TUNER_WHERE_ONLY_SAYS, unitTunes } from '../lib/tunerWhere'
+import { useTunerOnly } from '../lib/tunerWhereHere'
 import LineUp from '../components/LineUp'
 import { useWatchPages } from '../lib/watchPages'
-import { appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks } from '../lib/bluetooth'
+import { appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks, useUnitsOnBluetoothCount } from '../lib/bluetooth'
 import { CABLE_LOOK_AGAIN, CABLE_NO_SIGNAL, CABLE_PAGE_SUB, CABLE_ROW_ON, cableChain, cableComputerNote, cableRowWord } from '../lib/cableWords'
 import { BLUETOOTH_ROW_OFF, BLUETOOTH_WAYS_SHORT, NO_SIGNAL_BLUETOOTH, quietCardLine } from '../lib/bluetooth-gear'
 import { overBluetooth } from '../lib/bleSwitch'
@@ -444,6 +448,7 @@ export default function Settings({
   /* The watch's pages and its tuner's switch (lib/watchPages), read here so the tips on the Apple Watch page (watchHow) are drawn again when one changes. */
   useWatchPages()
   const rigSlug = useRig((s) => s.deviceSlug)
+  const tunerOnly = useTunerOnly()
   const rigBpm = useRig((s) => s.bpm)
   const [clickSaid, setClickSaid] = useState(null)
   const changeClick = async (patch) => {
@@ -507,6 +512,8 @@ export default function Settings({
   const purchase = usePurchase()
   /* Whether this account is offered the Bluetooth page at all: the row, its pages, and the button on Phone & computer all ask this. */
   const bluetoothOffered = mayDriveBluetooth(purchase, bluetoothAdmin) && bluetoothAllowed && bluetoothSupported()
+  /* How many units this device has reached over Bluetooth: each is a card under Which unit. */
+  const unitsOverBluetooth = useUnitsOnBluetoothCount()
   /*
    * WHAT TO BUY, FOR EVERYBODY, since 7 December 2026 (Amazon's Associates
    * review: "all Amazon links must be accessible without paying for
@@ -1135,9 +1142,15 @@ export default function Settings({
             {/* "Let's make the colors match better", and choose your own. */}
             <SetupRow title="Colors" status={coloursStatus({ unitName: deviceName, capabilities: caps })} onPress={() => setPage('colours')} />
             {/* Light or dark right here: one tap, not a page to open for it. */}
-            <View style={{ paddingVertical: space.md }}>
+            <View style={{ paddingVertical: space.md, paddingHorizontal: space.md }}>
               <Appearance />
             </View>
+            {/* Where the tuner shows, for a unit whose own can come up with it, or with none linked to say. */}
+            {unitTunes(rigSlug) || !deviceName ? (
+              <View style={{ paddingVertical: space.md, paddingHorizontal: space.md }}>
+                <TunerWhere says={tunerOnly ? TUNER_WHERE_ONLY_SAYS : TUNER_WHERE_BOTH_SAYS} />
+              </View>
+            ) : null}
             {/* Play read from a stand: its way in on every screen, since only a big window has room for it in the top bar. */}
             {onStageView ? <SetupRow title={STAGE_VIEW_NAME} status={STAGE_VIEW_SUB} onPress={onStageView} /> : null}
           </Group>
@@ -1903,7 +1916,8 @@ export default function Settings({
             computer since 6 November 2026, as the sheet off the unit's name has
             them (components/UnitCard, relay-rules unitCards).
           */}
-          {hosts.length > 1 ? (
+          {/* And each unit this device has reached over Bluetooth is a card of its own there (components/BluetoothUnits, 28 December 2026): one computer and one of those are two to choose from. */}
+          {hosts.length > 1 || (bluetoothOffered && hosts.length + unitsOverBluetooth > 1) ? (
             <View style={{ gap: space.md }}>
               <Section>Which unit</Section>
               {conflict ? <Note tone="fault">{conflict}</Note> : null}
@@ -1932,6 +1946,14 @@ export default function Settings({
                   }}
                 />
               ))}
+              {bluetoothOffered ? (
+                <BluetoothUnits
+                  up={bluetooth && link === 'connected'}
+                  here={bluetooth && unitState === 'present' ? playingOf(rigPreset, rigScene, rigSceneNames) : null}
+                  disabled={switching !== null}
+                  onPage={() => setPage('bluetooth')}
+                />
+              ) : null}
               {/* The pick that does not answer, grayed, with Forget. */}
               <MissingPick
                 name={missing}
@@ -1941,7 +1963,7 @@ export default function Settings({
                 }}
               />
               {/* How one you don't use comes off this list: at that computer (relay-rules notUsingOne), a link that opens to the words. */}
-              <NotUsingOne />
+              {hosts.length > 1 ? <NotUsingOne /> : null}
             </View>
           ) : null}
 

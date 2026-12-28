@@ -83,6 +83,12 @@ export function run(test) {
     assert.equal(switchPlan({ using: master, kept: { id: 'm1' }, devices: both }), 'off')
     /* Nor a unit on a USB cable, which Connect has its own rules for. */
     assert.equal(switchPlan({ using: master, kept: uhost, devices: both, cable: true }), 'off')
+    /* Not connected, on a device that connects an adapter it knows by itself: on, and the rules above still first. */
+    const alone = [{ id: 'm1', offline: false }]
+    assert.equal(switchPlan({ using: master, kept: uhost, devices: alone, finds: true }), 'on')
+    assert.equal(switchPlan({ using: master, kept: { id: 'm1' }, devices: alone, finds: true }), 'off')
+    assert.equal(switchPlan({ using: master, kept: uhost, devices: alone, cable: true, finds: true }), 'off')
+    assert.equal(switchPlan({ using: master, kept: null, devices: alone, finds: true }), 'off')
     /* With nothing in use (the adapter had gone), the tapped unit's own, connected, is still used. */
     assert.equal(switchPlan({ using: null, kept: uhost, devices: both }), 'on')
     for (const bad of [undefined, {}, { kept: {} }, { kept: uhost, devices: null }, { kept: uhost, devices: [null, 5] }]) assert.equal(switchPlan(bad), 'off')
@@ -92,17 +98,59 @@ export function run(test) {
     assert.match(SWITCH_UNIT_HINT, /Bluetooth stops first/)
   })
 
+  /*
+   * EACH UNIT WITH ITS OWN ADAPTER IS A CARD UNDER WHICH UNIT. "Is there a
+   * way to set this up so it shows Bluetooth connections from multiple
+   * devices as well?" (Justin, 28 December 2026.)
+   */
+  test('which unit: a unit reached over Bluetooth has a card, whose tag says only what the device knows', async () => {
+    const { bluetoothCards } = await import('../mobile/src/lib/unitSwitch.js')
+    const kept = [{ unit: 'am4', name: 'AM4', adapter: 'WIDI Jack', connected: true }, { unit: 'fm3', name: 'FM3', adapter: 'WIDI Uhost', connected: false }]
+    const here = { number: 3, name: 'Lead', empty: false, scene: 1, sceneName: 'Solo' }
+    /* Through a computer: neither is in use, and nothing is said of what they are on. */
+    const away = bluetoothCards({ kept })
+    assert.deepEqual(away.map((c) => [c.label, c.where, c.note, c.tag, c.on, c.plugged, c.lines.length]), [['AM4', 'over Bluetooth', 'WIDI Jack', 'READY', false, true, 0], ['FM3', 'over Bluetooth', 'WIDI Uhost', null, false, false, 0]])
+    /* In use: CONNECTED, with its preset and scene, once it is; and with the link down no tag at all. */
+    const on = bluetoothCards({ kept, using: 'am4', up: true, here })
+    assert.deepEqual([on[0].tag, on[0].on, on[0].lines.map((l) => l.value)], ['CONNECTED', true, ['003 · Lead', '2 · Solo']])
+    assert.deepEqual([on[1].tag, on[1].lines], [null, []], 'another unit is given what the one in use is on')
+    assert.equal(on[0].said, 'AM4, over Bluetooth, WIDI Jack, connected, Preset 003 · Lead, Scene 2 · Solo')
+    const down = bluetoothCards({ kept, using: 'am4', up: false, here })
+    assert.deepEqual([down[0].tag, down[0].on, down[0].lines], [null, true, []])
+    assert.equal(new Set(away.map((c) => c.key)).size, 2)
+    assert.deepEqual(bluetoothCards(), [])
+  })
+
+  test('which unit: a tap on one of those cards goes by Switch unit’s own rules, and the sheet and Settings draw the same cards', () => {
+    const lib = flat(read('mobile/src/lib/bluetooth.js'))
+    const go = lib.slice(lib.indexOf('export function goToUnitOverBluetooth(key) {'), lib.indexOf('export function adapterKeptFor'))
+    assert.match(go, /^export function goToUnitOverBluetooth\(key\) \{ if \(saved\.on\) return key === saved\.unit \? 'on' : switchUnitNow\(key\) if \(!UNIT_KEYS\.includes\(key\) \|\| !offered\(key\) \|\| setBluetoothUnit\(key\) !== key\) return null/)
+    assert.match(go, /if \(plan !== 'on'\) return 'off' return setBluetooth\(true\) \? 'on' : 'off'/)
+    /* Never a cable, nor a unit this account is not offered. */
+    assert.match(lib, /const keptOverBluetooth = \(\) => UNIT_KEYS\.filter\(\(key\) => offered\(key\) && ownAdapter\(key\)\?\.id && !isCable\(ownAdapter\(key\)\)\)/)
+    const card = flat(read('mobile/src/components/BluetoothUnits.js'))
+    assert.match(card, /const went = goToUnitOverBluetooth\(card\.unit\) if \(went === 'on'\) onGone\?\.\(\) else if \(went === 'off'\) onPage\?\.\(\)/)
+    const sheet = flat(read('mobile/src/components/LiveUnit.js'))
+    /* Only for whoever is offered the Bluetooth page, only while the sheet is open; and over Bluetooth the computers, which nobody is asking, give way to the way back to them. */
+    assert.match(sheet, /\{open && onBluetooth \? <BluetoothUnits up=\{bluetooth && up\} here=\{here\} disabled=\{busy !== null\} onGone=\{onClose\} onPage=\{onBluetooth\} \/> : null\}/)
+    assert.match(sheet, /\{\(bluetooth \? \[\] : unitCards\(/)
+    assert.match(sheet, /\{bluetooth \? \( <Press label="Use the computer instead" onPress=\{\(\) => \{ setBluetooth\(false\) onClose\(\) \}\} \/> \) : null\}/)
+    const app = flat(read('mobile/App.js'))
+    assert.match(app, /const unitsToPick = \(link\.hosts\?\.length \|\| 0\) \+ \(bluetoothOffered \? unitsOverBluetooth : 0\)/)
+    assert.match(app, /onSwitchUnit=\{bluetoothOffered && unitsOverBluetooth > 1 \? \(\) => setPickLive\(true\) : null\}/)
+  })
+
   test('unit switch: Bluetooth is stopped before the unit changes, and the row is on the page that is up while it is on', async () => {
     const lib = flat(read('mobile/src/lib/bluetooth.js'))
     const at = lib.indexOf('export function switchUnitNow(key) {')
     assert.ok(at > 0, 'switchUnitNow is gone')
-    const fn = lib.slice(at, lib.indexOf('export function adapterKeptFor', at))
+    const fn = lib.slice(at, lib.indexOf('const ownAdapter = (key)', at))
     /* Refused for a unit not offered or already picked, before anything is touched. */
     assert.match(fn, /^export function switchUnitNow\(key\) \{ if \(!UNIT_KEYS\.includes\(key\) \|\| !offered\(key\) \|\| key === saved\.unit\) return null/)
     /* Off, then the unit, then the plan, in that order; on only by the plan. */
     const off = fn.indexOf('setBluetooth(false)')
     const unit = fn.indexOf('setBluetoothUnit(key)')
-    const plan = fn.indexOf('switchPlan({ using, kept, devices: adapterDevices(), cable: !!kept && isCable(kept) })')
+    const plan = fn.indexOf('switchPlan({ using, kept, devices: adapterDevices(), cable: !!kept && isCable(kept), finds: findsAdapters() })')
     const on = fn.indexOf('setBluetooth(true)')
     assert.ok(off > 0 && off < unit && unit < plan && plan < on, 'Bluetooth is not stopped before the unit changes, or comes on before the plan')
     assert.match(fn, /const using = saved\.adapter setBluetooth\(false\)/, 'the adapter in use is not read before it is let go of')

@@ -201,6 +201,7 @@ export function run(test) {
       'canPrevious={lastAt !== null}',
       'canNext={nextAt !== null}',
       'tunerOn={tunerOn}',
+      'tunerHere={tunerHere}',
       'tuning={tuning}',
       'onTuner={() => writeTuner(!tunerOn)}',
       'down={down}',
@@ -215,8 +216,8 @@ export function run(test) {
     /* Off unless App says so, and Play's props for it default shut. */
     assert.match(stage, /stageView = false, onCloseStageView, songNotes = false,/)
     /* The big tuner is never over Stage view, which has the strip; and the view gone with the tuner on turns the tuner off. */
-    assert.match(stage, /<Tuner on=\{tunerOn && !tunerBeside && !stageView\} reading=\{tuning\} onClose=\{\(\) => writeTuner\(false\)\} down=\{down\} \/>/)
-    assert.match(stage, /const stageViewWas = useRef\(stageView\) useEffect\(\(\) => \{ const was = stageViewWas\.current stageViewWas\.current = stageView if \(was && !stageView && tunerOn\) writeTuner\(false\) \}, \[stageView\]\)/)
+    assert.match(stage, /<Tuner on=\{tunerHere && !tunerBeside && !stageView\} reading=\{tuning\} onClose=\{\(\) => writeTuner\(false\)\} down=\{down\} \/>/)
+    assert.match(stage, /const stageViewWas = useRef\(stageView\) useEffect\(\(\) => \{ const was = stageViewWas\.current stageViewWas\.current = stageView if \(was && !stageView && tunerHere\) writeTuner\(false\) \}, \[stageView\]\)/)
 
     /* The view itself reads nothing from the rig and sends nothing: it has no way to. */
     const view = code(read('mobile/src/components/StageView.js'))
@@ -245,7 +246,7 @@ export function run(test) {
     assert.match(v, /\{down \? \( <Text [^>]*>\s*\{NOT_CONNECTED\}\s*<\/Text> \) : tempo \? \(/)
     assert.match(v, /const faded = down \? \{ opacity: dim \} : null/)
     assert.match(v, /\{tunerOffered \? <Press label=\{tunerOn \? 'Stop tuner' : 'Tuner'\} /)
-    assert.match(v, /\{tunerOn \? <TunerStrip reading=\{tuning\} down=\{down\} tall=\{STAGE_TUNER\} \/> : null\}/)
+    assert.match(v, /\{tunerHere \? <TunerStrip reading=\{tuning\} down=\{down\} tall=\{STAGE_TUNER\} \/> : null\}/)
     assert.match(v, /onPress=\{\(\) => \{ thud\(\) onStep\?\.\(by\) \}\}/)
     assert.match(v, /onPress=\{\(\) => onScene\?\.\(i\)\}/)
     /* Under Play's own notices, so a press that could not be sent is still said over the view. */

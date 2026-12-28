@@ -3086,13 +3086,14 @@ export function run(test) {
   test('phone: how to take a computer off the list is under Which unit, in Settings and the sheet, only with two or more', () => {
     const settings = read('mobile/src/screens/Settings.js')
     /* The live one: the demo has a Which unit of its own, for its five pretend units. */
-    const open = settings.indexOf('{hosts.length > 1 ? (')
+    /* Two computers, or one and a unit this device reaches over Bluetooth (28 December 2026). */
+    const open = settings.indexOf('{hosts.length > 1 || (bluetoothOffered && hosts.length + unitsOverBluetooth > 1) ? (')
     const at = settings.indexOf('<Section>Which unit</Section>', open)
-    assert.ok(open !== -1 && at !== -1 && at - open < 120, 'Which unit is not inside its two-or-more check')
-    const block = settings.slice(open, settings.indexOf(') : null}', at))
+    assert.ok(open !== -1 && at !== -1 && at - open < 180, 'Which unit is not inside its two-or-more check')
+    const block = settings.slice(open, settings.indexOf('            </View>\n          ) : null}', at) + '            </View>\n'.length)
     /* Each computer a card (components/UnitCard), its words from unitCards. */
     assert.ok(block.includes('<HostUnitCard'), 'Which unit in Settings is not the cards the sheet has')
-    assert.match(block, /<MissingPick[\s\S]*?\/>\s*\{\/\*[^*]*\*\/\}\s*<NotUsingOne \/>\s*<\/View>\s*$/, 'the link is not last under Which unit, after the pick that does not answer')
+    assert.match(block, /<MissingPick[\s\S]*?\/>\s*\{\/\*[^*]*\*\/\}\s*\{hosts\.length > 1 \? <NotUsingOne \/> : null\}\s*<\/View>\s*$/, 'the link is not last under Which unit, after the pick that does not answer')
     assert.match(settings, /import \{ NotUsingOne \} from '\.\.\/components\/UnitCard'/)
     /* The card with the computer app's version on it is UnitCard itself (components/HostUpdate HostUnitCard). */
     assert.match(read('mobile/src/components/HostUpdate.js'), /return <UnitCard card=\{card\} version=\{version\} \{\.\.\.rest\} \/>/)
@@ -3944,7 +3945,7 @@ export function run(test) {
      * content (test/duo.mjs), and is taken out here all the same in case it
      * ever comes back in.
      */
-    const tunerTag = '<Tuner on={tunerOn && !tunerBeside && !stageView} reading={tuning} onClose={() => writeTuner(false)} down={down} />'
+    const tunerTag = '<Tuner on={tunerHere && !tunerBeside && !stageView} reading={tuning} onClose={() => writeTuner(false)} down={down} />'
     assert.ok(stage.includes(tunerTag), 'the open tuner is not told the link is down')
     /* The page, and the six buttons, which are drawn in it under 621 points of row and in their strip under it from there (PlayFoot). */
     const footAt = stage.indexOf('function PlayFoot(')
@@ -3985,7 +3986,7 @@ export function run(test) {
     const bare = tuner.replace(/\{?\/\*[\s\S]*?\*\/\}?/g, ' ').replace(/\s+/g, ' ')
     /* The modal hands the link to the pane it draws, which the tuner in a side draws too (two sides, step 3). */
     const outer = bare.slice(bare.indexOf('<Modal visible={on}'), bare.indexOf('</Modal>'))
-    assert.match(outer, /<TunerPane dial=\{dial\} reading=\{reading\} on=\{on\} onClose=\{onClose\} down=\{down\} tapToClose \/>/)
+    assert.match(outer, /<TunerPane dial=\{dial\} reading=\{reading\} on=\{on\} onClose=\{onClose\} down=\{down\} tapToClose choose=\{height >= CHOICE_TALL\} \/>/)
     const paneAt = bare.indexOf('export function TunerPane(')
     const pane = bare.slice(paneAt, bare.indexOf('export function TunerSide('))
     const modal = pane.slice(pane.indexOf('return ('))

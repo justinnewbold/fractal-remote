@@ -12,8 +12,16 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-28",
     "day": "28 December 2026",
-    "version": "3.0.73",
+    "version": "3.0.74",
     "lines": [
+      {
+        "text": "New choice on the tuner: show it on your unit only. Tap Tuner and your unit’s own tuner opens, with nothing over Play, until you tap Stop tuner. It’s in Settings → Appearance too. For the FM3, FM9, Axe-Fx III, AM4 and VP4.",
+        "only": null
+      },
+      {
+        "text": "Tap your unit’s name: each unit you’ve connected over Bluetooth has its own card there now, next to the ones on a computer, and one tap switches to it. When you’re on Bluetooth, tap CONNECTED, then Switch unit.",
+        "only": null
+      },
       {
         "text": "New: if your watch won’t connect or doesn’t answer taps, its page in Settings → Help has Check the watch. It shows which part isn’t getting through, and nothing in it is sent to your unit.",
         "only": null

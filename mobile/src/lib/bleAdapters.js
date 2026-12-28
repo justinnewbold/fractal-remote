@@ -398,10 +398,14 @@ export function cablePlugIn(list, { open = false, mode = null, kept = null, unit
  * @param kept    the adapter kept for the unit tapped, or null
  * @param devices what the device lists now: [{ id, offline }]
  * @param cable   whether `kept` is a unit on a USB cable
+ * @param finds   whether the app connects an adapter it knows by itself, with
+ *                nothing to press (Android, and an iPhone from 3.0.0): then it
+ *                need not be connected already
  */
-export function switchPlan({ using = null, kept = null, devices = [], cable = false } = {}) {
+export function switchPlan({ using = null, kept = null, devices = [], cable = false, finds = false } = {}) {
   if (!kept?.id || cable) return 'off'
   if (using?.id && using.id === kept.id) return 'off'
+  if (finds) return 'on'
   const here = (Array.isArray(devices) ? devices : []).find((d) => d?.id === kept.id)
   return here && !here.offline ? 'on' : 'off'
 }
