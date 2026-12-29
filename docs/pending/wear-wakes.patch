@@ -135,10 +135,10 @@ index c33fdc32..5f040bf4 100644
  }
 diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearGoing.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearGoing.kt
 new file mode 100644
-index 00000000..30d6e621
+index 00000000..103d2270
 --- /dev/null
 +++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearGoing.kt
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,342 @@
 +package cloud.newbold.fractalremote.wearlink
 +
 +import android.annotation.SuppressLint
@@ -333,10 +333,14 @@ index 00000000..30d6e621
 +  }
 +
 +  /*
-+   * The end of the hour. An alarm that wakes nothing (ELAPSED_REALTIME, no
-+   * WAKEUP): the phone may sleep through it and end it at its next waking,
-+   * where a Handler's clock stops with the processor and could leave the
-+   * service up for days.
++   * The end of the hour, by an alarm: a Handler's clock stops with the
++   * processor, and could leave the service up for days. One that wakes the
++   * phone for it, once, and says how late it may come: one that wakes nothing
++   * and leaves its lateness to Android was still not there three minutes
++   * past its time on an emulator (mobile/wake-check), and with the screen off
++   * Android may let such a one slip by as much as an hour. In a phone's
++   * deepest sleep it still waits for Android's next pause in it, and costs
++   * nothing meanwhile.
 +   */
 +  private fun lastUntil() {
 +    val ctx = app ?: return
@@ -344,7 +348,7 @@ index 00000000..30d6e621
 +    val left = going.stayLeft(SystemClock.elapsedRealtime())
 +    if (left <= 0L) return stop("the watch has not been used for an hour")
 +    try {
-+      alarms(ctx)?.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + left, TAG, over, main)
++      alarms(ctx)?.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + left, WEAR_END_WINDOW_MS, TAG, over, main)
 +    } catch (e: RuntimeException) {
 +      Log.w(TAG, "no alarm for the end of the watch's hour", e)
 +    }
@@ -630,10 +634,10 @@ index 39e72faf..f5c85fdc 100644
    }
  }
 diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt
-index 65903594..84918293 100644
+index 65903594..a3daeca4 100644
 --- a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt
 +++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearRules.kt
-@@ -38,6 +38,29 @@ internal const val WEAR_HEARD_MS = 25_000L
+@@ -38,6 +38,32 @@ internal const val WEAR_HEARD_MS = 25_000L
   */
  internal const val WEAR_REPLY_LISTENING: Byte = 1
  
@@ -657,13 +661,16 @@ index 65903594..84918293 100644
 +internal const val WEAR_STAY_MS = 3_600_000L
 +internal const val WEAR_AWAKE_MS = 600_000L
 +
++/* How late the end of WEAR_STAY_MS may come: the least Android 12 and later allow an app to say. */
++internal const val WEAR_END_WINDOW_MS = 600_000L
++
 +/* How long a request from the watch waits to hear whether Android let the app be kept going, before it is answered "not listening". Well inside the four seconds the watch waits (the watch app's Link.kt, WEAR_ANSWER_MS). */
 +internal const val WEAR_START_MS = 1_500L
 +
  /* Commands held for a JavaScript listener not there yet, oldest first, each with when it came. */
  internal class Held(private val max: Int = WEAR_HELD_MAX, private val keepMs: Long = WEAR_HELD_MS) {
    private val items = ArrayDeque<Pair<String, Double>>()
-@@ -72,6 +95,31 @@ internal class Heard(private val windowMs: Long = WEAR_HEARD_MS) {
+@@ -72,6 +98,31 @@ internal class Heard(private val windowMs: Long = WEAR_HEARD_MS) {
    }
  }
  
@@ -741,7 +748,7 @@ index 00000000..f2d21561
 +  <string name="fractal_wear_note_text" translatable="false">Your watch can control your unit while your phone is locked.</string>
 +</resources>
 diff --git a/test/wear-native.mjs b/test/wear-native.mjs
-index f5caa567..d78ee1fc 100644
+index f5caa567..219f1288 100644
 --- a/test/wear-native.mjs
 +++ b/test/wear-native.mjs
 @@ -11,21 +11,27 @@
@@ -812,7 +819,7 @@ index f5caa567..d78ee1fc 100644
 +  say(!/startForegroundService/.test(going) && /ctx\.startService\(/.test(going), 'the service is started with a promise Android crashes the app for breaking')
 +  say(/startForeground\(NOTE_ID, note\(\), ServiceInfo\.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE\)/.test(going), 'the service does not say its type, which Android 14 wants')
 +  say(/acquire\(left \+ 5_000L\)/.test(going) && !/acquire\(\)/.test(going), 'the phone can be kept awake with no limit')
-+  say(/AlarmManager\.ELAPSED_REALTIME,/.test(going) && !/WAKEUP/.test(going), 'the end of the hour wakes a sleeping phone, or nothing ends it')
++  say(/setWindow\(AlarmManager\.ELAPSED_REALTIME_WAKEUP, SystemClock\.elapsedRealtime\(\) \+ left, WEAR_END_WINDOW_MS, TAG, over, main\)/.test(going), 'the end of the hour is left to a clock that stops, or to Android to put off')
 +
    /* The link: the kept picture's keys, paired as the iPhone means it, the live picture only to a watch heard lately. */
    const link = flat(file(`${KT}/WearLink.kt`))

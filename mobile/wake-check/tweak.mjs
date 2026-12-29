@@ -13,8 +13,8 @@
  *   - `adb shell am broadcast -a wakecheck.CMD --es json <words>` is a
  *     request from it, taken by the same WearLink.received, and what it is
  *     answered is written in the phone's log;
- *   - the hour is two minutes and the ten minutes awake is forty seconds, so
- *     both ends are seen.
+ *   - the hour is two minutes, its end may come five seconds late, and the
+ *     ten minutes awake is forty seconds, so both ends are seen.
  *
  * Everything else, the service, the wake lock, the task and the manifest, is
  * the app's own. Each change must find what it changes, or the check would
@@ -45,6 +45,7 @@ if (process.argv[2] === 'before') {
   writeFileSync('mobile/app.json', JSON.stringify(config, null, 2))
   change(`${KT}/WearRules.kt`, 'const val WEAR_STAY_MS = 3_600_000L', 'const val WEAR_STAY_MS = 120_000L')
   change(`${KT}/WearRules.kt`, 'const val WEAR_AWAKE_MS = 600_000L', 'const val WEAR_AWAKE_MS = 40_000L')
+  change(`${KT}/WearRules.kt`, 'const val WEAR_END_WINDOW_MS = 600_000L', 'const val WEAR_END_WINDOW_MS = 5_000L')
   change(`${KT}/WearLink.kt`, 'fun paired(): Boolean = usable && watches.isNotEmpty()', 'fun paired(): Boolean = true')
   change(
     `${KT}/WearLink.kt`,

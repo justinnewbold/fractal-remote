@@ -48,6 +48,8 @@ adb logcat -G 16M
 adb install -r app.apk > /dev/null || { no "the app would not install"; exit 1; }
 adb logcat -c
 adb shell svc power stayon false
+# Android 12 and later make any alarm's lateness ten minutes at least; here the two-minute hour ends in seconds (tweak.mjs).
+adb shell device_config put alarm_manager min_window 1000 || true
 adb shell am start -W -n "$pkg/.MainActivity" > /dev/null
 wait_for 'adb logcat -d | grep -q "wakecheck tick"' 90 || { no "the stand-in never started"; adb logcat -d | tail -80; exit 1; }
 adb logcat -d | grep "wakecheck module"
@@ -89,7 +91,7 @@ is "4. and the connection is up again ($e answers)" '[ "${e:-0}" -ge 5 ]'
 
 mark over
 adb shell dumpsys deviceidle unforce > /dev/null
-wait_for '! up' 200 || true
+wait_for '! up' 200 || { echo "the alarm, as Android has it:"; adb shell dumpsys alarm | tr -d '\r' | grep -B2 -A8 "FractalWear" | head -40; }
 is "5. unused for the whole time, the service goes by itself" '! up'
 since over | grep "FractalWear" | tail -3
 is "5. and says so in the log" 'since over | grep -q "no longer kept going for the watch: the watch has not been used"'

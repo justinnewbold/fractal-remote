@@ -162,7 +162,8 @@ class WearGoingTest {
   private fun alarmGoesOff() {
     val alarm = shadowOf(app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).nextScheduledAlarm
     assertNotNull("nothing ends the hour", alarm)
-    assertEquals("the end of the hour wakes the phone", AlarmManager.ELAPSED_REALTIME, alarm!!.type)
+    assertEquals("a sleeping phone would not come to the end of the hour", AlarmManager.ELAPSED_REALTIME_WAKEUP, alarm!!.type)
+    assertEquals(WEAR_END_WINDOW_MS, alarm.windowLengthMs)
     main.idleFor(Duration.ofMillis(alarm.triggerAtMs - android.os.SystemClock.elapsedRealtime()))
     (of("over").get(WearGoing) as AlarmManager.OnAlarmListener).onAlarm()
     main.idle()

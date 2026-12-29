@@ -1646,7 +1646,8 @@ says so on the wrist). The patch is the phone's half, Kotlin only
   Plain `startService`, never `startForegroundService`, whose broken promise
   crashes an app (a quick lock and unlock would break it).
 - It lasts an hour from the later of leaving the screen and the watch's last
-  request. For ten minutes after each request the phone is kept awake (a wake
+  request, ending up to ten minutes late (Android allows an app no closer).
+  For ten minutes after each request the phone is kept awake (a wake
   lock with its own limit) and React Native's timers are kept running (a
   headless task, lib/wearAwake), so the connection stays up and a tap goes at
   once. After that the phone may sleep; the next request wakes it.
