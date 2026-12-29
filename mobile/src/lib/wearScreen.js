@@ -26,8 +26,10 @@ import { onWear } from './wearHere'
  *
  * NOT WHERE THE PHONE WAKES FOR THE WATCH. An iPhone does (`wakes`), and is
  * never asked any of this: it keeps listening with the phone locked, as it
- * always has. An Android build that could do the same would answer `wakes`
- * true, and this would stand aside by itself.
+ * always has. Nor is an Android build that keeps the app going for its watch
+ * (lib/wearStays; `wakes` true there): Play goes on listening, and the
+ * phone's own half answers the watch by whether the app really is being kept
+ * going (WearGoing.kt).
  */
 
 /** The rule, with nothing read, so test/wear-phone.mjs runs it as it is. Only 'background': Android says nothing else for a phone locked or an app covered. */

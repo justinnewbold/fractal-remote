@@ -1,0 +1,47 @@
+/*
+ * THE PHONE'S WEAR OS MODULE, COMPILED AND RUN ON A PRETEND ANDROID.
+ *
+ * Its own Kotlin, resources and manifest, read from where they are
+ * (../../modules/fractal-wear), against React Native's real library and
+ * Google's real Data Layer; only Expo's module words are stood in for
+ * (src/main/java/expo). The tests are src/test. Never part of the app.
+ */
+plugins {
+  id 'com.android.library' version '8.12.3'
+  id 'org.jetbrains.kotlin.android' version '2.1.20'
+}
+
+def wear = file('../../modules/fractal-wear/android/src/main')
+/* React Native's own version, read from the app, so this never compiles against another. */
+def reactNative = new groovy.json.JsonSlurper().parse(file('../../package.json')).dependencies['react-native'].replaceAll('[^0-9.]', '')
+
+android {
+  namespace 'cloud.newbold.fractalremote.wearlink'
+  compileSdk 36
+  defaultConfig { minSdk 24 }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+  sourceSets {
+    main {
+      java.srcDirs += new File(wear, 'java')
+      res.srcDirs += new File(wear, 'res')
+      manifest.srcFile new File(wear, 'AndroidManifest.xml')
+    }
+  }
+  testOptions {
+    unitTests.includeAndroidResources = true
+    unitTests.all {
+      testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+    }
+  }
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android:${reactNative}"
+  implementation 'com.google.android.gms:play-services-wearable:20.0.1'
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.16.1'
+}

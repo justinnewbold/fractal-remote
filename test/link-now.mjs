@@ -1054,6 +1054,8 @@ async function watchOnABench() {
     'expo.mjs': "import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = () => ({ addListener: (name, fn) => { if (name === 'onCommand') { bench.listener = bench.listener || fn; bench.heard.push(fn) } return { remove() { bench.heard = bench.heard.filter((f) => f !== fn) } } }, sendState(json) { bench.sent.push(JSON.parse(json)) }, isPaired: () => true })\n",
     /* sameBlock and writeChannel are docs/pending/watch-channels.patch's, so this bench still runs once it is applied. */
     'stub.mjs': stub(['blockColor = () => ({})', 'idOf = (b) => b?.id', 'sameBlock = () => false', 'shortBlock = () => ""', 'metronome = () => ({ on: false })', 'boostPedals = (chain) => chain || []',
+      /* lib/wearStays, an Android phone's alone. */
+      'useWearStay = () => {}', 'wearStays = () => true',
       /* lib/watchPages, for a watch that has not said it takes its pages from the phone: nothing kept, nothing sent. */
       'noteWatchKnows = () => {}', 'pagesToSend = () => null', 'useWatchPages = () => ({ order: [], hidden: [], can: false })', 'watchHasTempo = () => false', 'tunerStaysToSend = () => null', 'watchChecksIn = () => false',
       /* lib/metronome's two for the Tempo page, which that watch never asks for; and where the phone's beats fall, which that watch is never sent. */
@@ -1121,7 +1123,8 @@ async function watchOnABench() {
     ["from './watchQuickEdit'", "from './stub.mjs'"],
     ["from './watchCheck'", "from './watchCheck.mjs'"],
     ["from './wearHere'", "from './stub.mjs'"],
-    ["from './wearScreen'", "from './stub.mjs'"]
+    ["from './wearScreen'", "from './stub.mjs'"],
+    ["from './wearStays'", "from './stub.mjs'"]
   ]) {
     assert.ok(src.includes(from), `lib/watchBridge no longer imports ${from}: the bench needs telling`)
     src = src.replace(from, to)

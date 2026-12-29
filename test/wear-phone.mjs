@@ -32,13 +32,13 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm,
  * `state` is what the phone says of the app ('background' with the phone
  * locked or another app over it), and `wakes` a phone its watch can wake.
  */
-async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false, kind = 'phone', state = 'active', wakes = false }) {
+async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false, kind = 'phone', state = 'active', wakes = false, stays = true, checksIn = false }) {
   const dir = mkdtempSync(join(tmpdir(), 'wear-phone-'))
-  const bench = { listening: false, sent: 0, log: [] }
+  const bench = { listening: false, sent: 0, log: [], heard: [] }
   const native =
     module === null
       ? 'null'
-      : `{ addListener: (name) => { if (name === 'onCommand') bench.listening = true; return { remove() {} } }, sendState() { bench.sent++ }, isPaired: () => ${module.paired === true}, wakes: () => ${wakes === true} }`
+      : `{ addListener: (name) => { bench.heard.push(name); if (name === 'onCommand') bench.listening = true; return { remove() {} } }, sendState() { bench.sent++ }, isPaired: () => ${module.paired === true}, wakes: () => ${wakes === true} }`
   const files = {
     'package.json': '{ "type": "module" }',
     'bench.mjs': 'export const bench = globalThis.__wearBench\n',
@@ -58,7 +58,7 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
     return `import {${list}} from './stub.mjs'`
   })
   src = src.replace("from 'react'", "from './react.mjs'").replace("from 'react-native'", "from './react-native.mjs'").replace("from 'expo'", "from './expo.mjs'")
-  const said = { watchHasTempo: `() => ${tempo === true}`, tunerStaysToSend: '() => null', watchChecksIn: '() => false', logDebug: '(...a) => { globalThis.__wearBench.log.push(a.join(" ")) }' }
+  const said = { watchHasTempo: `() => ${tempo === true}`, tunerStaysToSend: '() => null', watchChecksIn: `() => ${checksIn === true}`, wearStays: `() => ${stays === true}`, logDebug: '(...a) => { globalThis.__wearBench.log.push(a.join(" ")) }' }
   files['stub.mjs'] = [...names].map((n) => `export const ${n} = ${said[n] || '() => () => {}'}`).join('\n') + '\n'
   files['watchBridge.mjs'] = src
   files['wearHere.mjs'] = read('mobile/src/lib/wearHere.js')
@@ -82,6 +82,58 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
     bridge.useWatchBridge({ chain: [] }, () => {})
     const screen = await import(pathToFileURL(join(dir, 'wearScreen.mjs')).href)
     return { bridge, here, bench, screen }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/* The switch's own words (components/WearStays), as they are written there. */
+const STAYS_WORDS = () => [...read('mobile/src/components/WearStays.js').matchAll(/^export const WEAR_STAYS_(HEAD|ON|OFF|NOTE_ON|NOTE_OFF) = '([^']+)'$/gm)].map((m) => m[2])
+
+/*
+ * lib/wearStays, run as it is with a hook or two of React's in place of the
+ * library: `draw` runs a component's hooks once more, its effects after, with
+ * the last one's clean-up first where what it depends on has moved.
+ */
+async function staysOn(was = null) {
+  const dir = mkdtempSync(join(tmpdir(), 'wear-stays-'))
+  const kept = new Map(was === null ? [] : [['fractal.wear.stays', was]])
+  const asked = []
+  const hooks = []
+  let at = 0
+  let due = []
+  globalThis.__wearHooks = {
+    useRef: (v) => (hooks[at++] ??= { current: v }),
+    useSyncExternalStore: (subscribe, now) => now(),
+    useEffect: (fn, deps) => {
+      const mine = (hooks[at++] ??= {})
+      if (mine.deps && deps.every((d, i) => d === mine.deps[i])) return
+      mine.deps = deps
+      due.push(() => {
+        mine.end?.()
+        mine.end = fn()
+      })
+    }
+  }
+  globalThis.__wearKept = { getItem: async (k) => kept.get(k) ?? null, setItem: async (k, v) => void kept.set(k, v) }
+  try {
+    writeFileSync(join(dir, 'package.json'), '{ "type": "module" }')
+    writeFileSync(join(dir, 'react.mjs'), 'export const useRef = (...a) => globalThis.__wearHooks.useRef(...a)\nexport const useEffect = (...a) => globalThis.__wearHooks.useEffect(...a)\nexport const useSyncExternalStore = (...a) => globalThis.__wearHooks.useSyncExternalStore(...a)\n')
+    writeFileSync(join(dir, 'storage.mjs'), 'export default globalThis.__wearKept\n')
+    writeFileSync(join(dir, 'debugLog.mjs'), 'export const logDebug = () => {}\n')
+    writeFileSync(
+      join(dir, 'wearStays.mjs'),
+      read('mobile/src/lib/wearStays.js').replace("from 'react'", "from './react.mjs'").replace("from '@react-native-async-storage/async-storage'", "from './storage.mjs'").replace("from './debugLog'", "from './debugLog.mjs'")
+    )
+    const mod = await import(pathToFileURL(join(dir, 'wearStays.mjs')).href)
+    await new Promise((r) => setTimeout(r, 5))
+    const draw = (component) => {
+      at = 0
+      due = []
+      component()
+      for (const run of due) run()
+    }
+    return { mod, kept, asked, draw, native: { stay: (on) => asked.push(on) } }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -243,10 +295,102 @@ export function run(test) {
     }
   })
 
+  /*
+   * "Why does the phone app have to stay open?" (Justin, 28 December 2026.)
+   * The phone's half that keeps the app going for its watch is native, and
+   * waits for a build (docs/pending/wear-wakes.patch): `wakes` answers false
+   * on every Android copy before it, and everything here is asleep there.
+   */
+  test('wear phone: a phone that keeps going for its watch says so in the help, unless it is switched off', async () => {
+    for (const checksIn of [false, true]) {
+      const on = await bridgeOn({ os: 'android', module: { paired: true }, his: true, wakes: true, checksIn })
+      assert.equal(on.bridge.watchHow()[0], on.bridge.WEAR_HOW_LOCKED)
+      const off = await bridgeOn({ os: 'android', module: { paired: true }, his: true, wakes: true, stays: false, checksIn })
+      assert.equal(off.bridge.watchHow()[0], off.bridge.WEAR_HOW_OPEN, 'switched off, the help still says the phone may be locked')
+      const old = await bridgeOn({ os: 'android', module: { paired: true }, his: true, checksIn })
+      assert.equal(old.bridge.watchHow()[0], old.bridge.WEAR_HOW_OPEN, 'a copy that cannot do it says the phone may be locked')
+    }
+    /* What the phone did about it is heard for the log only where it can say anything, and on no iPhone. */
+    assert.ok((await bridgeOn({ os: 'android', module: { paired: true }, his: true, wakes: true })).bench.heard.includes('onSaid'))
+    assert.ok(!(await bridgeOn({ os: 'android', module: { paired: true }, his: true })).bench.heard.includes('onSaid'))
+    assert.ok(!(await bridgeOn({ os: 'ios', module: { paired: true }, wakes: true })).bench.heard.includes('onSaid'))
+  })
+
+  test('wear phone: Play asks to be kept going once a unit has been reached, for as long as it is there and the switch is on', async () => {
+    const b = await staysOn()
+    const { useWearStay, setWearStays, wearStays, WEAR_STAYS_KEY } = b.mod
+    const draw = (o) => b.draw(() => useWearStay(() => b.native, o))
+    assert.equal(wearStays(), true, 'it is off until somebody finds the switch')
+    draw({ here: true, reached: false })
+    assert.deepEqual(b.asked, [], 'a phone put down with no rig is kept from sleeping')
+    draw({ here: true, reached: true })
+    assert.deepEqual(b.asked, [true])
+    /* The connection dropping while the phone is locked is not the end of it. */
+    draw({ here: true, reached: false })
+    assert.deepEqual(b.asked, [true], 'the phone let go of the app the moment its connection blinked')
+    draw({ here: false, reached: false })
+    assert.deepEqual(b.asked, [true, false], 'Play gone, and the phone is still kept going')
+    draw({ here: true, reached: false })
+    setWearStays(false)
+    draw({ here: true, reached: false })
+    assert.deepEqual(b.asked, [true, false, true, false], 'the switch does not reach the phone')
+    assert.equal(b.kept.get(WEAR_STAYS_KEY), 'off')
+    /* Kept off is off at the next launch; anything else is on. */
+    for (const [was, want] of [['off', false], ['on', true], [null, true], ['nonsense', true]]) assert.equal((await staysOn(was)).mod.wearStays(), want, `kept as ${was}`)
+    /* A phone without it, an iPhone included, is asked nothing and nothing throws. */
+    const none = await staysOn()
+    none.draw(() => none.mod.useWearStay(() => null, { here: true, reached: true }))
+    none.draw(() => none.mod.useWearStay(() => ({}), { here: true, reached: true }))
+    const bridge = code(read('mobile/src/lib/watchBridge.js')).replace(/\s+/g, ' ')
+    assert.match(bridge, /useWearStay\(link, \{ here: awake && onWear\(\) && !wearShut\(\), reached: picture\.linked === true \}\)/)
+    assert.match(bridge, /told\?\.remove\?\.\(\)/)
+  })
+
+  test('wear phone: the task that keeps the clocks running is there before the app is, on Android alone, and lasts until it is ended', async () => {
+    const made = async (os) => {
+      const dir = mkdtempSync(join(tmpdir(), 'wear-awake-'))
+      globalThis.__wearTasks = []
+      try {
+        writeFileSync(join(dir, 'package.json'), '{ "type": "module" }')
+        writeFileSync(join(dir, 'react-native.mjs'), `export const Platform = { OS: '${os}' }\nexport const AppRegistry = { registerHeadlessTask: (...a) => globalThis.__wearTasks.push(a) }\n`)
+        writeFileSync(join(dir, 'wearAwake.mjs'), read('mobile/src/lib/wearAwake.js').replace("from 'react-native'", "from './react-native.mjs'"))
+        const mod = await import(pathToFileURL(join(dir, 'wearAwake.mjs')).href)
+        return { mod, tasks: globalThis.__wearTasks }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+    const android = await made('android')
+    assert.equal(android.tasks.length, 1)
+    assert.equal(android.tasks[0][0], 'FractalWatchAwake')
+    /* React Native ends a task the moment its promise is kept, and the timers with it. */
+    const lasting = android.tasks[0][1]()({})
+    assert.equal(await Promise.race([lasting.then(() => 'ended', () => 'ended'), new Promise((r) => setTimeout(() => r('lasting'), 20))]), 'lasting')
+    assert.deepEqual((await made('ios')).tasks, [])
+    const index = code(read('mobile/index.js'))
+    assert.ok(index.indexOf("import './src/lib/wearAwake'") > 0 && index.indexOf("import './src/lib/wearAwake'") < index.indexOf("import App from './App'"), 'the task is not there before the app is')
+  })
+
+  test('wear phone: the switch is on the watch’s page, only where the phone can do it, and says what it costs', () => {
+    const row = code(read('mobile/src/components/WearStays.js')).replace(/\s+/g, ' ')
+    assert.match(row, /if \(!onWear\(\) \|\| !watchWakes\(\)\) return null/)
+    assert.match(row, /onPress=\{\(\) => setWearStays\(!stays\)\}/)
+    const settings = read('mobile/src/screens/Settings.js')
+    assert.equal((settings.match(/<WearStays \/>/g) || []).length, 1)
+    assert.ok(settings.indexOf('<WearStays />') > settings.indexOf('<WatchTunerStays />') && settings.indexOf('<WearStays />') < settings.indexOf('<WatchCheck />'))
+    assert.match(code(settings), /useWatchPages\(\)\s+useWearStays\(\)/, 'the help above does not change with the switch')
+    const [, , , on, off] = STAYS_WORDS()
+    assert.match(on, /battery/)
+    assert.match(on, /notification/)
+    assert.match(off, /only while Fractal Remote is open/)
+  })
+
   test('wear phone: every word a person reads is a guitarist’s, names a Wear OS watch, and never says this phone', async () => {
     const { bridge, here } = await bridgeOn({ os: 'android' })
     const words = [
       bridge.WEAR_HOW_OPEN,
+      bridge.WEAR_HOW_LOCKED,
+      ...STAYS_WORDS(),
       bridge.WEAR_HOW_PAGES,
       bridge.WEAR_HOW_PAGES_TEMPO,
       ...Object.entries(here)
@@ -327,7 +471,7 @@ export function run(test) {
   test('wear phone: the bridge’s one guard comes before anything else on Play, and the Apple Watch’s order after it is as it was', () => {
     const bridge = code(read('mobile/src/lib/watchBridge.js')).replace(/\s+/g, ' ')
     assert.match(bridge, /useEffect\(\(\) => \{ if \(wearShut\(\)\) return undefined const watch = link\(\) if \(!watch\) return undefined if \(!awake\) return undefined/)
-    assert.equal((bridge.match(/wearShut\(\)/g) || []).length, 3, 'the Wear OS switch is asked somewhere besides the bridge’s guard, watchPaired and the watch’s check')
+    assert.equal((bridge.match(/wearShut\(\)/g) || []).length, 4, 'the Wear OS switch is asked somewhere besides the bridge’s guard, watchPaired, the watch’s check and the asking to be kept going')
     assert.match(bridge, /export function startWatchCheck\(onHeard\) \{ const watch = link\(\) if \(!watch \|\| wearShut\(\) \|\| checking\) return null/)
     assert.match(bridge, /export function watchPaired\(\) \{ if \(wearShut\(\)\) return false try/)
     assert.match(bridge, /export const wearOpen = \(\) => wearAllowed\(\) && watchSupported\(\)/)
