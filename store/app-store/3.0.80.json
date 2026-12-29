@@ -1,0 +1,9 @@
+{
+  "version": "3.0.80",
+  "build": "36",
+  "whatsNew": "• Hold a pedal on Play and tap its model’s name to pick another, like one drive for a different drive.\n• Edit: a dot shows where a knob started, and a double tap goes back to it. Scene levels in the Output block are knobs now.\n• New amps, effects and cabs from the latest AM4, FM3, FM9 and Axe-Fx III firmware. On an FM9 or Axe-Fx III, pick a DynaCab by name.\n• Axe-Fx III Mark II and Turbo: all 1,024 presets.\n• Tap your unit’s name to switch between the units you’ve connected over Bluetooth.\n• The tuner can show on your unit only, if you like.\n• Over Bluetooth: an AM4 is quicker, a tap that gets lost is sent again, and a pedal you switch at the unit shows on Play.\n• iPad: the scene buttons keep one place and size for every preset.\n• iPhone Duo: the buttons run down the side strip, so Play gets the whole height.\n• Send feedback, with the app’s log, from the front of Settings.",
+  "description": [],
+  "notes": [],
+  "notesNew": "New since 3.0.0:\n• Rating: after a saved preset the app may ask for one with Apple's own pop-up (StoreKit), once a real unit has been connected on four different days, and no more than every 120 days. Never in the demo.\n• Hold a pedal on Play, tap its model's name: pick another model.\n• Edit: a dot marks where a knob started, a double tap goes back. Scene levels in the Output block are knobs.\n• Settings, Appearance: the tuner on the unit only.\n• The unit's name, top right: a card for each unit connected over Bluetooth.\n• Settings, Feedback: a message, a picture and the app's log. \"Help make Fractal Remote better?\" asks once; only after a Yes is the log sent by itself when something goes wrong.",
+  "testedOn": "Tested on: iPhone 17 Pro Max and iPhone Duo, iOS [version]; Apple Watch Ultra 2, watchOS [version]."
+}

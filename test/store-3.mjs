@@ -224,4 +224,30 @@ export function run(test) {
     assert.doesNotMatch(sheet, /@[a-z0-9-]+\.[a-z]{2,}/i, 'an email address is in the sheet')
     assert.match(sheet, /the internal testing track is paused: leave it exactly as it is/)
   })
+
+  /* THE NEXT ONE, 3.0.80 (built 29 December 2026): its drafts by the same steps, from 3.0.0's notes. */
+  test('3.0.80’s texts: the store job turns 3.0.0’s notes into what docs/app-store.md has, inside Apple’s size, with nothing in them for another platform', async () => {
+    const { newNotes } = await import('../scripts/store-release.mjs')
+    const doc = read('docs/app-store.md')
+    const at = doc.indexOf('## 3.0.80:')
+    assert.ok(at > -1)
+    const plan = JSON.parse(read('store/app-store/3.0.80.json'))
+    assert.deepEqual(Object.keys(plan).sort(), Object.keys(JSON.parse(read('store/app-store/3.0.0.json'))).sort())
+    assert.deepEqual([plan.version, plan.build, plan.description], ['3.0.80', '36', []])
+    const r = newNotes(fenced(doc, '### Notes for App Review, 3.0.0'), plan)
+    assert.deepEqual(r.bad, [])
+    assert.ok(r.report.every((l) => / changed$/.test(l)), r.report.join('; '))
+    assert.equal(r.text, fenced(doc, '### Notes for App Review, 3.0.80', at))
+    /* Room for the four links in place of their names. */
+    assert.ok(Buffer.byteLength(r.text) + 4 * 70 <= 4000)
+    assert.equal(fenced(doc, '### What\'s New in This Version, 3.0.80', at), plan.whatsNew)
+    for (const t of [plan.whatsNew, plan.notesNew]) assert.doesNotMatch(t, /VP4|\bbeta\b|official|certified|endorsed|Android|Google|Wear OS|Pixel|\btested\b|\btried\b/i)
+    /* What the review pop-up is said to do is what it does (lib/review-rules). */
+    const { DAYS_BEFORE, ASK_AGAIN_DAYS } = await import('../mobile/src/lib/review-rules.js')
+    assert.deepEqual([DAYS_BEFORE, ASK_AGAIN_DAYS], [4, 120])
+    assert.match(plan.notesNew, /after a saved preset .* four different days, and no more than every 120 days\. Never in the demo\./)
+    const play = fenced(doc, '### Google Play release notes, 3.0.80', at)
+    assert.ok([...play].length <= 500, `${[...play].length} characters`)
+    assert.doesNotMatch(play, /iPhone|iPad|Apple|App Store|TestFlight/i)
+  })
 }

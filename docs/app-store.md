@@ -4621,6 +4621,129 @@ so take both).
 - The Wear OS sentence in the Google Play Description, when he asks, once
   the watch is live.
 
+## 3.0.80: the next store version, both phones (built 29 December 2026)
+
+"I do wanna do the android and iPhone builds today" (Justin, 29 December
+2026). Built for testers first, as 2.0.0 and 3.0.0 were (docs/expo-builds.md
+has the row; CLAUDE.md, *Or build them for testers first*). What it carries
+that an update cannot: the store's own review pop-up, two Android Bluetooth
+crash fixes, the Apple Watch's words while the tuner shows on the unit
+alone, and an Android phone that keeps going for its watch while locked.
+
+DRAFTS, his to read. Nothing here has been sent to Apple or Google.
+
+### Before it can go to either store
+
+1. **Google wants a video first** (docs/wear/README.md, *Before the phone
+   build that wakes for the watch*: how to get this very build onto the
+   phone, what to film, and the words for the form). Until that form is
+   filled in, the Android build is not sent.
+2. **The iPhone's Tested on line** (`testedOn` in store/app-store/3.0.80.json):
+   the versions of iOS and watchOS it was run on. The store job refuses to
+   write a text with a bracket left in it.
+3. **The guideline pass, on the day**: Apple's page and its date, and the
+   review pop-up against 5.6.1 (only the store's own ever asks; lib/reviews).
+4. **The Description's two lines that name the VP4** (*Description, the next
+   App Store version*, above), from Show the texts.
+5. **Release day's pull request**, on his word: the four patches into main in
+   the README's order (store-review brings a package: `npm ci` in mobile
+   from the patched lock, then `npm run notices`), the patch files and
+   next-store.json deleted, the recorded fingerprint next-store.json's own.
+
+### Notes for App Review, 3.0.80
+
+3.0.0's, with the New since block and the Tested on line replaced by the
+store job. They are 2,228 characters with the links' names in.
+
+```
+A remote for Fractal Audio guitar units, by a Bluetooth MIDI adapter or a USB cable with no computer, or through a computer.
+
+No hardware? Use the demo, no account needed: Get started, Got it, Start free demo, pick any unit, Play with ..., then Let’s go. Every screen but Bluetooth works in the demo, Edit included.
+
+The demo account in App Review Information has the full version. In-app purchase: Unlock, at the top of the demo's Play; Restore is under Unlock Full Version.
+
+New since 3.0.0:
+• Rating: after a saved preset the app may ask for one with Apple's own pop-up (StoreKit), once a real unit has been connected on four different days, and no more than every 120 days. Never in the demo.
+• Hold a pedal on Play, tap its model's name: pick another model.
+• Edit: a dot marks where a knob started, a double tap goes back. Scene levels in the Output block are knobs.
+• Settings, Appearance: the tuner on the unit only.
+• The unit's name, top right: a card for each unit connected over Bluetooth.
+• Settings, Feedback: a message, a picture and the app's log. "Help make Fractal Remote better?" asks once; only after a Yes is the log sent by itself when something goes wrong.
+
+Developer pages and the Axiom switch in Settings show only on the developer's own account, checked by the server. Still being finished, and shown only there too: Play's views (preset tiles, iPad and iPhone Duo layouts), menus on a held scene or preset name, and the iPhone Duo's extras.
+
+Delete account: Settings, the account card, Delete account, "Delete my account" (video 3). Without the full version, it is at the foot of the purchase page.
+
+Hardware: video 1, a real FM3 through a computer; video 4, Bluetooth on a real AM4.
+
+Apple Watch: open its app with the demo's Play on the iPhone.
+
+Tested on: iPhone 17 Pro Max and iPhone Duo, iOS [version]; Apple Watch Ultra 2, watchOS [version].
+
+Services: Supabase (accounts), RevenueCat with Apple in-app purchase, Resend (email), Expo (updates), TONE3000 (captures, only when opened). Bluetooth and USB use no server.
+
+Videos:
+1. FM3 hardware: [FM3 video link]
+2. Presets: [presets video link]
+3. Deleting an account: [account deletion video link]
+4. Bluetooth with an AM4: [Bluetooth video link]
+```
+
+### What's New in This Version, 3.0.80
+
+```
+• Hold a pedal on Play and tap its model’s name to pick another, like one drive for a different drive.
+• Edit: a dot shows where a knob started, and a double tap goes back to it. Scene levels in the Output block are knobs now.
+• New amps, effects and cabs from the latest AM4, FM3, FM9 and Axe-Fx III firmware. On an FM9 or Axe-Fx III, pick a DynaCab by name.
+• Axe-Fx III Mark II and Turbo: all 1,024 presets.
+• Tap your unit’s name to switch between the units you’ve connected over Bluetooth.
+• The tuner can show on your unit only, if you like.
+• Over Bluetooth: an AM4 is quicker, a tap that gets lost is sent again, and a pedal you switch at the unit shows on Play.
+• iPad: the scene buttons keep one place and size for every preset.
+• iPhone Duo: the buttons run down the side strip, so Play gets the whole height.
+• Send feedback, with the app’s log, from the front of Settings.
+```
+
+### Google Play release notes, 3.0.80
+
+467 of Play's 500 characters.
+
+```
+• Hold a pedal and tap its model’s name to pick another.
+• A dot shows where a knob started. Double-tap to go back.
+• Scene levels are knobs.
+• Your Wear OS watch works with the phone locked.
+• New amps, effects and cabs from the latest Fractal firmware.
+• Axe-Fx III Mark II and Turbo: all 1,024 presets.
+• Switch between units you’ve connected over Bluetooth with one tap.
+• The tuner can show on the unit only.
+• Quicker, steadier Bluetooth, and two crashes fixed.
+```
+
+### Google Play App access, 3.0.80: what changes in 3.0.0's
+
+The whole note is 3.0.0's (*Google Play App access, 3.0.0*, above) with
+these changed, since a VP4 is driven as an AM4 for every account (3.0.23)
+and Edit's words named it as the one left out:
+
+- "an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer (a VP4: presets and
+  scenes), through" → "an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer,
+  through"
+- "on an AM4, FM3, FM9 or Axe-Fx III: once connected" → "on any of those
+  units: once connected"
+- "work there too. Not on a VP4. It talks" → "work there too, where the unit
+  has them. It talks"
+- "on an Axe-Fx III, an AM4 with firmware 3.00 or an FM9" → "on an Axe-Fx
+  III, a VP4, an AM4 with firmware 3.00 or an FM9"
+- And one paragraph after the NAM one: "With a Wear OS watch that has the
+  app, the phone keeps its connection to the unit while it is locked, so the
+  watch still works (a connected device foreground service, for an hour
+  after the last use). Settings → Help → Wear OS watch → Watch works with the
+  phone locked switches it off."
+- And one after that: "After a preset is saved the app may show Google
+  Play's own review dialog, on a phone that has had a unit connected on four
+  different days, and at most every 120 days. Never in the demo."
+
 ## Kept for the record: the 1.87.1 texts (not for pasting)
 
 These were written for the 1.87.1 builds of 10 October 2026, and the 1.87.11
