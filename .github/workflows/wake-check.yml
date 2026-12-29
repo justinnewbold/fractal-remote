@@ -1,0 +1,160 @@
+# Does an Android phone keep the app going for its Wear OS watch with the
+# phone locked? On GitHub's computers: free (a public repository), no Expo
+# build, nothing published, nothing signed for a store.
+#
+# "Why does the phone app have to stay open?" (Justin, 28 December 2026.) The
+# answer is native (mobile/modules/fractal-wear WearGoing.kt), Android's rules
+# for it are many and change with each Android, and a mistake in it could
+# crash the app every time a phone with a watch is locked. So:
+#
+#   unit   the phone's half compiled against React Native's own library and
+#          Google's, and run on a pretend Android with a pretend clock
+#          (mobile/wake-check/unit). A minute or two.
+#   build  the real app, minified as the store's is, with the waiting patches
+#          in and small stand-ins for a watch and for the app's screens
+#          (mobile/wake-check/tweak.mjs, in the runner's copy only).
+#   phone  that app on emulators of three Androids: locked, put into
+#          Android's deepest sleep, tapped from the pretend watch, left, and
+#          locked and unlocked quickly (mobile/wake-check/run-emu.sh).
+#
+# An emulator has no watch, so what only a real one can show (Google's own
+# delivery of a tap to a sleeping phone, a maker's own battery rules) is in
+# docs/wear/README.md.
+name: wake-check
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/wake-check/**'
+      - 'mobile/modules/fractal-wear/**'
+      - 'docs/pending/wear-wakes.patch'
+      - 'mobile/src/lib/wearAwake.js'
+      - '.github/workflows/wake-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wake-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The waiting patches, applied
+        run: bash scripts/apply-pending.sh
+      - name: On a pretend Android
+        run: |
+          chmod +x wear/gradlew
+          wear/gradlew -p mobile/wake-check/unit --console=plain testDebugUnitTest
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: The waiting patches, applied
+        run: bash scripts/apply-pending.sh
+      - name: The stand-ins, in this copy only
+        run: node mobile/wake-check/tweak.mjs before
+      - name: Install the app's own dependencies
+        working-directory: mobile
+        run: npm ci
+      - name: Make the native Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: The echo's plain connection, allowed in this copy only
+        run: node mobile/wake-check/tweak.mjs after
+      - name: The emulator's processor, and EAS's memory
+        working-directory: mobile/android
+        run: |
+          sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=x86_64/' gradle.properties
+          sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' gradle.properties
+      # As android-minified.yml does it: fetched with retries, and judged by being on disk.
+      - name: The NDK the build asks for
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          ndk="$(sed -n 's/^ndkVersion = "\(.*\)"$/\1/p' node_modules/react-native/gradle/libs.versions.toml)"
+          [ -n "$ndk" ] || { echo "::error::No ndkVersion in React Native's libs.versions.toml."; exit 1; }
+          there="$ANDROID_HOME/ndk/$ndk/source.properties"
+          for try in 1 2 3 4; do
+            [ -f "$there" ] && { echo "NDK $ndk is on the runner"; exit 0; }
+            yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > sdkmanager.log 2>&1 || true
+            sleep $((try * 5))
+          done
+          [ -f "$there" ] || { tail -20 sdkmanager.log; echo "::error::NDK $ndk would not install."; exit 1; }
+      - name: Build the app
+        working-directory: mobile/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wake-app
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # 31: the first Android that refuses a service from the background. 34: the first that wants its type. 36: what the app is built for.
+        api: [31, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: The echo's one library
+        working-directory: mobile
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: wake-app
+      - run: mv app-release.apk app.apk
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Lock it, let it sleep, tap the watch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash mobile/wake-check/run-emu.sh
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wake-${{ matrix.api }}
+          path: wake/
+          retention-days: 3
+          if-no-files-found: ignore

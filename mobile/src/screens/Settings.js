@@ -81,6 +81,7 @@ import { siriPresent } from '../lib/siriPipe'
 import SiriHelp from '../components/SiriHelp'
 import WatchPageOrder from '../components/WatchPageOrder'
 import WatchTunerStays from '../components/WatchTunerStays'
+import WearStays from '../components/WearStays'
 import WatchCheck from '../components/WatchCheck'
 import BluetoothUnits from '../components/BluetoothUnits'
 import TunerWhere from '../components/TunerWhere'
@@ -88,6 +89,7 @@ import { TUNER_WHERE_BOTH_SAYS, TUNER_WHERE_ONLY_SAYS, unitTunes } from '../lib/
 import { useTunerOnly } from '../lib/tunerWhereHere'
 import LineUp from '../components/LineUp'
 import { useWatchPages } from '../lib/watchPages'
+import { useWearStays } from '../lib/wearStays'
 import { appleScreenOpens, bluetoothSupported, lookForAdapterAgain, openForCustomersHere, opensApplesScreen, useBluetoothAdmin, useBluetoothAllowed, useBluetoothNoClick, useBluetoothOn, useCableNow, useMidiJacks, useUnitsOnBluetoothCount } from '../lib/bluetooth'
 import { CABLE_LOOK_AGAIN, CABLE_NO_SIGNAL, CABLE_PAGE_SUB, CABLE_ROW_ON, cableChain, cableComputerNote, cableRowWord } from '../lib/cableWords'
 import { BLUETOOTH_ROW_OFF, BLUETOOTH_WAYS_SHORT, NO_SIGNAL_BLUETOOTH, quietCardLine } from '../lib/bluetooth-gear'
@@ -446,8 +448,9 @@ export default function Settings({
 
   const conflict = hostConflict(hosts, chosen)
   const clickSetting = useMetronome()
-  /* The watch's pages and its tuner's switch (lib/watchPages), read here so the tips on the Apple Watch page (watchHow) are drawn again when one changes. */
+  /* The watch's pages and its tuner's switch (lib/watchPages), read here so the tips on the Apple Watch page (watchHow) are drawn again when one changes; and, on an Android phone, whether the watch works with the phone locked (lib/wearStays), which changes the first of them. */
   useWatchPages()
+  useWearStays()
   const rigSlug = useRig((s) => s.deviceSlug)
   const tunerOnly = useTunerOnly()
   const rigBpm = useRig((s) => s.bpm)
@@ -2340,6 +2343,8 @@ export default function Settings({
                 day). Draws nothing until the watch has said it knows how
                 (components/WatchTunerStays). */}
             <WatchTunerStays />
+            {/* "Why does the phone app have to stay open?" (28 December 2026). Draws nothing but on an Android phone that can keep the app going for its watch (components/WearStays). */}
+            <WearStays />
             {/* "How can we diagnose this?" (28 December 2026, of a Wear OS watch that did not answer): which half of the link is silent, with nothing sent to the unit. */}
             <WatchCheck />
 

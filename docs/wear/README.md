@@ -27,10 +27,11 @@ password, a file on his computer or a new Google robot.
   nothing the watch asks can be done. (Until phone app 3.0.76 the phone
   still answered "Play is listening" there, so the watch drew live tiles
   and lost every tap: 28 December 2026.) An Android phone is not woken by
-  the watch the way an iPhone is. Working with the phone locked would be a
-  phone build: the module holding the phone awake for some seconds at each
-  request, as the iPhone's does, and answering `wakes` true, which makes
-  lib/wearScreen stand aside by itself.
+  the watch the way an iPhone is, until the build that carries
+  docs/pending/wear-wakes.patch: from it on the phone keeps the app going for
+  the watch while it is locked or another app is open, for an hour after
+  either was last used, with a switch on the watch's page in Settings
+  (docs/pending/README.md, *wear-wakes*, says how).
 - **Android phones only.** A Wear OS watch paired with an iPhone cannot use
   Google's watch link, and the watch says so. And phones, not tablets: a
   Wear OS watch pairs with a phone, so an Android tablet shows none of the
@@ -281,6 +282,44 @@ with only his own account on it.
     is a fixed watch release, or replacing the watch's release with an
     empty one.
 
+### Before the phone build that wakes for the watch
+
+The next Android build carries docs/pending/wear-wakes.patch, which keeps the
+app going for the watch with the phone locked. It uses a kind of service that
+Google Play wants declared before a build with it can be released: Play
+Console → Policy and programs → App content → Foreground service permissions.
+No tool here can do it (Google has no interface for that page), so it is
+Justin's or GrokBot's, once the build is in Play's library:
+
+- **Type:** Connected device.
+- **Use case:** Continuous data transfer to an external device.
+- **What it does:** "Fractal Remote is a remote control for guitar amp
+  modelers. The player connects their unit to the phone inside the app, over
+  Bluetooth or through a computer. When they lock the phone or open another
+  app, this service keeps that connection open so their Wear OS watch can
+  switch scenes and pedals on the unit. It runs only while a watch with the
+  app is paired, ends an hour after either was last used, ends when the app
+  is opened or swiped away, and can be switched off in Settings."
+- **If it is delayed or stopped:** "The player is on stage with the phone in a
+  pocket. A tap on the watch would not reach the unit, so the sound would not
+  change when it has to."
+- **The video,** about half a minute, filmed with another phone, in one take:
+  1. Fractal Remote open on the Bluetooth page. Tap Connect, and Play comes up
+     with the unit's scenes. (Google wants the connecting shown inside the
+     app, never in the phone's own settings.)
+  2. Lock the phone and put it face up on the table.
+  3. Tap two scenes on the watch, with the unit's own screen changing in the
+     picture.
+  4. Unlock the phone: Play shows the same scene.
+  5. Settings → Help → Wear OS watch, and the switch, Watch works with the
+     phone locked.
+  Put it on YouTube as Unlisted and paste the link. The unit is seen only in
+  this private video, as in the one for Apple.
+
+And with the watch's next release after that build is live: its waiting page
+says "with the phone unlocked" (Words.kt KEEP_PLAY_OPEN), which is then only
+true of an older phone app.
+
 ## What only a real watch can show
 
 None of this has run on a watch. On GitHub the app itself has run on a
@@ -306,7 +345,9 @@ its Wear OS internal testing track:
 - A tap on the watch landing on the unit within about a second and a half;
   and with the phone locked, or another app in front, the first tap
   bringing up "Open Fractal Remote on your phone" rather than lighting a
-  tile that goes back.
+  tile that goes back. From the build that wakes for the watch: a tap landing
+  with the phone locked for a minute, for a quarter of an hour (the first may
+  not; the next should) and past the hour; and the phone's battery over a set.
 - The crown or the bezel turning a knob in quick edit: how far one full
   turn of the knob takes (about three turns of the crown, a guess), the tick
   felt each step, and a Samsung watch's turning bezel.

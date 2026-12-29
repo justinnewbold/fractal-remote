@@ -18,6 +18,7 @@ import { onQuickChange, quickAsked, quickFollows, quickHeard, quickToSend } from
 import { checkOver, checkPicture, checkTapped } from './watchCheck'
 import { onWear, wearAllowed, wearShut } from './wearHere'
 import { useOffScreen } from './wearScreen'
+import { useWearStay, wearStays } from './wearStays'
 
 /*
  * THE APPLE WATCH, FROM THE PHONE'S SIDE.
@@ -154,18 +155,19 @@ function appleHow() {
  * Apple Watch's lines that name an iPhone or the Digital Crown: the same
  * pages in the same order, a crown or a bezel to move between them. The
  * rest (a scene, a pedal, Tempo's tap, the tuner) is the same watch and
- * the same words, so they are not copied. A Wear OS watch never wakes the
- * phone (its module's wakes() is false), so the locked-phone lines are
- * never this phone's; mapped all the same, to the open line, so nothing
- * about an iPhone can reach an Android screen.
+ * the same words, so they are not copied. The locked-phone lines are for a
+ * build whose module wakes for its watch (lib/wearStays; no copy from before
+ * it does), and with the player's switch off that phone is told what one
+ * from before is: keep it open.
  */
 export const WEAR_HOW_OPEN = 'Keep the Play screen open on your phone while you use the watch. The watch works through this app, so it stops while the phone is locked or another app is open over it.'
 export const WEAR_HOW_PAGES = 'Swipe up or down on the watch, or turn its crown or bezel, to move between its four pages: Scenes, Pedals, Presets and Tuner.'
 export const WEAR_HOW_PAGES_TEMPO = 'Swipe up or down on the watch, or turn its crown or bezel, to move between its pages: Scenes, Pedals, Presets, Tempo and Tuner.'
+/* The hour is WearRules.kt's WEAR_STAY_MS; a connection to a computer is joined again after a pause of ten minutes (WEAR_AWAKE_MS), which is the tap that may not go through. */
+export const WEAR_HOW_LOCKED =
+  'Start with Fractal Remote on the Play screen of your phone. Then you can lock the phone or open another app, and the watch goes on working for an hour after you last used it. After that, or if you swipe Fractal Remote closed on the phone, open it there again. The first tap after a long pause may not go through, so tap again straight away. The live tuner needs the phone open.'
 const WEAR_SAYS = new Map([
   [WATCH_HOW_OPEN, WEAR_HOW_OPEN],
-  [WATCH_HOW_LOCKED, WEAR_HOW_OPEN],
-  [WATCH_HOW_LOCKED_HERE, WEAR_HOW_OPEN],
   [WATCH_HOW[1], WEAR_HOW_PAGES],
   [WATCH_HOW_PAGES_TEMPO, WEAR_HOW_PAGES_TEMPO]
 ])
@@ -173,7 +175,9 @@ const WEAR_SAYS = new Map([
 /** How the watch is used, in this watch's words: the Apple Watch's, or on an Android phone a Wear OS watch's, line for line. */
 export function watchHow() {
   const lines = appleHow()
-  return onWear() ? lines.map((line) => WEAR_SAYS.get(line) || line) : lines
+  if (!onWear()) return lines
+  const locked = wearStays() ? WEAR_HOW_LOCKED : WEAR_HOW_OPEN
+  return lines.map((line) => (line === WATCH_HOW_LOCKED || line === WATCH_HOW_LOCKED_HERE ? locked : WEAR_SAYS.get(line) || line))
 }
 
 /** A watch is paired with this phone and has the watch app on it. False on any doubt. */
@@ -272,6 +276,8 @@ export function useWatchBridge(picture, step) {
   const awake = picture.awake !== false
   /* And whether the app has left an Android phone's screen, locked or covered by another app, where nothing the watch asks can be done (lib/wearScreen). Never true on an iPhone. */
   const offScreen = useOffScreen(watchWakes)
+  /* Where the phone can keep the app going for its watch, it is asked to while Play is here and a unit has been reached (lib/wearStays). Nothing on an iPhone, or on an Android copy from before that. */
+  useWearStay(link, { here: awake && onWear() && !wearShut(), reached: picture.linked === true })
   const sender = useRef(null)
   const last = useRef(null)
   /* What the last picture was made from, so it can be made again the moment the watch says what it knows (the hello, below). */
@@ -346,6 +352,8 @@ export function useWatchBridge(picture, step) {
       last.current = pictured(lastFrom.current)
       sender.current.push(last.current)
     })
+    /* What the phone did when it was asked to keep the app going for the watch (WearGoing.kt), in the log, since only the phone knows. */
+    const told = onWear() && watchWakes() ? watch.addListener?.('onSaid', (event) => logDebug('watch', event?.said || '')) : null
     const sub = watch.addListener?.('onCommand', (event) => {
       if (checking) return
       let msg = null
@@ -579,6 +587,7 @@ export function useWatchBridge(picture, step) {
         .catch((err) => logDebug('watch', 'not sent', err?.message || String(err)))
     })
     return () => {
+      told?.remove?.()
       sub?.remove?.()
       onQuickChange(null)
       unbeat()
