@@ -335,9 +335,8 @@ for GrokBot on 29 December 2026:
    from Google Play, which has the same key, and keeps the sign-in.
 4. Film, then fill in the declaration above and carry on with the release.
 
-NOT KNOWN: the page does not say whether that download is offered for a
-bundle that is only in a draft. If it is not there after step 1, say so here
-and stop: never publish to get at it. Not internal app sharing, which signs
+SEEN, 29 December 2026 (GrokBot): the download IS offered for a bundle that
+is only in a draft, so nothing has to be published to get at it. Not internal app sharing, which signs
 the app with a key of its own (answer 9844679), so the watch would not find
 it. And if Google refuses the declaration, the build goes again without
 wear-wakes.patch, which is another Android build and Justin's yes.

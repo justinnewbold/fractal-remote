@@ -4633,8 +4633,12 @@ alone, and an Android phone that keeps going for its watch while locked.
 THE iPHONE GOES FIRST, BY ITSELF: "can you submit the iOS to review so that
 will release automatically once it's done being checked by Apple?" (Justin,
 29 December 2026). Its texts are written by store-text and it is sent by
-store-submit (CLAUDE.md, *THE iPHONE'S 3.0.80 GOES FIRST*). Nothing here has
-been sent to Google.
+store-submit (CLAUDE.md, *THE iPHONE'S 3.0.80 GOES FIRST*). SENT TO APPLE 29
+December 2026 (store-submit run 52588974920: WAITING_FOR_REVIEW, release
+after approval). Android's was handed to GrokBot the same day with
+docs/play-console/sheet-4-release.txt, WITHOUT THE VIDEO, on his word ("send
+without video"): the form's video box is left empty, and nothing is sent if
+the form will not save so.
 
 ### Before it can go to either store
 
@@ -4732,29 +4736,44 @@ Videos:
 • Quicker, steadier Bluetooth, and two crashes fixed.
 ```
 
-### Google Play App access, 3.0.80: what changes in 3.0.0's
+### Google Play App access, 3.0.80
 
-The whole note is 3.0.0's (*Google Play App access, 3.0.0*, above) with
-these changed, since a VP4 is driven as an AM4 for every account (3.0.23)
-and Edit's words named it as the one left out:
+The whole note, in place of 3.0.0's, in docs/play-console/sheet-4-release.txt.
+What changed: a VP4 is driven as an AM4 for every account (3.0.23), so
+nothing leaves it out; and three paragraphs after the NAM one, the watch
+(store/google-play/wear-drafts.md's, shorter), the service that keeps the
+phone going for it, and Google's review dialog.
 
-- "an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer (a VP4: presets and
-  scenes), through" → "an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer,
-  through"
-- "on an AM4, FM3, FM9 or Axe-Fx III: once connected" → "on any of those
-  units: once connected"
-- "work there too. Not on a VP4. It talks" → "work there too, where the unit
-  has them. It talks"
-- "on an Axe-Fx III, an AM4 with firmware 3.00 or an FM9" → "on an Axe-Fx
-  III, a VP4, an AM4 with firmware 3.00 or an FM9"
-- And one paragraph after the NAM one: "With a Wear OS watch that has the
-  app, the phone keeps its connection to the unit while it is locked, so the
-  watch still works (a connected device foreground service, for an hour
-  after the last use). Settings → Help → Wear OS watch → Watch works with the
-  phone locked switches it off."
-- And one after that: "After a preset is saved the app may show Google
-  Play's own review dialog, on a phone that has had a unit connected on four
-  different days, and at most every 120 days. Never in the demo."
+```
+This account has the full version.
+
+No hardware? The app has a full demo that needs no account and no gear:
+  1. Tap "Get started"
+  2. Tap "Got it"
+  3. Tap "Start free demo"
+  4. Choose any unit, tap "Play with ...", then "Let’s go"
+The demo's Edit opens the editor on a simulated unit, the way it works through a computer.
+
+Delete account: Settings (the gear, top right) → the account card at the top → Delete account → "Delete my account". A new account without the full version opens on the purchase page instead, and Delete account is at the foot of that page. Please try it on a new account, not this one.
+
+Free 7-day trial: a NEW account (not this one) sees "Start 7-day free trial" on the purchase page. One per account and one per device. It ends by itself after 7 days and charges nothing.
+
+Bluetooth, part of the full version: the phone controls an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer, through a Bluetooth MIDI adapter on the unit's MIDI jacks, or a USB cable into the phone. Settings (the gear, top right) → My rig → Bluetooth. The row is there only on a device with both MIDI and Bluetooth LE, so an emulator without them does not show it. Tap a unit, then Connect. Only then does Android ask for Nearby devices (Location on Android 11 and older, which Android needs to find a Bluetooth device; the app never reads where the phone is).
+
+Edit over Bluetooth or a USB cable, on any of those units: once connected, Play → Edit turns knobs, changes models, switches blocks on and off, picks a block's channel and its list settings, and Saves over the preset the unit is on. Edit chain moves, adds and removes blocks, Clear this preset empties one, and Quick build fills an empty preset. Rename, Copy channel, modifiers, the cab picker, the looper's buttons, the unit's metronome click and an FM3's Footswitches page work there too, where the unit has them. It talks only to the unit, through no server. A video of Bluetooth on a real AM4: [Bluetooth video link]
+
+NAM and TONE3000: on an Axe-Fx III, a VP4, an AM4 with firmware 3.00 or an FM9 with firmware 13.00, holding a NAM block on Play, or Settings → TONE3000, opens TONE3000 (tone3000.com, a third-party library of NAM captures) to search, preview and get a capture onto the unit. Searching and TONE3000's own sign-in page work in the demo, with a free TONE3000 account (this review account is not one); Preview and Get need a real unit with a NAM block. Settings → My rig → TONE3000 signs out of it, and so does the app's own Sign out.
+
+Wear OS watch: the watch app works through the phone app and has no sign-in of its own. Pair the watch with an Android phone that has this version, sign in on the phone with this account (or use the demo) and open Play. Then open Fractal Remote on the watch and swipe up or down between Scenes, Pedals, Presets, Tempo and Tuner. A scene or a pedal tapped on the watch changes on the phone's Play screen too; hold a pedal for its channels and quick edit. A Wear OS watch paired with an iPhone cannot use Google's watch link, and the watch app says so.
+
+Foreground service (connected device), new in this version: with a watch that has the app paired and a real unit connected, locking the phone or opening another app keeps the connection to the unit going, so the watch still works. It ends an hour after the last use, and Settings → Help → Wear OS watch → Watch works with the phone locked switches it off.
+
+Review dialog, new in this version: after a preset is saved the app may show Google Play's own review dialog, on a phone that has had a unit connected on four different days, and at most every 120 days. Never in the demo.
+
+Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's volume button need a real unit.
+
+Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has things still being finished (preset tiles, layouts for tablets and folding phones, and menus on a held scene or preset name). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
+```
 
 ## Kept for the record: the 1.87.1 texts (not for pasting)
 
