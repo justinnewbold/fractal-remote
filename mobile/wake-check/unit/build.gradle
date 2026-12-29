@@ -34,6 +34,9 @@ android {
   testOptions {
     unitTests.includeAndroidResources = true
     unitTests.all {
+      /* The pretend Android itself, which Robolectric fetches as the tests start: from the same copy (settings.gradle). */
+      systemProperty 'robolectric.dependency.repo.id', 'google-maven-central'
+      systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
       testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
     }
   }

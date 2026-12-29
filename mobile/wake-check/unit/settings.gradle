@@ -1,7 +1,8 @@
+/* Google's own copy of Maven Central is asked first: Maven itself turns GitHub's shared machines away when they ask too often (429), and Gradle stops there rather than ask the next. */
 pluginManagement {
-  repositories { google(); mavenCentral(); gradlePluginPortal() }
+  repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
-  repositories { google(); mavenCentral() }
+  repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral() }
 }
 rootProject.name = 'wake-check'
