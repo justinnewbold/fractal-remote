@@ -293,16 +293,10 @@ Justin's or GrokBot's, once the build is in Play's library:
 
 - **Type:** Connected device.
 - **Use case:** Continuous data transfer to an external device.
-- **What it does:** "Fractal Remote is a remote control for guitar amp
-  modelers. The player connects their unit to the phone inside the app, over
-  Bluetooth or through a computer. When they lock the phone or open another
-  app, this service keeps that connection open so their Wear OS watch can
-  switch scenes and pedals on the unit. It runs only while a watch with the
-  app is paired, ends an hour after either was last used, ends when the app
-  is opened or swiped away, and can be switched off in Settings."
-- **If it is delayed or stopped:** "The player is on stage with the phone in a
-  pocket. A tap on the watch would not reach the unit, so the sound would not
-  change when it has to."
+- **Nothing else to write.** SEEN, 29 December 2026 (GrokBot): the form is a
+  tick and a Video link, no box for words, and Save stays grey without the
+  link. It is not on App content at all until it has been filled in: it opens
+  from the error on the release's own preview page.
 - **The video,** about half a minute, filmed with another phone, in one take:
   1. Fractal Remote open on the Bluetooth page. Tap Connect, and Play comes up
      with the unit's scenes. (Google wants the connecting shown inside the

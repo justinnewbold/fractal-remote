@@ -4636,9 +4636,10 @@ will release automatically once it's done being checked by Apple?" (Justin,
 store-submit (CLAUDE.md, *THE iPHONE'S 3.0.80 GOES FIRST*). SENT TO APPLE 29
 December 2026 (store-submit run 52588974920: WAITING_FOR_REVIEW, release
 after approval). Android's was handed to GrokBot the same day with
-docs/play-console/sheet-4-release.txt, WITHOUT THE VIDEO, on his word ("send
-without video"): the form's video box is left empty, and nothing is sent if
-the form will not save so.
+docs/play-console/sheet-4-release.txt, first WITHOUT THE VIDEO, on his word
+("send without video"), and GOOGLE WOULD NOT TAKE IT: the form's Save stays
+grey until its Video link has something in it, and the release cannot be
+saved without the form. Nothing was sent. The sheet asks for the link now.
 
 ### Before it can go to either store
 

@@ -1,20 +1,20 @@
 INSTRUCTIONS FOR GROKBOT
 Google Play Console, app "Fractal Remote". Sheet 4: release Android 3.0.80 to production.
 
-You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the five jobs below, in order, and nothing else. Then report back (the list is at the end).
+You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the four jobs below, in order, and nothing else. Then report back (the list is at the end).
 
-WHAT THIS SHEET DOES. The Android app version 3.0.80 (version code 19) is already in a draft on the Production page. This sheet answers one form Google has for it, finishes that release, replaces one note Google's reviewers read, and sends it all to Google for review. Once Google approves, it goes to every Android customer. Justin has asked for this, and has decided to send it without a video.
+WHAT THIS SHEET DOES. The Android app version 3.0.80 (version code 19) is already in a draft on the Production page, with its release notes in. This sheet answers the one form Google has for it, saves that release, replaces one note Google's reviewers read, and sends it all to Google for review. Once Google approves, it goes to every Android customer. Justin has asked for this. He gives you one link with this sheet: a YouTube video. If he has not given you a youtube.com or youtu.be link, STOP and ask him for it.
 
 RULES. Read these first.
 1. If a page does not look like a step says, a button is missing or greyed out, or Play Console asks you something this sheet does not answer: STOP THAT JOB. Leave the page without saving (use "Cancel" or "Discard changes" on a form you were editing; never "Discard release" and never "Delete"). If the browser itself then asks "Leave site?", choose "Leave". Leave the draft release on the Production page as it is. Write down what you see, word for word. Then follow the line at the end of that job that says which jobs to skip. Do not guess and do not try another way.
-   EXCEPT in Job 4: never write down, copy or report the text of the "Any other information" box (old or new), the username or the password. For a STOP in Job 4, report only which step stopped it and why, in your own words (for example: "two links found", "password box empty", "the text was cut off before its end"). Never quote a word from the box.
+   EXCEPT in Job 3: never write down, copy or report the text of the "Any other information" box (old or new), the username or the password. For a STOP in Job 3, report only which step stopped it and why, in your own words (for example: "two links found", "password box empty", "the text was cut off before its end"). Never quote a word from the box.
 2. Menu names can differ a little from this sheet. Where two names are given, either one is fine.
-3. Do NOT click any of these, anywhere: "Publish", "Save and publish", "Start rollout", "Start rollout to Production", "Save as draft", "Save for later", "Promote release", "Upload", "Create new release", "Remove changes from review", "Halt rollout", "Pause track", "Resume track", "Create track", "Create closed testing track", "Opt in", "Opt out", "Unpublish", "Delete", "Discard release", or anything about Wear OS, a form factor or a testing track. "Send for review" only in Job 5.
+3. Do NOT click any of these, anywhere: "Publish", "Save and publish", "Start rollout", "Start rollout to Production", "Save as draft", "Save for later", "Promote release", "Upload", "Create new release", "Remove changes from review", "Halt rollout", "Pause track", "Resume track", "Create track", "Create closed testing track", "Opt in", "Opt out", "Unpublish", "Delete", "Discard release", or anything about Wear OS, a form factor or a testing track. "Send for review" only in Job 4.
 4. Do NOT change any of these: the store listing (its words or pictures), prices, in-app products, countries or regions, the content rating, Data safety, Managed publishing, App integrity or App signing, API access or any key, users and permissions, or any testing track (the internal testing track is paused: leave it exactly as it is).
 5. Do not upload any file or picture.
-6. Do not type any email address or password anywhere. In Job 4 you will open a page that holds a private sign-in for Google's reviewers: do not change, clear, copy or report its username or password.
-7. Job 4 has one private web link. Keep it only in your own working notes for that job. Do not put it in your report.
-8. NO VIDEO. Google may ask for a link to a video. There is none. Leave that box empty. Never put any other link, word or character in it to get past it.
+6. Do not type any email address or password anywhere. In Job 3 you will open a page that holds a private sign-in for Google's reviewers: do not change, clear, copy or report its username or password.
+7. Job 3 has one private web link. Keep it only in your own working notes for that job. Do not put it in your report.
+8. The only link you type anywhere is the YouTube link Justin gave you, in the "Video link" box in Job 2, and the private link you put back in Job 3.
 
 ------------------------------------------------------------
 JOB 1. Look first, and click nothing
@@ -27,39 +27,12 @@ If Managed publishing is ON: STOP THE WHOLE SHEET here and report it. (It should
 If "Changes not yet sent for review" is NOT empty: STOP THE WHOLE SHEET here and report that list, word for word. Something listed under "Changes in review" is fine: carry on.
 
 ------------------------------------------------------------
-JOB 2. The foreground service form, with no video
+JOB 2. The foreground service form with the video, then save the release
 ------------------------------------------------------------
-Where: left menu "Monitor and improve" > "Policy and programs" > "App content" (in an older layout: "Policy" > "App content"). Look for "Foreground service permissions" (it may be under "Need attention" or "Actioned").
-If it is not listed anywhere on that page: write that down and go to Job 3.
-1. Open it ("Start", "Start declaration" or "Manage").
-2. It should name one kind only: connected device (FOREGROUND_SERVICE_CONNECTED_DEVICE). If it names any other kind as well: STOP THE WHOLE SHEET, click "Cancel", and report the names.
-3. Where it asks what the app uses it for, tick "Continuous data transfer to an external device" and nothing else. If that choice is not there: STOP THE WHOLE SHEET, click "Cancel", and report every choice, word for word.
-4. If there is a box for describing what it does or why it is needed, paste exactly this:
-
-==================== WHAT IT DOES: COPY FROM THE NEXT LINE ====================
-Fractal Remote is a remote control for Fractal Audio guitar units. The player connects their unit inside the app. When they lock the phone or open another app, this service keeps that connection open so their Wear OS watch can switch scenes and pedals on the unit. It runs only while a watch with the app is paired, ends an hour after the last use, and can be switched off in Settings. It needs a unit and a watch to run, so no video is attached.
-==================== WHAT IT DOES: STOP AT THE LINE ABOVE ====================
-
-5. If there is a separate box about what happens if it is delayed, deferred or interrupted, paste exactly this:
-
-==================== IF DELAYED: COPY FROM THE NEXT LINE ====================
-The player is on stage with the phone in a pocket. A tap on the watch would not reach the unit, so the sound would not change when it has to.
-==================== IF DELAYED: STOP AT THE LINE ABOVE ====================
-
-6. The box for a video link: leave it EMPTY.
-7. Check that the end of each text is there and was not cut off. If one was cut off: STOP THE WHOLE SHEET, click "Cancel", and report how many characters the box takes.
-8. Click "Save" (or "Submit", whichever is the form's own last button). Never "Save as draft".
-   If it will not save without a video: click "Cancel" (or "Discard changes"), STOP THE WHOLE SHEET, and report its exact words. That is a real answer Justin needs, not a failure.
-9. If the form asks anything else: STOP THE WHOLE SHEET, click "Cancel", and report the question word for word.
-
-------------------------------------------------------------
-JOB 3. Finish the release that is in the draft, saved and not yet sent
-------------------------------------------------------------
-Where: left menu "Test and release" > "Production".
+Where: left menu "Test and release" > "Production". (The form is reached only from the release's own error message.)
 1. Click "Edit release" on the draft. If the only button is "Create new release": STOP THIS JOB.
 2. It should hold version code 19 and version name 3.0.80. If it holds anything else as a new bundle: STOP THIS JOB.
-3. "Release name": leave it as it is.
-4. "Release notes": the box has a line <en-US> and a line </en-US>. Replace whatever is between those two lines with exactly the nine lines between the rows of equals signs below. Keep the <en-US> and </en-US> lines. If the box shows other languages too, leave them as they are.
+3. "Release name": leave it as it is. "Release notes": between the lines <en-US> and </en-US> there should be exactly the nine lines between the rows of equals signs below. If they are not the same, replace them with these.
 
 ==================== RELEASE NOTES: COPY FROM THE NEXT LINE ====================
 • Hold a pedal and tap its model’s name to pick another.
@@ -73,18 +46,19 @@ Where: left menu "Test and release" > "Production".
 • Quicker, steadier Bluetooth, and two crashes fixed.
 ==================== RELEASE NOTES: STOP AT THE LINE ABOVE ====================
 
-5. Click "Next".
-6. The preview page may show errors and warnings.
-   - An ERROR (red) about foreground service permissions: write it down word for word. If Job 2 found no form, click the link in that error to open it, do Job 2 from its step 2, then come back to this job's step 1, once only. If Job 2 is already done, or the error is still there after it: STOP THIS JOB.
-   - Any other ERROR (red): STOP THIS JOB. Do not save. Write it down word for word.
-   - WARNINGS (yellow): write each one down word for word, and carry on.
-7. If the page asks for a rollout percentage ("Roll-out percentage" or "Staged roll-out"): set it to 100. If it asks about countries or regions, change nothing.
-8. Click the button that reads exactly "Save" (or "Save changes"). Never "Save as draft", and never any button with the word "Publish" or "rollout" in it. If Play then shows a box that says to go to Publishing overview to send the change for review, close it or click "Go to Publishing overview", but do NOT send anything yet.
+4. Click "Next". The preview should show one error: "You must let us know whether your app uses any Foreground Service permissions." Click the link in that error to open the form. If there is any other error: STOP THIS JOB.
+5. The form should name one kind only: FOREGROUND_SERVICE_CONNECTED_DEVICE. If it names any other kind as well: click "Discard" and STOP THIS JOB.
+6. Under "What tasks require your app to use the FOREGROUND_SERVICE_CONNECTED_DEVICE permission?", tick "Continuous data transfer to an external device" and nothing else.
+7. In "Video link", paste the YouTube link Justin gave you.
+8. Click "Save". If it stays greyed out, or an error shows: write the words down, click "Discard", and STOP THIS JOB.
+9. Go back to the release: "Test and release" > "Production" > "Edit release" > "Next". The error should be gone. If any ERROR (red) is left: STOP THIS JOB and write it down word for word. WARNINGS (yellow): write each one down and carry on.
+10. The roll-out percentage should be 100. If it is not, set it to 100. Change nothing about countries.
+11. Click the button that reads exactly "Save" (or "Save changes"). Never "Save as draft", and never any button with the word "Publish" or "rollout" in it. If Play then shows a box that says to go to Publishing overview to send the change for review, close it or click "Go to Publishing overview", but do NOT send anything yet.
    If there is no plain "Save" / "Save changes" button, and what is offered reads "Publish", "Save and publish", "Start rollout", "Start rollout to Production" or "Send for review": STOP THIS JOB, click nothing, and report the buttons' exact words.
-If this job stopped: skip Jobs 4 and 5, and go to the report.
+If this job stopped: skip Jobs 3 and 4, and go to the report.
 
 ------------------------------------------------------------
-JOB 4. App access: replace the note for Google's reviewers
+JOB 3. App access: replace the note for Google's reviewers
 ------------------------------------------------------------
 Where: left menu "Monitor and improve" > "Policy and programs" > "App content" (in an older layout: "Policy" > "App content") > "App access" (it may be called "Sign-in details") > "Manage".
 The page should say that all or some functionality is restricted, with ONE set of sign-in instructions listed.
@@ -134,18 +108,18 @@ Only on the developer's own account: Settings has Developer pages (messages, cus
    If any of the four is not so (for example the end of the text is missing because the box cut it off, or Play shows a "too long" message): STOP THIS JOB and click "Cancel", so the old text stays.
 7. Look again at "Username" and "Password": both must still have something in them. If either is now empty: click "Cancel" and STOP THIS JOB.
 8. Click "Apply" (or "Save" / "Update") on that set, then "Save" on the App access page if it has one.
-If this job stopped, the old note stays as it was, which is fine: carry on to Job 5, and say in your report that this job stopped.
+If this job stopped, the old note stays as it was, which is fine: carry on to Job 4, and say in your report that this job stopped.
 
 ------------------------------------------------------------
-JOB 5. Send it to Google
+JOB 4. Send it to Google
 ------------------------------------------------------------
 Where: left menu "Publishing overview".
 1. Write down, word for word, what is now listed under "Changes not yet sent for review" and under "Changes in review".
 2. Check the list under "Changes not yet sent for review". It should hold these, and nothing else:
    - the Production release 3.0.80 (it may be worded "Production: 19 (3.0.80)" or "Release ... to Production"),
-   - App access, only if Job 4 saved (it may be worded "App content › App access" or "Sign-in details"), and
-   - Foreground service permissions, if Job 2 was done (it may not be listed by itself).
-3. Only if Job 3 finished, AND the release is there, AND nothing is there that is not in step 2: click "Send changes for review" (it may read "Send 1 change for review", "Send 2 changes for review", "Send 3 changes for review" or "Send for review"). If Play shows a box saying the app may go to the back of the review queue because other changes are in review, that is expected: confirm. If a box says anything else (for example that the changes already in review will be cancelled, withdrawn or sent again), click Cancel, send nothing, and report its exact words.
+   - App access, only if Job 3 saved (it may be worded "App content › App access" or "Sign-in details"), and
+   - Foreground service permissions (it may not be listed by itself).
+3. Only if Job 2 finished, AND the release is there, AND nothing is there that is not in step 2: click "Send changes for review" (it may read "Send 1 change for review", "Send 2 changes for review", "Send 3 changes for review" or "Send for review"). If Play shows a box saying the app may go to the back of the review queue because other changes are in review, that is expected: confirm. If a box says anything else (for example that the changes already in review will be cancelled, withdrawn or sent again), click Cancel, send nothing, and report its exact words.
 4. If the list holds ANYTHING else (the store listing, Data safety, Wear OS, a form factor, a testing track, anything at all), or the release is missing, or it is empty: do NOT send. Report the list.
 5. If Play says that the changes already in review must finish first, or offers "Remove changes from review": click nothing, and report its exact words.
 6. If Publishing overview shows an error or a "fix before sending" message: click nothing, and report it.
@@ -156,8 +130,7 @@ Do not turn Managed publishing on or off.
 REPORT BACK TO JUSTIN (he will pass it on)
 ------------------------------------------------------------
 1. Job 1: the two lists, word for word, and whether Managed publishing is on or off.
-2. Job 2: whether the form was there; every choice and box it had, word for word; what it said about the video; and whether it saved.
-3. Job 3: what the draft held; every error and warning on the preview, word for word; the rollout percentage if one was shown; and the exact words of the button you pressed to save.
-4. Job 4: how many sets of sign-in instructions were listed; whether the username and password boxes had something in them before and after (yes or no only, never what they hold); whether the four checks passed; and whether you saved. Do NOT include the link.
-5. Job 5: the lists before sending, whether you sent, the exact words of the button you pressed, and what is under "Changes in review" afterwards.
-6. Any job you stopped, and exactly what you saw (for Job 4, never the box's text, the link, the username or the password). Anything at all that did not look the way this sheet said.
+2. Job 2: whether the form took the link and saved; every error and warning on the preview, word for word; and the exact words of the button you pressed to save the release.
+3. Job 3: how many sets of sign-in instructions were listed; whether the username and password boxes had something in them before and after (yes or no only, never what they hold); whether the four checks passed; and whether you saved. Do NOT include the link.
+4. Job 4: the lists before sending, whether you sent, the exact words of the button you pressed, and what is under "Changes in review" afterwards.
+5. Any job you stopped, and exactly what you saw (for Job 3, never the box's text, the link, the username or the password). Anything at all that did not look the way this sheet said.
