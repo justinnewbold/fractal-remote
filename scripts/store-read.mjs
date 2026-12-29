@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { APPLE } from '../shared/stores.mjs'
+import { ranOn } from './store-submit.mjs'
 import { token } from './store-text.mjs'
 
 /** The newest this many iOS versions are shown, newest first. */
@@ -79,6 +80,14 @@ async function main() {
     if (res.status === 404 && missingIsNone) return null
     if (!res.ok) throw new Error(`GET ${path} answered ${res.status}: ${body.slice(0, 600)}`)
     return body ? JSON.parse(body) : null
+  }
+
+  /* What TestFlight has the newest build on, by model and system and nobody's name: the notes' Tested on line is written from it. */
+  const { data: builds } = await get(`/v1/builds?filter[app]=${APPLE.id}&sort=-uploadedDate&limit=1`)
+  const newest = builds?.[0]?.attributes?.version
+  if (newest) {
+    const { data: testers } = await get(`/v1/betaTesters?filter[apps]=${APPLE.id}&fields[betaTesters]=appDevices&limit=200`)
+    console.log(`TestFlight: build ${newest} is on ${ranOn(testers, newest).join('; ') || 'no device it knows of'}\n`)
   }
 
   const { data: infos } = await get(`/v1/apps/${APPLE.id}/appInfos`)

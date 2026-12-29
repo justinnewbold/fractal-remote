@@ -37,14 +37,19 @@ export function tint(hex, alpha) {
  * Classic draws neither the glow nor the green wash (no shadow and no sheen
  * there): the ring, the dot and the tag say it. `busy` is the
  * card tapped while it is switched to: Switching… in place of its tag.
+ *
+ * `hue` is the colour that means good on it: the green of a computer that
+ * answers, or Bluetooth's blue on a unit reached over Bluetooth, as the top
+ * bar's own word is ("Make it so the Bluetooth things that say ready and
+ * online are blue instead of green", Justin, 29 December 2026).
  */
-export default function UnitCard({ card, busy = false, disabled = false, onPress, version = null }) {
+export default function UnitCard({ card, busy = false, disabled = false, onPress, version = null, hue = color.ok }) {
   /* The computer app's version, beside the computer's name, handed in by whoever draws the card. */
   const where = [card.where, version].filter(Boolean).join(' · ')
   const spoken = version ? `${card.said}, computer app version ${String(version).replace(/^v/, '')}` : card.said
   const lit = card.on
   const glow = lit && !classic()
-  const dot = lit ? color.ok : card.plugged ? tint(color.ok, 0.55) : color.silkFaint
+  const dot = lit ? hue : card.plugged ? tint(hue, 0.55) : color.silkFaint
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,10 +63,10 @@ export default function UnitCard({ card, busy = false, disabled = false, onPress
       style={({ pressed }) => ({
         borderRadius: cardCorner(),
         borderWidth: 1,
-        borderColor: lit ? tint(color.ok, 0.25) : color.rule,
+        borderColor: lit ? tint(hue, 0.25) : color.rule,
         backgroundColor: color.panel,
-        experimental_backgroundImage: glow ? `linear-gradient(180deg, ${tint(color.ok, 0.09)} 0%, ${tint(color.ok, 0.03)} 100%)` : undefined,
-        boxShadow: glow ? `0 0 12px ${tint(color.ok, 0.35)}` : undefined,
+        experimental_backgroundImage: glow ? `linear-gradient(180deg, ${tint(hue, 0.09)} 0%, ${tint(hue, 0.03)} 100%)` : undefined,
+        boxShadow: glow ? `0 0 12px ${tint(hue, 0.35)}` : undefined,
         paddingHorizontal: space.md,
         paddingVertical: space.md,
         gap: space.xs,
@@ -74,7 +79,7 @@ export default function UnitCard({ card, busy = false, disabled = false, onPress
           <CycleName label={card.label} style={{ color: color.silk, fontSize: 19, fontWeight: '700' }} />
           {where ? <Text style={{ color: color.silkDim, fontSize: font.body, fontWeight: '400' }}>{`  ${where}`}</Text> : null}
         </Text>
-        {busy ? <Text style={{ color: color.silkDim, fontSize: font.micro, fontWeight: '600' }}>{SWITCHING}</Text> : card.tag ? <Tag word={card.tag} lit={lit} /> : null}
+        {busy ? <Text style={{ color: color.silkDim, fontSize: font.micro, fontWeight: '600' }}>{SWITCHING}</Text> : card.tag ? <Tag word={card.tag} lit={lit} hue={hue} /> : null}
       </View>
       {card.note ? <Text style={{ color: color.silkDim, fontSize: font.small, paddingLeft: INDENT }}>{card.note}</Text> : null}
       {card.lines.map((line) => (
@@ -89,8 +94,8 @@ export default function UnitCard({ card, busy = false, disabled = false, onPress
   )
 }
 
-/** CONNECTED, ink on the green; ONLINE, green words in a thin green ring. */
-function Tag({ word, lit }) {
+/** CONNECTED, ink on the colour; ONLINE and READY, words in it in a thin ring of it. */
+function Tag({ word, lit, hue }) {
   return (
     <View
       style={{
@@ -98,11 +103,11 @@ function Tag({ word, lit }) {
         paddingVertical: 2,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: lit ? color.ok : tint(color.ok, 0.4),
-        backgroundColor: lit ? color.ok : 'transparent'
+        borderColor: lit ? hue : tint(hue, 0.4),
+        backgroundColor: lit ? hue : 'transparent'
       }}
     >
-      <Text style={{ color: lit ? color.onSignal : color.ok, fontSize: font.micro, fontWeight: '700', letterSpacing: 0.8 }}>{word}</Text>
+      <Text style={{ color: lit ? color.onSignal : hue, fontSize: font.micro, fontWeight: '700', letterSpacing: 0.8 }}>{word}</Text>
     </View>
   )
 }

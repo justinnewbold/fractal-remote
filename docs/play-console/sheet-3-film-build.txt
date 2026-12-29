@@ -1,0 +1,39 @@
+INSTRUCTIONS FOR GROKBOT
+Google Play Console, app "Fractal Remote". Sheet 3: get the new Android build ready to try on Justin's phone. NOTHING IS RELEASED.
+
+You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the three jobs below, in order, and nothing else. Then report back.
+
+WHAT THIS SHEET DOES. It puts the new Android build (3.0.80, version code 19) into a DRAFT that nobody receives, and downloads Google's signed copy of it, so Justin can install it on his own phone and film a video Google asks for.
+
+RULES. Read these first.
+1. If a page does not look like a step says, a button is missing or greyed out, or Play Console asks something this sheet does not answer: STOP. Write down what you see, word for word, and report. Do not guess and do not try another way.
+2. Do NOT click any of these, anywhere: "Publish", "Save and publish", "Start rollout", "Start rollout to Production", "Send for review", "Send changes for review", "Promote release", "Resume track", "Create track", "Unpublish", "Delete", or anything about Wear OS or a testing track.
+3. Do NOT change the store listing, prices, countries, Data safety, App access, Managed publishing, App signing, users or keys.
+
+------------------------------------------------------------
+JOB 1. Download the build file
+------------------------------------------------------------
+1. Open the link Justin gave you with this sheet. It downloads one file ending in .aab.
+2. If it does not download, or the file does not end in .aab: STOP.
+
+------------------------------------------------------------
+JOB 2. Put it in a draft
+------------------------------------------------------------
+Where: the app "Fractal Remote" > "Test and release" > "Production".
+1. Click "Create new release". If the button reads "Edit release" instead: STOP and report what that draft holds.
+2. Under "App bundles", click "Upload" and choose the .aab file. Wait until it has finished.
+3. It should show version code 19 and version name 3.0.80. If it shows anything else, or an error: STOP and write the words down.
+   A message about "foreground service" permissions needing a declaration is expected. Write it down and carry on. Do not fill the declaration in.
+4. Leave the release notes as they are.
+5. Click "Save as draft" (never "Next", never "Publish" or "Send"). If there is no "Save as draft": STOP and report the buttons' exact words.
+
+------------------------------------------------------------
+JOB 3. Download Google's signed copy
+------------------------------------------------------------
+Where: "Test and release" > "Latest releases and bundles" (it may be called "App bundle explorer").
+1. Choose version code 19 (3.0.80) in the version list. If it is not in the list: STOP and report. Do not release anything to make it appear.
+2. Open the "Downloads" tab.
+3. Under "Assets", find "Signed, universal APK" and click its download arrow. If that line is not there: STOP and report what is listed.
+4. Put the downloaded .apk file in Justin's Google Drive and give Justin the link. Do not share it with anyone else.
+
+REPORT: which jobs finished; the words of any message or warning; and the Google Drive link to the .apk.

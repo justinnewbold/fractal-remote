@@ -320,12 +320,15 @@ Justin's or GrokBot's, once the build is in Play's library:
 (29 December 2026; Google's own help page, answer 9844279, *Latest releases
 and bundles*, "Download a signed, universal APK": it is "signed with the same
 app signing key used by Play App Signing for your app", which is what the
-watch app from Google Play needs to talk to it). GrokBot's or Justin's:
+watch app from Google Play needs to talk to it). GrokBot's or Justin's; the
+first two steps are docs/play-console/sheet-3-film-build.txt, handed to him
+for GrokBot on 29 December 2026:
 
 1. Play Console → Test and release → Production → Create new release →
    Upload, and choose the build's .aab file (downloaded from the build's own
    page on expo.dev, signed in; its id is in docs/expo-builds.md's row, and
-   Expo keeps the file 30 days). Save it as a draft and go no further. Nothing goes to anybody from a draft.
+   Expo keeps the file 30 days). Save it as a draft and go no further.
+   Nothing goes to anybody from a draft.
 2. Test and release → Latest releases and bundles → the new version →
    Downloads → Signed, universal APK.
 3. Open that file on the Android phone and install it. It goes over the copy

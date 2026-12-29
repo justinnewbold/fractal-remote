@@ -119,6 +119,14 @@ export function run(test) {
     assert.deepEqual([down[0].tag, down[0].on, down[0].lines], [null, true, []])
     assert.equal(new Set(away.map((c) => c.key)).size, 2)
     assert.deepEqual(bluetoothCards(), [])
+    /* Blue, as the top bar is over Bluetooth, and the computers' cards green: "Make it so the Bluetooth things that say ready and online are blue instead of green" (Justin, 29 December 2026). */
+    const { readFileSync } = await import('node:fs')
+    const src = (f) => readFileSync(new URL(`../mobile/src/components/${f}`, import.meta.url), 'utf8')
+    assert.match(src('BluetoothUnits.js'), /<UnitCard\s+key=\{card\.key\}\s+card=\{card\}\s+hue=\{color\.ble\}/)
+    assert.doesNotMatch(src('HostUpdate.js'), /hue=/, 'a computer’s card is another color than green')
+    const card = src('UnitCard.js').replace(/\/\*[\s\S]*?\*\//g, ' ')
+    assert.deepEqual(card.match(/[^\n]*color\.ok[^\n]*/g).map((l) => l.trim()), ['export default function UnitCard({ card, busy = false, disabled = false, onPress, version = null, hue = color.ok }) {'], 'part of a card is green whichever way its unit is reached')
+    assert.match(card, /<Tag word=\{card\.tag\} lit=\{lit\} hue=\{hue\} \/>/)
   })
 
   test('which unit: a tap on one of those cards goes by Switch unit’s own rules, and the sheet and Settings draw the same cards', () => {
