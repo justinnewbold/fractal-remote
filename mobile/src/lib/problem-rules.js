@@ -100,11 +100,42 @@ export function scrub(text, names = []) {
   return s.length > SAID_MOST ? `${s.slice(0, SAID_MOST - 1)}…` : s
 }
 
-/** A log line as a problem, `{ kind, said }`, or null for one that is not. */
-export function problemOf(entry, names = []) {
+/**
+ * A PHONE PUT IN A POCKET IS NOT A PROBLEM. iOS and Android cut the app's
+ * connection while it is off the screen, and the first thing it hears as it
+ * comes back is that: the socket broke, a request had no answer, a join that
+ * was hours old failed. Every one of those was counted, so a device that did
+ * nothing but sleep was one "with trouble", and its log was sent (29 December
+ * 2026). So the connection's own kinds do not count from the app going off
+ * the screen until WAKING_MS after it is back. One that is really down goes
+ * on failing, and counts then. Everything else counts asleep or awake.
+ *
+ * Off the log itself (lib/bleLink writes both lines, on every connection), so
+ * a run's earlier lines read back in order come out the same. Not "inactive",
+ * which is a hand on the control center.
+ */
+export const WAKING_MS = 15 * 1000
+export function createAway() {
+  let off = false
+  let back = null
+  return (entry) => {
+    const { source, message, at = 0 } = entry || {}
+    if (source === 'app' && message === 'put to sleep (background)') off = true
+    else if (source === 'app' && message === 'back on screen') {
+      off = false
+      back = at
+    }
+    return off || (back !== null && at >= back && at - back < WAKING_MS)
+  }
+}
+const SLEEPS = (e, kind) => kind === 'connection-broke' || kind === 'join-failed' || (kind === 'request-failed' && /^Your computer didn’t answer\.$/.test(e.detail))
+
+/** A log line as a problem, `{ kind, said }`, or null for one that is not. `away`: createAway's answer for it. */
+export function problemOf(entry, names = [], away = false) {
   if (!entry) return null
   const e = { source: String(entry.source || ''), message: String(entry.message || ''), detail: String(entry.detail || '') }
   const k = KINDS.find((x) => (!x.source || x.source === e.source) && x.is(e))
+  if (k && away && SLEEPS(e, k.kind)) return null
   return k ? { kind: k.kind, said: k.said ? scrub(k.said(e), names) || null : null } : null
 }
 

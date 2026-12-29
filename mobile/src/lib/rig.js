@@ -2251,12 +2251,15 @@ export async function refreshTempo() {
  * first (am4LoadedNames), and its own read of the slot comes last, as it
  * always did.
  *
- * `copy` is judgeCopy's answer when the caller has just asked for it.
+ * `copy` is judgeCopy's answer when the caller has just asked for it. `asked`
+ * is Refresh names, somebody's own tap: an AM4 that says its scenes have no
+ * names has its slot read all the same then, as over Bluetooth, and its first
+ * word stands where the slot cannot be read.
  *
  * null when nothing could be read, or the computer's copy is another preset;
  * a list, possibly all blank, when the unit answered.
  */
-async function namesOfLoaded(number, copy) {
+async function namesOfLoaded(number, copy, asked = false) {
   /* A VP4's come with its chain, off the one record it is read by (vp4ScenesFor), and the routes below are ones it has none of: a 501, and nothing to put up. */
   if (device.vp4Here?.()) return null
   /* Whose they are, taken before anything is asked: the unit can change under a read (startClean). Nothing more is asked for it then, and what was asked is dropped by the caller (readNamesOf, rereadSceneNames). */
@@ -2271,7 +2274,7 @@ async function namesOfLoaded(number, copy) {
   }
   if (here?.length) return here
   const loaded = await am4LoadedNames(number)
-  if (loaded || state.preset?.number !== number) return loaded
+  if ((loaded && !(asked && blank(loaded))) || state.preset?.number !== number) return loaded
   if (gone()) return null
   /* An AM4 over Bluetooth has no summary to give: it says the loaded
      preset's names itself (lib/bleWire am4SceneNames). */
@@ -2279,8 +2282,9 @@ async function namesOfLoaded(number, copy) {
     const summary = await device.sceneNames(number)
     if (summary.length || state.preset?.number !== number) return summary
   }
-  return device.unitSceneNames(number)
+  return (await device.unitSceneNames(number)) ?? loaded
 }
+const blank = (names) => !names.some((n) => n)
 
 /*
  * AN AM4'S LOADED PRESET, OFF THE COMPUTER'S STRUCTURE READ.
@@ -2296,9 +2300,15 @@ async function namesOfLoaded(number, copy) {
  * Believed only when that name is the one on screen (judgeCopy). The read
  * is of whatever is loaded, which a footswitch can have moved on from, and
  * names put up from it are kept for the slot for good: the last song's,
- * on this song's tiles. All blank is not believed either: the scenes may
- * be unnamed, or a computer app from before 1.87.47 answered with none,
- * and the slot's own read after this is what that computer always had.
+ * on this song's tiles.
+ *
+ * FOUR BLANK NAMES ARE THE UNIT SAYING ITS SCENES HAVE NONE (29 December
+ * 2026). They were not believed, in case it was a computer app from before
+ * 1.87.47; but that one answered an EMPTY LIST (ForgeFX 296a1ac), which
+ * judgeCopy already takes for no answer. So at every preset with unnamed
+ * scenes the whole stored slot was read as well, a second and more of the
+ * unit's time in front of the next tap, only to say the same; and a Raspberry
+ * Pi with the small MIDI input failed it every time.
  *
  * The one case the name cannot see: two slots holding presets of the same
  * name, a working copy one along with other scene names, while the unit is
@@ -2320,8 +2330,11 @@ async function am4LoadedNames(number) {
   /* Said, so a log tells an unnamed preset from a read that failed (a VP4's names "not showing", 18 December 2026). */
   else if (!copy) logDebug('scenes', `the computer gave no copy of the loaded preset for ${number}; reading the stored slot instead`)
   else if (here === null) logDebug('scenes', `the computer's copy of the loaded preset could not be tied to ${number} (its name “${copy.name ?? ''}”, this phone's “${state.preset?.name ?? ''}”); reading the stored slot instead`)
-  else if (Array.isArray(here) && !here.some((n) => n)) logDebug('scenes', `every scene of ${number} is blank on the unit's loaded preset (unnamed, or an older computer app); reading the stored slot too`)
-  if (!Array.isArray(here) || !here.some((n) => n)) return null
+  if (!Array.isArray(here)) return null
+  if (blank(here)) {
+    logDebug('scenes', `the scenes of ${number} have no names on the unit`)
+    return here
+  }
   logDebug('scenes', `the scene names for ${number} came off the AM4's loaded preset`)
   return here
 }
@@ -2348,7 +2361,8 @@ const bluetoothAm4 = () => viaBluetooth() && isAm4Like(state.deviceSlug)
 let namesRead = null
 export async function refreshSceneNames(copy) {
   const number = state.preset?.number
-  if (!Number.isInteger(number)) return
+  /* -1 is a unit that did not answer its computer: there is no preset to ask about. */
+  if (!Number.isInteger(number) || number < 0) return
   const key = keyFor(number)
   if (namesRead?.key === key) return namesRead.done
   const done = readNamesOf(number, copy)
@@ -2404,11 +2418,11 @@ async function readNamesOf(number, copy) {
 export async function rereadSceneNames() {
   if (device.vp4Here?.()) return rereadVp4SceneNames()
   const number = state.preset?.number
-  if (!Number.isInteger(number)) return 'failed'
+  if (!Number.isInteger(number) || number < 0) return 'failed'
   device.freshSceneNames?.()
   const slug = state.deviceSlug
   const era = unitEra
-  const names = await namesOfLoaded(number)
+  const names = await namesOfLoaded(number, undefined, true)
   /* Read for a unit that has gone since (startClean): nothing was read for this one. */
   if (!sameUnit(slug, era)) return 'failed'
   if (names === null || state.preset?.number !== number) return 'failed'
@@ -2450,7 +2464,7 @@ async function rereadVp4SceneNames() {
  */
 export async function quickSceneNames() {
   const number = state.preset?.number
-  if (!Number.isInteger(number)) return false
+  if (!Number.isInteger(number) || number < 0) return false
   /* A unit that handed the names over with the scene has already answered,
      and fresher than any copy: nothing to fetch and no dump to run. */
   /* Not the ones this phone put up on the tap: those are its own copy, and

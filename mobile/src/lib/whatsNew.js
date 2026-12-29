@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-29",
+    "day": "29 December 2026",
+    "version": "3.0.78",
+    "lines": [
+      {
+        "text": "AM4 and VP4 through a computer or a Raspberry Pi: a preset whose scenes have no names is ready about a second sooner. The app was reading it from the unit twice.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-28",
     "day": "28 December 2026",
     "version": "3.0.74",

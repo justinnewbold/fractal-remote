@@ -56,6 +56,37 @@ export function run(test) {
     ]) assert.equal(problemOf(e), null, e.message)
   })
 
+  test('problem notes: a phone that went to sleep and lost its connection is not a problem; one that stays down is', async () => {
+    const { WAKING_MS, createAway, problemOf } = await import(RULES)
+    const at = (ms, ...e) => ({ at: ms, ...line(...e) })
+    const broke = (ms) => at(ms, 'relay', 'socket closed after an error', '1006 (Software caused connection abort)')
+    const joined = (ms) => at(ms, 'link', 'join failed after 11325.8s', 'Couldn’t connect (timed out).')
+    const silent = (ms) => at(ms, 'wire', 'GET /healthz failed', 'Your computer didn’t answer.')
+    const kinds = (entries) => {
+      const away = createAway()
+      return entries.map((e) => problemOf(e, [], away(e))?.kind ?? null)
+    }
+    const slept = at(1000, 'app', 'put to sleep (background)')
+    const up = at(9000, 'app', 'back on screen')
+    assert.deepEqual(kinds([broke(10), joined(20), silent(30)]), ['connection-broke', 'join-failed', 'request-failed'], 'awake, they no longer count')
+    /* His own log: it all comes in as the phone wakes, some of it before the app says it is back. */
+    assert.deepEqual(kinds([slept, broke(8900), silent(8950), up, broke(9000), joined(9100), silent(9000 + WAKING_MS - 1)]), [null, null, null, null, null, null, null])
+    assert.deepEqual(kinds([slept, up, joined(9000 + WAKING_MS)]), [null, null, 'join-failed'], 'a connection that stays down is never counted')
+    /* A hand on the control center is not sleep, and nothing else is let off. */
+    assert.deepEqual(kinds([at(1000, 'app', 'put to sleep (inactive)'), broke(1100)]), [null, 'connection-broke'])
+    assert.deepEqual(kinds([slept, at(1100, 'crash', 'x is not a function', 'fatal'), at(1200, 'write', 'save to slot 5', 'failed — no'), at(1300, 'wire', 'GET /preset failed', 'midi port not open')]), [null, 'crash', 'save-failed', 'request-failed'])
+    /* A clock set back does not leave it deaf. */
+    assert.deepEqual(kinds([slept, up, broke(500)]), [null, null, 'connection-broke'])
+    /* The two lines it goes by are the ones the app writes, and both listeners go by it. */
+    assert.ok(read('mobile/src/lib/bleLink.js').includes("logDebug('app', status === 'active' ? 'back on screen' : `put to sleep (${status})`)"))
+    assert.ok(read('mobile/src/lib/relay.js').includes("new Error('Your computer didn’t answer.')"))
+    for (const [f, call] of [['problemNotes', 'problemOf(entry, namesNow(), asleep)'], ['autoLog', 'problemOf(entry, [], asleep)']]) {
+      const here = read(`mobile/src/lib/${f}.js`)
+      assert.ok(here.includes('const asleep = away(entry)\n    if (!on || !entry || inDemo()) return'), `${f}: sleep is not followed from the first line`)
+      assert.ok(here.includes(call), `${f} counts a phone that was asleep`)
+    }
+  })
+
   test('problem notes: nothing that could be somebody’s is left in the words', async () => {
     const { SAID_MOST, problemOf, scrub } = await import(RULES)
     const names = ['Heavenly Echo', 'Heavenly', 'Justins MacBook Pro', 'Dry']

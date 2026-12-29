@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2026-12-29",
+      "version": "3.0.78",
+      "lines": [
+        "AM4 and VP4 through a computer or a Raspberry Pi: a preset whose scenes have no names is ready about a second sooner. The app was reading it from the unit twice."
+      ]
+    },
+    {
       "date": "2026-12-28",
       "version": "3.0.74",
       "lines": [

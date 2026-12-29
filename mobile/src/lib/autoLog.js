@@ -6,7 +6,7 @@ import { formatLine, getDebugLog, logDebug, onDebugLog } from './debugLog'
 import { onSharing, sharingLogs } from './gearShare'
 import { logHeader, runsBefore } from './logHead'
 import { pastRuns } from './logKeep'
-import { problemOf } from './problem-rules'
+import { createAway, problemOf } from './problem-rules'
 import { factsNow, inDemo } from './problemNotes'
 import { noteLog } from './relay'
 import { headLines, reportLog } from './report-rules'
@@ -38,11 +38,13 @@ async function sendIt(kinds) {
 const auto = createAutoLog({ storage: AsyncStorage, send: sendIt })
 
 let on = false
+const away = createAway()
 /* Never throws: it is called from inside the log. */
 function hear(entry) {
   try {
+    const asleep = away(entry)
     if (!on || !entry || inDemo()) return
-    const problem = problemOf(entry)
+    const problem = problemOf(entry, [], asleep)
     if (problem) auto.add(problem.kind)
   } catch {
     /* A problem that could not be counted is not another problem. */

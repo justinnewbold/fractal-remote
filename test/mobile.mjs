@@ -557,6 +557,8 @@ async function rigOnTheBench(over = {}) {
           return { number: n, scenes: unit.scenes, ...(unit.stored?.[n] ? { blocks: unit.stored[n] } : {}) }
         }
         const slot = path.match(/^\/presets\/(-?\d+)\/scenes$/)
+        /* `noScenes`: a slot the computer could not read whole, as a Raspberry Pi with the small MIDI input. */
+        if (slot && unit.noScenes) throw Object.assign(new Error('insufficient bytes'), { status: 500 })
         if (slot) return { number: Number(slot[1]), names: unit.scenes }
         /* `unit.params(eid)` is the computer's answer to one block's params read: an AM4 amp's boost rides in it. */
         const params = path.match(/^\/preset\/blocks\/(\d+)\/params$/)
@@ -5687,7 +5689,7 @@ export function run(test) {
      */
     assert.match(device, /export async function unitSceneNames\(number\) \{[\s\S]*?remoteRequest\(`\/presets\/\$\{number\}\/scenes`\)/, 'the phone has no way to read an AM4\'s scene names itself')
     assert.match(device, /if \(Number\.isInteger\(res\?\.number\) && res\.number !== number\) return null/, 'an answer for another slot is believed')
-    assert.match(rigSrc, /if \(summary\.length \|\| state\.preset\?\.number !== number\) return summary\n  \}\n  return device\.unitSceneNames\(number\)/, 'a preset with nothing kept does not ask the unit')
+    assert.match(rigSrc, /if \(summary\.length \|\| state\.preset\?\.number !== number\) return summary\n  \}\n  return \(await device\.unitSceneNames\(number\)\) \?\? loaded/, 'a preset with nothing kept does not ask the unit')
     assert.match(rigSrc, /export async function rereadSceneNames\(\)/)
     assert.match(rigSrc, /if \(names === null \|\| state\.preset\?\.number !== number\) return 'failed'\n  if \(!names\.some\(\(n\) => n\)\) return 'none'/, 'Refresh names cannot tell unnamed scenes from a failed read')
     const stage = read('mobile/src/screens/Stage.js')
@@ -25464,10 +25466,51 @@ export function run(test) {
     assert.match(web, /if \(typeof number === 'number' && isAm4Like\(unitSlug\) && typeof shown === 'function'\)/, 'the browser leaves a VP4 out of the loaded preset’s names')
   })
 
-  test('an AM4 whose loaded preset has no names, or whose computer is older, is read the way it always was', async () => {
+  test('an AM4 preset whose scenes have no names is told so by the loaded preset, and its slot is not dumped as well', async () => {
+    /* Four blanks: only a computer app from 1.87.47 on answers that, off the unit's own read. Each preset with unnamed scenes held the unit a second and more for a dump that said the same, and a Raspberry Pi 3 failed it every time (29 December 2026). */
+    for (const extra of [{}, { capabilities: { ...AM4_PI.capabilities, likeAm4: true, shownAs: 'VP4' } }]) {
+      const { rig, clock, unit, asked } = await rigOnTheBench({ ...AM4_PI, ...extra, scenes: ['', '', '', ''] })
+      unit.copy = () => ({ name: `SONG ${unit.number}`, scenes: ['', '', '', ''], cells: [] })
+      const store = /^GET \/store\/config\/scene-names-/
+      rig.loadPreset(53)
+      await clock.advance(3000)
+      assert.equal(asked('GET /preset/grid'), 1)
+      assert.equal(asked(SLOT_READ), 0, 'the stored slot was dumped for names the unit had just said it has not got')
+      assert.equal(asked(SUMMARY), 0)
+      assert.ok(!(rig.getState().sceneNames || []).some((n) => n))
+      /* Nor is the computer's store asked over and over for names there are none of. */
+      const before = asked(store)
+      await clock.advance(20000)
+      assert.equal(asked(store), before, 'the computer’s store was asked again for an unnamed preset')
+      /* Refresh names is somebody asking: the slot is read then, and where it cannot be, what the unit said first stands. */
+      assert.equal(await rig.rereadSceneNames(), 'none', 'Refresh names no longer says there are none')
+      assert.equal(asked(SLOT_READ), 1, 'Refresh names did not look in the slot')
+      unit.noScenes = true
+      assert.equal(await rig.rereadSceneNames(), 'none', 'a slot that could not be read hides that the scenes are unnamed')
+      unit.noScenes = false
+      /* The next preset has names, and they come up as ever. */
+      unit.copy = () => ({ name: `SONG ${unit.number}`, scenes: [...KORN], cells: [] })
+      rig.loadPreset(54)
+      await clock.advance(3000)
+      assert.deepEqual(rig.getState().sceneNames, KORN)
+    }
+  })
+
+  test('a unit that says no preset number is not asked for the scene names of preset -1', async () => {
+    const { rig, clock, unit, wire } = await rigOnTheBench({ ...AM4_PI, scenes: ['', '', '', ''] })
+    unit.number = -1
+    unit.copy = () => ({ name: '', scenes: ['', '', '', ''], cells: [] })
+    await rig.refreshAll()
+    await clock.advance(20000)
+    assert.equal(rig.getState().preset?.number, -1, 'this is not the case in question')
+    assert.equal(await rig.rereadSceneNames(), 'failed')
+    assert.deepEqual(wire.filter((l) => /-1/.test(l)), [], 'a preset that is not there was asked about')
+  })
+
+  test('an AM4 whose loaded preset cannot say, or whose computer is older, is read the way it always was', async () => {
     for (const [why, copy] of [
       ['a computer app from before 1.87.47 answers no names', (unit) => ({ name: `SONG ${unit.number}`, scenes: [], cells: [] })],
-      ['every scene blank', (unit) => ({ name: `SONG ${unit.number}`, scenes: ['', '', '', ''], cells: [] })],
+      ['blank, and another preset’s', () => ({ name: 'SONG 52', scenes: ['', '', '', ''], cells: [] })],
       ['no preset name to tie them to', () => ({ scenes: [...KORN], cells: [] })],
       ['the read refused', () => { throw Object.assign(new Error('unsupported'), { status: 501 }) }]
     ]) {
@@ -25495,7 +25538,7 @@ export function run(test) {
     const rig = read('mobile/src/lib/rig.js').replace(/\s+/g, ' ')
     assert.match(rig, /async function am4LoadedNames\(number\) \{ if \(!isAm4Like\(state\.deviceSlug\) \|\| viaBluetooth\(\) \|\| hostKeepsCopy\(\) === true\) return null/)
     /* Before the summary and the slot's dump, on every route that reads names (the read of a preset, Refresh names). */
-    assert.match(rig, /if \(here\?\.length\) return here const loaded = await am4LoadedNames\(number\) if \(loaded \|\| state\.preset\?\.number !== number\) return loaded/)
+    assert.match(rig, /if \(here\?\.length\) return here const loaded = await am4LoadedNames\(number\) if \(\(loaded && !\(asked && blank\(loaded\)\)\) \|\| state\.preset\?\.number !== number\) return loaded/)
   })
 
   test('on an Axe-Fx II the phone never asks for the computer’s copy of the preset', async () => {
@@ -26940,7 +26983,7 @@ export function run(test) {
     /* Every read of names holds its answer to the unit it started on. */
     const flat = read('mobile/src/lib/rig.js').replace(/\s+/g, ' ')
     assert.match(flat, /const slug = state\.deviceSlug const era = unitEra const names = await namesOfLoaded\(number, copy\) if \(!sameUnit\(slug, era\)\) return/)
-    assert.match(flat, /device\.freshSceneNames\?\.\(\) const slug = state\.deviceSlug const era = unitEra const names = await namesOfLoaded\(number\) \/\*[^*]*\*\/ if \(!sameUnit\(slug, era\)\) return 'failed'/)
+    assert.match(flat, /device\.freshSceneNames\?\.\(\) const slug = state\.deviceSlug const era = unitEra const names = await namesOfLoaded\(number, undefined, true\) \/\*[^*]*\*\/ if \(!sameUnit\(slug, era\)\) return 'failed'/)
   })
 
   test('phone: once another computer is picked, nothing a read brings is put up or filed until its unit has been read', async () => {
