@@ -1599,7 +1599,7 @@ function sourceTests(test) {
     assert.match(panel, /await live\.during\(\(\) => applyModel\(value\)\)/)
     assert.match(panel, /const swapIr = async \(pick\) => \{ try \{ await live\.during\(\(\) => applyCab\(pick\)\)/)
     assert.match(panel, /await live\.during\(\(\) => applyCab\(null, \{ undoable: false, back: back\.cab \}\)\)/)
-    assert.equal((panel.match(/onScrollLock=\{onScrollLock\}/g) || []).length, 1, 'the knobs are not handed the lock that tells the reads a finger is down')
+    assert.equal((panel.match(/\block: onScrollLock\b/g) || []).length, 1, 'the knobs are not handed the lock that tells the reads a finger is down')
     assert.equal((panel.match(/\blockAbove\b/g) || []).length, 2, 'the lock from above is used past the hook')
     assert.equal((panel.match(/\blive\.\w+/g) || []).length, 8, 'the panel asks the hook for something more')
     /* A value that will not go is let go of (an independent read, 16 November 2026): pushed past a knob's end, typed past a level's, or a write that failed where the knobs follow the unit. */

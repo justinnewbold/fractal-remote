@@ -2,7 +2,7 @@
  * computer app carries (desktop/forgefx.lock.json). Do not edit: run the
  * script on the pinned codec. A test holds AM4_KNOBS_FROM to the lock. */
 
-export const AM4_KNOBS_FROM = '1a08216d2d9c71c2806c177c54dceec43f54149b'
+export const AM4_KNOBS_FROM = '50642dea388d5cca723fdf299b31b24e09673d7c'
 
 /* What a knob shows beside its number, by the catalog's unit (ForgeFX AM4_UNIT_LABEL). */
 export const AM4_UNIT_LABEL = {"db":"dB","hz":"Hz","ms":"ms","seconds":"s","percent":"%","bipolar_percent":"%","degrees":"°","pf":"pF"}
@@ -10,7 +10,8 @@ export const AM4_UNIT_LABEL = {"db":"dB","hz":"Hz","ms":"ms","seconds":"s","perc
 /*
  * Each block the phone can open: the registers its settings are read from
  * (`reads`), and its settings in the catalog's order, each
- * [key, label, pidLow, pidHigh, unit, displayMin, displayMax, log, enumValues].
+ * [key, label, pidLow, pidHigh, unit, displayMin, displayMax, log (1; 2 is a
+ * setting the unit counts in whole steps), enumValues].
  */
 export const AM4_KNOBS = {
   amp: {
@@ -228,7 +229,7 @@ export const AM4_KNOBS = {
       ["dynamatch","DynaMatch",58,146,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["nfb_compensation","NFB Compensation",58,147,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["mid_gain_boost","Mid/Gain Boost",58,148,"enum",0,3,0,{"0":"mode 1","1":"mode 2","2":"mode 3","3":"mode 4"}],
-      ["tubes","Tubes",58,149,"count",0,3],
+      ["tubes","Tubes",58,149,"enum",0,1,0,{"0":"OFF","1":"ON"}],
     ]
   },
   compressor: {
@@ -324,8 +325,8 @@ export const AM4_KNOBS = {
       ["channel_3_solo","Solo",54,32,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["channel_4_solo","Solo",54,33,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["channel_5_solo","Solo",54,34,"enum",0,1,0,{"0":"OFF","1":"ON"}],
-      ["channel_1_slope","Slope 1",54,35,"count",1,12],
-      ["channel_5_slope","Slope 5",54,36,"count",1,12],
+      ["channel_1_slope","Slope 1",54,35,"enum",0,5,0,{"0":"6 dB/OCT","1":"12 dB/OCT","2":"18 dB/OCT","3":"24 dB/OCT","4":"30 dB/OCT","5":"36 dB/OCT"}],
+      ["channel_5_slope","Slope 5",54,36,"enum",0,5,0,{"0":"6 dB/OCT","1":"12 dB/OCT","2":"18 dB/OCT","3":"24 dB/OCT","4":"30 dB/OCT","5":"36 dB/OCT"}],
     ]
   },
   reverb: {
@@ -345,7 +346,7 @@ export const AM4_KNOBS = {
       ["rate","Rate",66,22,"hz",0.01,1,1],
       ["diffusion","Diffusion",66,25,"percent",0,100],
       ["diffusion_time","Diffusion Time",66,26,"percent",0,100],
-      ["springs","# of Springs",66,27,"count",2,6],
+      ["springs","# of Springs",66,27,"count",2,6,2],
       ["spring_tone","Tone",66,28,"knob_0_10",0,10],
       ["pickup_spacing","Pickup Spacing",66,29,"percent",0,100],
       ["frequency_1","Frequency 1",66,30,"hz",20,2000,1],
@@ -362,7 +363,7 @@ export const AM4_KNOBS = {
       ["early_diff_time","Early Diff Time",66,44,"percent",0,100],
       ["early_decay","Early Decay",66,45,"percent",0,100],
       ["late_input_mix","Late Input Mix",66,46,"percent",0,100],
-      ["basetype","Basetype",66,49,"count",0,8],
+      ["basetype","Basetype",66,49,"count",0,8,2],
       ["lfo_phase","LFO Phase",66,50,"degrees",0,180],
       ["pitch_mix","Pitch Mix",66,55,"percent",0,100],
       ["pitch_feedback","Pitch Feedback",66,58,"percent",0,100],
@@ -372,22 +373,22 @@ export const AM4_KNOBS = {
       ["feedback","Feedback",66,65,"percent",0,100],
       ["echo_mix","Echo Mix",66,66,"percent",0,100],
       ["pitch_high_cut","Shimmer Tone",66,67,"hz",200,20000,1],
-      ["tonetype","Tonetype",66,69,"db",0,3],
+      ["tonetype","Tonetype",66,69,"count",0,3,2],
       ["low_cut_q","Low Cut Q",66,71,"count",0.1,10,1],
       ["high_cut_q","High Cut Q",66,72,"count",0.1,10,1],
       ["pre_delay","Pre-Delay",66,19,"ms",0,1000],
       ["high_cut","High Cut",66,12,"hz",200,20000,1],
       ["low_cut","Low Cut",66,20,"hz",20,2000,1],
       ["input_gain","Input Gain",66,23,"percent",0,100],
-      ["density","Density",66,24,"count",4,8],
+      ["density","Density",66,24,"count",4,8,2],
       ["dwell","Dwell",66,36,"knob_0_10",0.1,10,1],
       ["stereo_spread","Stereo Spread",66,39,"bipolar_percent",-200,200],
       ["ducking","Ducking",66,40,"db",0,80],
       ["quality","Quality",66,47,"enum",0,3,0,{"0":"ECONOMY","1":"NORMAL","2":"HIGH","3":"ULTRA-HIGH"}],
       ["stack_hold","Stack/Hold",66,48,"enum",0,2,0,{"0":"OFF","1":"STACK","2":"HOLD"}],
       ["drip","Drip",66,52,"percent",0,100],
-      ["voice_1_shift","Voice 1 Shift",66,56,"semitones",-24,24],
-      ["voice_2_shift","Voice 2 Shift",66,57,"semitones",-24,24],
+      ["voice_1_shift","Voice 1 Shift",66,56,"semitones",-24,24,2],
+      ["voice_2_shift","Voice 2 Shift",66,57,"semitones",-24,24,2],
       ["channel","Channel",66,2002,"enum",0,3,0,{"0":"A","1":"B","2":"C","3":"D"}],
       ["predly_tempo","Pre-Delay Tempo",66,64,"enum",0,78,0,{"0":"NONE ","1":"1/64 TRIP","2":"1/64","3":"1/64 DOT","4":"1/32 TRIP","5":"1/32","6":"1/32 DOT","7":"1/16 TRIP","8":"1/16","9":"1/16 DOT","10":"1/8 TRIP","11":"1/8","12":"1/8 DOT","13":"1/4 TRIP","14":"1/4","15":"1/4 DOT","16":"1/2 TRIP","17":"1/2","18":"1/2 DOT","19":"1 TRIP","20":"1","21":"1 DOT","22":"2","23":"3","24":"4","25":"4/3","26":"5/4","27":"5/64","28":"7/64","29":"9/64","30":"10/64 (5/32)","31":"11/64","32":"13/64","33":"14/64 (7/32)","34":"15/64","35":"17/64","36":"18/64 (9/32)","37":"19/64","38":"20/64 (5/16)","39":"21/64","40":"22/64 (11/32)","41":"23/64","42":"25/64","43":"26/64 (13/32)","44":"27/64","45":"28/64 (7/16)","46":"29/64","47":"30/64 (15/32)","48":"31/64","49":"33/64","50":"34/64 (17/32)","51":"35/64","52":"36/64 (9/16)","53":"37/64","54":"38/64 (19/32)","55":"39/64","56":"40/64 (5/8)","57":"41/64","58":"42/64 (21/32)","59":"43/64","60":"44/64 (11/16)","61":"45/64","62":"46/64 (23/32)","63":"47/64","64":"49/64","65":"50/64 (25/32)","66":"51/64","67":"52/64 (13/16)","68":"53/64","69":"54/64 (27/32)","70":"55/64","71":"56/64 (7/8)","72":"57/64","73":"58/64 (29/32)","74":"59/64","75":"60/64 (15/16)","76":"61/64","77":"62/64 (31/32)","78":"63/64"}],
       ["low_cut_slope","Low Cut Slope",66,53,"enum",0,1,0,{"0":"Normal","1":"Steep"}],
@@ -395,8 +396,8 @@ export const AM4_KNOBS = {
       ["spring_type","Spring Type",66,68,"enum",0,1,0,{"0":"A","1":"B"}],
       ["predly_tap","Pre-Delay Tap",66,70,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["input_select","Input Select",66,51,"enum",0,2,0,{"0":"L+R","1":"LEFT","2":"RIGHT"}],
-      ["pitch_direction","Pitch Direction",66,59,"count",0,3],
-      ["pitch_position","Pitch Position",66,61,"count",0,2],
+      ["pitch_direction","Pitch Direction",66,59,"enum",0,3,0,{"0":"FORWARD","1":"REVERSE","2":"FOR/REV","3":"REV/FOR"}],
+      ["pitch_position","Pitch Position",66,61,"enum",0,2,0,{"0":"INPUT","1":"MATRIX","2":"FEEDBACK"}],
     ]
   },
   delay: {
@@ -440,7 +441,7 @@ export const AM4_KNOBS = {
       ["sweep_stop_freq","Sweep Stop Freq",70,61,"hz",500,5000,1],
       ["sweep_resonance","Sweep Resonance",70,62,"count",0.2,20,1],
       ["eq_q_high_low","Q (High + Low)",70,63,"count",0.1,10,1],
-      ["bit_reduction","Bit Reduction",70,64,"count",0,24],
+      ["bit_reduction","Bit Reduction",70,64,"count",0,24,2],
       ["eq_freq_1","Frequency 1",70,65,"hz",20,2000,1],
       ["eq_freq_2","Frequency 2",70,66,"hz",100,10000,1],
       ["eq_q_1","Q 1",70,67,"count",0.1,10,1],
@@ -483,10 +484,10 @@ export const AM4_KNOBS = {
       ["run","Run",70,43,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["trigger_restart","Trigger Restart",70,44,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["depth_range","Depth Range",70,71,"enum",0,1,0,{"0":"OFF","1":"ON"}],
-      ["lfo_1_target","LFO 1 Target",70,52,"count",0,2],
-      ["lfo_2_target","LFO 2 Target",70,53,"count",0,2],
-      ["lfo_4_target","LFO 4 Target",70,86,"count",0,3],
-      ["sweep_filter","Sweep Filter",70,89,"count",1,3],
+      ["lfo_1_target","LFO 1 Target",70,52,"enum",0,2,0,{"0":"BOTH","1":"LEFT","2":"RIGHT"}],
+      ["lfo_2_target","LFO 2 Target",70,53,"enum",0,2,0,{"0":"BOTH","1":"LEFT","2":"RIGHT"}],
+      ["lfo_4_target","LFO 4 Target",70,86,"enum",0,3,0,{"0":"NONE","1":"LEVEL","2":"PAN","3":"SPREAD"}],
+      ["sweep_filter","Sweep Filter",70,89,"enum",1,3,0,{"1":"LOWPASS","2":"BANDPASS","3":"HIGHPASS"}],
     ]
   },
   chorus: {
@@ -495,7 +496,7 @@ export const AM4_KNOBS = {
       ["mix","Mix",78,1,"percent",0,100],
       ["balance","Balance",78,2,"bipolar_percent",-100,100],
       ["type","Type",78,10,"enum",0,19,0,{"0":"Digital Mono","1":"Digital Stereo","2":"Analog Mono","3":"Analog Stereo","4":"Japan CE-2","5":"Warm Stereo","6":"80s Style","7":"Triangle Chorus","8":"8-Voice Stereo","9":"Tape Chorus","10":"Dimension 1","11":"Dimension 2","12":"Dimension 3","13":"4-Voice Analog","14":"8-Voice Analog","15":"Stereo Tri-Chorus","16":"Dual Chorus","17":"Tape Flanger","18":"Vibrato","19":"Japan CE-1 Vibrato","20":"Japan CE-1 Chorus","21":"Japan CH-1","22":"MX234","23":"Small Copy","24":"Japan CE-2 Bass","25":"Rockguy","26":"MX134 Stereo"}],
-      ["number_of_voices","Number of Voices",78,11,"count",1,4],
+      ["number_of_voices","Number of Voices",78,11,"enum",1,4,0,{"1":"2","2":"4","3":"6","4":"8"}],
       ["rate","Rate",78,12,"hz",0.1,10,1],
       ["depth","Depth",78,14,"percent",0,100],
       ["high_cut","High Cut",78,15,"hz",200,20000,1],
@@ -550,10 +551,10 @@ export const AM4_KNOBS = {
       ["phase_reverse","Phase Reverse",82,21,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["thru_zero","Thru Zero",82,22,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["bypass_reset","Bypass Reset",82,27,"enum",0,1,0,{"0":"OFF","1":"ON"}],
-      ["high_cut_slope","High Cut Slope",82,28,"count",1,12],
-      ["low_cut_slope","Low Cut Slope",82,29,"count",1,12],
-      ["vco_response","VCO Response",82,31,"count",0,10],
-      ["steps","Steps",82,34,"count",0,32],
+      ["high_cut_slope","High Cut Slope",82,28,"enum",0,5,0,{"0":"6 dB/OCT","1":"12 dB/OCT","2":"18 dB/OCT","3":"24 dB/OCT","4":"30 dB/OCT","5":"36 dB/OCT"}],
+      ["low_cut_slope","Low Cut Slope",82,29,"enum",0,1,0,{"0":"6 dB/OCT","1":"12 dB/OCT"}],
+      ["vco_response","VCO Response",82,31,"enum",0,2,0,{"0":"LINEAR","1":"EXPONENTIAL","2":"SQUARE-LAW"}],
+      ["steps","Steps",82,34,"enum",1,32,0,{"1":"OFF","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7","8":"8","9":"9","10":"10","11":"11","12":"12","13":"13","14":"14","15":"15","16":"16","17":"17","18":"18","19":"19","20":"20","21":"21","22":"22","23":"23","24":"24","25":"25","26":"26","27":"27","28":"28","29":"29","30":"30","31":"31","32":"32"}],
     ]
   },
   rotary: {
@@ -591,7 +592,7 @@ export const AM4_KNOBS = {
       ["min_frequency","Min Frequency",90,17,"hz",5,500,1],
       ["max_frequency","Max Frequency",90,18,"hz",200,20000,1],
       ["bias","Bias",90,20,"bipolar_percent",-100,100],
-      ["feedback_point","Feedback Point",90,22,"count",0,11],
+      ["feedback_point","Feedback Point",90,22,"count",0,11,2],
       ["q","Q",90,25,"count",0.1,10,1],
       ["shape_vcrk","Shape",90,29,"count",0.1,10,1],
       ["shape","Shape",90,30,"count",0.01,0.99],
@@ -606,15 +607,15 @@ export const AM4_KNOBS = {
       ["depth","Depth",90,15,"knob_0_10",0,10],
       ["mod_phase","Mod Phase",90,19,"degrees",0,180],
       ["manual","Manual",90,34,"knob_0_10",0,10],
-      ["order","Order",90,11,"count",1,12],
+      ["order","Order",90,11,"enum",0,5,0,{"0":"2","1":"4","2":"6","3":"8","4":"10","5":"12"}],
       ["lfo_type","LFO Type",90,13,"enum",0,9,0,{"0":"SINE","1":"TRIANGLE","2":"SQUARE","3":"SAW UP","4":"SAW DOWN","5":"RANDOM","6":"LOG","7":"EXP","8":"TRAPEZOID","9":"ASTABLE"}],
-      ["mode","Mode",90,21,"count",0,3],
+      ["mode","Mode",90,21,"enum",0,2,0,{"0":"NORMAL","1":"VIBE","2":"BARBERPOLE"}],
       ["tone","Tone",90,23,"knob_0_10",0,10],
-      ["direction","Direction",90,24,"count",0,2],
+      ["direction","Direction",90,24,"enum",0,1,0,{"0":"UP","1":"DOWN"}],
       ["reset_on_bypass","Reset on Bypass",90,26,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["quantize","Quantize",90,27,"enum",0,1,0,{"0":"OFF","1":"ON"}],
-      ["vcr_curve","Type",90,28,"count",0,3],
-      ["lfo_mode","Mode",90,37,"count",0,3],
+      ["vcr_curve","Type",90,28,"enum",0,3,0,{"0":"LINEAR","1":"EXPONENTIAL","2":"JFET","3":"PHOTOCELL"}],
+      ["lfo_mode","Mode",90,37,"enum",0,1,0,{"0":"NORMAL","1":"UNIVIBE"}],
     ]
   },
   wah: {
@@ -687,7 +688,7 @@ export const AM4_KNOBS = {
       ["center","Center",106,18,"bipolar_percent",-100,100],
       ["ducking","Ducking",106,24,"knob_0_10",0,10],
       ["trigger_phase","Trigger Phase",106,19,"degrees",0,360],
-      ["crossover_slope","Crossover Slope",106,20,"count",1,12],
+      ["crossover_slope","Crossover Slope",106,20,"enum",0,2,0,{"0":"6 dB/oct","1":"12 dB/oct","2":"24 dB/oct"}],
     ]
   },
   filter: {
@@ -707,7 +708,7 @@ export const AM4_KNOBS = {
       ["rate","Rate",114,24,"hz",0.1,10,1],
       ["lfo_duty","Duty Cycle",114,25,"percent",1,99],
       ["mod_frequency","Mod Freq",114,26,"hz",20,20000,1],
-      ["order","Order",114,28,"count",1,12],
+      ["order","Order",114,28,"count",1,12,2],
       ["resonance","Resonance",114,30,"knob_0_10",0,10,1],
       ["start_frequency","Start Frequency",114,31,"hz",100,10000,1],
       ["stop_frequency","Stop Frequency",114,32,"hz",100,10000,1],
@@ -718,14 +719,14 @@ export const AM4_KNOBS = {
       ["level","Level",114,0,"db",-80,20],
       ["channel","Channel",114,2002,"enum",0,3,0,{"0":"A","1":"B","2":"C","3":"D"}],
       ["frequency","Frequency",114,11,"hz",20,20000,1],
-      ["order_2","Order",114,14,"count",1,12],
+      ["order_2","Order",114,14,"enum",0,1,0,{"0":"2nd","1":"4th"}],
       ["phase_invert","Phase Invert",114,17,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["enable","Enable",114,22,"enum",0,1,0,{"0":"OFF","1":"ON"}],
       ["lfo_type","LFO Type",114,23,"enum",0,9,0,{"0":"SINE","1":"TRIANGLE","2":"SQUARE","3":"SAW UP","4":"SAW DOWN","5":"RANDOM","6":"LOG","7":"EXP","8":"TRAPEZOID","9":"ASTABLE"}],
       ["quantize","Quantize",114,27,"enum",0,1,0,{"0":"OFF","1":"ON"}],
-      ["mode","Mode",114,29,"count",0,3],
+      ["mode","Mode",114,29,"enum",0,3,0,{"0":"LOWPASS","1":"BANDPASS","2":"HIGHPASS","3":"MIX"}],
       ["sweep_shape","Sweep Shape",114,36,"count",0,10],
-      ["detector_source","Detector Source",114,37,"count",0,3],
+      ["detector_source","Detector Source",114,37,"enum",0,1,0,{"0":"BLOCK IN","1":"MAIN IN"}],
       ["detect","Detect",114,38,"count",0,3],
       ["tempo","Tempo",114,40,"enum",0,78,0,{"0":"NONE ","1":"1/64 TRIP","2":"1/64","3":"1/64 DOT","4":"1/32 TRIP","5":"1/32","6":"1/32 DOT","7":"1/16 TRIP","8":"1/16","9":"1/16 DOT","10":"1/8 TRIP","11":"1/8","12":"1/8 DOT","13":"1/4 TRIP","14":"1/4","15":"1/4 DOT","16":"1/2 TRIP","17":"1/2","18":"1/2 DOT","19":"1 TRIP","20":"1","21":"1 DOT","22":"2","23":"3","24":"4","25":"4/3","26":"5/4","27":"5/64","28":"7/64","29":"9/64","30":"10/64 (5/32)","31":"11/64","32":"13/64","33":"14/64 (7/32)","34":"15/64","35":"17/64","36":"18/64 (9/32)","37":"19/64","38":"20/64 (5/16)","39":"21/64","40":"22/64 (11/32)","41":"23/64","42":"25/64","43":"26/64 (13/32)","44":"27/64","45":"28/64 (7/16)","46":"29/64","47":"30/64 (15/32)","48":"31/64","49":"33/64","50":"34/64 (17/32)","51":"35/64","52":"36/64 (9/16)","53":"37/64","54":"38/64 (19/32)","55":"39/64","56":"40/64 (5/8)","57":"41/64","58":"42/64 (21/32)","59":"43/64","60":"44/64 (11/16)","61":"45/64","62":"46/64 (23/32)","63":"47/64","64":"49/64","65":"50/64 (25/32)","66":"51/64","67":"52/64 (13/16)","68":"53/64","69":"54/64 (27/32)","70":"55/64","71":"56/64 (7/8)","72":"57/64","73":"58/64 (29/32)","74":"59/64","75":"60/64 (15/16)","76":"61/64","77":"62/64 (31/32)","78":"63/64"}],
     ]
@@ -747,7 +748,7 @@ export const AM4_KNOBS = {
       ["mid","Mid",118,21,"knob_0_10",0,10],
       ["mid_freq","XFormer Low Freq",118,22,"hz",200,2000,1],
       ["treble","XFormer Hi Freq",118,23,"knob_0_10",0,10],
-      ["bit_reduce","Location",118,24,"count",0,24],
+      ["bit_reduce","Location",118,24,"count",0,24,2],
       ["geq_band_1","Supply Sag",118,29,"db",-12,12],
       ["geq_band_2","Presence",118,30,"db",-12,12],
       ["geq_band_3","Negative FB",118,31,"db",-12,12],
@@ -758,8 +759,8 @@ export const AM4_KNOBS = {
       ["geq_band_8","Depth Freq",118,36,"db",-12,12],
       ["geq_band_9","Geq Band 9",118,37,"db",-12,12],
       ["geq_band_10","Master Vol Cap",118,38,"db",-12,12],
-      ["diode_quantity_pdqty","Diode Quantity Pdqty",118,40,"db",1,4],
-      ["diode_quantity","Diode Quantity",118,42,"db",1,4],
+      ["diode_quantity_pdqty","Diode Quantity Pdqty",118,40,"count",1,4,2],
+      ["diode_quantity","Diode Quantity",118,42,"count",1,4,2],
       ["dry_level","Dry Level",118,43,"percent",0,100],
       ["bass_bass","Bass Bass",118,44,"knob_0_10",0,10],
       ["high_mid","High Mid",118,45,"knob_0_10",0,10],

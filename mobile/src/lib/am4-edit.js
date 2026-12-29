@@ -110,6 +110,7 @@ export function settingsOf(slug) {
     min,
     max,
     log: log === 1,
+    whole: log === 2,
     enumValues: enumValues || null
   }))
   rowsBySlug.set(slug, rows)
@@ -361,14 +362,20 @@ function rounded(p, v) {
 }
 
 /*
- * A PITCH BLOCK'S SHIFT IS ANSWERED AS THE WHOLE NUMBER IT IS, signed in 16
+ * WHAT THE UNIT COUNTS IN WHOLE STEPS IS ANSWERED AS THE NUMBER IT IS, so is
+ * a reverb's Density (5 as 5, which read as a place is 4.0003 of 4 to 8: "read
+ * 4" four times running, his AM4, 29 December 2026). Which those are is the
+ * catalog's `whole`, off a real AM4's own cache; the ones it has names for are
+ * lists there. The first of them met was
+ * A PITCH BLOCK'S SHIFT, signed in 16
  * bits (12 as 12, -12 as 65524), not as a place along its travel: read as one,
  * 12 was drawn as -24 and -12 as 24, and every turn "did not take" (his VP4,
  * 27 December 2026). It is WRITTEN as a place (0.6958 made it 9), so the
  * place sent is a little past the number, which lands on it whether the unit
- * rounds or cuts. IN STEP WITH ForgeFX server/src/am4Nam.ts.
+ * rounds or cuts. IN STEP WITH ForgeFX server/src/am4Nam.ts (am4WholePlace) and
+ * the codec's wholeFromWire.
  */
-export const isWholeAm4 = (p) => p?.unit === 'semitones'
+export const isWholeAm4 = (p) => p?.whole === true || p?.unit === 'semitones'
 export function wholePlace(p, norm) {
   const span = p.max - p.min
   const n = Math.round(p.min + norm * span)

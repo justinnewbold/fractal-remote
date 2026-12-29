@@ -240,7 +240,7 @@ export function run(test) {
     assert.equal(panel.match(/\bbare\b/g).length, 11, '`bare` changes something else in Edit’s block view')
     /* The knobs themselves, and the pages, are not behind `bare` at all: the same lines Edit draws. */
     assert.match(panel, /\{pages\.length > 1 \? \(\s+<SideScroll/)
-    assert.match(panel, /<Knob\s+param=\{p\}\s+label=\{p\.label \|\| p\.name\}\s+value=\{valueOf\(p\)\}/)
+    assert.match(panel, /<KnobCell\s+key=\{p\.id\}\s+p=\{p\}\s+value=\{valueOf\(p\)\}/)
     /* Only the pop-up draws it bare: Edit and Derek's panel are what they were. */
     const users = ['mobile/App.js', 'mobile/src/screens/Edit.js', 'mobile/src/screens/Stage.js', 'mobile/src/components/BlockSide.js'].filter((f) => /<BlockPanel[^>]*\sbare[\s/>]/.test(code(read(f))))
     assert.deepEqual(users, [], 'something other than the pop-up draws Edit’s block view bare')

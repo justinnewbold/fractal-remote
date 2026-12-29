@@ -118,6 +118,9 @@ function write(am4, pinned) {
         row.push(0, Object.fromEntries(Object.entries(p.enumValues || {}).map(([k, v]) => [Number(k), v])))
       } else if (p.scaling === 'log10') {
         row.push(1)
+      } else if (p.whole) {
+        /* A setting the unit counts in whole steps: it answers the number itself (am4-edit isWholeAm4). */
+        row.push(2)
       }
       return row
     })
@@ -143,7 +146,8 @@ function write(am4, pinned) {
   lines.push('/*')
   lines.push(' * Each block the phone can open: the registers its settings are read from')
   lines.push(' * (`reads`), and its settings in the catalog\'s order, each')
-  lines.push(' * [key, label, pidLow, pidHigh, unit, displayMin, displayMax, log, enumValues].')
+  lines.push(' * [key, label, pidLow, pidHigh, unit, displayMin, displayMax, log (1; 2 is a')
+  lines.push(' * setting the unit counts in whole steps), enumValues].')
   lines.push(' */')
   lines.push('export const AM4_KNOBS = {')
   for (const [block, b] of Object.entries(blocks)) {

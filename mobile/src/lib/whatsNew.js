@@ -12,10 +12,26 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-29",
     "day": "29 December 2026",
-    "version": "3.0.78",
+    "version": "3.0.79",
     "lines": [
       {
         "text": "AM4 and VP4 through a computer or a Raspberry Pi: a preset whose scenes have no names is ready about a second sooner. The app was reading it from the unit twice.",
+        "only": null
+      },
+      {
+        "text": "AM4 and VP4: Density, Base Type, a Filter’s Mode and 32 more settings read right. The unit took your change, but the app misread it and said it didn’t. The ones with names, like modes and cut slopes, are lists to pick from now. Through a computer or a Pi, once its app has updated.",
+        "only": null
+      },
+      {
+        "text": "AM4 and VP4 through a computer or a Pi: a knob turn that gets lost on the way to the unit is sent again until the unit has it, once the computer’s app has updated.",
+        "only": null
+      },
+      {
+        "text": "Edit no longer has knobs the unit does nothing with: Mix on an AM4’s or VP4’s Enhancer, Volume/Pan, Gate, EQs, Wah and Tremolo, a reverb’s Low Cut Q and High Cut Q there, and three amp settings on an FM3.",
+        "only": null
+      },
+      {
+        "text": "Turning a knob on a page with a lot of them is much less work for the app, so the page is ready to scroll again sooner after you let go.",
         "only": null
       }
     ]
