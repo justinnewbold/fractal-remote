@@ -2393,6 +2393,9 @@ export function run(test) {
       /* A store that refuses this device, and the store's own list (a /store/ route, not a document under /store/config/), each a 403 or a 404. */
       if (p.path === '/store/config/scene-names-fm3%3A8') return { status: 403, body: JSON.stringify({ error: 'not yours' }) }
       if (p.path === '/store/config') return other
+      /* No help for a kind of block (every block of an AM4 or a VP4), and a computer whose help is broken. */
+      if (p.path === '/help/blocks/compressor') return { status: 404, body: JSON.stringify({ error: 'no help for block "compressor"' }) }
+      if (p.path === '/help/blocks/amp') return { status: 500, body: JSON.stringify({ error: 'help fell over' }) }
       return undefined
     })
     /* And one the computer never answers in time: a failure with no status at all. */
@@ -2425,6 +2428,11 @@ export function run(test) {
     assert.match(said, /\[wire\] GET \/store\/config\/scene-names-fm3%3A8 failed — not yours/, 'a store read refused with a 403 went unlogged')
     assert.match(said, /\[wire\] GET \/store\/config\/scene-names-fm3%3A9 failed — Your computer didn’t answer\./, 'a store read that failed with no status went unlogged')
     assert.match(said, /\[wire\] GET \/store\/config failed — not found/, 'a 404 on the store’s own list (not a document under /store/config/) went unlogged')
+    /* "No help for this block" is an answer too: said as failed, holding a pedal on a VP4 counted as a problem and sent the log (28 December 2026). */
+    const help = Promise.all([s.device.blockHelp('compressor'), s.device.blockHelp('amp')])
+    await s.clock.advance(3000)
+    assert.deepEqual(await help, [null, null])
+    assert.deepEqual(failed().filter((l) => l.includes('/help/blocks/')).map((l) => l.replace(/^.*?\[wire\]/, '[wire]')), ['[wire] GET /help/blocks/amp failed — help fell over'])
     /* A DELETE of a store document never leaves the phone (shared/relay-rules hostAllows), and is logged as refused. */
     assert.ok(s.lines().some((l) => l.startsWith('[wire] DELETE /store/config/scene-names-fm3%3A7 refused here')), s.lines().join('\n'))
   })
@@ -2553,8 +2561,8 @@ export function run(test) {
         }
         if (p.path === '/preset') return { number: pi.on, name: `AM4 ${pi.on}` }
         if (/^\/presets\/\d+$/.test(p.path)) return { number: Number(p.path.split('/')[2]), name: `AM4 ${p.path.split('/')[2]}` }
-        /* An older computer app's structure read, with no names in it. */
-        if (p.path === '/preset/grid') return { name: `AM4 ${pi.on}`, scenes: ['', '', '', ''], cells: [] }
+        /* An older computer app's structure read, with no names in it: an empty list (before ForgeFX 296a1ac). Four blanks is the unit saying it has none. */
+        if (p.path === '/preset/grid') return { name: `AM4 ${pi.on}`, scenes: [], cells: [] }
         if (/^\/presets\/\d+\/scenes$/.test(p.path)) return { status: 503, body: JSON.stringify({ error: 'The unit did not answer.' }) }
         if (p.path === '/store/config/scene-names-am4%3A53' && (p.method || 'GET') === 'GET') return s.clock.now() >= filedAt ? { data: KORN } : STORE_MISS
         return undefined

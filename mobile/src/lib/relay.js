@@ -2575,8 +2575,8 @@ async function requestOnceNow(path, method, options, trip = { went: false }) {
       // that answered "no" — those are answers, and asking again gets the same
       // one a second slower.
       if (!err?.linkDown) {
-        /* A computer's store with no such document is an answer, not a failure: the browser does not log it either (src/lib/forgefx.js routine). */
-        if (!(method === 'GET' && /^\/store\/config\//.test(path) && err?.status === 404)) logDebug('wire', `${method} ${path} failed`, err?.message)
+        /* A computer's store with no such document is an answer, not a failure: the browser does not log it either (src/lib/forgefx.js routine). Nor is a block the computer has no help for, which on an AM4 or a VP4 is every one of them: logged as failed, holding a pedal counted as a problem and sent the log. */
+        if (!(method === 'GET' && /^\/(store\/config|help\/blocks)\//.test(path) && err?.status === 404)) logDebug('wire', `${method} ${path} failed`, err?.message)
         throw err
       }
       last = err

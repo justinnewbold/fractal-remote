@@ -6,7 +6,7 @@ import { getDebugLog, onDebugLog } from './debugLog'
 import { onSharing, shareDb, sharingProblems } from './gearShare'
 import { ownerless } from './gear-share-rules'
 import { linkState, linkVia } from './link'
-import { createTally, problemOf } from './problem-rules'
+import { createAway, createTally, problemOf } from './problem-rules'
 import { getState as rigState } from './rig'
 import { deviceFacts } from './thisDevice'
 import { APP_VERSION } from './version'
@@ -62,11 +62,13 @@ function namesNow() {
 }
 
 let on = false
+const away = createAway()
 /* Never throws: it is called from inside the log. */
 function hear(entry) {
   try {
+    const asleep = away(entry)
     if (!on || !entry || inDemo()) return
-    const problem = problemOf(entry, namesNow())
+    const problem = problemOf(entry, namesNow(), asleep)
     if (problem) tally.add(problem, factsNow())
   } catch {
     /* A problem that could not be counted is not another problem. */

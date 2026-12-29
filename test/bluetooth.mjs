@@ -2809,7 +2809,7 @@ export function run(test) {
     const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
     const rig = read('mobile/src/lib/rig.js')
     const reread = rig.slice(rig.indexOf('export async function rereadSceneNames'))
-    assert.ok(reread.indexOf('device.freshSceneNames?.()') > 0 && reread.indexOf('device.freshSceneNames?.()') < reread.indexOf('await namesOfLoaded(number)'), 'Refresh names reads before letting the kept names go')
+    assert.ok(reread.indexOf('device.freshSceneNames?.()') > 0 && reread.indexOf('device.freshSceneNames?.()') < reread.indexOf('await namesOfLoaded(number, undefined, true)'), 'Refresh names reads before letting the kept names go')
     assert.match(read('mobile/src/lib/device.js'), /export const freshSceneNames = \(\) => bluetoothWire\(\)\?\.forgetSceneNames\?\.\(\)/)
   })
 
@@ -10970,7 +10970,7 @@ export function run(test) {
     assert.match(device, /export function keepSceneNames\(slug, number, names\) \{ if \(!slug \|\| !Number\.isInteger\(number\) \|\| number < 0 \|\| demoDevice\(\) \|\| bluetoothWire\(\)\) return/)
     /* Refresh names lets the wire's own copy go, so the press reaches the unit. */
     /* (A VP4 goes first, to its own re-read of the one record it is read by: never over Bluetooth, test/vp4-safety.mjs.) */
-    assert.match(rig, /export async function rereadSceneNames\(\) \{ if \(device\.vp4Here\?\.\(\)\) return rereadVp4SceneNames\(\) const number = state\.preset\?\.number if \(!Number\.isInteger\(number\)\) return 'failed' device\.freshSceneNames\?\.\(\)/)
+    assert.match(rig, /export async function rereadSceneNames\(\) \{ if \(device\.vp4Here\?\.\(\)\) return rereadVp4SceneNames\(\) const number = state\.preset\?\.number if \(!Number\.isInteger\(number\) \|\| number < 0\) return 'failed' device\.freshSceneNames\?\.\(\)/)
     assert.match(device, /export const freshSceneNames = \(\) => bluetoothWire\(\)\?\.forgetSceneNames\?\.\(\)/)
     const { deviceSlug } = await import('../shared/device-slug.mjs')
     assert.equal(deviceSlug({ name: 'AM4', short: 'AM4' }), 'am4', 'Bluetooth files the AM4 under another name, so the computer’s names are not found')

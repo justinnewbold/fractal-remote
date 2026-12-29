@@ -1,6 +1,17 @@
 {
   "days": [
     {
+      "date": "2026-12-29",
+      "day": "29 December 2026",
+      "version": "3.0.78",
+      "lines": [
+        {
+          "text": "AM4 and VP4 through a computer or a Raspberry Pi: a preset whose scenes have no names is ready about a second sooner. The app was reading it from the unit twice.",
+          "only": null
+        }
+      ]
+    },
+    {
       "date": "2026-12-28",
       "day": "28 December 2026",
       "version": "3.0.74",
@@ -231,17 +242,6 @@
         },
         {
           "text": "VP4: Edit chain and Quick build offer one NAM block, since a VP4 has one. NAM 2 is no longer in its list of blocks to add.",
-          "only": null
-        }
-      ]
-    },
-    {
-      "date": "2026-12-18",
-      "day": "18 December 2026",
-      "version": "3.0.27",
-      "lines": [
-        {
-          "text": "VP4 through a computer: scene names now load, as they do on an AM4. Update the computer app too for the same in its own window.",
           "only": null
         }
       ]
