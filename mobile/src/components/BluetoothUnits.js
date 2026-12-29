@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { goToUnitOverBluetooth, useBluetoothOn, useBluetoothUnit, useUnitsOnBluetooth } from '../lib/bluetooth'
+import { color } from '../lib/theme'
 import { bluetoothCards } from '../lib/unitSwitch'
 import UnitCard from './UnitCard'
 
@@ -29,6 +30,7 @@ export default function BluetoothUnits({ up = false, here = null, disabled = fal
     <UnitCard
       key={card.key}
       card={card}
+      hue={color.ble}
       disabled={disabled}
       onPress={() => {
         const went = goToUnitOverBluetooth(card.unit)

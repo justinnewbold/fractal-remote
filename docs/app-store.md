@@ -4630,7 +4630,11 @@ that an update cannot: the store's own review pop-up, two Android Bluetooth
 crash fixes, the Apple Watch's words while the tuner shows on the unit
 alone, and an Android phone that keeps going for its watch while locked.
 
-DRAFTS, his to read. Nothing here has been sent to Apple or Google.
+THE iPHONE GOES FIRST, BY ITSELF: "can you submit the iOS to review so that
+will release automatically once it's done being checked by Apple?" (Justin,
+29 December 2026). Its texts are written by store-text and it is sent by
+store-submit (CLAUDE.md, *THE iPHONE'S 3.0.80 GOES FIRST*). Nothing here has
+been sent to Google.
 
 ### Before it can go to either store
 
@@ -4639,13 +4643,21 @@ DRAFTS, his to read. Nothing here has been sent to Apple or Google.
    phone, what to film, and the words for the form). Until that form is
    filled in, the Android build is not sent.
 2. **The iPhone's Tested on line** (`testedOn` in store/app-store/3.0.80.json):
-   the versions of iOS and watchOS it was run on. The store job refuses to
-   write a text with a bracket left in it.
-3. **The guideline pass, on the day**: Apple's page and its date, and the
-   review pop-up against 5.6.1 (only the store's own ever asks; lib/reviews).
+   what it was really run on. On 29 December TestFlight had build 36 on no
+   device (Show the texts says it), so the line names his iPhone with 3.0.0
+   and its updates, and the simulator GitHub opened this version on (duo.yml
+   run 52571917243).
+3. **The guideline pass, 29 December 2026**: Apple's page still says "Last
+   Updated: October 16, 2026", as at 3.0.0, and nothing in Apple's news since
+   then asks anything of this app. New in this version for a reviewer: the
+   review pop-up (5.6.1: only StoreKit's own ever asks, never a card of the
+   app's first; lib/reviews) and the log sent by itself after a Yes (5.1.1,
+   5.1.2: asked first, said on the privacy page, linked to the account, and
+   the label's Other Diagnostic Data already says so). The privacy label
+   needs no change (*App Privacy*, above).
 4. **The Description's two lines that name the VP4** (*Description, the next
-   App Store version*, above), from Show the texts.
-5. **Release day's pull request**, on his word: the four patches into main in
+   App Store version*, above): in the file, as two swaps on what is live.
+5. **Release day's pull request**, with Android, on his word: the four patches into main in
    the README's order (store-review brings a package: `npm ci` in mobile
    from the patched lock, then `npm run notices`), the patch files and
    next-store.json deleted, the recorded fingerprint next-store.json's own.
@@ -4653,7 +4665,7 @@ DRAFTS, his to read. Nothing here has been sent to Apple or Google.
 ### Notes for App Review, 3.0.80
 
 3.0.0's, with the New since block and the Tested on line replaced by the
-store job. They are 2,228 characters with the links' names in.
+store job. They are 2,247 characters with the links' names in.
 
 ```
 A remote for Fractal Audio guitar units, by a Bluetooth MIDI adapter or a USB cable with no computer, or through a computer.
@@ -4678,7 +4690,7 @@ Hardware: video 1, a real FM3 through a computer; video 4, Bluetooth on a real A
 
 Apple Watch: open its app with the demo's Play on the iPhone.
 
-Tested on: iPhone 17 Pro Max and iPhone Duo, iOS [version]; Apple Watch Ultra 2, watchOS [version].
+Tested on: iPhone 17 Pro Max, iOS 27.3 (3.0.0 with its updates); iPhone 18 Pro Max simulator, iOS 27.0 (this version).
 
 Services: Supabase (accounts), RevenueCat with Apple in-app purchase, Resend (email), Expo (updates), TONE3000 (captures, only when opened). Bluetooth and USB use no server.
 

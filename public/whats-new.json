@@ -3,7 +3,7 @@
     {
       "date": "2026-12-29",
       "day": "29 December 2026",
-      "version": "3.0.80",
+      "version": "3.0.82",
       "lines": [
         {
           "text": "AM4 and VP4 through a computer or a Pi: a preset whose scenes have no names is ready about a second sooner. And once the computer’s app has updated, a knob turn that gets lost on the way to the unit is sent again until the unit has it.",
@@ -18,11 +18,11 @@
           "only": null
         },
         {
-          "text": "A dot on a knob in Edit shows where the setting was before you turned it, since the preset loaded or you last saved. Double-tap the knob to go back there. Pages with a lot of knobs are also quicker to turn and scroll.",
+          "text": "A dot on a knob in Edit shows where the setting was before you turned it, since the preset loaded or you last saved. Double-tap the knob to go back there. Scene levels in the Output block are knobs now too, and stop at -20 dB. Pages with a lot of knobs are quicker to turn and scroll.",
           "only": null
         },
         {
-          "text": "Scene levels in the Output block are knobs now, in Edit. They stop at -20 dB, so a turn can’t silence a scene.",
+          "text": "Tap your unit’s name: the units you’ve connected over Bluetooth are marked in blue now, and the ones on a computer in green.",
           "only": null
         },
         {

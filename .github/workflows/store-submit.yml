@@ -1,0 +1,59 @@
+# Send a version to Apple's review, to release itself once it is approved.
+#
+# Only for a version Justin has asked for by name ("can you submit the iOS to
+# review so that will release automatically once it's done being checked by
+# Apple?", 29 December 2026, of 3.0.80). scripts/store-submit.mjs does the
+# work and says what it does; its texts are written first by store-text.
+# Started by hand. Leave "Send it" unticked to see what TestFlight says the
+# build has run on and whether anything is in the way.
+name: store-submit
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to send, e.g. 3.0.80 (store/app-store/<version>.json)
+        type: string
+        required: true
+      apply:
+        description: Send it (unticked only shows whether it is ready)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: The Apple key, as a file only this job can read
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc.p8"
+          grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/asc.p8" || { echo "::error::ASC_KEY_P8 is not a .p8 key"; exit 1; }
+
+      - name: To Apple's review
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          VERSION: ${{ inputs.version }}
+        run: node scripts/store-submit.mjs "$VERSION" ${{ inputs.apply && '--apply' || '' }}
+
+      - name: The key is gone
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"
