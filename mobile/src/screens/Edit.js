@@ -103,7 +103,9 @@ import { SaveButton, SaveNotes, useSaveToSlot } from '../components/SaveToSlot'
 import Tile from '../components/Tile'
 import ColourSheet from '../components/ColourSheet'
 import ChainWait, { ChainUpdating, useChain } from '../components/ChainWait'
-import { HEAD_TALL, headShape, knobCell, knobSize } from '../lib/tidyEdit'
+import { HEAD_TALL, headShape, knobCell, knobSize, levelsWide } from '../lib/tidyEdit'
+import { START_LINE, hasMoved } from '../lib/knobStart'
+import { useKnobStarts } from '../lib/knobStartHere'
 import { EditSpread } from '../components/SidesStack'
 import { blockSettings, settingsByPage } from '../lib/editSettings'
 import { useEditSettings } from '../lib/useEditSettings'
@@ -1343,14 +1345,19 @@ export function BlockPanel({
   const offDeck = cabHidden(cab)
   const editable = params.filter((p) => !isSilencingParam(p.name)).filter((p) => !offDeck.has(p.id))
   const level = blockLevel(params)
+  /* Where each knob started, for its dot and the two taps that go back (lib/knobStart). */
+  const starts = useKnobStarts({ eid, channel: block.channel, type, params, loading })
   /*
    * AND EVERY SCENE'S LEVEL, IN AN OUTPUT BLOCK (lib/sceneLevel), for an
    * account the levels are open to (lib/bluetooth outputAndSceneLevels: every account's since lib/features OUTPUT_AND_SCENE_LEVELS_FOR_EVERYONE (2.0.0, 17 November 2026; his alone before)). "Scenes
    * levels" was a customer's ask. Fractal's editor has them on the Output
    * block's own Scene Levels page, which comes out empty here (every one is
-   * a level, kept off the knobs), so they are typed under the Level, by the
-   * same rule as it: a box, never a knob, never under the floor, written
-   * as any knob is (commit). Not in the hold pop-up (`bare`).
+   * a level, kept off the knobs), so they are drawn under the Level: typed
+   * boxes at first, and knobs since 29 December 2026 ("Please change the
+   * scene levels to knobs", another customer, with a picture of the eight
+   * boxes). Never under the floor, which is -20 dB, so no turn is a silent
+   * scene (sceneLevelToSend), and written as any knob is (commit). Not in
+   * the hold pop-up (`bare`).
    */
   const levelsOpen = useOutputAndSceneLevels()
   const sceneOn = useRig(ofScene)
@@ -1535,10 +1542,27 @@ export function BlockPanel({
       if (!restoring) setLocal((prev) => ({ ...prev, [p.id]: v }))
     },
     commit: (p, v) => commit(p, v),
+    /* Two taps on the dial: where the setting started, sent as a turn is. Nothing where it is there already. */
+    back: (p) => {
+      const start = starts.of(p.id)
+      if (restoring || !hasMoved(p, valueOf(p), start)) return
+      setLocal((prev) => ({ ...prev, [p.id]: start }))
+      commit(p, start)
+    },
     lock: onScrollLock,
     hold: (p) => onHoldKnob?.(eid, p.id),
     help: (p) => setHelpOn((was) => (was === p.id ? null : p.id))
   }
+  /* And a scene's level's: the same, held between the floor and its top on its way out, and written on the setting as it was read (`p` here is what its dial shows). */
+  const sceneActs = useRef(null)
+  const sceneLevel = (p, v) => {
+    const row = sceneRows.find((r) => r.id === p.id)
+    const next = row ? sceneLevelToSend(row, v) : null
+    if (restoring || next === null) return
+    setLocal((prev) => ({ ...prev, [row.id]: next }))
+    commit(row, next)
+  }
+  sceneActs.current = { ...cellActs.current, setDown: () => {}, commit: sceneLevel, back: (p) => hasMoved(p, valueOf(p), starts.of(p.id)) && sceneLevel(p, starts.of(p.id)) }
 
   /*
    * A knob's value to the unit, checked — the browser's rule, for the same
@@ -1573,6 +1597,8 @@ export function BlockPanel({
     const next = override !== undefined ? override : local[p.id]
     if (next === undefined) return
     if (next === p.value && !writes.current.busy(p.id)) return settledAt(p.id, next)
+    /* Where the knobs started is kept before the first of them moves. */
+    starts.settle()
     return writes.current.send(p.id, { p, next })
   }
 
@@ -2178,6 +2204,7 @@ export function BlockPanel({
               lit={lit === p.id}
               help={help?.params?.[p.id]?.blurb ? (helpOn === p.id ? 'up' : 'offered') : null}
               holds={!!onHoldKnob}
+              start={starts.of(p.id)}
               acts={cellActs}
             />
           ))}
@@ -2223,27 +2250,29 @@ export function BlockPanel({
       {sceneRows.length ? (
         <View style={{ gap: space.sm }}>
           <Text style={{ color: color.silkFaint, fontSize: font.micro, letterSpacing: 1.5 }}>SCENE LEVELS</Text>
-          {sceneRows.map((p) => (
-            <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Text style={{ width: 72, color: p.index === sceneOn ? color.live : color.silk, fontSize: font.small }}>{`Scene ${p.index + 1}`}</Text>
-              {/* Typed, never dragged, held between the floor and its top on its way out (sceneLevelToSend); dB where the unit says nothing. */}
-              <View style={{ width: 104 }}>
-                <ValueBox
-                  param={{ ...p, min: sceneFloor(p), unit: p.unit || 'dB' }}
-                  value={valueOf(p)}
-                  onCommit={(v) => {
-                    const next = sceneLevelToSend(p, v)
-                    if (restoring || next === null) return
-                    setLocal((prev) => ({ ...prev, [p.id]: next }))
-                    commit(p, next)
-                  }}
-                />
-              </View>
-              {p.index === sceneOn ? <Text style={{ color: color.silkFaint, fontSize: font.micro }}>this scene</Text> : null}
-            </View>
-          ))}
+          {/* As many across as the knobs over them, four and four or all eight where the panel has the width (lib/tidyEdit levelsWide). The one playing has its name lit. */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, maxWidth: levelsWide(wide, space.md) || undefined }}>
+            {sceneRows.map((p) => (
+              <KnobCell
+                key={p.id}
+                p={{ ...p, label: `Scene ${p.index + 1}`, min: sceneFloor(p), unit: p.unit || 'dB' }}
+                value={valueOf(p)}
+                width={cell || '30%'}
+                size={cell ? knobSize(cell) : undefined}
+                lit={false}
+                help={null}
+                holds={false}
+                start={starts.of(p.id)}
+                here={p.index === sceneOn}
+                acts={sceneActs}
+              />
+            ))}
+          </View>
         </View>
       ) : null}
+
+      {/* What the dot is, while a knob on show has one. Under every knob and level box, so none of them moves when it comes. */}
+      {[...shown, ...sceneRows].some((p) => hasMoved(p, valueOf(p), starts.of(p.id))) ? <StartLine /> : null}
 
       {/* The page's list settings, under its knobs and its Level (lib/editSettings; "Menu style B"). */}
       {pageSettings.length ? <BlockSettings settings={pageSettings} choosing={choosing} disabled={!!restoring} onPick={pickSetting} /> : null}
@@ -3879,9 +3908,9 @@ const sameSetting = (a, b) => {
   return keys.length === Object.keys(b).length && keys.every((k) => Object.is(a[k], b[k]))
 }
 export const sameKnobCell = (a, b) =>
-  ['value', 'width', 'size', 'lit', 'help', 'holds', 'acts'].every((k) => Object.is(a[k], b[k])) && sameSetting(a.p, b.p)
+  ['value', 'width', 'size', 'lit', 'help', 'holds', 'start', 'here', 'acts'].every((k) => Object.is(a[k], b[k])) && sameSetting(a.p, b.p)
 
-const KnobCell = memo(function KnobCell({ p, value, width, size, lit, help, holds, acts }) {
+const KnobCell = memo(function KnobCell({ p, value, width, size, lit, help, holds, start, here, acts }) {
   const lock = useCallback((on) => acts.current.lock?.(on), [acts])
   const [turning, setTurning] = useState(undefined)
   const now = turning !== undefined ? turning : value
@@ -3914,12 +3943,26 @@ const KnobCell = memo(function KnobCell({ p, value, width, size, lit, help, hold
         onScrollLock={lock}
         {...(size ? { size } : null)}
         onHold={holds ? () => acts.current.hold(p) : null}
+        start={start}
+        here={here}
+        onTap={() => setTurning(undefined)}
+        onBack={() => acts.current.back(p)}
       />
       <ValueBox param={p} value={now} onCommit={(v) => acts.current.commit(p, v)} />
       {help ? <Press label={help === 'up' ? 'Hide' : '?'} height={32} accessibilityLabel={`What does ${p.label || p.name} do?`} onPress={() => acts.current.help(p)} /> : null}
     </View>
   )
 }, sameKnobCell)
+
+/** What the dot on a dial is, in the dot's own colour. */
+function StartLine() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.live }} />
+      <Text style={{ flexShrink: 1, color: color.silkDim, fontSize: font.micro }}>{START_LINE}</Text>
+    </View>
+  )
+}
 
 /**
  * The number under a knob, and a way to just type it.

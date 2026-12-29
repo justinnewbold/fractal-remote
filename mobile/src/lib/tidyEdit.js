@@ -68,6 +68,13 @@ export function knobCell(width, gap = 12) {
   return Math.max(0, Math.floor((w - (cols - 1) * gap) / cols))
 }
 
+/** The width that puts an Output block's eight scene levels in even rows, in a panel `width` wide: all eight, else four and four. 0, no limit, where fewer than four fit or nothing is measured. */
+export function levelsWide(width, gap = 12) {
+  const cols = pts(width) ? knobsAcross(width, gap) : 0
+  if (cols < 4 || cols >= 8) return 0
+  return 4 * knobCell(width, gap) + 3 * gap
+}
+
 /** The knob drawn in a cell that wide: Edit's own 64 on a phone, a little bigger where the cell has the room, never so big its name is squeezed. */
 export function knobSize(cell) {
   const c = pts(cell)

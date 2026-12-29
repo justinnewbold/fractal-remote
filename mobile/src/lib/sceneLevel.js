@@ -18,7 +18,7 @@
  *     unit is on: its level, and − and + a whole dB at a time, written as
  *     any knob is (lib/device setParam, then setParamConfirmed);
  *   - Edit's Output block has the eight as typed boxes (screens/Edit,
- *     `sceneRows`), never knobs: a level is typed, never dragged
+ *     `sceneRows`), knobs since 29 December 2026, held at the floor
  *     (lib/blockLevel);
  *   - and the volume moves Output 1, whatever order the chain lists the
  *     Output blocks in (`volumeOutput`).
@@ -112,7 +112,7 @@ export function outputOne(blocks) {
 export const volumeOutput = (blocks, open) => (open === true ? outputOne(blocks) : (blocks || []).find((b) => b?.slug === 'output'))
 
 /**
- * The scene levels Edit draws in an Output block, as typed boxes (screens/Edit
+ * The scene levels Edit draws in an Output block, as knobs (screens/Edit
  * BlockPanel): for an account the levels are open to (`open`), in an Output
  * block, the ones its read names. Any other block, and every other account:
  * none, and Edit draws what it always drew.

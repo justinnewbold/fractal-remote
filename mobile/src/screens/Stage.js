@@ -41,7 +41,7 @@ import { setPlayHands } from '../lib/playHands'
 import { SIZES, loadFit, loadIcons, loadSceneLayout, loadSceneOrder, loadSize, sceneOrderFor } from '../lib/gigSize'
 import { PAGE_MAX, fitWide, foldInset, pageRow, playShape } from '../lib/playShape'
 import { linedName, linedOn, linedPlan, linedRowsTall, linedTile } from '../lib/linedPlay'
-import { bigTilesOn, gridWide, halfPlan, tilePlan } from '../lib/squarePlay'
+import { bigTilesOn, gridWide, halfPlan, steadyPlan, tilePlan } from '../lib/squarePlay'
 import { foldSeam } from '../lib/foldSeam'
 import { sidewaysPlan } from '../lib/sidewaysPlay'
 import { sayPlayHead, setPlayHeadHold } from '../lib/playHead'
@@ -1071,11 +1071,14 @@ export default function Stage({
   }
   /* With no pedals the chain's half is still drawn, under the scenes: its heading and its note, or the cards of a first load. */
   const chainAlone = fitBlocks > 0 ? 0 : (tight ? space.md : space.lg) + (round.current.alone ?? LANE_HEAD)
+  /* The scenes hold still from preset to preset (lib/squarePlay steadyPlan), except where the two halves are to be equal: a screen with a fold, and Play's view of all three. */
+  const steady = !seam && !(sideWide > 0 && columnEven(view))
   const fillOwn =
     bigTiles && viewport > 0 && lanesAt > 0
-      ? (stacked ? halfPlan : tilePlan)({
+      ? (stacked ? halfPlan : steady ? steadyPlan : tilePlan)({
           width: fillRow,
           room: fillRoom - chainAlone,
+          full: fillRoom,
           scenes: scenes.hasScenes ? scenes.count : 0,
           pedals: fitBlocks,
           seam: sideWide > 0 ? columnEven(view) : seam,

@@ -47,7 +47,7 @@ export function run(test) {
     assert.match(app, /\{stackSides && !sideFull \? <PlayHead onOpenPresets=\{demo \|\| link\.link === 'connected' \? \(\) => setScreen\('presets'\) : null\} \/> : null\}/)
     for (const kind of ['pick', 'split', 'full', 'swap']) assert.match(app, new RegExp(`<RailIcon bar=\\{stackSides\\} kind="${kind}"`), `${kind} is not an icon there`)
     assert.match(stage, /stacked = false, /, 'every other Play is told nothing')
-    assert.match(stage, /\? \(stacked \? halfPlan : tilePlan\)\(\{ width: fillRow,/)
+    assert.match(stage, /\? \(stacked \? halfPlan : steady \? steadyPlan : tilePlan\)\(\{ width: fillRow,/)
     assert.match(stage, /if \(stacked\) Object\.assign\(footing, \{ oneRow: true, lined: false, foot: LOW_HEAD, snug: true \}\)/)
     assert.match(stage, /const headOver = headUp \|\| \(stacked && awake\) /)
     assert.match(stage, /sayPlayHead\( headOver \? \{/)

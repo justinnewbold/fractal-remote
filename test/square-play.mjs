@@ -221,10 +221,12 @@ export function run(test) {
 
   test('filling the screen: Stage draws every tile at the plan’s own width and height on a big screen and as it always did everywhere else', () => {
     const stage = code(read('mobile/src/screens/Stage.js'))
-    assert.match(stage, /import \{ bigTilesOn, gridWide, halfPlan, tilePlan \} from '\.\.\/lib\/squarePlay'/)
+    assert.match(stage, /import \{ bigTilesOn, gridWide, halfPlan, steadyPlan, tilePlan \} from '\.\.\/lib\/squarePlay'/)
     assert.match(stage, /const bigTiles = bigTilesOn\(\{ wide: shape\.wide, inSide \}\)\n/)
     /* Asked only once Play knows its height and where the scenes start; never on a phone held upright. */
-    assert.match(stage, /bigTiles && viewport > 0 && lanesAt > 0\s*\? \(stacked \? halfPlan : tilePlan\)\(\{/)
+    assert.match(stage, /bigTiles && viewport > 0 && lanesAt > 0\s*\? \(stacked \? halfPlan : steady \? steadyPlan : tilePlan\)\(\{/)
+    /* The scenes hold still everywhere but where the two halves are to be equal: a fold, and Play's view of all three. */
+    assert.match(stage, /const steady = !seam && !\(sideWide > 0 && columnEven\(view\)\)\n/)
     /* Play's own plan, the pedals beside a block's knobs, and the scenes over the pedals there (laneAsk). */
     assert.equal(stage.match(/tilePlan\)?\(\{/g).length, 3, 'the tiles are planned somewhere else')
     /* Its numbers are Stage's own layout's: the heading and its gap, the gap between, the gap beside. */
@@ -247,7 +249,7 @@ export function run(test) {
     assert.match(stage, /const fillGrid = \(cols, wide\) => \[FILL_LANE, fill\.beside \? null : CENTRED, \{ width: fill\.beside && fill\.half \? fill\.half : cols > 0 \? gridWide\(cols, wide, space\.sm\) : fillRow \}\]/)
     /* With no pedals the chain's heading and note are still under the scenes, and come out of their room. */
     assert.match(stage, /const chainAlone = fitBlocks > 0 \? 0 : \(tight \? space\.md : space\.lg\) \+ \(round\.current\.alone \?\? LANE_HEAD\)\n/)
-    assert.match(stage, /room: fillRoom - chainAlone,/)
+    assert.match(stage, /room: fillRoom - chainAlone,\s*full: fillRoom,/)
     /* What sits round the pedals is measured only where the tiles fill the screen: a phone held upright listens for nothing new. */
     assert.match(stage, /const noteChainHead = bigTiles\s*\? \(e\) => \{\s*if \(!chainNow\.late\) noteRound\('head', e\.nativeEvent\.layout\.y\)\s*\}\s*: undefined\n/)
     assert.match(stage, /const noteChainFoot = bigTiles \? \(e\) => noteRound\('foot', e\.nativeEvent\.layout\.height\) : undefined\n/)
@@ -255,6 +257,73 @@ export function run(test) {
     assert.match(stage, /: noteChainHead\s*\? \{ onLayout: noteChainHead \}\s*: \{\}\n/)
     /* And a measure that keeps going back and forth stops: past a few changes in a row it only ever grows. */
     assert.match(stage, /if \(r\.moves > ROUND_MOVES && r\[part\] != null && value < r\[part\]\) return\n/)
+  })
+
+  /*
+   * "Depending on how many blocks are used in a preset the buttons sizes are
+   * always changing which looks very confusing." (A customer's FM9 on an
+   * iPad, 29 December 2026.) On that iPad tilePlan had the eight scenes in
+   * four arrangements, by the number of pedals.
+   */
+  test('the scenes hold still: on every iPad, either way up and in half of one, eight scenes are in one place at one size whatever the preset, and the pedals still fill the rest', async () => {
+    const r = await rule()
+    const PADS = [
+      ['an iPad 9.7 upright', 736, 752, 4],
+      ['an iPad mini upright', 712, 845, 4],
+      ['an iPad 11 upright', 802, 880, 4],
+      ['an iPad 13 upright', 1000, 1070, 4],
+      ['an iPad 13 upright, with a tip up', 1000, 940, 4],
+      ['an iPad 9.7 on its side', 992, 480, 8],
+      ['an iPad mini on its side', 1101, 456, 8],
+      ['an iPad 11 on its side', 1178, 540, 8],
+      ['an iPad 13 on its side', 1334, 730, 8],
+      ['half an iPad 11 on its side', 570, 540, 4],
+      /* The smallest half there is, where a sixteenth pedal is one too many for a thumb and it is all planned as before. */
+      ['half an iPad 9.7 on its side', 470, 480, 4, 15]
+    ]
+    for (const [name, width, room, across, most = 16] of PADS) {
+      const none = r.steadyPlan({ ...ASK, width, room: room - 42, full: room, scenes: 8, pedals: 0 })
+      assert.equal(none.chainCols, 0)
+      for (let pedals = 1; pedals <= most; pedals++) {
+        const p = r.steadyPlan({ ...ASK, width, room, full: room, scenes: 8, pedals })
+        const at = `${name}, ${pedals} pedals`
+        assert.deepEqual([p.beside, p.sceneCols], [false, across], `${at}: the scenes moved`)
+        assert.deepEqual(p.scene, none.scene, `${at}: the scenes changed size, or were another before the chain was read`)
+        assert.ok(p.scene.high >= r.SQUARE_LEAST && p.scene.wide >= r.SQUARE_LEAST && p.scene.high <= p.scene.wide, `${at}: a scene ${p.scene.wide} by ${p.scene.high}`)
+        assert.equal(p.scrolls, false, `${at}: the page scrolls`)
+        const got = reach(r, p, { scenes: 8, pedals })
+        assert.ok(got.across <= width + 0.01 && got.down <= room + 0.01, `${at}: past the page, ${got.across} by ${got.down}`)
+        /* Down to the bottom and across to the edge, but for rounding, unless one or two pedals are held from being banners. */
+        if (!p.capped) assert.ok(width - got.across < 17 && room - got.down < 17, `${at}: room left, ${width - got.across} across and ${room - got.down} down`)
+        for (const k of ['wide', 'high']) assert.ok(p.pedal[k] >= r.SQUARE_LEAST, `${at}: a pedal under a thumb`)
+      }
+    }
+    /* A note over the pedals, or a sentence under them, is the pedals' to give room to. */
+    const plain = r.steadyPlan({ ...ASK, width: 736, room: 752, scenes: 8, pedals: 12 })
+    const noted = r.steadyPlan({ ...ASK, chainHead: 90, chainFoot: 24, width: 736, room: 752, scenes: 8, pedals: 12 })
+    assert.deepEqual(noted.scene, plain.scene)
+    assert.ok(noted.pedal.wide * noted.pedal.high < plain.pedal.wide * plain.pedal.high)
+    /* A very long chain: the scenes stay where they are at their least height, then everything as it was. */
+    const long = r.steadyPlan({ ...ASK, width: 802, room: 560, scenes: 8, pedals: 40 })
+    assert.deepEqual([long.beside, long.sceneCols, long.scene.high], [false, 4, r.SQUARE_LEAST])
+    assert.deepEqual(r.steadyPlan({ ...ASK, width: 570, room: 540, scenes: 8, pedals: 60 }), r.tilePlan({ ...ASK, width: 570, room: 540, scenes: 8, pedals: 60 }))
+  })
+
+  test('the scenes hold still: an AM4’s four stay where its full preset has them, a fold’s halves and a unit with no scenes are as they were', async () => {
+    const r = await rule()
+    for (const [name, width, room] of [['upright', 802, 880], ['9.7 upright', 736, 752], ['on its side', 1178, 540], ['13 on its side', 1334, 730]]) {
+      const full = r.tilePlan({ ...ASK, width, room, scenes: 4, pedals: 4 })
+      for (let pedals = 0; pedals <= 4; pedals++) {
+        const p = r.steadyPlan({ ...ASK, width, room, scenes: 4, pedals })
+        assert.deepEqual([p.beside, p.sceneCols, p.scene], [full.beside, full.sceneCols, full.scene], `${name}, ${pedals} pedals: an AM4’s scenes moved`)
+        /* Its empty chain keeps its half beside the scenes, so nothing jumps when the pedals come. */
+        if (!pedals) assert.deepEqual([p.chainCols, p.pedal], [full.chainCols, full.pedal])
+        const got = reach(r, p, { scenes: 4, pedals })
+        assert.ok(got.across <= width + 0.01 && got.down <= room + 0.01, `${name}, ${pedals}: past the page`)
+      }
+    }
+    for (const ask of [{ width: 390, room: 420, scenes: 8, pedals: 12 }, { width: 802, room: 880, scenes: 0, pedals: 6 }, { width: 0, room: 880, scenes: 8, pedals: 6 }])
+      assert.deepEqual(r.steadyPlan({ ...ASK, ...ask }), r.tilePlan({ ...ASK, ...ask }))
   })
 
   test('filling the screen: a pedal’s picture and name are sized by its tile’s shorter side, never stretched with a long tile', async () => {

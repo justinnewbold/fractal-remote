@@ -2936,7 +2936,7 @@ export function run(test) {
     }
   })
 
-  test('Edit’s Output block has every scene’s level as a typed box, never a knob and never under the floor, for an account the levels are open to and in nothing else', async () => {
+  test('Edit’s Output block has every scene’s level as a knob, never under the floor, for an account the levels are open to and in nothing else', async () => {
     const s = await import('../mobile/src/lib/sceneLevel.js')
     for (const [unit, path, prefix] of [['fm3', 'fm3-knobs.js', 'FM3'], ['fm9', 'fm9-knobs.js', 'FM9'], ['axefx3', 'axefx3-knobs.js', 'AXE3']]) {
       const k = await import(`../mobile/src/lib/${path}`)
@@ -2949,9 +2949,9 @@ export function run(test) {
       for (const slug of ['input', 'amp', 'volume', undefined]) assert.deepEqual(s.sceneRowsFor(slug, named, true), [], `${unit}: scene levels drawn in a ${slug} block`)
       /* Edit's other rules are unchanged: they are still kept off the knobs, and the block's own Level is still the one under them. */
       const { isSilencingParam } = await import('../mobile/src/lib/guardrails.js')
-      assert.ok(rows.every((p) => isSilencingParam(p.name)), `${unit}: a scene level would be a knob`)
+      assert.ok(rows.every((p) => isSilencingParam(p.name)), `${unit}: a scene level would be among the block’s own knobs`)
     }
-    /* Typed: held to the floor and its top, or nothing is sent. */
+    /* Held to the floor and its top, or nothing is sent. */
     const p = { id: 20, name: 'Scene 3 Level', min: -20, max: 20 }
     assert.equal(s.sceneFloor(p), -20)
     assert.equal(s.sceneFloor({ id: 1, name: 'Scene 1 Level', min: -80, max: 20 }), -20, 'a scene level’s floor is under the app’s')
@@ -2963,10 +2963,12 @@ export function run(test) {
     /* And Edit draws them by that, under the Level, with the knob's own write. */
     const edit = read('mobile/src/screens/Edit.js').replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
     assert.match(edit, /const levelsOpen = useOutputAndSceneLevels\(\) const sceneOn = useRig\(ofScene\) const sceneRows = sceneRowsFor\(block\.slug, params, levelsOpen && !bare\)/)
-    assert.match(edit, /<ValueBox param=\{\{ \.\.\.p, min: sceneFloor\(p\), unit: p\.unit \|\| 'dB' \}\} value=\{valueOf\(p\)\} onCommit=\{\(v\) => \{ const next = sceneLevelToSend\(p, v\) if \(restoring \|\| next === null\) return setLocal\(\(prev\) => \(\{ \.\.\.prev, \[p\.id\]: next \}\)\) commit\(p, next\) \}\} \/>/, 'a scene level is written another way than a knob, or past the floor')
+assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) const next = row \? sceneLevelToSend\(row, v\) : null if \(restoring \|\| next === null\) return setLocal\(\(prev\) => \(\{ \.\.\.prev, \[row\.id\]: next \}\)\) commit\(row, next\) \}/, 'a scene level is written another way than a knob, or past the floor')
+    assert.match(edit, /sceneActs\.current = \{ \.\.\.cellActs\.current, setDown: \(\) => \{\}, commit: sceneLevel, back: /, 'a scene’s knob is written past the floor')
+    /* The dial shows it from the floor up, in dB, under the scene's number, with the one playing lit. */
+    assert.match(edit, /<KnobCell key=\{p\.id\} p=\{\{ \.\.\.p, label: `Scene \$\{p\.index \+ 1\}`, min: sceneFloor\(p\), unit: p\.unit \|\| 'dB' \}\} value=\{valueOf\(p\)\} width=\{cell \|\| '30%'\} size=\{cell \? knobSize\(cell\) : undefined\} lit=\{false\} help=\{null\} holds=\{false\} start=\{starts\.of\(p\.id\)\} here=\{p\.index === sceneOn\} acts=\{sceneActs\} \/>/)
     assert.ok(edit.indexOf('{sceneRows.length ? (') > edit.indexOf('{level && !bare ? ('), 'the scene levels are not under the Level')
     assert.equal((edit.match(/sceneRows\.map\(/g) || []).length, 1)
-    assert.ok(!/<Knob[^>]*sceneRows/.test(edit), 'a scene level is drawn as a knob')
   })
 
   test('the volume writes to the block it has now, and a scene change does not dump the preset', () => {
@@ -4885,7 +4887,7 @@ export function run(test) {
       const acts = {}
       const was = { p: { id: 12, name: 'High Cut', value: 4300, min: 200, max: 20000 }, value: 4300, width: '30%', size: undefined, lit: false, help: null, holds: true, acts }
       assert.equal(same(was, { ...was, p: { ...was.p } }), true, 'a setting read again unchanged is drawn again')
-      for (const [k, v] of Object.entries({ value: 852.9, width: 90, size: 60, lit: true, help: 'up', holds: false, acts: {} })) assert.equal(same(was, { ...was, [k]: v }), false, `a change of ${k} is not drawn`)
+      for (const [k, v] of Object.entries({ value: 852.9, width: 90, size: 60, lit: true, help: 'up', holds: false, start: 4300, here: true, acts: {} })) assert.equal(same(was, { ...was, [k]: v }), false, `a change of ${k} is not drawn`)
       assert.equal(same(was, { ...was, p: { ...was.p, max: 10000 } }), false, 'a setting whose range moved is not drawn')
       assert.equal(same(was, { ...was, p: { ...was.p, unit: 'Hz' } }), false, 'a setting that gained its unit is not drawn')
     }
@@ -5852,9 +5854,9 @@ export function run(test) {
     /* Vertical only. Circular tracking sounds right and isn't: the finger
        leaves the knob, and small movements near the centre jump. */
     assert.match(knob, /gesture\.dy/, 'the knob no longer turns on a vertical drag')
-    /* gesture.dx is read once, for the hold's slop (a finger that moved sideways is not holding still), never to turn. */
+    /* gesture.dx is read twice, for the hold's slop (a finger that moved sideways is not holding still) and for how far a tap slid, never to turn. */
     assert.ok(!/origin\.current - [^\n]*dx/.test(knob), 'the knob turns on horizontal movement, which no hardware editor does')
-    assert.equal((knob.match(/gesture\.dx/g) || []).length, 1, 'the knob reads horizontal movement for something other than the hold')
+    assert.equal((knob.match(/gesture\.dx/g) || []).length, 2, 'the knob reads horizontal movement for something other than the hold and the tap')
   })
 
   test('a VoiceOver swipe on a knob writes the value it reached, once the swipes stop', () => {
