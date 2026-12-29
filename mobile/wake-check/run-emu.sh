@@ -18,7 +18,9 @@
 #      nothing.
 #
 # The hour is two minutes here and the ten minutes awake is forty seconds.
-set -uo pipefail
+# No pipefail: `adb logcat -d | grep -q` ends adb with a broken pipe the moment
+# grep has found its line, and a line found would then read as one missing.
+set -u
 pkg=cloud.newbold.fractalremote
 out=wake; mkdir -p "$out"
 bad=0
@@ -32,7 +34,7 @@ trap 'kill $echo_pid 2>/dev/null; adb logcat -d > '"$out"'/log.txt 2>/dev/null; 
 
 # A mark in the phone's own log, and everything of ours since it.
 mark() { adb shell log -t wakecheck "MARK $1"; sleep 1; }
-since() { adb logcat -d -v epoch | sed -n "/MARK $1\$/,\$p" | grep -E 'wakecheck|FractalWear'; }
+since() { adb logcat -d -v epoch | tr -d '\r' | sed -n "/MARK $1\$/,\$p" | grep -E 'wakecheck|FractalWear'; }
 ticks() { since "$1" | grep -c "wakecheck tick"; }
 echoes() { since "$1" | grep -o "echoes [0-9]*" | sed -n '1p;$p' | awk '{print $2}' | paste -sd' ' | awk '{print $2 - $1}'; }
 service() { adb shell dumpsys activity services "$pkg" | tr -d '\r' | grep -A40 "WearStay" ; }

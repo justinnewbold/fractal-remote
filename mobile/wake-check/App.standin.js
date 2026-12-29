@@ -12,7 +12,8 @@ import { useEffect } from 'react'
 import { AppState, Text } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
 
-const say = (...a) => console.log('wakecheck', ...a)
+/* One string: a phone's log puts quotes and commas between several. */
+const say = (...a) => console.log(['wakecheck', ...a].join(' '))
 
 export default function App() {
   useEffect(() => {
