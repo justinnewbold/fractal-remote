@@ -135,10 +135,10 @@ index c33fdc32..5f040bf4 100644
  }
 diff --git a/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearGoing.kt b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearGoing.kt
 new file mode 100644
-index 00000000..103d2270
+index 00000000..ed70b5e7
 --- /dev/null
 +++ b/mobile/modules/fractal-wear/android/src/main/java/cloud/newbold/fractalremote/wearlink/WearGoing.kt
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,341 @@
 +package cloud.newbold.fractalremote.wearlink
 +
 +import android.annotation.SuppressLint
@@ -336,11 +336,10 @@ index 00000000..103d2270
 +   * The end of the hour, by an alarm: a Handler's clock stops with the
 +   * processor, and could leave the service up for days. One that wakes the
 +   * phone for it, once, and says how late it may come: one that wakes nothing
-+   * and leaves its lateness to Android was still not there three minutes
-+   * past its time on an emulator (mobile/wake-check), and with the screen off
-+   * Android may let such a one slip by as much as an hour. In a phone's
-+   * deepest sleep it still waits for Android's next pause in it, and costs
-+   * nothing meanwhile.
++   * waits until the phone wakes for something else. In a phone's deepest
++   * sleep Android holds back every app's alarm until its next pause in it
++   * (55 minutes away on an emulator, mobile/wake-check), so there the app is
++   * let go later, asleep the whole time.
 +   */
 +  private fun lastUntil() {
 +    val ctx = app ?: return

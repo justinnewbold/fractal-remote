@@ -90,12 +90,15 @@ is "4. and the timers run again ($n in 12 s)" '[ "$n" -ge 8 ]'
 is "4. and the connection is up again ($e answers)" '[ "${e:-0}" -ge 5 ]'
 
 mark over
+# Out of the deepest sleep first, by the charger: letting go of the force alone leaves some Androids in it, where every app's alarm waits for the next pause.
 adb shell dumpsys deviceidle unforce > /dev/null
-wait_for '! up' 200 || { echo "the alarm, as Android has it:"; adb shell dumpsys alarm | tr -d '\r' | grep -B2 -A8 "FractalWear" | head -40; }
+adb shell dumpsys battery reset > /dev/null
+wait_for 'adb shell dumpsys deviceidle get deep | grep -q ACTIVE' 20
+echo "device idle now: $(adb shell dumpsys deviceidle get deep | tr -d '\r')"
+wait_for '! up' 260 || { echo "the alarm, as Android has it:"; adb shell dumpsys alarm | tr -d '\r' | grep -B2 -A8 "FractalWear" | head -40; }
 is "5. unused for the whole time, the service goes by itself" '! up'
 since over | grep "FractalWear" | tail -3
 is "5. and says so in the log" 'since over | grep -q "no longer kept going for the watch: the watch has not been used"'
-adb shell dumpsys battery reset > /dev/null
 
 adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 3
 mark flick
