@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Alert, Image, Keyboard, PanResponder, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { at as tint } from '../lib/vivid'
 
@@ -1526,6 +1526,20 @@ export function BlockPanel({
 
   const valueOf = (p) => (local[p.id] !== undefined ? local[p.id] : p.value)
 
+  /* What a knob's cell does (KnobCell, drawn again only when its own setting changes): this drawing's own, read as it is used. */
+  const cellActs = useRef(null)
+  cellActs.current = {
+    /* For the length of an Undo no knob turns (`commit` says why). */
+    fixed: !!restoring,
+    setDown: (p, v) => {
+      if (!restoring) setLocal((prev) => ({ ...prev, [p.id]: v }))
+    },
+    commit: (p, v) => commit(p, v),
+    lock: onScrollLock,
+    hold: (p) => onHoldKnob?.(eid, p.id),
+    help: (p) => setHelpOn((was) => (was === p.id ? null : p.id))
+  }
+
   /*
    * A knob's value to the unit, checked — the browser's rule, for the same
    * bug. The value is handed in by whatever moved it, because reading it out
@@ -2154,43 +2168,18 @@ export function BlockPanel({
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
           {shown.map((p) => (
-            <View
+            <KnobCell
               key={p.id}
-              style={{
-                /* Three to a row, as always; in the tidier Edit, as many as the panel's measured width takes (lib/tidyEdit knobCell). */
-                width: cell || '30%',
-                alignItems: 'center',
-                gap: space.xs,
-                /* The one you searched for, said with a ring for a couple of
-                   seconds rather than a colour change that outstays it. */
-                borderRadius: radius.md,
-                borderWidth: 2,
-                borderColor: lit === p.id ? color.live : 'transparent',
-                paddingVertical: 2
-              }}
-            >
-              <Knob
-                param={p}
-                label={p.label || p.name}
-                value={valueOf(p)}
-                onChange={(v) => {
-                  if (!restoring) setLocal((prev) => ({ ...prev, [p.id]: v }))
-                }}
-                onCommit={(v) => commit(p, v)}
-                onScrollLock={onScrollLock}
-                {...(cell ? { size: knobSize(cell) } : null)}
-                onHold={onHoldKnob ? () => onHoldKnob(eid, p.id) : null}
-              />
-              <ValueBox param={p} value={valueOf(p)} onCommit={(v) => commit(p, v)} />
-              {help?.params?.[p.id]?.blurb ? (
-                <Press
-                  label={helpOn === p.id ? 'Hide' : '?'}
-                  height={32}
-                  accessibilityLabel={`What does ${p.label || p.name} do?`}
-                  onPress={() => setHelpOn((was) => (was === p.id ? null : p.id))}
-                />
-              ) : null}
-            </View>
+              p={p}
+              value={valueOf(p)}
+              /* Three to a row, as always; in the tidier Edit, as many as the panel's measured width takes (lib/tidyEdit knobCell). */
+              width={cell || '30%'}
+              size={cell ? knobSize(cell) : undefined}
+              lit={lit === p.id}
+              help={help?.params?.[p.id]?.blurb ? (helpOn === p.id ? 'up' : 'offered') : null}
+              holds={!!onHoldKnob}
+              acts={cellActs}
+            />
           ))}
         </View>
       )}
@@ -3868,6 +3857,69 @@ function gearLine(model) {
   if (model.manufacturer) return `Modeled on ${model.manufacturer}`
   return null
 }
+
+/*
+ * ONE KNOB OF THE PAGE: its dial, the number under it and its "?".
+ *
+ * A TURN DRAWS THIS CELL AND NOTHING ELSE. "When changing settings on the
+ * knobs, it disables scrolling on the screen for a moment for some reason"
+ * (Justin, 29 December 2026, a reverb's Extras, some forty knobs). Every move
+ * of a thumb drew the whole page again, so the app fell behind the thumb, and
+ * the page is held still until the thumb's lifting has been heard: the bigger
+ * the page, the longer. So where the thumb has got to is kept here (`turning`)
+ * and the panel is told once, when the knob is let go; and a page drawn for
+ * another knob's sake draws this one only if something in it changed.
+ *
+ * What it calls is read as it is used (`acts`, a ref the panel fills at every
+ * drawing), never from the drawing this cell last had.
+ */
+const sameSetting = (a, b) => {
+  if (a === b) return true
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.is(a[k], b[k]))
+}
+export const sameKnobCell = (a, b) =>
+  ['value', 'width', 'size', 'lit', 'help', 'holds', 'acts'].every((k) => Object.is(a[k], b[k])) && sameSetting(a.p, b.p)
+
+const KnobCell = memo(function KnobCell({ p, value, width, size, lit, help, holds, acts }) {
+  const lock = useCallback((on) => acts.current.lock?.(on), [acts])
+  const [turning, setTurning] = useState(undefined)
+  const now = turning !== undefined ? turning : value
+  return (
+    <View
+      style={{
+        width,
+        alignItems: 'center',
+        gap: space.xs,
+        /* The one you searched for, said with a ring for a couple of
+           seconds rather than a colour change that outstays it. */
+        borderRadius: radius.md,
+        borderWidth: 2,
+        borderColor: lit ? color.live : 'transparent',
+        paddingVertical: 2
+      }}
+    >
+      <Knob
+        param={p}
+        label={p.label || p.name}
+        value={now}
+        onChange={(v) => {
+          if (!acts.current.fixed) setTurning(v)
+        }}
+        onCommit={(v) => {
+          if (v !== undefined) acts.current.setDown(p, v)
+          setTurning(undefined)
+          acts.current.commit(p, v)
+        }}
+        onScrollLock={lock}
+        {...(size ? { size } : null)}
+        onHold={holds ? () => acts.current.hold(p) : null}
+      />
+      <ValueBox param={p} value={now} onCommit={(v) => acts.current.commit(p, v)} />
+      {help ? <Press label={help === 'up' ? 'Hide' : '?'} height={32} accessibilityLabel={`What does ${p.label || p.name} do?`} onPress={() => acts.current.help(p)} /> : null}
+    </View>
+  )
+}, sameKnobCell)
 
 /**
  * The number under a knob, and a way to just type it.

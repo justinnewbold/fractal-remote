@@ -308,11 +308,16 @@ const EDITING = Object.freeze({ editing: true })
  * tempo -- so a preset that came out wrong had no line to point at. Now each
  * of those is one line: what was asked, and ok, refused, no answer, or the
  * error. The wire's own line still says the path and how long it took.
+ *
+ * AN AM4 THROUGH A COMPUTER: "not ok" there is no refusal. It is a change
+ * whose receipt the computer did not hear, which a computer app before 3.0.79
+ * says of every one (it knew one shape of receipt, and a channel's is the
+ * other), and the log called each of them refused.
  */
 const told = (what, req) =>
   req.then(
     (r) => {
-      logDebug('write', what, r?.ok === false ? 'refused' : r?.ok === true ? 'ok' : 'no answer')
+      logDebug('write', what, r?.ok === false ? (onAm4() && !bluetoothWire() && !r.refused ? 'sent, with no receipt from the unit' : 'refused') : r?.ok === true ? (r.sends > 1 ? `ok, at send ${r.sends}` : 'ok') : 'no answer')
       return r
     },
     (err) => {
@@ -1837,6 +1842,8 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
     sent = await send(first)
     if (unsent(sent)) return { ok: false, continuous: null, retried: false, unsent: true, actual: null }
   }
+  /* An AM4 the computer had to tell more than once (ForgeFX am4Receipt): how lossy its cable or its computer is, in the log. */
+  if (sent?.sends > 1) logDebug('set', `${who}: ${sent.ok ? 'got through' : 'no receipt'} at send ${sent.sends}`, `asked ${value}`)
   const took = await landed(first)
   if (took === true) {
     if (!level) rememberEncoding(eid, paramId, first)

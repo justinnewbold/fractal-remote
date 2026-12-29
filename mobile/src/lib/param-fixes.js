@@ -31,7 +31,6 @@ export const UNIT_FIXES = [
   { slug: 'amp', id: 28, from: 'Hz', to: 'kHz', min: 0.1, max: 10 }, // Presence Frequency
   { slug: 'amp', id: 91, from: 'dB', to: 'Hz', min: 0.2, max: 20 }, // Tremolo Frequency
   /* The amp's meters and the one beside them, 0 to 1 and no decibels about them. */
-  { slug: 'amp', id: 119, from: 'dB', to: '', min: 0, max: 1 }, // RESOLUTION
   { slug: 'amp', id: 120, from: 'dB', to: '', min: 0, max: 1 }, // B+
   { slug: 'amp', id: 121, from: 'dB', to: '', min: 0, max: 1 }, // Gain (compressor meter)
   { slug: 'amp', id: 122, from: 'dB', to: '', min: 0, max: 1 }, // Gain (speaker meter)
@@ -41,6 +40,32 @@ export const UNIT_FIXES = [
 
 /** Settings the catalog has no name for, and Fractal does. */
 export const NAME_FIXES = [{ slug: 'amp', id: 97, from: 'DYNIMP', to: 'Dynamic Damping' }]
+
+/*
+ * SETTINGS A UNIT HAS A NUMBER FOR AND DOES NOTHING WITH, so nobody is given
+ * a knob that cannot take (Justin's four reports, 29 December 2026: "Mix
+ * didn't take on VP4", and the rest found in the logs beside it).
+ *
+ *   - Mix on an AM4's or a VP4's Enhancer, Volume/Pan, Gate, EQs, Wah and
+ *     Tremolo: the unit held 100 % whatever was sent. Fractal's own editor
+ *     says NA there, the unit's own cache marks a Mix that is real and not
+ *     these, and an FM3 has none on any of them.
+ *   - A reverb's Low Cut Q and High Cut Q there: held at 0.1.
+ *   - An FM3 amp's Dynamic Presence, Dynamic Depth and RESOLUTION: held at 0.
+ *
+ * None is on any page of Fractal's editor. By block, number and name, which
+ * no other unit's setting shares (test/run.mjs asks the catalogs), so it
+ * holds whichever way the read came and however old the computer app.
+ */
+export const DEAD_SETTINGS = [
+  ...['enhancer', 'volpan', 'gate', 'geq', 'peq', 'wah', 'tremolo'].map((slug) => ({ slug, id: 1, name: 'Mix' })),
+  { slug: 'reverb', id: 71, name: 'Low Cut Q' },
+  { slug: 'reverb', id: 72, name: 'High Cut Q' },
+  { slug: 'amp', id: 86, name: 'Dynamic Presence' },
+  { slug: 'amp', id: 87, name: 'Dynamic Depth' },
+  { slug: 'amp', id: 119, name: 'RESOLUTION' }
+]
+const dead = (slug, p) => DEAD_SETTINGS.some((d) => d.slug === slug && d.id === p?.id && d.name === p?.name)
 
 const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-6
 
@@ -65,8 +90,9 @@ function fixOne(slug, p) {
 export function fixRead(read) {
   if (!read || typeof read !== 'object' || !Array.isArray(read.named)) return read
   const slug = String(read.slug || '').toLowerCase()
-  if (!UNIT_FIXES.some((f) => f.slug === slug) && !NAME_FIXES.some((f) => f.slug === slug)) return read
-  return { ...read, named: read.named.map((p) => fixOne(slug, p)) }
+  const live = read.named.some((p) => dead(slug, p)) ? read.named.filter((p) => !dead(slug, p)) : read.named
+  if (live === read.named && !UNIT_FIXES.some((f) => f.slug === slug) && !NAME_FIXES.some((f) => f.slug === slug)) return read
+  return { ...read, named: live.map((p) => fixOne(slug, p)) }
 }
 
 /**

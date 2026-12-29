@@ -25864,6 +25864,53 @@ export function run(test) {
     }
   })
 
+  test('what an AM4 counts in whole steps is read as the number it is, and what it has names for is a list', async () => {
+    /*
+     * "Base type and density didn't take", "Mode and another one didn't take"
+     * (Justin's VP4 over a WIDI Jack, 29 December 2026), and Density on his
+     * AM4 through a Mac the same morning. Every one had taken. The unit answers
+     * such a setting with its number (6), the app read that as a place along a
+     * travel (6 of 65534, so 4.0004), and said so of every turn.
+     */
+    const e = await import('../mobile/src/lib/am4-edit.js')
+    const { AM4_KNOBS } = await import('../mobile/src/lib/am4-knobs.js')
+    const row = (slug, key) => e.settingsOf(slug).find((p) => p.key === key)
+    const read = (code, base, values) => {
+      const copy = new Array(100).fill(0)
+      for (const [id, v] of Object.entries(values)) copy[id] = v
+      return e.blockParamsOf(code, new Map([[base, { count: 400, values: [...copy, ...copy, ...copy, ...copy] }]]), { channel: 0 })
+    }
+    const density = row('reverb', 'density').pidHigh
+    const cut = row('reverb', 'high_cut').pidHigh
+    const rev = read(0x42, 0x42, { [density]: 6, [cut]: 65534, [row('reverb', 'pitch_direction').pidHigh]: 2, [row('reverb', 'voice_1_shift').pidHigh]: 65531, [row('reverb', 'basetype').pidHigh]: 3 })
+    const knob = (r, name) => r.named.find((k) => k.name === name)
+    assert.deepEqual([knob(rev, 'Density').value, knob(rev, 'Density').norm, knob(rev, 'Density').whole], [6, 0.5, true], 'a Density of 6 is not read as 6')
+    assert.deepEqual([knob(rev, 'Basetype').value, knob(rev, 'Voice 1 Shift').value], [3, -5])
+    assert.deepEqual([knob(rev, 'High Cut').value, knob(rev, 'High Cut').whole], [20000, undefined], 'a tone was read as a count')
+    const way = rev.enums.find((x) => x.name === 'Pitch Direction')
+    assert.deepEqual([way.value, way.options.map((o) => o.label).join()], [2, 'FORWARD,REVERSE,FOR/REV,REV/FOR'])
+    assert.equal(knob(rev, 'Pitch Direction'), undefined, 'a list is drawn as a knob as well')
+    /* Written as a place a little past the number, which lands on it whether the unit rounds or cuts. */
+    for (let n = 4; n <= 8; n++) {
+      const to = e.wholePlace(row('reverb', 'density'), (n - 4) / 4) * 4 + 4
+      assert.ok(n === 8 ? to === 8 : to - n > 0.1 && to - n < 0.4, `a Density of ${n} is sent as ${to}`)
+    }
+    assert.match(e.knobFrame(0x42, density, { value: 0.5 }).what, /^Density on block 66 to 0\.5500$/)
+    assert.match(e.knobFrame(0x42, cut, { value: 0.5 }).what, /to 0\.5000$/, 'any other knob goes as the place it was given')
+    /* A list goes as one of its own numbers, and as nothing else. */
+    const mode = row('filter', 'mode')
+    assert.deepEqual(Object.values(mode.enumValues), ['LOWPASS', 'BANDPASS', 'HIGHPASS', 'MIX'])
+    const sent = e.knobFrame(0x72, mode.pidHigh, { value: 2 })
+    assert.equal(sent.what, 'Mode on block 114 to HIGHPASS')
+    assert.ok(e.am4EditAllowed(sent.frame, [0x72]), 'the way out stops it')
+    assert.ok(e.knobFrame(0x72, mode.pidHigh, { value: 4 }).refused)
+    /* A chorus's voices as the unit words them, twice its number. */
+    assert.deepEqual(row('chorus', 'number_of_voices').enumValues, { 1: '2', 2: '4', 3: '6', 4: '8' })
+    /* And which they are, off a real AM4's own list. */
+    const whole = Object.entries(AM4_KNOBS).flatMap(([slug, b]) => b.params.filter((r) => r[7] === 2).map((r) => `${slug}.${r[0]}`))
+    assert.deepEqual(whole.sort(), ['delay.bit_reduction', 'drive.bit_reduce', 'drive.diode_quantity', 'drive.diode_quantity_pdqty', 'filter.order', 'phaser.feedback_point', 'reverb.basetype', 'reverb.density', 'reverb.springs', 'reverb.tonetype', 'reverb.voice_1_shift', 'reverb.voice_2_shift'])
+  })
+
   test('an AM4’s four slots over Bluetooth: read as a line of four, a block put in one by the computer’s own message, and the slot read back to say it took', async () => {
     const chain = await import(AM4_CHAIN)
     const sx = await import(SX)

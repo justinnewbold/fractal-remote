@@ -197,8 +197,9 @@ export function run(test) {
     assert.match(panel, /\{panel \|\| tidy \? null : \( <View style=\{\{ flexDirection: 'row', alignItems: 'center', gap: space\.md, borderLeftWidth: 4, borderLeftColor: hue\.fill, paddingLeft: space\.md \}\} >/)
     assert.match(panel, /\{channels\?\.length > 1 && !tidy \? \( <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>/)
     assert.match(panel, /height=\{tidy \? HEAD_TALL : 44\}/)
-    assert.match(panel, /width: cell \|\| '30%'/, 'a knob’s cell is not its old share of the row where the tidier Edit is closed')
-    assert.match(panel, /onScrollLock=\{onScrollLock\} \{\.\.\.\(cell \? \{ size: knobSize\(cell\) \} : null\)\} onHold=\{onHoldKnob \? \(\) => onHoldKnob\(eid, p\.id\) : null\} \/>/)
+    assert.match(panel, /width=\{cell \|\| '30%'\} size=\{cell \? knobSize\(cell\) : undefined\}/, 'a knob’s cell is not its old share of the row where the tidier Edit is closed')
+    assert.match(panel, /holds=\{!!onHoldKnob\} acts=\{cellActs\} \/>/)
+    assert.match(panel, /hold: \(p\) => onHoldKnob\?\.\(eid, p\.id\)/)
     assert.match(panel, /\{panel \|\| tidy \|\| \['input', 'output'\]\.includes\(block\.slug\) \? null : \( <Press label=\{unsure \? 'Turn it off' : engaged \? 'Engaged' : 'Bypassed'\}/)
     assert.match(panel, /\{models\.length && !modelUp && !popPick \? \( <View style=\{\{ gap: space\.sm \}\}> <Press caption="Model"/)
     /* The one row has everything the rows it replaces had: the name, the channels (not during an Undo), the on/off (never on the chain's two ends), the model where it fits, and Color under the knobs. */

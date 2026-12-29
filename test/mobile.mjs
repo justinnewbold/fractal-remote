@@ -2770,7 +2770,7 @@ export function run(test) {
     for (const name of ['selectPreset', 'setScene', 'setBypass', 'setChannel', 'setTempo', 'tapTempo', 'setType', 'bindModifier', 'setPresetName', 'setSceneName', 'setCable']) {
       assert.match(writes, new RegExp(`export const ${name} = \\([^)]*\\) => told\\(`), `${name} writes without a line in the log`)
     }
-    assert.match(writes, /logDebug\('write', what, r\?\.ok === false \? 'refused' : r\?\.ok === true \? 'ok' : 'no answer'\)/)
+    assert.match(writes, /logDebug\('write', what, r\?\.ok === false \? \(onAm4\(\) && !bluetoothWire\(\) && !r\.refused \? 'sent, with no receipt from the unit' : 'refused'\) : r\?\.ok === true \? \(r\.sends > 1 \? `ok, at send \$\{r\.sends\}` : 'ok'\) : 'no answer'\)/)
     const editor = read('mobile/src/screens/Edit.js')
     assert.match(editor, /after the remove`, holds\(row, col\) \? 'still holds a block' : 'empty now'/, 'a remove does not say whether the cell emptied')
     assert.match(editor, /after the add`, holds\(row, col\) \? 'holds the block' : 'still empty'/, 'an add does not say whether the cell filled')
@@ -4867,7 +4867,28 @@ export function run(test) {
 
     /* And the screen it lives on honours it. */
     assert.match(edit, /scrollEnabled=\{!held\}/, 'the bench scrolls under its own knobs')
-    assert.match(edit, /onScrollLock=\{onScrollLock\}/, 'the knobs are not wired to the lock')
+    assert.match(edit, /lock: onScrollLock,/, 'the knobs are not wired to the lock')
+    /*
+     * A TURN DRAWS ONE KNOB. "When changing settings on the knobs, it disables
+     * scrolling on the screen for a moment" (Justin, 29 December 2026): every
+     * move drew the whole page, some forty knobs, so the app was still at it
+     * with the page held after the thumb had gone. Measured in a browser on
+     * nineteen knobs: 19 ms a move before, under 4 after.
+     */
+    const cell = edit.slice(edit.indexOf('const sameSetting ='), edit.indexOf('function ValueBox('))
+    assert.match(cell, /onChange=\{\(v\) => \{\s*if \(!acts\.current\.fixed\) setTurning\(v\)\s*\}\}/, 'a turn tells the panel at every move, which draws the whole page')
+    assert.match(cell, /const lock = useCallback\(\(on\) => acts\.current\.lock\?\.\(on\), \[acts\]\)/, 'the lock is a new one at every drawing, and the knob lets go of it at each')
+    assert.match(cell, /onScrollLock=\{lock\}/)
+    assert.match(cell, /\}, sameKnobCell\)/, 'every knob is drawn when one of them changes')
+    {
+      const same = new Function(`${cell.slice(0, cell.indexOf('const KnobCell')).replace('export ', '')}; return sameKnobCell`)()
+      const acts = {}
+      const was = { p: { id: 12, name: 'High Cut', value: 4300, min: 200, max: 20000 }, value: 4300, width: '30%', size: undefined, lit: false, help: null, holds: true, acts }
+      assert.equal(same(was, { ...was, p: { ...was.p } }), true, 'a setting read again unchanged is drawn again')
+      for (const [k, v] of Object.entries({ value: 852.9, width: 90, size: 60, lit: true, help: 'up', holds: false, acts: {} })) assert.equal(same(was, { ...was, [k]: v }), false, `a change of ${k} is not drawn`)
+      assert.equal(same(was, { ...was, p: { ...was.p, max: 10000 } }), false, 'a setting whose range moved is not drawn')
+      assert.equal(same(was, { ...was, p: { ...was.p, unit: 'Hz' } }), false, 'a setting that gained its unit is not drawn')
+    }
     assert.match(edit, /onScrollLock=\{setHeld\}/, 'the block panel is not wired to the lock')
   })
 
@@ -5857,7 +5878,10 @@ export function run(test) {
     assert.match(act, /const from = waiting !== undefined \?/, 'a fast run of swipes starts each one from the screen, a step behind')
 
     const edit = read('mobile/src/screens/Edit.js')
-    assert.match(edit, /onCommit=\{\(v\) => commit\(p, v\)\}/, 'the knob’s value is read back out of state a render behind')
+    /* The value handed over by the knob, down on the panel and written, and the cell's own let go of. */
+    const cell = edit.slice(edit.indexOf('const KnobCell = memo('), edit.indexOf('function ValueBox('))
+    assert.match(cell, /if \(v !== undefined\) acts\.current\.setDown\(p, v\)\s*setTurning\(undefined\)\s*acts\.current\.commit\(p, v\)/, 'the knob’s value is read back out of state a render behind')
+    assert.match(edit, /commit: \(p, v\) => commit\(p, v\),/)
     const commit = edit.slice(edit.indexOf('const commit = (p, override) => {'), edit.indexOf('Swapping the model, and being able to take it back'))
     assert.ok(commit.length > 200, 'the commit moved; retarget this test')
     assert.match(commit, /if \(next === p\.value && !writes\.current\.busy\(p\.id\)\) return/, 'turning a knob back while a write is out never reaches the unit')
@@ -10601,7 +10625,9 @@ export function run(test) {
     assert.equal(last.name, 'Extras')
     assert.equal(last.note, HIDDEN_NOTE)
     assert.equal(HIDDEN_NOTE, 'Fractal’s own editor doesn’t show these.')
-    for (const name of ['GRIDHARDNESS', 'TRIODE2EXTIME', 'RESOLUTION']) assert.ok(said(last).includes(name), `${name} is not on Hidden`)
+    for (const name of ['GRIDHARDNESS', 'TRIODE2EXTIME']) assert.ok(said(last).includes(name), `${name} is not on Hidden`)
+    /* And what the unit holds still whatever it is sent is on no page at all (shared/param-fixes DEAD_SETTINGS). */
+    for (const dead of [86, 87, 119]) assert.ok(!everywhere.includes(dead), `setting ${dead}, which an FM3 holds at nought, is drawn as a knob`)
     assert.ok(said(last).includes('Dynamic Damping') && !said(last).includes('DYNIMP'), 'DYNIMP is still called DYNIMP')
 
     /* Search goes by the same names, and offers no meter. */
