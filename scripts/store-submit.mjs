@@ -32,6 +32,8 @@ const WITH_APPLE = /^(WAITING_FOR_REVIEW|IN_REVIEW|PENDING_APPLE_RELEASE|PROCESS
 
 const stateOf = (v) => v?.attributes?.appVersionState ?? v?.attributes?.appStoreState ?? ''
 
+/* Apple writes a device's build as "3.0.80 (36)" there, and as "36" elsewhere. */
+const buildIn = (said) => String(said ?? '').match(/\((\d+)\)\s*$/)?.[1] ?? String(said ?? '')
 /**
  * What TestFlight says this build is on: how many devices, by model and
  * system, with nobody's name. What the notes' Tested on line is written from.
@@ -40,12 +42,22 @@ export function ranOn(testers, build) {
   const count = new Map()
   for (const t of testers ?? []) {
     for (const d of t.attributes?.appDevices ?? []) {
-      if (String(d.appBuildVersion ?? '') !== String(build)) continue
+      if (buildIn(d.appBuildVersion) !== String(build)) continue
       const line = [d.model, [d.platform, d.osVersion].filter(Boolean).join(' ')].filter(Boolean).join(', ')
       count.set(line, (count.get(line) ?? 0) + 1)
     }
   }
   return [...count].map(([line, n]) => (n > 1 ? `${line} (${n})` : line)).sort()
+}
+
+/** The same as one sentence, and where none has it, which builds the devices TestFlight knows of do have: "none" is then an answer and not a silence. */
+export function whereIs(testers, build) {
+  const on = ranOn(testers, build)
+  if (on.length) return `TestFlight has build ${build} on: ${on.join('; ')}`
+  const count = new Map()
+  for (const d of (testers ?? []).flatMap((t) => t.attributes?.appDevices ?? [])) count.set(d.appBuildVersion ?? '?', (count.get(d.appBuildVersion ?? '?') ?? 0) + 1)
+  const others = [...count].sort((a, b) => Number(buildIn(b[0])) - Number(buildIn(a[0]))).map(([b, n]) => `${n} on ${b}`)
+  return `TestFlight has build ${build} on no device yet (${others.length ? `the devices it knows of: ${others.join(', ')}` : 'it names no device at all'})`
 }
 
 /** Everything that would stop it, in words. An empty list is a version ready to go. */
@@ -72,8 +84,7 @@ export async function submit({ asc, plan, version, apply, say = console.log, wai
   const { data: versions } = await asc(`/v1/apps/${APPLE.id}/appStoreVersions?filter[platform]=IOS&limit=20`)
   const mine = versions.find((v) => v.attributes.versionString === version)
   const { data: testers } = await asc(`/v1/betaTesters?filter[apps]=${APPLE.id}&fields[betaTesters]=appDevices&limit=200`)
-  const devices = ranOn(testers, plan.build)
-  say(devices.length ? `TestFlight says build ${plan.build} is on: ${devices.join('; ')}` : `TestFlight does not say build ${plan.build} is on any device yet`)
+  say(whereIs(testers, plan.build))
   if (mine && WITH_APPLE.test(stateOf(mine))) {
     say(`${version} is with Apple already (${stateOf(mine)}): nothing to send.`)
     return 'already'

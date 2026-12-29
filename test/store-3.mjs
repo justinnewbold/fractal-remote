@@ -227,13 +227,25 @@ export function run(test) {
 
   /* THE NEXT ONE, 3.0.80 (built 29 December 2026): its drafts by the same steps, from 3.0.0's notes. */
   test('3.0.80’s texts: the store job turns 3.0.0’s notes into what docs/app-store.md has, inside Apple’s size, with nothing in them for another platform', async () => {
-    const { newNotes } = await import('../scripts/store-release.mjs')
+    const { newNotes, swap } = await import('../scripts/store-release.mjs')
     const doc = read('docs/app-store.md')
     const at = doc.indexOf('## 3.0.80:')
     assert.ok(at > -1)
     const plan = JSON.parse(read('store/app-store/3.0.80.json'))
     assert.deepEqual(Object.keys(plan).sort(), Object.keys(JSON.parse(read('store/app-store/3.0.0.json'))).sort())
-    assert.deepEqual([plan.version, plan.build, plan.description], ['3.0.80', '36', []])
+    assert.deepEqual([plan.version, plan.build, plan.description.length], ['3.0.80', '36', 2])
+    /* The Description that is live, with the VP4 among the units and in the trademark line and nothing else of it touched ("Definitely add that it's a supported device, just like everything else", 17 December 2026). */
+    const live = read('store/app-store/2.0.0-description.txt').trim()
+    let next = live
+    for (const pair of plan.description) {
+      const s = swap(next, pair)
+      assert.equal(s.did, 'changed')
+      next = s.text
+    }
+    const was = live.split('\n')
+    assert.deepEqual(next.split('\n').filter((l, i) => l !== was[i]).map((l) => l.match(/VP4/g)?.length), [1, 1])
+    for (const line of ['FM3, FM9, Axe-Fx III, AM4 and VP4.', '“Fractal Audio”, “Axe-Fx”, “FM3”, “FM9”, “AM4” and “VP4” are trademarks of Fractal Audio Systems, LLC, used here only to say which hardware this app works with.']) assert.ok(next.includes(line) && doc.includes(line))
+    assert.ok([...next].length <= 4000)
     const r = newNotes(fenced(doc, '### Notes for App Review, 3.0.0'), plan)
     assert.deepEqual(r.bad, [])
     assert.ok(r.report.every((l) => / changed$/.test(l)), r.report.join('; '))
