@@ -316,6 +316,29 @@ Justin's or GrokBot's, once the build is in Play's library:
   Put it on YouTube as Unlisted and paste the link. The unit is seen only in
   this private video, as in the one for Apple.
 
+**Getting that build onto the phone to film it,** before anything is public
+(29 December 2026; Google's own help page, answer 9844279, *Latest releases
+and bundles*, "Download a signed, universal APK": it is "signed with the same
+app signing key used by Play App Signing for your app", which is what the
+watch app from Google Play needs to talk to it). GrokBot's or Justin's:
+
+1. Play Console → Test and release → Production → Create new release →
+   Upload, and choose the build's .aab file (its link is in
+   docs/expo-builds.md's row; Expo keeps it 30 days). Save it as a draft and
+   go no further. Nothing goes to anybody from a draft.
+2. Test and release → Latest releases and bundles → the new version →
+   Downloads → Signed, universal APK.
+3. Open that file on the Android phone and install it. It goes over the copy
+   from Google Play, which has the same key, and keeps the sign-in.
+4. Film, then fill in the declaration above and carry on with the release.
+
+NOT KNOWN: the page does not say whether that download is offered for a
+bundle that is only in a draft. If it is not there after step 1, say so here
+and stop: never publish to get at it. Not internal app sharing, which signs
+the app with a key of its own (answer 9844679), so the watch would not find
+it. And if Google refuses the declaration, the build goes again without
+wear-wakes.patch, which is another Android build and Justin's yes.
+
 And with the watch's next release after that build is live: its waiting page
 says "with the phone unlocked" (Words.kt KEEP_PLAY_OPEN), which is then only
 true of an older phone app.

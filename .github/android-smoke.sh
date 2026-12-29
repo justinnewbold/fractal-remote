@@ -231,6 +231,14 @@ ui() {
 
 # Press the button with these words. Waits for it, and from the third look
 # scrolls a little, for a page taller than the screen.
+#
+# Where the button pressed before this one is still on the screen, that tap
+# was lost and is made again: the box above can come up between the look and
+# the tap and take it (run 52571921082, 29 December 2026: "Pixel Launcher
+# isn't responding" over Get started, closed, and the walkthrough's first page
+# looked at six times for a button of its second). In the first two looks only:
+# a later page may carry the same words as its title, and still has to scroll.
+pressed=
 press() {
   local words="$1" name="$2" try at
   for try in 1 2 3 4 5 6; do
@@ -238,8 +246,16 @@ press() {
       # shellcheck disable=SC2086
       adb shell input tap $at
       echo "pressed \"$words\" at $at"
+      pressed="$words"
       sleep 3
       return 0
+    fi
+    if [ "$try" -le 2 ] && [ -n "$pressed" ] && at="$(helper find "$out/$name.xml" "$pressed")"; then
+      # shellcheck disable=SC2086
+      adb shell input tap $at
+      echo "\"$pressed\" is still there, so that tap was lost: pressed again at $at"
+      sleep 3
+      continue
     fi
     if [ "$try" -ge 3 ]; then
       shot "$name-looking"

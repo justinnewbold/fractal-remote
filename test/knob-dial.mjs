@@ -89,7 +89,9 @@ export function run(test) {
     assert.match(knob, /transform: \[\{ rotate: `\$\{dialAngle\(i \/ \(TICKS - 1\)\)\}deg` \}\]/, 'the marks are turned by something besides the rule')
     assert.match(knob, /transform: \[\{ rotate: `\$\{angle\}deg` \}\]/, 'the pointer is turned by something besides the rule')
     assert.match(knob, /const on = i >= lo && i <= hi/)
-    assert.equal((knob.match(/rotate:/g) || []).length, 2, 'something else on the knob is turned')
+    /* The dot that says where it started, by the same rule (lib/knobStart). */
+    assert.match(knob, /<Start size=\{size\} angle=\{dialAngle\(clamp01\(toNormalized\(start, param\) \?\? 0\)\)\} \/>/)
+    assert.equal((knob.match(/rotate:/g) || []).length, 3, 'something else on the knob is turned')
     assert.ok(!/\bSTART\b|\bSWEEP\b|- 180|\+ 90/.test(knob), 'the knob keeps a start, a sweep or a turn of its own')
     /* Odd, so one mark sits at twelve: the middle of a centred knob. */
     assert.match(knob, /const TICKS = 21\n/)

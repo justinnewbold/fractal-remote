@@ -198,7 +198,7 @@ export function run(test) {
     assert.match(panel, /\{channels\?\.length > 1 && !tidy \? \( <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>/)
     assert.match(panel, /height=\{tidy \? HEAD_TALL : 44\}/)
     assert.match(panel, /width=\{cell \|\| '30%'\} size=\{cell \? knobSize\(cell\) : undefined\}/, 'a knob’s cell is not its old share of the row where the tidier Edit is closed')
-    assert.match(panel, /holds=\{!!onHoldKnob\} acts=\{cellActs\} \/>/)
+    assert.match(panel, /holds=\{!!onHoldKnob\} start=\{starts\.of\(p\.id\)\} acts=\{cellActs\} \/>/)
     assert.match(panel, /hold: \(p\) => onHoldKnob\?\.\(eid, p\.id\)/)
     assert.match(panel, /\{panel \|\| tidy \|\| \['input', 'output'\]\.includes\(block\.slug\) \? null : \( <Press label=\{unsure \? 'Turn it off' : engaged \? 'Engaged' : 'Bypassed'\}/)
     assert.match(panel, /\{models\.length && !modelUp && !popPick \? \( <View style=\{\{ gap: space\.sm \}\}> <Press caption="Model"/)

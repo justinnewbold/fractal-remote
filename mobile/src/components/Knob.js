@@ -7,15 +7,21 @@ import { tick } from '../lib/feedback'
 import { keyTarget, settleWrites } from '../lib/knob-keys'
 import { dialAngle, litMarks } from '../lib/knob-dial'
 import { HOLD_MS, HOLD_SLOP } from '../lib/editMore'
+import { DOUBLE_TAP_MS, hasMoved, isTap } from '../lib/knobStart'
 
 const face = Platform.select(mono)
 
 /* Where the dial points (lib/knob-dial, the browser's knob's too): from half past seven through twelve to half past four, clockwise from twelve. */
 /** How many marks go round the dial. Odd, so one of them sits at twelve. */
 const TICKS = 21
+/** The dot that says where it started, and how far outside the ring it sits. */
+const START_DOT = 6
+const START_OUT = 5
 
 /** What VoiceOver's rotor offers on a knob. */
 const ROTOR = [{ name: 'increment' }, { name: 'decrement' }]
+/** And while it has moved from where it started. */
+const ROTOR_BACK = [...ROTOR, { name: 'back', label: 'Back to where it started' }]
 
 /**
  * A rotary control.
@@ -53,16 +59,26 @@ const ROTOR = [{ name: 'increment' }, { name: 'decrement' }]
  * HOLD_SLOP), on Edit only, where it opens Modifiers on this knob. The
  * value is untouched and nothing is written for it. Left out, as it is in
  * every other view of the knobs, a hold is the start of a turn as ever.
+ *
+ * `start` is where the setting started (lib/knobStart): a dot outside the
+ * dial while the value is anywhere else, and two quick taps call `onBack`.
+ * `onTap` says a touch was only a tap: whatever a point or two of it moved
+ * is put back and not written. `here` lights the name, for the scene that is
+ * playing among eight scenes' levels.
  */
-export default function Knob({ param, value, onChange, onCommit, size = 64, label, onScrollLock, onHold = null }) {
+export default function Knob({ param, value, onChange, onCommit, size = 64, label, onScrollLock, onHold = null, start, onBack = null, onTap = null, here = false }) {
   const [dragging, setDragging] = useState(false)
 
   const norm = clamp01(toNormalized(value, param) ?? 0)
 
-  const live = useRef({ norm, param, onChange, onCommit, onScrollLock, onHold })
+  const away = hasMoved(param, value, start)
+  const live = useRef({ norm, param, onChange, onCommit, onScrollLock, onHold, onBack, onTap })
   useEffect(() => {
-    live.current = { norm, param, onChange, onCommit, onScrollLock, onHold }
+    live.current = { norm, param, onChange, onCommit, onScrollLock, onHold, onBack, onTap }
   })
+  /* This touch: when it landed and how far it has been. And when the last tap ended. */
+  const touch = useRef({ at: 0, far: 0 })
+  const tapped = useRef(0)
   /* The hold's wait, and whether this touch became a hold (then its release writes nothing). */
   const holdWait = useRef(null)
   const holding = useRef(false)
@@ -131,6 +147,7 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         origin.current = live.current.norm
+        touch.current = { at: Date.now(), far: 0 }
         setDragging(true)
         tick()
         holding.current = false
@@ -147,6 +164,7 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
         }
       },
       onPanResponderMove: (_, gesture) => {
+        touch.current.far = Math.max(touch.current.far, Math.abs(gesture.dy), Math.abs(gesture.dx))
         /* Moved: a turn, not a hold. Held: nothing more moves this knob. */
         if (holdWait.current && (Math.abs(gesture.dy) > HOLD_SLOP || Math.abs(gesture.dx) > HOLD_SLOP)) stopHold()
         if (holding.current) return
@@ -173,6 +191,19 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
           dragged.current = undefined
           return
         }
+        const now = Date.now()
+        if (live.current.onTap && isTap({ ms: now - touch.current.at, moved: touch.current.far })) {
+          dragged.current = undefined
+          live.current.onTap()
+          const second = now - tapped.current <= DOUBLE_TAP_MS
+          tapped.current = second ? 0 : now
+          if (second && live.current.onBack) {
+            tick()
+            live.current.onBack()
+          }
+          return
+        }
+        tapped.current = 0
         release()
       },
       onPanResponderTerminate: () => {
@@ -212,9 +243,10 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
          * Each swipe starts from where the last one reached, even before the
          * screen has caught up with it.
          */
-        accessibilityActions={ROTOR}
+        accessibilityActions={away && onBack ? ROTOR_BACK : ROTOR}
         onAccessibilityAction={(e) => {
           const { param: p, onChange: change } = live.current
+          if (e.nativeEvent.actionName === 'back') return live.current.onBack?.()
           const waiting = swipes.current.held()
           const from = waiting !== undefined ? clamp01(toNormalized(waiting, p) ?? live.current.norm) : live.current.norm
           const to = keyTarget(e.nativeEvent.actionName, from)
@@ -226,6 +258,7 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
         style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       >
         <Ring size={size} lo={lo} hi={hi} />
+        {away ? <Start size={size} angle={dialAngle(clamp01(toNormalized(start, param) ?? 0))} /> : null}
 
         {/* The body, and the pointer on it. */}
         <View
@@ -272,7 +305,7 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
       {label ? (
         <Text
           numberOfLines={1}
-          style={{ color: color.silkDim, fontSize: font.micro, marginTop: 4, maxWidth: size + 24 }}
+          style={{ color: here ? color.live : color.silkDim, fontSize: font.micro, marginTop: 4, maxWidth: size + 24 }}
         >
           {label}
         </Text>
@@ -319,6 +352,24 @@ const Ring = memo(function Ring({ size, lo, hi }) {
       </View>
     )
   })
+})
+
+/** Where it started: a dot just outside the ring, in the colour nothing else on the dial has. */
+const Start = memo(function Start({ size, angle }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        width: size + 2 * START_OUT,
+        height: size + 2 * START_OUT,
+        alignItems: 'center',
+        transform: [{ rotate: `${angle}deg` }]
+      }}
+    >
+      <View style={{ width: START_DOT, height: START_DOT, borderRadius: START_DOT / 2, backgroundColor: color.live }} />
+    </View>
+  )
 })
 
 /** The pointer on the body. Redrawn only when the angle moves. */

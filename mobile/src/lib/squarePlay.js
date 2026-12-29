@@ -66,6 +66,9 @@
  * `chainFoot` whatever is drawn under them (a VP4's sentence), both taken
  * out of the room its tiles share.
  *
+ * AND SINCE 29 DECEMBER 2026 THE SCENES HOLD STILL on an iPad or a tablet:
+ * steadyPlan, below, which screens/Stage asks there in tilePlan's place.
+ *
  * Nothing here imports anything, so the tests run it as it is.
  */
 
@@ -214,6 +217,103 @@ export function tilePlan({ width = 0, room = 0, scenes = 0, pedals = 0, gap = 8,
   const scene = s ? least(s) : { cols: 0, held: false, size: NONE }
   const pedal = p ? least(p) : { cols: 0, held: false, size: NONE }
   return { beside: false, sceneCols: scene.cols, chainCols: pedal.cols, scene: size(scene.size), pedal: size(pedal.size), capped: scene.held || pedal.held, scrolls: true }
+}
+
+/*
+ * THE SCENES STAY WHERE THEY ARE, WHATEVER THE PRESET (29 December 2026).
+ *
+ * "Please make the scenes buttons in 4 by 2 rows ... or just 8 by 1 row.
+ * Depending on how many blocks are used in a preset the buttons sizes are
+ * always changing which looks very confusing." (A customer on an iPad with
+ * an FM9, with two presets side by side: the scenes in two tall columns,
+ * then in rows of five and three. Justin: "build the suggestions".) tilePlan
+ * looks for the best of all arrangements for each preset by itself, so the
+ * same eight scenes had four arrangements on one iPad by the number of
+ * pedals, and Next moved every button on the screen.
+ *
+ * steadyPlan sizes the scenes from the screen alone: where they are, how
+ * many to a row and how big are the same for every preset, and with no
+ * pedals yet. The pedals then take what is left, across and down, as close
+ * to square as that allows, so the tiles still fill the screen.
+ *
+ *   more than four scenes   over the pedals: four to a row, or all of them
+ *                           in one row on a screen wide enough for their
+ *                           names. As tall as if the preset had three rows
+ *                           of pedals (two under a single row of scenes),
+ *                           never taller than wide.
+ *   four or fewer           what tilePlan gives them with four pedals: an
+ *                           AM4's own full preset, as it always was.
+ *
+ * An iPad's and a tablet's only. A screen with a fold down it keeps
+ * tilePlan `seam`, and a row under STEADY_LEAST (either half of a fold)
+ * keeps tilePlan, as it was. So does a chain too long to fit under them.
+ */
+/** The least row the scenes hold still in: every half of an iPad, and neither half of a fold. */
+export const STEADY_LEAST = 440
+/** All the scenes in one row only where each is at least this wide: room for a name of two words. */
+export const ONE_ROW_LEAST = 100
+/** How much wider than tall the room has to be for that row: an iPad on its side, never one held upright with a note up. */
+const ON_ITS_SIDE = 1.25
+/** As many scenes as an AM4 has: these keep the arrangement they have over (or beside) four pedals. */
+const FEW_SCENES = 4
+
+/** Where the scenes are and how big, from the screen alone; null where nothing steady fits. */
+function steadyScenes({ width, room, scenes, gap, head, between, beside }) {
+  if (scenes <= FEW_SCENES) {
+    const full = tilePlan({ width, room, scenes, pedals: FEW_SCENES, gap, head, between, beside })
+    return full && !full.scrolls ? { beside: full.beside, cols: full.sceneCols, scene: full.scene, chainCols: full.chainCols, pedal: full.pedal } : null
+  }
+  const across = (cols) => (width - (cols - 1) * gap) / cols
+  const cols = width > ON_ITS_SIDE * room && across(scenes) >= ONE_ROW_LEAST ? scenes : Math.ceil(scenes / 2)
+  const rows = Math.ceil(scenes / cols)
+  const under = rows === 1 ? 2 : 3
+  const share = (room - 2 * head - between - (rows + under - 2) * gap) / (rows + under)
+  const wide = Math.floor(across(cols))
+  if (wide < SQUARE_LEAST) return null
+  const size = tile(wide, Math.max(SQUARE_LEAST, Math.min(share, wide)))
+  return { beside: false, cols, scene: { wide: size.wide, high: size.high }, chainCols: 0, pedal: NONE }
+}
+
+/** `pedals` pedals in `width` by `room` points: as close to square as filling them allows, or null when they do not fit. */
+function pedalsIn({ width, room, pedals, gap }) {
+  let best = null
+  for (let cols = 1; cols <= pedals; cols++) {
+    const rows = Math.ceil(pedals / cols)
+    const t = tile((width - (cols - 1) * gap) / cols, (room - (rows - 1) * gap) / rows)
+    if (t.wide < SQUARE_LEAST || t.high < SQUARE_LEAST) continue
+    const cost = Math.abs(Math.log(t.wide / t.high)) + (EMPTY_COSTS * (cols * rows - pedals)) / (cols * rows) + (t.open > 0 ? CAPPED_COSTS + t.open : 0)
+    if (!best || cost < best.cost - 1e-9) best = { cols, cost, size: { wide: t.wide, high: t.high }, capped: t.open > 0 }
+  }
+  return best
+}
+
+/**
+ * The tiles with the scenes held still. `ask` is tilePlan's own, and `full`
+ * the whole room under the scenes' heading where `room` has the chain's
+ * empty half taken out of it. The answer has tilePlan's shape.
+ */
+export function steadyPlan(ask = {}) {
+  const { width = 0, room = 0, full = room, scenes = 0, pedals = 0, gap = 8, head = 26, between = 16, beside = 24, chainHead = head, chainFoot = 0 } = ask
+  const s = whole(scenes)
+  const p = whole(pedals)
+  const w = pts(width)
+  if (!s || w < STEADY_LEAST || !pts(room)) return tilePlan(ask)
+  const at = steadyScenes({ width: w, room: pts(full), scenes: s, gap, head, between, beside })
+  if (!at) return tilePlan(ask)
+  const plan = (scene, best) => ({ beside: at.beside, sceneCols: at.cols, chainCols: best ? best.cols : at.chainCols, scene, pedal: best ? best.size : at.pedal, capped: best ? best.capped : false, scrolls: false })
+  if (!p) return plan(at.scene, null)
+  const round = pts(chainHead) + pts(chainFoot)
+  const under = (high) => {
+    if (at.beside) return pedalsIn({ width: w - beside - gridWide(at.cols, at.scene.wide, gap), room: pts(room) - round, pedals: p, gap })
+    const over = head + gridTall(Math.ceil(s / at.cols), high, gap) + between
+    return pedalsIn({ width: w, room: pts(room) - over - round, pedals: p, gap })
+  }
+  const best = under(at.scene.high)
+  if (best) return plan(at.scene, best)
+  /* A chain too long for that: the scenes in their places at their least height, before anything else moves. */
+  const low = at.beside ? null : under(SQUARE_LEAST)
+  if (low) return plan({ wide: Math.min(at.scene.wide, ASPECT_MOST * SQUARE_LEAST), high: SQUARE_LEAST }, low)
+  return tilePlan(ask)
 }
 
 /** The least a tile's side may be in one half of the iPhone Duo held upright: a long chain, small, before the page scrolls. */
