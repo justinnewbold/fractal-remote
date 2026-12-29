@@ -79,6 +79,12 @@ const val WEAR_AWAY_MS = 8_000L
 /* How long Google's answer to "which phones are about?" is waited for. One that never comes counts as no answer, and the watch asks again. */
 const val WEAR_LOOK_MS = 10_000L
 
+/* How long the phone's answer to one request is waited for. A phone that is there answers in a fraction of a second. */
+const val WEAR_ANSWER_MS = 4_000L
+
+/* This many requests in a row with no answer, and the watch stops drawing the pages as if they were live (LinkCore missed). */
+const val WEAR_SILENT_AFTER = 2
+
 /* On the waiting page, with the app on the watch's screen: how often the watch looks for the phone again, or asks again whether Play is open there (LinkCore askSoon). */
 const val WEAR_ASK_MS = 4_000L
 
@@ -109,6 +115,8 @@ enum class Waiting {
     UPDATE_WATCH,
     /** The phone is there, and not linked to the unit yet: Words.PHONE_NOT_CONNECTED. */
     PHONE_NOT_CONNECTED,
+    /** The phone is in reach by Google's list, and answers nothing: Words.NOT_ANSWERING. */
+    NOT_ANSWERING,
     /** Anything else: Words.OPEN_ON_PHONE, with Words.KEEP_PLAY_OPEN. */
     OPEN_ON_PHONE
 }
@@ -130,11 +138,13 @@ data class LinkView(
      * A live picture, or an answer that says Play heard it, clears it.
      */
     val playClosed: Boolean = false,
+    /** The last requests had no answer at all, though the phone counts as in reach (LinkCore missed). Any answer, or a live picture, clears it. */
+    val silent: Boolean = false,
     /** The demo: every request is answered on the watch, nothing goes to a phone. */
     val demo: Boolean = false
 ) {
     /** The pages are up rather than the waiting page (the Apple Watch's root view, word for word). */
-    val pagesUp: Boolean get() = picture != null && picture.linked && !picture.tooNew && !away && !playClosed
+    val pagesUp: Boolean get() = picture != null && picture.linked && !picture.tooNew && !away && !playClosed && !silent
 
     /** Out of reach for a moment, the pages still up: the screen says Words.RECONNECTING over them. */
     val reconnecting: Boolean get() = pagesUp && !reachable
@@ -146,6 +156,7 @@ data class LinkView(
             phone == PhoneSide.NO_APP -> Waiting.GET_PHONE_APP
             picture?.tooNew == true -> Waiting.UPDATE_WATCH
             playClosed -> Waiting.OPEN_ON_PHONE
+            silent -> Waiting.NOT_ANSWERING
             reachable && !away && picture != null && !picture.linked -> Waiting.PHONE_NOT_CONNECTED
             else -> Waiting.OPEN_ON_PHONE
         }

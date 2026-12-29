@@ -17,6 +17,7 @@ import { noteWatchKnows, pagesToSend, tunerStaysToSend, useWatchPages, watchChec
 import { onQuickChange, quickAsked, quickFollows, quickHeard, quickToSend } from './watchQuickEdit'
 import { checkOver, checkPicture, checkTapped } from './watchCheck'
 import { onWear, wearAllowed, wearShut } from './wearHere'
+import { useOffScreen } from './wearScreen'
 
 /*
  * THE APPLE WATCH, FROM THE PHONE'S SIDE.
@@ -158,7 +159,7 @@ function appleHow() {
  * never this phone's; mapped all the same, to the open line, so nothing
  * about an iPhone can reach an Android screen.
  */
-export const WEAR_HOW_OPEN = 'Keep the Play screen open on your phone while you use the watch. The watch works through this app, so it stops when the app is closed, and may stop once the phone has been locked a while.'
+export const WEAR_HOW_OPEN = 'Keep the Play screen open on your phone while you use the watch. The watch works through this app, so it stops while the phone is locked or another app is open over it.'
 export const WEAR_HOW_PAGES = 'Swipe up or down on the watch, or turn its crown or bezel, to move between its four pages: Scenes, Pedals, Presets and Tuner.'
 export const WEAR_HOW_PAGES_TEMPO = 'Swipe up or down on the watch, or turn its crown or bezel, to move between its pages: Scenes, Pedals, Presets, Tempo and Tuner.'
 const WEAR_SAYS = new Map([
@@ -269,6 +270,8 @@ export function useWatchBridge(picture, step) {
   picture = { ...picture, chain: boostPedals(picture?.chain, { slug: pedalSlug(), shown: boostNow() }) }
   /* Whether Play can be seen (Stage `awake`, in the picture): left out means yes, as every caller before it. */
   const awake = picture.awake !== false
+  /* And whether the app has left an Android phone's screen, locked or covered by another app, where nothing the watch asks can be done (lib/wearScreen). Never true on an iPhone. */
+  const offScreen = useOffScreen(watchWakes)
   const sender = useRef(null)
   const last = useRef(null)
   /* What the last picture was made from, so it can be made again the moment the watch says what it knows (the hello, below). */
@@ -295,6 +298,15 @@ export function useWatchBridge(picture, step) {
     const watch = link()
     if (!watch) return undefined
     if (!awake) return undefined
+    /*
+     * NOT WHILE THE APP IS OFF AN ANDROID PHONE'S SCREEN (lib/wearScreen):
+     * Play listening there told the watch it was live, and every tap was
+     * lost. With nobody listening the watch says to open the app.
+     */
+    if (offScreen) {
+      if (watchPaired()) logDebug('watch', 'the app is off the phone’s screen: the watch is told to open it')
+      return undefined
+    }
     sender.current = createWatchSender({
       /* Not while the watch's check has it (startWatchCheck). */
       send: (state, { urgent }) => {
@@ -343,7 +355,8 @@ export function useWatchBridge(picture, step) {
         msg = null
       }
       const cmd = watchCommand(msg, last.current)
-      if (!cmd) return
+      /* Said, never dropped in silence: a request the picture does not offer (a pedal this preset no longer has) looked, from the wrist, like a watch that was not connected. */
+      if (!cmd) return logDebug('watch', 'not taken, the picture does not offer it:', event?.json || 'nothing')
       /* Anything the watch asks says it is there, which is how long an open quick edit sheet's knobs are kept (lib/watchQuick WATCH_QUICK_IDLE_MS). */
       quickHeard()
       /*
@@ -572,7 +585,7 @@ export function useWatchBridge(picture, step) {
       sender.current?.stop()
       sender.current = null
     }
-  }, [awake])
+  }, [awake, offScreen])
 
   /* Every render of the stage screen is a chance the picture moved. */
   useEffect(() => {

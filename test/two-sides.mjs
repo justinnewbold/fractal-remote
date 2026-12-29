@@ -441,7 +441,7 @@ export function run(test) {
     /* (`quickEdit` is taken out beside it since 12 November 2026: Play's answer for quick edit on the wrist, which goes to the watch only through lib/watchQuickEdit; test/watch-quick.mjs.) */
     assert.match(bridge, /const \{ chain, channels, awake: seen, quickEdit, \.\.\.rest \} = picture\n/, 'awake is sent to the watch as part of its picture')
     assert.match(bridge, /if \(!watch\) return undefined\s*if \(!awake\) return undefined/)
-    assert.match(bridge, /sender\.current = null\s*\}\s*\}, \[awake\]\)/)
+    assert.match(bridge, /sender\.current = null\s*\}\s*\}, \[awake, offScreen\]\)/)
     /* The screen stays awake. */
     assert.match(stage, /useKeepAwake\(\)/)
     /* All presets beside Play stays after a pick; on its own it goes back as it always did. */

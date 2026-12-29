@@ -81,11 +81,16 @@ object Words {
     /*
      * WEAR ONLY. Under OPEN_ON_PHONE: an Android phone's app is not woken by
      * the watch (an Apple Watch's tap wakes an iPhone app that is asleep), so
-     * it has to stay open on Play while the watch is used. The Apple Watch's
+     * it has to stay open on Play, the phone unlocked, while the watch is
+     * used: Android stops the app on a locked phone. The Apple Watch's
      * "If it was swiped closed, open it again." would promise more than this
      * watch does.
      */
-    const val KEEP_PLAY_OPEN = "Keep it open on the Play screen while you use the watch."
+    const val KEEP_PLAY_OPEN = "Keep it open on the Play screen, with the phone unlocked, while you use the watch."
+
+    /* WEAR ONLY. The phone counts as in reach, and has answered nothing the watch asked: what it is, and the two things that mend it. */
+    const val NOT_ANSWERING = "Your phone isn’t answering."
+    const val NOT_ANSWERING_DO = "Open Fractal Remote on it, on the Play screen, and keep the phone near the watch."
 
     /* WEAR ONLY. A phone in reach with no Fractal Remote on it, or one too old to talk to a Wear OS watch, and the button that opens its page in Play on the phone. */
     const val GET_PHONE_APP = "Install or update Fractal Remote on your phone."

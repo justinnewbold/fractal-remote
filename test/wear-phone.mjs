@@ -29,19 +29,21 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm,
  * what requireOptionalNativeModule('FractalWatch') answers: null on every
  * Android copy out today. The first effect of useWatchBridge is run once,
  * as on Play; `listening` says whether it asked the module for its requests.
+ * `state` is what the phone says of the app ('background' with the phone
+ * locked or another app over it), and `wakes` a phone its watch can wake.
  */
-async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false, kind = 'phone' }) {
+async function bridgeOn({ os, module = null, his = false, everyone = false, tempo = false, kind = 'phone', state = 'active', wakes = false }) {
   const dir = mkdtempSync(join(tmpdir(), 'wear-phone-'))
-  const bench = { listening: false, sent: 0 }
+  const bench = { listening: false, sent: 0, log: [] }
   const native =
     module === null
       ? 'null'
-      : `{ addListener: (name) => { if (name === 'onCommand') bench.listening = true; return { remove() {} } }, sendState() { bench.sent++ }, isPaired: () => ${module.paired === true}, wakes: () => false }`
+      : `{ addListener: (name) => { if (name === 'onCommand') bench.listening = true; return { remove() {} } }, sendState() { bench.sent++ }, isPaired: () => ${module.paired === true}, wakes: () => ${wakes === true} }`
   const files = {
     'package.json': '{ "type": "module" }',
     'bench.mjs': 'export const bench = globalThis.__wearBench\n',
-    'react.mjs': 'let n = 0\nexport const useEffect = (fn) => { if (n++ === 0) fn() }\nexport const useRef = (v) => ({ current: v })\n',
-    'react-native.mjs': `export const AppState = { currentState: 'active' }\nexport const Platform = { OS: '${os}' }\n`,
+    'react.mjs': 'let n = 0\nexport const useEffect = (fn) => { if (n++ === 0) fn() }\nexport const useRef = (v) => ({ current: v })\nexport const useSyncExternalStore = (subscribe, now) => now()\n',
+    'react-native.mjs': `export const AppState = { currentState: '${state}', addEventListener: () => ({ remove() {} }) }\nexport const Platform = { OS: '${os}' }\n`,
     'expo.mjs': `import { bench } from './bench.mjs'\nexport const requireOptionalNativeModule = (name) => (name === 'FractalWatch' ? ${native} : null)\n`,
     'bluetooth.mjs': `export const bluetoothAdmin = () => ${his === true}\n`,
     'features.mjs': `export const WEAR_WATCH_FOR_EVERYONE = ${everyone === true}\n`,
@@ -51,12 +53,12 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
   let src = read('mobile/src/lib/watchBridge.js')
   const names = new Set()
   src = src.replace(/^import \{([^}]*)\} from '\.\/([\w-]+)'$/gm, (all, list, from) => {
-    if (from === 'wearHere') return all.replace("'./wearHere'", "'./wearHere.mjs'")
+    if (from === 'wearHere' || from === 'wearScreen') return all.replace(`'./${from}'`, `'./${from}.mjs'`)
     for (const n of list.split(',').map((x) => x.trim()).filter(Boolean)) names.add(n)
     return `import {${list}} from './stub.mjs'`
   })
   src = src.replace("from 'react'", "from './react.mjs'").replace("from 'react-native'", "from './react-native.mjs'").replace("from 'expo'", "from './expo.mjs'")
-  const said = { watchHasTempo: `() => ${tempo === true}`, tunerStaysToSend: '() => null', watchChecksIn: '() => false' }
+  const said = { watchHasTempo: `() => ${tempo === true}`, tunerStaysToSend: '() => null', watchChecksIn: '() => false', logDebug: '(...a) => { globalThis.__wearBench.log.push(a.join(" ")) }' }
   files['stub.mjs'] = [...names].map((n) => `export const ${n} = ${said[n] || '() => () => {}'}`).join('\n') + '\n'
   files['watchBridge.mjs'] = src
   files['wearHere.mjs'] = read('mobile/src/lib/wearHere.js')
@@ -64,7 +66,11 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
     .replace("from './bluetooth'", "from './bluetooth.mjs'")
     .replace("from './features'", "from './features.mjs'")
     .replace("from './device-word'", "from './device-word.mjs'")
-  const left = [...files['watchBridge.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm), ...files['wearHere.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)]
+  files['wearScreen.mjs'] = read('mobile/src/lib/wearScreen.js')
+    .replace("from 'react'", "from './react.mjs'")
+    .replace("from 'react-native'", "from './react-native.mjs'")
+    .replace("from './wearHere'", "from './wearHere.mjs'")
+  const left = [...files['watchBridge.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm), ...files['wearHere.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm), ...files['wearScreen.mjs'].matchAll(/^import[\s\S]*?from\s+'([^']+)'/gm)]
     .map((m) => m[1])
     .filter((m) => !m.endsWith('.mjs'))
   assert.deepEqual(left, [], 'lib/watchBridge or lib/wearHere imports something the bench has no stand-in for')
@@ -74,7 +80,8 @@ async function bridgeOn({ os, module = null, his = false, everyone = false, temp
     const bridge = await import(pathToFileURL(join(dir, 'watchBridge.mjs')).href)
     const here = await import(pathToFileURL(join(dir, 'wearHere.mjs')).href)
     bridge.useWatchBridge({ chain: [] }, () => {})
-    return { bridge, here, bench }
+    const screen = await import(pathToFileURL(join(dir, 'wearScreen.mjs')).href)
+    return { bridge, here, bench, screen }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -164,6 +171,48 @@ export function run(test) {
     assert.equal(all.bridge.wearOpen(), true, 'the switch does not open it to everybody')
     assert.equal(all.bridge.watchPaired(), false, 'a watch is said to be there that the module says is not')
     assert.equal(all.bench.listening, true)
+  })
+
+  /*
+   * "It just shows like it's connected, but then isn't responsive at all"
+   * (28 December 2026). A locked Android phone, or one with another app in
+   * front, has stopped the app, and Play went on listening: the phone
+   * answered every tap "taken", and none could be.
+   */
+  test('wear phone: Play listens for the watch only while the app is on the Android phone’s screen', async () => {
+    const on = await bridgeOn({ os: 'android', module: { paired: true }, everyone: true })
+    assert.equal(on.bench.listening, true)
+    const off = await bridgeOn({ os: 'android', module: { paired: true }, everyone: true, state: 'background' })
+    assert.equal(off.bench.listening, false, 'a locked phone tells the watch Play is there, and every tap is lost')
+    assert.equal(off.bench.sent, 0, 'a locked phone sends a picture the watch would draw as live')
+    assert.ok(off.bench.log.some((l) => /off the phone’s screen/.test(l)), 'the log does not say why the watch went quiet')
+    /* With no watch there is nothing to say. */
+    const none = await bridgeOn({ os: 'android', module: { paired: false }, everyone: true, state: 'background' })
+    assert.deepEqual(none.bench.log, [])
+    /* A phone its watch can wake goes on listening while it is locked: every iPhone, and an Android build that ever says so. */
+    for (const phone of [{ os: 'ios' }, { os: 'ios', wakes: true }, { os: 'android', wakes: true }]) {
+      const b = await bridgeOn({ ...phone, module: { paired: true }, everyone: true, state: 'background' })
+      assert.equal(b.bench.listening, true, `${phone.os} stopped hearing its watch in the background`)
+    }
+    const { offScreenFor } = on.screen
+    assert.equal(offScreenFor({ wear: true, wakes: false, state: 'background' }), true)
+    for (const state of ['active', 'inactive', 'unknown', null, undefined]) assert.equal(offScreenFor({ wear: true, wakes: false, state }), false)
+    assert.equal(offScreenFor({ wear: false, state: 'background' }), false)
+    assert.equal(offScreenFor({ wear: true, wakes: true, state: 'background' }), false)
+    assert.equal(offScreenFor(), false)
+  })
+
+  test('wear phone: Play listens again as the app comes back, and a request it will not take is in the log', () => {
+    const bridge = code(read('mobile/src/lib/watchBridge.js')).replace(/\s+/g, ' ')
+    assert.match(bridge, /const offScreen = useOffScreen\(watchWakes\)/)
+    assert.match(bridge, /if \(!awake\) return undefined if \(offScreen\) \{ if \(watchPaired\(\)\) logDebug\('watch', '[^']+'\) return undefined \} sender\.current = createWatchSender/)
+    assert.match(bridge, /\}, \[awake, offScreen\]\)/, 'the listener does not come back with the app')
+    assert.match(bridge, /if \(!cmd\) return logDebug\('watch', 'not taken, the picture does not offer it:', event\?\.json \|\| 'nothing'\)/)
+    const screen = code(read('mobile/src/lib/wearScreen.js')).replace(/\s+/g, ' ')
+    assert.match(screen, /AppState\.addEventListener\?\.\('change', cb\)/)
+    assert.match(screen, /useSyncExternalStore\(onChange, now, now\)/)
+    /* The help says what really happens, on the phone and on the wrist. */
+    assert.match(read('mobile/src/lib/watchBridge.js'), /it stops while the phone is locked or another app is open over it\.'/)
   })
 
   test('wear phone: an iPhone is exactly as it was, whatever the switch and the account', async () => {

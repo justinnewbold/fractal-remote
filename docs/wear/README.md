@@ -20,11 +20,17 @@ password, a file on his computer or a new Google robot.
   on the phone over Google's watch link, and the phone talks to the unit as
   it always does (Bluetooth, a USB cable or a computer). The watch never
   talks to the unit, and has no sign-in of its own.
-- **Keep the Play screen open on the phone.** The watch works while the
-  phone app is open on Play. Closed, or after the phone has been locked a
-  while, the watch says to open it. (An Android phone cannot be woken by
-  the watch the way an iPhone can. Keeping it reachable in the background
-  would be a later phone build, and a notification on the phone.)
+- **Keep the Play screen open on the phone, and the phone unlocked.** The
+  watch works while the phone app is open on Play. Closed, locked, or with
+  another app in front, the watch says to open it: Android stops the app
+  then, cuts its connection to the computer and holds its clocks, so
+  nothing the watch asks can be done. (Until phone app 3.0.76 the phone
+  still answered "Play is listening" there, so the watch drew live tiles
+  and lost every tap: 28 December 2026.) An Android phone is not woken by
+  the watch the way an iPhone is. Working with the phone locked would be a
+  phone build: the module holding the phone awake for some seconds at each
+  request, as the iPhone's does, and answering `wakes` true, which makes
+  lib/wearScreen stand aside by itself.
 - **Android phones only.** A Wear OS watch paired with an iPhone cannot use
   Google's watch link, and the watch says so. And phones, not tablets: a
   Wear OS watch pairs with a phone, so an Android tablet shows none of the
@@ -107,8 +113,10 @@ the watch, Watch pages), and Settings → Metronome → Tap on the watch.
   to each other when both come from Play with the listing's one signing
   key. So a watch app put on by hand will not find a phone app from Play,
   and the internal testing tracks are the way to try it.
-- **Its version** is wear/version.json (3.0.1 since 28 December 2026: it finds its
-  phone by itself when Google's list is late; 3.0.0 to start), and it moves one
+- **Its version** is wear/version.json (3.0.2 since 28 December 2026: a phone that
+  answers nothing is said so, in place of pages that look live; 3.0.1 the
+  same day, which finds its phone by itself when Google's list is late;
+  3.0.0 to start), and it moves one
   step in the last place for each watch release (Claude does that in the
   pull request). Its version code is worked out from it so it never meets
   a phone's: 3.0.0 is 350300000.
@@ -296,8 +304,9 @@ its Wear OS internal testing track:
 - How quickly the watch follows Play, and whether four pictures a second
   keep up over Bluetooth.
 - A tap on the watch landing on the unit within about a second and a half;
-  a tap with the phone app in the background; a tap with it closed (it is
-  dropped, and the help says why).
+  and with the phone locked, or another app in front, the first tap
+  bringing up "Open Fractal Remote on your phone" rather than lighting a
+  tile that goes back.
 - The crown or the bezel turning a knob in quick edit: how far one full
   turn of the knob takes (about three turns of the crown, a guess), the tick
   felt each step, and a Samsung watch's turning bezel.

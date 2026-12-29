@@ -621,7 +621,7 @@ export function run(test) {
     assert.equal((bridge.match(/quickAsked\(/g) || []).length, 2, 'quick edit is asked from somewhere else in the bridge')
     /* Checked against the last picture before anything else, as every request is. */
     assert.ok(bridge.indexOf('const cmd = watchCommand(msg, last.current) if (!cmd) return') < bridge.indexOf('quickHeard()'))
-    assert.match(bridge, /if \(!cmd\) return quickHeard\(\)/)
+    assert.match(bridge, /if \(!cmd\) return logDebug\([^)]*\) quickHeard\(\)/)
     /* The picture: Play's answer taken out of what the stage hands over and sent only through quickToSend; the knobs kept only while it is offered and the pedal is drawn. */
     assert.match(bridge, /const \{ chain, channels, awake: seen, quickEdit, \.\.\.rest \} = picture/)
     assert.match(bridge, /tempo, quickOffered: quickEdit === true \} quickFollows\(quickEdit === true, pedals\) const state = pictured\(lastFrom\.current\)/)
