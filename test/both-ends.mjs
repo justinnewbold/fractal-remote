@@ -3623,7 +3623,8 @@ export function run(test) {
     const names = { 0: 'Clean', 7: 'Schism', 12: '<EMPTY>k Album Chug', 13: '', 40: 'Opener', 45: 'Plexi', 200: 'A Very Long Preset Name For A Small Phone' }
     /* The browser's list in its own shape: a row per slot, the unread ones with no name at all. */
     const slots = Array.from({ length: 256 }, (_, n) => (n in names ? { number: n, name: names[n] } : { number: n }))
-    const phoneSays = new Function('order', 'preset', 'nextAt', 'nameOf', 'nextWords', `${phoneAhead}\nreturn ahead`)
+    const { lastKnown } = await import('../mobile/src/lib/lastKnown.js')
+    const phoneSays = new Function('order', 'stepsFrom', 'nextAt', 'nameOf', 'nextWords', `${phoneAhead}\nreturn ahead`)
     /* The browser's place is `here`, the preset the last press is going to: the phone's preset, which its rig moves on the tap. The same press is the same place. */
     assert.match(gig, /const here = Number\.isInteger\(shown\.number\) \? shown\.number : preset\?\.number\n/, 'the browser’s line is not worked out from the press, as the phone’s is')
     const webSays = new Function('order', 'preset', 'here', 'nextAt', 'slots', 'useMemo', 'nextWords', `${webLookup}\n${webAhead}\nreturn ahead`)
@@ -3631,7 +3632,7 @@ export function run(test) {
       for (const current of [undefined, 0, 7, 12, 13, 40, 44, 200]) {
         for (const nextAt of [null, 0, 7, 12, 13, 40, 45, 46, 200, 300]) {
           const preset = current === undefined ? null : { number: current }
-          const p = phoneSays(order, preset, nextAt, (n) => names[n], phone.nextWords)
+          const p = phoneSays(order, lastKnown(preset), nextAt, (n) => names[n], phone.nextWords)
           const w = webSays(order, preset, preset?.number, nextAt, slots, (fn) => fn(), web.nextWords)
           assert.deepEqual(p, w, `the phone and the browser disagree under Next (${JSON.stringify(order)} on ${current}, Next to ${nextAt})`)
         }
@@ -3665,13 +3666,14 @@ export function run(test) {
     const web = await import('../src/lib/setlists.js')
     const names = { 0: 'Clean', 7: 'Schism', 12: '<EMPTY>k Album Chug', 13: '', 40: 'Opener', 45: 'Plexi', 200: 'A Very Long Preset Name For A Small Phone' }
     const slots = Array.from({ length: 256 }, (_, n) => (n in names ? { number: n, name: names[n] } : { number: n }))
-    const phoneSays = new Function('order', 'preset', 'lastAt', 'nameOf', 'previousWords', `${phoneBehind}\nreturn behind`)
+    const { lastKnown } = await import('../mobile/src/lib/lastKnown.js')
+    const phoneSays = new Function('order', 'stepsFrom', 'lastAt', 'nameOf', 'previousWords', `${phoneBehind}\nreturn behind`)
     const webSays = new Function('order', 'preset', 'here', 'lastAt', 'slots', 'useMemo', 'previousWords', `${webLookup}\n${webBehind}\nreturn behind`)
     for (const order of [null, [40, 7, 200], [7], [], [200, 12, 13, 0]]) {
       for (const current of [undefined, 0, 7, 12, 13, 40, 44, 200]) {
         for (const lastAt of [null, 0, 7, 12, 13, 40, 43, 44, 200, 300]) {
           const preset = current === undefined ? null : { number: current }
-          const p = phoneSays(order, preset, lastAt, (n) => names[n], phone.previousWords)
+          const p = phoneSays(order, lastKnown(preset), lastAt, (n) => names[n], phone.previousWords)
           const w = webSays(order, preset, preset?.number, lastAt, slots, (fn) => fn(), web.previousWords)
           assert.deepEqual(p, w, `the phone and the browser disagree under Previous (${JSON.stringify(order)} on ${current}, Previous to ${lastAt})`)
         }

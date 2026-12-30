@@ -415,7 +415,7 @@ export function run(test) {
 
     /* The page: the song the unit is on, read from what is stored at every draw; the empty words with Add notes; a size control; one box to type in. */
     const notes = flat(read('mobile/src/components/SongNotes.js'))
-    assert.match(notes, /const song = songNow\(\{ source: sourceFor\(device\), lists: listsFor\(device\), current: preset\?\.number \}\)/)
+    assert.match(notes, /const song = songNow\(\{ source: sourceFor\(device\), lists: listsFor\(device\), current: lastKnown\(preset\) \}\)/)
     assert.match(notes, /export function NotesPage\(\{ style \}\) \{ useStored\(\) useNamesHeard\(\)/)
     assert.match(notes, /\{NOTES_EMPTY\}/)
     assert.match(notes, /<Press label=\{text \? NOTES_EDIT : NOTES_ADD\} /)

@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-30",
+    "day": "30 December 2026",
+    "version": "3.0.85",
+    "lines": [
+      {
+        "text": "If your unit doesn’t say which preset it’s on for a moment, Next and Previous go on from the last one it was on. Next used to jump to the first preset, or back to song 1 of a setlist. The preset buttons on Play and a song’s notes stay where they were too.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-29",
     "day": "29 December 2026",
     "version": "3.0.84",

@@ -477,7 +477,7 @@ async function rigOnTheBench(over = {}) {
   files['blockCatalog.js'] = `export const blockCatalog = ${read('mobile/src/data/blocks.json')}\n`
   /* The gate a tap asks while the link is down, and the rules its deadline and its words come from: both real, as they are. */
   /* And the colours, which rig.js tells which unit answered (lib/looks), with the colour sums the palettes use (lib/ink). */
-  for (const f of ['beatBus.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
+  for (const f of ['beatBus.js', 'lastKnown.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
     files[f] = esm(lib(f))
   }
   files['device.js'] = clocked(esm(lib('device.js')))
@@ -1932,7 +1932,7 @@ export function run(test) {
      */
     const stage = read('mobile/src/screens/Stage.js')
 
-    assert.match(stage, /stepTarget\(\{ source, current: preset\?\.number/, 'the phone still steps slot by slot')
+    assert.match(stage, /stepTarget\(\{ source, current: stepsFrom,/, 'the phone still steps slot by slot')
     /* The one exception is a real VP4 with no setlist, whose press stays live
        only to say why it cannot step slot by slot (lib/vp4-safety VP4_NO_STEP). */
     assert.match(stage, /disabled=\{landing\(-1\) === null && !\(noSlotSteps && !order\)\}/, 'Previous is greyed out by a different rule than it steps by')
@@ -1965,14 +1965,15 @@ export function run(test) {
       assert.ok(from > 0 && end > from, `Stage.js moved; this test reads ${start}`)
       return stage.slice(from, end)
     }
-    const landing = lift('const landing = (by) =>', '\n\n')
+    const landing = `${lift('const stepsFrom = lastKnown(preset)', '\n')}\n${lift('const landing = (by) =>', '\n\n')}`
     assert.match(stage, /const nextAt = landing\(1\)\n/, 'the line is not asked about where Next lands')
     const ahead = lift('const ahead = nextWords(', '\n')
-    assert.equal(ahead.trim(), 'const ahead = nextWords({ order, current: preset?.number, next: nextAt, nameOf })', 'the line is worked out from something other than where Next lands')
+    assert.equal(ahead.trim(), 'const ahead = nextWords({ order, current: stepsFrom, next: nextAt, nameOf })', 'the line is worked out from something other than where Next lands')
     const step = lift('const step = async (by, at = Date.now()) => {', '\n  }\n') + '\n  }'
 
     const setlists = await import('../mobile/src/lib/setlists.js')
     const { stepSlot } = await import('../mobile/src/lib/unit.mjs')
+    const { lastKnown } = await import('../mobile/src/lib/lastKnown.js')
     const known = { 0: 'Clean', 5: 'Solo', 7: 'Schism', 40: 'Opener', 45: 'Plexi', 46: 'Lead', 99: 'Last Slot', 200: 'Encore', 300: 'Big Star' }
     const favourites = [300, 7, 45]
     const lists = [
@@ -2002,6 +2003,7 @@ export function run(test) {
           songFor: () => null, songLate: () => false, applySong: async () => {}, writeScene: () => {}, writeTempo: () => {},
           stepsRef: { current: 0 }
         }
+        env.lastKnown = lastKnown
         const run = new Function(...Object.keys(env), `${landing}\nconst nextAt = landing(1)\n${ahead}\nconst step = ${step.slice(step.indexOf('async'))}\nreturn { nextAt, ahead, step }`)
         const got = run(...Object.values(env))
         await got.step(1)
@@ -2021,8 +2023,8 @@ export function run(test) {
       }
     }
     // A name not read yet is a blank line, never the slot number or "Untitled".
-    const blank = new Function('order', 'source', 'preset', 'favourites', 'lists', 'caps', 'noSlotSteps', 'stepTarget', 'stepSlot', 'nextWords', 'nameOf', `${landing}\nconst nextAt = landing(1)\n${ahead}\nreturn ahead`)(
-      null, 'all', { number: 44 }, [], [], caps, false, setlists.stepTarget, stepSlot, setlists.nextWords, () => undefined
+    const blank = new Function('order', 'source', 'preset', 'favourites', 'lists', 'caps', 'noSlotSteps', 'stepTarget', 'stepSlot', 'nextWords', 'nameOf', 'lastKnown', `${landing}\nconst nextAt = landing(1)\n${ahead}\nreturn ahead`)(
+      null, 'all', { number: 44 }, [], [], caps, false, setlists.stepTarget, stepSlot, setlists.nextWords, () => undefined, lastKnown
     )
     assert.deepEqual(blank, { shown: '', said: 'Next', name: '' }, 'a name nobody has read is shown under Next')
   })
@@ -2041,14 +2043,15 @@ export function run(test) {
       assert.ok(from > 0 && end > from, `Stage.js moved; this test reads ${start}`)
       return stage.slice(from, end)
     }
-    const landing = lift('const landing = (by) =>', '\n\n')
+    const landing = `${lift('const stepsFrom = lastKnown(preset)', '\n')}\n${lift('const landing = (by) =>', '\n\n')}`
     assert.match(stage, /const lastAt = landing\(-1\)\n/, 'the line is not asked about where Previous lands')
     const behind = lift('const behind = previousWords(', '\n')
-    assert.equal(behind.trim(), 'const behind = previousWords({ order, current: preset?.number, previous: lastAt, nameOf })', 'the line is worked out from something other than where Previous lands')
+    assert.equal(behind.trim(), 'const behind = previousWords({ order, current: stepsFrom, previous: lastAt, nameOf })', 'the line is worked out from something other than where Previous lands')
     const step = lift('const step = async (by, at = Date.now()) => {', '\n  }\n') + '\n  }'
 
     const setlists = await import('../mobile/src/lib/setlists.js')
     const { stepSlot } = await import('../mobile/src/lib/unit.mjs')
+    const { lastKnown } = await import('../mobile/src/lib/lastKnown.js')
     const known = { 0: 'Clean', 4: 'Before Solo', 5: 'Solo', 7: 'Schism', 39: 'Warm Up', 40: 'Opener', 44: 'Crunch', 45: 'Plexi', 98: 'Second Last', 99: 'Last Slot', 199: 'Before Encore', 200: 'Encore', 300: 'Big Star' }
     const favourites = [300, 7, 45]
     const lists = [
@@ -2077,6 +2080,7 @@ export function run(test) {
           songFor: () => null, songLate: () => false, applySong: async () => {}, writeScene: () => {}, writeTempo: () => {},
           stepsRef: { current: 0 }
         }
+        env.lastKnown = lastKnown
         const run = new Function(...Object.keys(env), `${landing}\nconst lastAt = landing(-1)\n${behind}\nconst step = ${step.slice(step.indexOf('async'))}\nreturn { lastAt, behind, step }`)
         const got = run(...Object.values(env))
         await got.step(-1)
@@ -2096,8 +2100,8 @@ export function run(test) {
       }
     }
     // A name not read yet is a blank line, never the slot number or "Untitled".
-    const blank = new Function('order', 'source', 'preset', 'favourites', 'lists', 'caps', 'noSlotSteps', 'stepTarget', 'stepSlot', 'previousWords', 'nameOf', `${landing}\nconst lastAt = landing(-1)\n${behind}\nreturn behind`)(
-      null, 'all', { number: 44 }, [], [], caps, false, setlists.stepTarget, stepSlot, setlists.previousWords, () => undefined
+    const blank = new Function('order', 'source', 'preset', 'favourites', 'lists', 'caps', 'noSlotSteps', 'stepTarget', 'stepSlot', 'previousWords', 'nameOf', 'lastKnown', `${landing}\nconst lastAt = landing(-1)\n${behind}\nreturn behind`)(
+      null, 'all', { number: 44 }, [], [], caps, false, setlists.stepTarget, stepSlot, setlists.previousWords, () => undefined, lastKnown
     )
     assert.deepEqual(blank, { shown: '', said: 'Previous', name: '' }, 'a name nobody has read is shown under Previous')
   })

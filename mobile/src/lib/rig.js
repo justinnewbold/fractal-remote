@@ -23,6 +23,7 @@ import { VP4_NO_TEMPO, aboutVp4, vp4PresetCode, vp4PresetOn, vp4RecordNames } fr
 import { idOf, sameBlock } from './unit.mjs'
 import { TAP_REREAD_MS, heardTempo, keepTaps, tappedBpm, tempoRange, tempoSender } from './tempo'
 import { watchEvery, probeUnit, countQuiet, unitGone } from './unit-watch'
+import { withLast } from './lastKnown'
 import { DEFAULT_SLUG, deviceSlug, isAm4Like, unitMoved } from './device-slug'
 import { MARK_TWO_COUNT, MARK_TWO_FROM, couldBeMarkTwo, offersMarkTwo, onUpperPreset, provesMarkTwo, withMarkTwo, withoutMarkTwo } from './slots'
 import { rememberMarkTwo } from './markTwo'
@@ -367,6 +368,7 @@ export function computerChanged() {
   /* No level read off the computer left opens a write to this one (lib/device am4LevelShut). */
   device.forgetAm4Levels()
   unitSettled = false
+  lastAt = null
   changedAt = Date.now()
   /* An AM4 amp's boost read off the computer left is not this one's, and is not shown over the new one's pedal (tapBoost waits for the new unit to say what it is). */
   boostEra += 1
@@ -398,6 +400,7 @@ export function startClean({ header = false, unit = false } = {}) {
   unitEra += 1
   device.forgetAm4Levels()
   unitSettled = false
+  lastAt = null
   changedAt = 0
   clearTimeout(staleTimer)
   staleTimer = null
@@ -2056,6 +2059,15 @@ export async function refreshPreset() {
   }
 }
 
+/*
+ * THE LAST PRESET THIS UNIT WAS KNOWN TO BE ON: its own word, or the last one
+ * this phone had it load. A unit that stops saying goes up as preset -1 with
+ * this beside it, which is what Previous and Next count from (lib/lastKnown:
+ * from the -1 itself, Next loaded preset 0 and a setlist started over). Let
+ * go of with the unit it was said of (startClean, computerChanged).
+ */
+let lastAt = null
+
 /** What GET /preset said, onto the screen, with the unit's word to go with it. */
 function takePreset(fresh) {
   /* A name this phone renamed and has not saved outranks the read: the
@@ -2075,7 +2087,8 @@ function takePreset(fresh) {
     logDebug('unit', viaBluetooth() ? 'the unit did not answer through the Bluetooth adapter' : 'the unit did not answer the computer', 'no preset number')
   }
   if (answered && state.unit === 'silent') logDebug('unit', 'the unit is answering again')
-  set({ preset: fresh, ...(fresh?.number === -1 ? { unit: 'silent' } : answered && state.unit !== 'missing' ? { unit: 'present' } : {}) })
+  if (answered) lastAt = fresh.number
+  set({ preset: withLast(fresh, lastAt), ...(fresh?.number === -1 ? { unit: 'silent' } : answered && state.unit !== 'missing' ? { unit: 'present' } : {}) })
   if (answered) seenOnPreset(fresh.number)
 }
 
@@ -4006,6 +4019,7 @@ export async function loadPreset(number, at = Date.now()) {
   let adopted = false
   /* And among the presets still on their way, for a newer press's refusal (see presetPresses). */
   const landingsThen = presetLandings
+  const eraThen = unitEra
   const onItsWay = {
     number,
     state: 'air',
@@ -4178,6 +4192,8 @@ export async function loadPreset(number, at = Date.now()) {
     else {
       presetLandings += 1
       Object.assign(onItsWay, { state: 'landed', landing: presetLandings, sentAt, vp4Code })
+      /* In the order they land, so the last to land is where the unit is (lastAt); never one that lands after a move to another unit. */
+      if (eraThen === unitEra) lastAt = number
     }
     restamp(token)
     presetAnswered(number, unseen ? false : overtaken ? null : true, unseen)

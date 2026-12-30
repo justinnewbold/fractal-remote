@@ -37,6 +37,7 @@ import {
 } from '../lib/lists'
 import { sync, useStored } from '../lib/store'
 import { nameOf, useNamesHeard } from '../lib/presetNames'
+import { lastKnown } from '../lib/lastKnown'
 import { setPlayHands } from '../lib/playHands'
 import { SIZES, loadFit, loadIcons, loadSceneLayout, loadSceneOrder, loadSize, sceneOrderFor } from '../lib/gigSize'
 import { PAGE_MAX, fitWide, foldInset, pageRow, playShape } from '../lib/playShape'
@@ -491,6 +492,8 @@ export default function Stage({
   const lists = listsFor(device)
   const source = sourceFor(device)
   const order = orderFor(source, { favourites, lists })
+  /* The preset everything here counts from: the one the unit is on, or while it isn't saying, the last it was known to be on (lib/lastKnown). What is lit as playing goes by `preset` alone. */
+  const stepsFrom = lastKnown(preset)
   /*
    * Whether somebody is typing a tempo. The box itself, what is in it and what
    * it refuses all live in components/TempoBox — it is an overlay, and holding
@@ -932,11 +935,11 @@ export default function Stage({
   const tileAsk = {
     source: presetSource,
     count: loadCount(sync),
-    current: preset?.number ?? null,
+    current: stepsFrom ?? null,
     slots: slotCount(caps),
     order,
     starred: favourites,
-    sameColour: presetSource === 'colour' ? sameColourAs(preset?.number ?? null, slotCount(caps)) : null
+    sameColour: presetSource === 'colour' ? sameColourAs(stepsFrom ?? null, slotCount(caps)) : null
   }
   /* The block over or under the lanes; or, in a view with a column (`column`), the column's tiles or the list's presets, and no block. */
   const presetTiles = showsPresets(view) && !column ? tilesFor(tileAsk) : NO_TILES
@@ -1523,6 +1526,10 @@ export default function Stage({
    * such order to come back to, so it stops at the ends: `stepSlot` knows how
    * many slots the unit reported and greys the button rather than sending a
    * press the unit is going to refuse.
+   *
+   * COUNTED FROM `stepsFrom`, NEVER FROM THE NUMBER ON SCREEN: a unit that
+   * missed the question is preset -1 there, and Next from -1 loaded preset 0,
+   * or went back to song 1 of the setlist (lib/lastKnown).
    */
   /*
    * AND NOT SLOT BY SLOT ON A VP4. It cannot say which preset it is on, so
@@ -1536,10 +1543,10 @@ export default function Stage({
   const noSlotSteps = vp4Here()
   const landing = (by) =>
     order
-      ? stepTarget({ source, current: preset?.number, delta: by, favourites, lists })
+      ? stepTarget({ source, current: stepsFrom, delta: by, favourites, lists })
       : noSlotSteps
         ? null
-        : stepSlot(preset?.number, by, caps)
+        : stepSlot(stepsFrom, by, caps)
 
   /*
    * And the pedals of where each would land, read while nothing else is going
@@ -1568,7 +1575,7 @@ export default function Stage({
    * never a guess. See nextWords.
    */
   useNamesHeard()
-  const ahead = nextWords({ order, current: preset?.number, next: nextAt, nameOf })
+  const ahead = nextWords({ order, current: stepsFrom, next: nextAt, nameOf })
 
   /*
    * And the line under Previous, by the same rule the other way round: the
@@ -1576,7 +1583,7 @@ export default function Stage({
    * end. "Can we add that to the previous button as well?" Asked about
    * `lastAt` and nothing else, the landing(-1) Previous steps to.
    */
-  const behind = previousWords({ order, current: preset?.number, previous: lastAt, nameOf })
+  const behind = previousWords({ order, current: stepsFrom, previous: lastAt, nameOf })
 
   /*
    * Which press of Previous or Next is the newest, from these buttons or the
@@ -1653,11 +1660,11 @@ export default function Stage({
    * draw, and taken away with Play; nothing else reads them.
    */
   const handsSlots = slotCount(caps)
-  const handsColour = presetSource === 'colour' ? sameColourAs(preset?.number ?? null, handsSlots) : null
+  const handsColour = presetSource === 'colour' ? sameColourAs(stepsFrom ?? null, handsSlots) : null
   useEffect(() => {
     setPlayHands(
-      { step, goTo, current: preset?.number ?? null, slots: handsSlots, order, starred: favourites, colour: handsColour, addressing: caps?.presets?.addressing, nextAt, lastAt, ahead, behind },
-      [preset?.number, handsSlots, order ? order.join(',') : '', favourites ? favourites.length : 0, presetSource, nextAt, lastAt, ahead?.shown, behind?.shown].join('|')
+      { step, goTo, current: preset?.number ?? null, from: stepsFrom ?? null, slots: handsSlots, order, starred: favourites, colour: handsColour, addressing: caps?.presets?.addressing, nextAt, lastAt, ahead, behind },
+      [preset?.number, stepsFrom, handsSlots, order ? order.join(',') : '', favourites ? favourites.length : 0, presetSource, nextAt, lastAt, ahead?.shown, behind?.shown].join('|')
     )
   })
   useEffect(() => () => setPlayHands(null, ''), [])
@@ -1700,7 +1707,7 @@ export default function Stage({
    * in the app. "Source" was the word for the mechanism: All, Starred or a
    * list, three things a programmer would group and nobody else would.
    */
-  const at = order ? positionIn(order, preset?.number) : 0
+  const at = order ? positionIn(order, stepsFrom) : 0
   const where = order ? (at ? `${at}/${order.length}` : `${order.length}`) : ''
 
   /* The foot's buttons: the stage floor, or 48 when the screen is asked to fit. */
