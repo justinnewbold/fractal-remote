@@ -11,8 +11,9 @@
 #          Google's, and run on a pretend Android with a pretend clock
 #          (mobile/wake-check/unit). A minute or two.
 #   build  the real app, minified as the store's is, with the waiting patches
-#          in and small stand-ins for a watch and for the app's screens
-#          (mobile/wake-check/tweak.mjs, in the runner's copy only).
+#          and the wake-up in, and small stand-ins for a watch and for the
+#          app's screens (mobile/wake-check/tweak.mjs, in the runner's copy
+#          only).
 #   phone  that app on emulators of three Androids: locked, put into
 #          Android's deepest sleep, tapped from the pretend watch, left, and
 #          locked and unlocked quickly (mobile/wake-check/run-emu.sh).
@@ -27,7 +28,7 @@ on:
     paths:
       - 'mobile/wake-check/**'
       - 'mobile/modules/fractal-wear/**'
-      - 'docs/pending/wear-wakes.patch'
+      - 'docs/shelf/wear-wakes.patch'
       - 'mobile/src/lib/wearAwake.js'
       - '.github/workflows/wake-check.yml'
   workflow_dispatch:
@@ -49,8 +50,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: The waiting patches, applied
-        run: bash scripts/apply-pending.sh
+      # The wake-up itself is on the shelf since 30 December 2026 (docs/shelf/README.md), so it goes in by name.
+      - name: The waiting patches, applied, and the wake-up's own
+        run: bash scripts/apply-pending.sh && git apply docs/shelf/wear-wakes.patch
       - name: On a pretend Android
         run: |
           chmod +x wear/gradlew
@@ -70,8 +72,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: The waiting patches, applied
-        run: bash scripts/apply-pending.sh
+      # The wake-up itself is on the shelf since 30 December 2026 (docs/shelf/README.md), so it goes in by name.
+      - name: The waiting patches, applied, and the wake-up's own
+        run: bash scripts/apply-pending.sh && git apply docs/shelf/wear-wakes.patch
       - name: The stand-ins, in this copy only
         run: node mobile/wake-check/tweak.mjs before
       - name: Install the app's own dependencies

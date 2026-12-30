@@ -298,7 +298,7 @@ export function run(test) {
   /*
    * "Why does the phone app have to stay open?" (Justin, 28 December 2026.)
    * The phone's half that keeps the app going for its watch is native, and
-   * waits for a build (docs/pending/wear-wakes.patch): `wakes` answers false
+   * waits on the shelf (docs/shelf/wear-wakes.patch): `wakes` answers false
    * on every Android copy before it, and everything here is asleep there.
    */
   test('wear phone: a phone that keeps going for its watch says so in the help, unless it is switched off', async () => {

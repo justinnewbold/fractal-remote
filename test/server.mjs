@@ -1134,7 +1134,7 @@ export function run(test) {
     const second =
       'You’ll need a Bluetooth MIDI adapter plugged into your unit’s MIDI jacks. Update the app, then open Settings → My rig → Bluetooth: it says what to buy and how to plug it in. Then pick your unit and tap Connect. ' +
       /* No version numbers in the words since 11 November 2026: "You probably just leave out the version numbers though" (Justin). */
-      'Bluetooth is offered on an AM4, FM3, FM9, Axe-Fx III or VP4 (on a VP4, presets and scenes only), with no editing or saving. ' +
+      'Bluetooth is offered on an AM4, FM3, FM9, Axe-Fx III or VP4, with no editing or saving. ' +
       /* Since 31 October nothing of where it has been tried (the Developer page's), and the FM3's warning alone: a warning at the owner's own risk since 16 November 2026, never a "never" (Justin, 15 November, of every screen and page). */
       'On an FM3, a Bluetooth adapter may overheat: use one at your own risk, and unplug it if it gets hot. The C2MIDI Pro and a WIDI Master both got very hot on one. The WIDI Uhost with a CME U2MIDI Pro runs on USB power only, and stays cool.'
     const allSet = 'Already up and running? Then you’re all set, and you can ignore this email.'
@@ -1150,7 +1150,7 @@ export function run(test) {
     const reminder = setupEmail('reminder', 'fan@example.com', { bluetooth: true, editing: false })
     const secondWithEdit = second.replace(
       ', with no editing or saving. ',
-      '. You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, and save the preset from the app. '
+      '. You can edit over it too: knobs, models and blocks on and off, and save the preset from the app. '
     )
     assert.notEqual(secondWithEdit, second, 'the Bluetooth paragraph no longer ends its units sentence where the editing sentence goes')
     /* The FM3's words are a warning at the owner's own risk, never a "never", in the function itself as in every email it sends (16 November 2026). */
@@ -1193,12 +1193,12 @@ export function run(test) {
     const supported = read('docs/app-store.md').match(/\nSUPPORTED UNITS\n([^\n]+)\n/)?.[1] || ''
     assert.equal(supported, 'FM3, FM9, Axe-Fx III and AM4, and the VP4 in part.', 'SUPPORTED UNITS changed; the email names the units Bluetooth is for, from that list')
     const units = (list) => list.split(/,\s*(?:and\s+)?(?:the\s+)?|\s+(?:and|or)\s+(?:the\s+)?/).map((u) => u.replace(/^(the|an?) /, '').replace(/ in part\.?$|\.$/, '').trim()).filter(Boolean).sort()
-    const named = second.match(/Bluetooth is offered on (an AM4[^(]+) \(/)?.[1] || ''
+    const named = second.match(/Bluetooth is offered on (an AM4.+?), with no editing/)?.[1] || ''
     assert.deepEqual(units(named), units(supported), `the email names ${named} as the units Bluetooth is for; SUPPORTED UNITS is ${units(supported).join(', ')}`)
-    /* And in Justin's words, with nothing of which unit has been tried, and what a VP4 gets. */
+    /* And in Justin's words, with nothing of which unit has been tried, and no unit given less than another (a VP4 was "presets and scenes only" until 30 December 2026). */
     assert.ok(!/\bbeta\b/i.test(second), 'the email still calls Bluetooth a beta')
     assert.ok(!/So far|been tried|not tried/.test(second), 'the email says where Bluetooth has been tried')
-    assert.match(second, /on a VP4, presets and scenes only/)
+    assert.doesNotMatch(secondWithEdit, /on a VP4|scenes only|in part/)
     /* Getting connected is what the emails are about now, either way. */
     assert.equal(first.subject, 'Having trouble getting Fractal Remote connected?')
     assert.equal(reminder.subject, 'Still need a hand getting Fractal Remote connected?')
@@ -1260,7 +1260,7 @@ export function run(test) {
     return out
   }
 
-  test('the setup emails say Edit opens over Bluetooth only behind their own switch, from EDIT_FROM, on the units the switch opens there, never the VP4', async () => {
+  test('the setup emails say Edit opens over Bluetooth only behind their own switch, from EDIT_FROM, on the units the switch opens there, and the VP4 as an AM4', async () => {
     const { setupEmail, BLUETOOTH_FROM, EDIT_FROM, EDIT_IN_EMAILS, BLUETOOTH_IN_EMAILS } = await setupWords()
     const ledger = await import('./ledger.mjs')
     const { EDIT_FROM_STORE } = await import('../mobile/src/lib/ble-rule.js')
@@ -1279,20 +1279,27 @@ export function run(test) {
      * cable on these four (SAVE_OVER_BLUETOOTH_FOR_EVERYONE). Held to that
      * switch below, so the sentence cannot promise a save that is shut.
      */
-    const editLine = 'You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, and save the preset from the app.'
-    const { SAVE_OVER_BLUETOOTH_FOR_EVERYONE } = await import('../mobile/src/lib/features.js')
+    const unitsLine = 'Bluetooth is offered on an AM4, FM3, FM9, Axe-Fx III or VP4'
+    const editLine = 'You can edit over it too: knobs, models and blocks on and off, and save the preset from the app.'
+    const { SAVE_OVER_BLUETOOTH_FOR_EVERYONE, VP4_LIKE_AM4_FOR_EVERYONE } = await import('../mobile/src/lib/features.js')
     assert.equal(SAVE_OVER_BLUETOOTH_FOR_EVERYONE, true, 'the setup email says the app saves over Bluetooth, and that switch is shut')
     assert.doesNotMatch(editLine, /no saving|save on the unit/i, 'the setup email tells a player to save on the unit again')
     const on = setupEmail('first', 'fan@example.com', { bluetooth: true, editing: true })
     const off = setupEmail('first', 'fan@example.com', { bluetooth: true, editing: false })
-    assert.ok(on.text.includes(`on an AM4, FM3, FM9, Axe-Fx III or VP4 (on a VP4, presets and scenes only). ${editLine} On an FM3, a Bluetooth adapter may overheat`),'the Bluetooth paragraph with editing is not the planned sentence, after the VP4’s scope and before the FM3’s warning')
+    assert.ok(on.text.includes(`${unitsLine}. ${editLine} On an FM3, a Bluetooth adapter may overheat`), 'the Bluetooth paragraph with editing is not the planned sentence, after the units and before the FM3’s warning')
     assert.ok(on.html.includes(editLine), 'the HTML email leaves out the editing sentence')
     assert.ok(!/no editing or saving/.test(on.text), 'the email says there is no editing beside the sentence that says there is')
-    assert.ok(off.text.includes('(on a VP4, presets and scenes only), with no editing or saving. On an FM3') && !off.text.includes(editLine), 'with editing off, the Bluetooth paragraph is not what it was')
+    assert.ok(off.text.includes(`${unitsLine}, with no editing or saving. On an FM3`) && !off.text.includes(editLine), 'with editing off, the Bluetooth paragraph is not what it was')
     assert.ok(!/\bworks? (on|with)\b|\bbeta\b|\btried\b/i.test(editLine), 'the editing sentence says it works, calls it a beta, or says what has been tried')
-    assert.ok(!/VP4/.test(editLine), 'the editing sentence names the VP4, which has no Edit over Bluetooth')
+    /*
+     * It names no unit, so it is said of all five in the sentence before it:
+     * the four with an Edit of their own, and the VP4, which is driven as an
+     * AM4 for every account since 17 December 2026. Were that shut, a VP4
+     * would be told of an Edit it has not got.
+     */
+    assert.equal(VP4_LIKE_AM4_FOR_EVERYONE, true, 'the setup email says a VP4 can be edited, and the switch that drives it as an AM4 is shut')
     const NAMES = { am4: 'AM4', fm3: 'FM3', fm9: 'FM9', axefx3: 'Axe-Fx III' }
-    const named = Object.keys(NAMES).filter((u) => new RegExp(`\\b${NAMES[u]}\\b`).test(editLine))
+    const named = Object.keys(NAMES).filter((u) => new RegExp(`\\b${NAMES[u]}\\b`).test(unitsLine))
     assert.deepEqual(named, Object.keys(EDIT_FROM_STORE), 'the editing sentence names other units than the ones whose Edit is built')
     /* Editing never without the Bluetooth paragraph it sits in. */
     assert.deepEqual(setupEmail('first', 'fan@example.com', { bluetooth: false, editing: true }), setupEmail('first', 'fan@example.com', { bluetooth: false, editing: false }), 'the computer-only email changes with the editing switch')

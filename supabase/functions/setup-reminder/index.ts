@@ -298,24 +298,24 @@ export function setupEmail(
    * BLUETOOTH, BEFORE THE COMPUTER'S STEPS: what it needs, where in the app
    * it is, what it costs (no editing or saving), the units it is offered on
    * (docs/app-store.md SUPPORTED UNITS, which test/server.mjs holds it to),
-   * what a VP4 gets, and the FM3's warning, the one unit with one. "Update
+   * and the FM3's warning, the one unit with one. "Update
    * the app" because the email cannot tell which store copy they hold, and
    * only BLUETOOTH_FROM and later have the row. Never what has been tried,
    * and never that it works on a unit: "offered on". (Still named secondWay:
    * it was the second until 7 November 2026.)
    *
    * WITH EDITING (EDIT_IN_EMAILS, from the day 1.90.0 is live in both
-   * stores): the units sentence ends at the VP4's scope, and one sentence
-   * after it says Edit opens over it on the four units whose Edit is built.
-   * Never the VP4, and never "works".
+   * stores): one sentence after the units says Edit opens over it, on all
+   * five since 30 December 2026. Until then it named four, and the units
+   * sentence said "on a VP4, presets and scenes only", which stopped being
+   * so on 17 December 2026 (VP4_LIKE_AM4_FOR_EVERYONE: a VP4 is edited and
+   * saved as an AM4 is). Never "works".
    *
-   * AND SAVING, since the words of 11 December 2026 (in the repository; the
-   * deployed function changes only with Justin's yes and a redeploy): it
-   * said "with no saving (save on the unit itself)" until then, which had not
-   * been true since 2.0.1 (17 November 2026), when Save over Bluetooth or
-   * the cable opened for every account on the four (SAVE_OVER_BLUETOOTH_FOR_
-   * EVERYONE). A copy older than that store version is covered by "Update
-   * the app", two sentences before, as ever.
+   * AND SAVING, words of 11 December 2026: it said "with no saving (save on
+   * the unit itself)" until then, which had not been true since 2.0.1 (17
+   * November 2026), when Save over Bluetooth or the cable opened for every
+   * account (SAVE_OVER_BLUETOOTH_FOR_EVERYONE). A copy older than that store
+   * version is covered by "Update the app", two sentences before, as ever.
    *
    * NO VERSION NUMBERS IN THE WORDS, since 11 November 2026. Shown the
    * sentence as it was ("Bluetooth is offered from version 1.89.0 of the
@@ -339,9 +339,9 @@ export function setupEmail(
    * cool or works on an FM3.
    */
   const FM3_HEAT = 'On an FM3, a Bluetooth adapter may overheat: use one at your own risk, and unplug it if it gets hot. The C2MIDI Pro and a WIDI Master both got very hot on one. The WIDI Uhost with a CME U2MIDI Pro runs on USB power only, and stays cool.'
-  const units = 'Bluetooth is offered on an AM4, FM3, FM9, Axe-Fx III or VP4 (on a VP4, presets and scenes only)'
+  const units = 'Bluetooth is offered on an AM4, FM3, FM9, Axe-Fx III or VP4'
   const edits = editing === true
-    ? `${units}. You can also edit over it on an AM4, FM3, FM9 or Axe-Fx III: knobs, models and blocks on and off, and save the preset from the app.`
+    ? `${units}. You can edit over it too: knobs, models and blocks on and off, and save the preset from the app.`
     : `${units}, with no editing or saving.`
   const secondWay = `You’ll need a Bluetooth MIDI adapter plugged into your unit’s MIDI jacks. Update the app, then open Settings → My rig → Bluetooth: it says what to buy and how to plug it in. Then pick your unit and tap Connect. ${edits} ${FM3_HEAT}`
   /* Somebody who got going since the account server last heard (a phone that has not had the update that tells it): no harm done. */

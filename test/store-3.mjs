@@ -21,7 +21,7 @@
  *     section, which opens on the list of them.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const MARK = '[CHECK AT THE FINAL REVIEW]'
@@ -263,10 +263,10 @@ export function run(test) {
     assert.doesNotMatch(play, /iPhone|iPad|Apple|App Store|TestFlight/i)
   })
 
-  test('sheet 4 for Play Console carries Google’s 3.0.80 texts word for word, sends once, and asks Justin for the video’s link', () => {
+  test('sheet 5 for Play Console carries Google’s 3.0.80 texts word for word, swaps the build, fills in no form and sends once', () => {
     const doc = read('docs/app-store.md')
     const at = doc.indexOf('## 3.0.80:')
-    const sheet = read('docs/play-console/sheet-4-release.txt')
+    const sheet = read('docs/play-console/sheet-5-release.txt')
     const between = (name) => {
       const open = `==================== ${name}: COPY FROM THE NEXT LINE ====================\n`
       assert.equal(sheet.split(open).length, 2, `the sheet has ${name} opened once`)
@@ -280,16 +280,26 @@ export function run(test) {
     assert.equal(access, fenced(doc, '### Google Play App access, 3.0.80', at))
     assert.equal(access.split('[Bluetooth video link]').length, 2)
     assert.doesNotMatch(sheet, /https?:\/\/\w|@[a-z0-9-]+\.[a-z]{2,}/i, 'a link or an address is in the sheet')
-    /* What the service does, as it is said to Google, against its own switch. */
-    assert.ok(read('mobile/src/components/WearStays.js').includes('Watch works with the phone locked: on') && access.includes('Watch works with the phone locked'))
-    /* Google's form will not save without a video, seen 29 December 2026: the link is his to give, and nothing stands in for it. */
-    assert.match(sheet, /If he has not given you a youtube\.com or youtu\.be link, STOP and ask him for it\./)
-    assert.match(sheet, /7\. In "Video link", paste the YouTube link Justin gave you\./)
-    assert.match(sheet, /If it stays greyed out, or an error shows: write the words down, click "Discard", and STOP THIS JOB\./)
+    /*
+     * The watch with the phone locked is on the shelf (30 December 2026), so
+     * Google is told of no service and no player is promised it, for as long
+     * as it is there; and the sheet fills in no form for one.
+     */
+    if (existsSync(new URL('../docs/shelf/wear-wakes.patch', import.meta.url))) {
+      assert.doesNotMatch(between('RELEASE NOTES') + access, /Foreground service|works with the phone locked/i)
+      assert.match(access, /Keep the phone unlocked, with Play on its screen/)
+      assert.match(sheet, /one about "Foreground Service permissions" included: do not open or fill in any form\. STOP THIS JOB/)
+    }
+    /* The build is his link, never one in the repository; 19 comes out of the draft and 20 goes in. */
+    assert.match(sheet, /If he has not given you that link, STOP and ask him for it\./)
+    assert.match(sheet, /4\. Remove version code 19 from this draft: .* nothing on any other row\./)
+    assert.match(sheet, /6\. It should show version code 20 and version name 3\.0\.80, and version code 19 must not be in the draft any more\./)
     assert.deepEqual([...sheet.matchAll(/^JOB (\d)\./gm)].map((m) => m[1]), ['1', '2', '3', '4'])
-    /* Sheet 2's list of buttons never to click, and the one more this sheet has no use for. */
+    /* Sheet 2's list of buttons never to click, and the one more this sheet has no use for; its Upload is allowed in one job, for one file. */
     const never = (s) => [...s.split('\n').find((l) => l.startsWith('3. Do NOT click any of these, anywhere:')).split(', or anything about')[0].matchAll(/"([^"]+)"/g)].map((m) => m[1])
-    assert.deepEqual(never(sheet).filter((b) => b !== 'Create new release'), never(read('docs/play-console/sheet-2-release.txt')))
+    assert.deepEqual(never(sheet).filter((b) => b !== 'Create new release'), never(read('docs/play-console/sheet-2-release.txt')).filter((b) => b !== 'Upload'))
+    assert.match(sheet, /"Upload" only in Job 2\. "Send for review" only in Job 4\./)
+    assert.match(sheet, /5\. Do not upload any file or picture, except the one \.aab file in Job 2\./)
     assert.match(sheet, /If "Changes not yet sent for review" is NOT empty: STOP THE WHOLE SHEET here/)
   })
 }
