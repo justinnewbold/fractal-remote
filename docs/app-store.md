@@ -4671,6 +4671,10 @@ saved without the form. Nothing was sent. The sheet asks for the link now.
 
 3.0.0's, with the New since block and the Tested on line replaced by the
 store job. They are 2,247 characters with the links' names in.
+SENT SAYING THE LAYOUTS ARE THE DEVELOPER'S ACCOUNT'S ALONE, and since 3.0.84
+(29 December 2026) every account has them, by update, while this version waited
+for review: Justin was told that and said yes. If Apple asks about Settings →
+Appearance → Layout, that is the answer, and the next version's notes say it.
 
 ```
 A remote for Fractal Audio guitar units, by a Bluetooth MIDI adapter or a USB cable with no computer, or through a computer.
@@ -4771,9 +4775,11 @@ Foreground service (connected device), new in this version: with a watch that ha
 
 Review dialog, new in this version: after a preset is saved the app may show Google Play's own review dialog, on a phone that has had a unit connected on four different days, and at most every 120 days. Never in the demo.
 
+Layout (Settings → Appearance → Layout) picks what Play shows: presets, scenes, pedals, or round switches like the unit's. It works in the demo.
+
 Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's volume button need a real unit.
 
-Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has things still being finished (preset tiles, layouts for tablets and folding phones, and menus on a held scene or preset name). No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
+Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has menus on a held scene or preset name that are still being finished. No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
 ```
 
 ## Kept for the record: the 1.87.1 texts (not for pasting)

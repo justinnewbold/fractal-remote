@@ -999,10 +999,10 @@ export const BACKUPS_OVER_BLUETOOTH_FOR_EVERYONE = true
  * adjust the views of their presets as well", Justin, 23 November 2026):
  * Settings → Appearance → Layout (a round button on Play's top bar until 29
  * December 2026), and preset tiles on Play. "Put the view settings on my
- * account only at first, so I can test it out." HIS ACCOUNT ONLY
- * (lib/usePlayViews). It opens on his word, with its What's new line then.
+ * account only at first, so I can test it out." (lib/usePlayViews.)
  */
-export const PLAY_VIEWS_FOR_EVERYONE = false
+/* OPEN TO EVERY ACCOUNT: "go ahead and release it to everybody if it hasn't been already" (Justin, 29 December 2026). */
+export const PLAY_VIEWS_FOR_EVERYONE = true
 
 /*
  * The preset's name at the bottom of Play, over Previous and Next, as a

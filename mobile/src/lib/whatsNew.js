@@ -12,14 +12,14 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-29",
     "day": "29 December 2026",
-    "version": "3.0.82",
+    "version": "3.0.84",
     "lines": [
       {
-        "text": "AM4 and VP4 through a computer or a Pi: a preset whose scenes have no names is ready about a second sooner. And once the computer’s app has updated, a knob turn that gets lost on the way to the unit is sent again until the unit has it.",
+        "text": "New: Layout, in Settings → Appearance. Pick what Play shows: preset buttons over your scenes and pedals, presets and scenes, presets only, scenes only, stomps only, a setlist with the song’s name big, or round switches like your unit’s. On a tablet or an opened fold there’s also a preset list down the side.",
         "only": null
       },
       {
-        "text": "AM4 and VP4: Density, Base Type, a Filter’s Mode and 32 more settings read right. The unit took your change, but the app misread it and said it didn’t. The ones with names, like modes and cut slopes, are lists to pick from now. Through a computer or a Pi, once its app has updated.",
+        "text": "AM4 and VP4: Density, Base Type, a Filter’s Mode and 32 more settings read right, and the ones with names are lists to pick from. Through a computer or a Pi, once its app has updated, and a lost knob turn is sent again there. Presets whose scenes have no names are ready about a second sooner.",
         "only": null
       },
       {
