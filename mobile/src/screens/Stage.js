@@ -954,13 +954,12 @@ export default function Stage({
     most: shape.tileMax,
     fit: fitOn
   })
-  /* The View sheet on the top bar chooses for the posture Play says it is in, and says when the tiles fell back to the presets around this one. */
-  const shownFell = (column === 'list' ? listed : column ? columnTiled : presetTiles).fell
+  /* Settings → Appearance → Layout picks for the posture Play says it is in (lib/layoutRoom): said each time it changes, and still there once Settings has Play's place. */
   const viewKept = playViews && posture !== 'phone' ? loadView(sync, posture, viewRoom) : null
   const viewRow = Math.round(viewRoom.row)
   useEffect(
-    () => notePlayPosture(posture, shownFell ? presetSource : null, viewKept !== null ? { row: viewRow, fold: viewFold, low: brief, kept: viewKept, drawn: view, why: bigView?.why ?? null } : null),
-    [posture, shownFell, presetSource, viewKept, viewRow, viewFold, brief, view, bigView?.why]
+    () => notePlayPosture(posture, { across: widthKey, side: inSide === true, row: viewRow, fold: viewFold, low: brief, kept: viewKept, drawn: viewKept !== null ? view : null, why: bigView?.why ?? null }),
+    [posture, widthKey, inSide, viewRow, viewFold, brief, viewKept, view, bigView?.why]
   )
   /*
    * PLAY LINED UP (lib/linedPlay), Justin's "A1": on a screen big both ways
@@ -1069,10 +1068,10 @@ export default function Stage({
     chainHead: round.current.head ?? LANE_HEAD + space.sm,
     chainFoot: vp4Says && round.current.foot != null ? round.current.foot + space.sm : 0
   }
-  /* With no pedals the chain's half is still drawn, under the scenes: its heading and its note, or the cards of a first load. */
-  const chainAlone = fitBlocks > 0 ? 0 : (tight ? space.md : space.lg) + (round.current.alone ?? LANE_HEAD)
-  /* The scenes hold still from preset to preset (lib/squarePlay steadyPlan), except where the two halves are to be equal: a screen with a fold, and Play's view of all three. */
-  const steady = !seam && !(sideWide > 0 && columnEven(view))
+  /* With no pedals the chain's half is still drawn, under the scenes: its heading and its note, or the cards of a first load. Not in a layout that leaves the pedals out (`hideChain`). */
+  const chainAlone = fitBlocks > 0 || hideChain ? 0 : (tight ? space.md : space.lg) + (round.current.alone ?? LANE_HEAD)
+  /* The scenes hold still from preset to preset (lib/squarePlay steadyPlan), except where the two halves are to be equal: a screen with a fold, and Play's view of all three. Nor in a layout with no pedals: there is no chain to move them, and steadyPlan would leave a chain's room empty under them (Scenes only on an iPad was one row at the top of an empty page, 29 December 2026). */
+  const steady = !seam && !hideChain && !(sideWide > 0 && columnEven(view))
   const fillOwn =
     bigTiles && viewport > 0 && lanesAt > 0
       ? (stacked ? halfPlan : steady ? steadyPlan : tilePlan)({
@@ -2489,6 +2488,7 @@ export default function Stage({
             page={switchPage}
             onPage={setSwitchPage}
             layouts={layoutsFor(device)}
+            slug={device}
             layout={switchLayout}
             onLayout={(l) => {
               saveLayout(sync, device, l)

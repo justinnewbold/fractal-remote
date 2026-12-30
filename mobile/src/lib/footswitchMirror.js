@@ -35,6 +35,9 @@ export function layoutsFor(slug) {
   return []
 }
 
+/** What a layout's button says: the unit's own by its name, since "The unit's switches" is wider than a third of a phone and lost both its ends. */
+export const layoutLabel = (slug, layout) => (layout === 'unit' ? { fm3: 'FM3', fm9: 'FM9' }[slug] ?? LAYOUTS.unit : LAYOUTS[layout])
+
 /** The rows of switches for a unit in a layout: how many in each row, top first. Empty where the unit has none. */
 export function rowsFor(slug, layout) {
   const offered = layoutsFor(slug)
@@ -84,5 +87,5 @@ export function saveLayout(storage, slug, layout) {
   }
 }
 
-export const NO_SWITCHES = 'This unit has no footswitches to mirror. Pick another view from the View button.'
+export const NO_SWITCHES = 'This unit has no footswitches to mirror. Pick another layout in Settings → Appearance → Layout.'
 export const EMPTY_SWITCH = '—'

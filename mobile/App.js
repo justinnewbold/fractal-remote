@@ -2182,8 +2182,6 @@ export default function App() {
               lead={sideLead}
               leadKeepsVersion={big && !stackSides}
               leadWide={sideLeadWide}
-              /* The round View button is Play's (components/PlayViewButton). */
-              onPlay={screen === 'stage'}
               /* On an iPhone Duo, down the side strip in place of across the top (lib/barEdge). */
               rail={barSide}
               /* Play alone on the opened Duo: Stage view and Split View go down the strip too. */
@@ -2342,6 +2340,8 @@ export default function App() {
                 onPage={setSettingsAt}
                 openAccountSheet={accountSheet}
                 onAccountSheet={() => setAccountSheet(false)}
+                /* The room under the top bar, which Appearance → Layout offers Play's layouts by (lib/layoutRoom). */
+                frame={frame}
                 /* Stage view's row under Play screen, for an account that has it. */
                 onStageView={stageViewAllowed ? () => setScreen(STAGE_VIEW) : null}
                 onUnlock={() => setBuying(true)}

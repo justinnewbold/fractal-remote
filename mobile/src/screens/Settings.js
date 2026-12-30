@@ -96,6 +96,8 @@ import { BLUETOOTH_ROW_OFF, BLUETOOTH_WAYS_SHORT, NO_SIGNAL_BLUETOOTH, quietCard
 import { overBluetooth } from '../lib/bleSwitch'
 import BluetoothPage, { BluetoothLimits, BluetoothTools, BluetoothTried, BluetoothTrouble, BluetoothWays } from './Bluetooth'
 import BlockReader from '../components/BlockReader'
+import PlayLayout, { useLayoutRow } from '../components/PlayLayout'
+import { LAYOUT_TITLE } from '../lib/playView'
 import ScreenTest from '../components/ScreenTest'
 import Tone3000Test from '../components/Tone3000Test'
 import { NAM_HELP_LINE, NAM_HELP_TITLE } from '../lib/namHelp'
@@ -236,6 +238,8 @@ export default function Settings({
   /* Opened from the top bar's photo: Your account's sheet comes up on its own, once (App's openAccount), and App is told it has. */
   openAccountSheet = false,
   onAccountSheet,
+  /* The room under the top bar (App.js), for the Layout page (lib/layoutRoom). */
+  frame = null,
   /* Stage view (lib/stageView), for an account that has it: App's own way in, or null and no row. */
   onStageView = null
 }) {
@@ -384,6 +388,8 @@ export default function Settings({
   /* A TONE3000 sign-in kept on this device, for its row in My rig: asked each time the front list comes up. */
   const t3kHere = useTone3000SignedIn(page === null)
   const starterChains = useStarterChains()
+  /* Play's layout (components/PlayLayout), its row and its page alike: his account's until features PLAY_VIEWS_FOR_EVERYONE. */
+  const layoutRow = useLayoutRow(frame)
 
   /* An account the service has vouched for is the top bar's photo's (lib/accountPhoto; nothing to do when App has said so already). */
   useEffect(() => {
@@ -1138,6 +1144,8 @@ export default function Settings({
 
           {/* Last: "Move the Play Screen section down to the bottom of the list." */}
           <Group title="Appearance" hint={PLAY_SCREEN_HINT}>
+            {/* What Play shows: it was a round button on Play's own top bar (components/PlayLayout). */}
+            {layoutRow.open ? <SetupRow title={LAYOUT_TITLE} status={layoutRow.line} onPress={() => setPage('layout')} /> : null}
             <SetupRow
               title="Tiles & scenes"
               status="Tile size, effect pictures, scene layout"
@@ -1551,6 +1559,13 @@ export default function Settings({
         <>
           {head('Footswitches', 'back')}
           <Footswitches />
+        </>
+      ) : null}
+
+      {page === 'layout' && layoutRow.open ? (
+        <>
+          {head(LAYOUT_TITLE, 'back')}
+          <PlayLayout frame={frame} />
         </>
       ) : null}
 

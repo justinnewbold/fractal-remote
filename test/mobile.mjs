@@ -11659,7 +11659,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
      * Auto"; changed on purpose, so a reviewer looking for it finds it.
      */
     assert.match(pasted, /Appearance\. On iPhone, Auto \(Settings, under Play screen\), which is the\s+default, now follows the phone's own light or dark setting\./, 'the 1.87.11 notes do not say Auto now follows the iPhone’s light or dark setting, or where Auto is')
-    assert.match(read('mobile/src/screens/Settings.js').replace(/\s+/g, ' '), /<Group title="Appearance"[^>]*>[\s\S]{0,600}<Appearance \/>/, 'Auto is no longer under Play screen in Settings, and the notes say it is')
+    assert.match(read('mobile/src/screens/Settings.js').replace(/\s+/g, ' '), /<Group title="Appearance"[^>]*>(?:(?!<\/Group>)[\s\S])*<Appearance \/>/, 'Auto is no longer under Play screen in Settings, and the notes say it is')
     assert.ok(whatsNew.split('\n').some((l) => /^• On iPhone, Appearance set to Auto now follows your phone's light or dark setting\.$/.test(l)), 'What’s New does not say Auto follows the iPhone')
     assert.ok(!/Appearance|On iPhone/.test(play), 'the Play release notes carry the iPhone-only Appearance line')
 
@@ -16162,9 +16162,9 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     assert.match(bar, /const \{ left: stripLeft = 0, right: stripRight = 0 \} = useSafeAreaInsets\(\)/, 'the bar takes its width for the window’s, past a side strip (the Duo closed)')
     assert.match(bar, /const whereNeeds = 2 \+ 2 \* space\.sm \+ String\(pill\.where \|\| ''\)\.length \* 0\.56 \* font\.micro \* \(fontScale \|\| 1\)/, 'the bar no longer measures the pill’s second line, where the computer is')
     /* (Less `leadKeeps`, what the two sides' buttons keep on a big screen's bar: 0 on every phone held upright, test/two-sides.mjs.) */
-    assert.match(bar, /const besidePhoto = across - stripLeft - stripRight - 2 \* space\.lg - 3 \* space\.md - PHOTO - 22 - \(hasOutput \? space\.md \+ 24 : 0\) - \(viewHere \? space\.md \+ 24 : 0\) - leadKeeps /, 'the bar no longer works out what the row leaves the pill beside the photo')
+    assert.match(bar, /const besidePhoto = across - stripLeft - stripRight - 2 \* space\.lg - 3 \* space\.md - PHOTO - 22 - \(hasOutput \? space\.md \+ 24 : 0\) - leadKeeps /, 'the bar no longer works out what the row leaves the pill beside the photo')
     assert.match(bar, /const showPhoto = [^\n]*&& !canSave && Math\.max\(pillNeeds, whereNeeds\) <= besidePhoto/, 'the photo shows beside Save, or beside words it cuts')
-    assert.match(bar, /leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false \}\)/, 'the bar keeps room for the two sides’ buttons on a window that has none')
+    assert.match(bar, /leadWide = 0, rail: railAsked = null, railLead = false \}\)/, 'the bar keeps room for the two sides’ buttons on a window that has none')
     assert.match(bar, /const leadKeeps = Math\.max\(0, \(Number\(leadWide\) \|\| 0\) - space\.lg\) /)
     const shows = (across, status, unit, withSpeaker, scale = 1, where = '', strip = 0) => {
       const letter = 0.602 * font.small * scale
@@ -18269,7 +18269,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
        about how the thing on the stand looks. */
     const settings = read('mobile/src/screens/Settings.js')
     /* On the front of Settings now, under Play screen: one tap, not a page. */
-    assert.match(settings, /<Group title="Appearance"[^>]*>[\s\S]{0,600}<Appearance \/>/, 'there is nowhere to choose a theme')
+    assert.match(settings, /<Group title="Appearance"[^>]*>(?:(?!<\/Group>)[\s\S])*<Appearance \/>/, 'there is nowhere to choose a theme')
     assert.match(settings, /setMode\(m, sync\)/, 'choosing a theme does not remember it')
 
     theme.setMode('auto')

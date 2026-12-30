@@ -4,9 +4,9 @@ import { useBluetoothAdmin } from './bluetooth'
 import { PLAY_VIEWS_FOR_EVERYONE } from './features'
 
 /**
- * Whether whoever is signed in on this device has Play's views (lib/playView:
- * the round View button on the top bar and the preset tiles on Play): his
- * account, by the sign-in kept here, until features PLAY_VIEWS_FOR_EVERYONE.
+ * Whether whoever is signed in on this device has Play's layouts (lib/playView:
+ * Settings → Appearance → Layout, and the preset tiles on Play): his account,
+ * by the sign-in kept here, until features PLAY_VIEWS_FOR_EVERYONE.
  */
 export const usePlayViews = () => {
   const his = useBluetoothAdmin()
@@ -15,21 +15,25 @@ export const usePlayViews = () => {
 
 /*
  * HOW PLAY IS HELD, said by Play itself (screens/Stage, from its own shape)
- * and read by the View sheet on the top bar, so the two never disagree about
- * which posture's view is being chosen. And what the tiles fell back to.
+ * and read by Settings → Appearance → Layout (components/PlayLayout, through
+ * lib/layoutRoom), so the two never disagree about which posture's layout is
+ * being chosen. It outlives Play's own screen: Settings takes its place.
  */
 const heard = new Set()
-let now = { posture: 'phone', fell: null, row: 0, fold: false, low: false, kept: null, drawn: null, why: null }
+const NOTHING_YET = { posture: 'phone', across: 0, side: false, row: 0, fold: false, low: false, kept: null, drawn: null, why: null }
+let now = NOTHING_YET
 /**
- * Said by Play: its posture, what the tiles fell back to, and on a big
- * screen (`more`) the room its views are offered by (`row`, `fold`, `low`),
- * the view kept, the one drawn and why they differ (lib/playView bigDrawn).
+ * Said by Play: its posture, how wide it is (`across`), whether it is in a
+ * side of two (`side`), and on a big screen the room its layouts are offered
+ * by (`row`, `fold`, `low`), the one kept, the one drawn and why they differ
+ * (lib/playView bigDrawn).
  */
-export function notePlayPosture(posture, fell = null, more = null) {
+export function notePlayPosture(posture, more = null) {
   const m = more ?? {}
   const next = {
     posture,
-    fell,
+    across: Math.round(Number(m.across) || 0),
+    side: m.side === true,
     row: Math.round(Number(m.row) || 0),
     fold: m.fold === true,
     low: m.low === true,

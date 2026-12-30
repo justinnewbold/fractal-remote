@@ -262,4 +262,34 @@ export function run(test) {
     assert.ok([...play].length <= 500, `${[...play].length} characters`)
     assert.doesNotMatch(play, /iPhone|iPad|Apple|App Store|TestFlight/i)
   })
+
+  test('sheet 4 for Play Console carries Google’s 3.0.80 texts word for word, sends once, and asks Justin for the video’s link', () => {
+    const doc = read('docs/app-store.md')
+    const at = doc.indexOf('## 3.0.80:')
+    const sheet = read('docs/play-console/sheet-4-release.txt')
+    const between = (name) => {
+      const open = `==================== ${name}: COPY FROM THE NEXT LINE ====================\n`
+      assert.equal(sheet.split(open).length, 2, `the sheet has ${name} opened once`)
+      const start = sheet.indexOf(open) + open.length
+      const end = sheet.indexOf(`\n==================== ${name}: STOP AT THE LINE ABOVE ====================`, start)
+      assert.ok(end > start, `the sheet never closes ${name}`)
+      return sheet.slice(start, end)
+    }
+    assert.equal(between('RELEASE NOTES'), fenced(doc, '### Google Play release notes, 3.0.80', at))
+    const access = between('APP ACCESS NOTE')
+    assert.equal(access, fenced(doc, '### Google Play App access, 3.0.80', at))
+    assert.equal(access.split('[Bluetooth video link]').length, 2)
+    assert.doesNotMatch(sheet, /https?:\/\/\w|@[a-z0-9-]+\.[a-z]{2,}/i, 'a link or an address is in the sheet')
+    /* What the service does, as it is said to Google, against its own switch. */
+    assert.ok(read('mobile/src/components/WearStays.js').includes('Watch works with the phone locked: on') && access.includes('Watch works with the phone locked'))
+    /* Google's form will not save without a video, seen 29 December 2026: the link is his to give, and nothing stands in for it. */
+    assert.match(sheet, /If he has not given you a youtube\.com or youtu\.be link, STOP and ask him for it\./)
+    assert.match(sheet, /7\. In "Video link", paste the YouTube link Justin gave you\./)
+    assert.match(sheet, /If it stays greyed out, or an error shows: write the words down, click "Discard", and STOP THIS JOB\./)
+    assert.deepEqual([...sheet.matchAll(/^JOB (\d)\./gm)].map((m) => m[1]), ['1', '2', '3', '4'])
+    /* Sheet 2's list of buttons never to click, and the one more this sheet has no use for. */
+    const never = (s) => [...s.split('\n').find((l) => l.startsWith('3. Do NOT click any of these, anywhere:')).split(', or anything about')[0].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+    assert.deepEqual(never(sheet).filter((b) => b !== 'Create new release'), never(read('docs/play-console/sheet-2-release.txt')))
+    assert.match(sheet, /If "Changes not yet sent for review" is NOT empty: STOP THE WHOLE SHEET here/)
+  })
 }

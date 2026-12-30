@@ -448,20 +448,26 @@ export function run(test) {
     assert.match(drawn, /nameOf=\{nameOf\}/)
   })
 
-  test('big views: the sheet', () => {
-    const sheet = flat('mobile/src/components/PlayViewButton.js')
-    assert.match(sheet, /const room = posture === 'phone' \? undefined : \{ row, fold, low \} const view = loadView\(sync, posture, room\) const views = viewsFor\(posture, room\)/)
-    assert.match(sheet, /onPress=\{\(\) => saveView\(v, posture, sync, room\)\}/)
-    assert.match(sheet, /\{why && HELD_WORDS\[why\] \?/, 'the sheet does not say why Play draws another view')
-    assert.match(sheet, /\{countMatters\(view\) \? \( <> <Text style=\{\[HEADING, \{ color: color\.silkFaint \}\]\}>\{HOW_MANY\}<\/Text>/)
-    assert.match(sheet, /\{showsWord\(view\)\}/)
-    assert.match(sheet, /const \{ across, parts \} = pictureOf\(view, place\)/)
-    /* Said by Play with two arguments, as before (the rest nought); with a third, the room, and every field asked before a redraw. */
+  test('big views: the Layout page', async () => {
+    const v = await lib()
+    const page = flat('mobile/src/components/PlayLayout.js')
+    assert.match(page, /const \{ posture, room \} = layoutRoom\(\{ said, frame, os: Platform\.OS \}\) return \{ said, posture, room, view: loadView\(sync, posture, room\), place: loadPlace\(sync\) \}/)
+    assert.match(page, /const views = viewsFor\(posture, room\)\.filter\(\(v\) => v !== 'switches' \|\| mirrors \|\| view === 'switches'\)/)
+    assert.match(page, /onPress=\{\(\) => saveView\(v, posture, sync, room\)\}/)
+    assert.match(page, /\{countMatters\(view\) \? \( <> <Text style=\{\[HEADING, \{ color: color\.silkFaint \}\]\}>\{HOW_MANY\}<\/Text>/)
+    assert.match(page, /\{showsWord\(view\)\}/)
+    assert.match(page, /const \{ across, parts \} = pictureOf\(view, place\)/)
+    /* Why Play draws another than the one picked, worked out here since Play is not on the screen: too little room, or something open beside Play. Never on a phone. */
+    assert.match(page, /const big = posture !== 'phone' const cramped = said\.side !== true && said\.kept === view && said\.why === 'room' const alone = big \? bigDrawn\(view, \{ posture, room, cramped \}\) : \{ view, why: null \}/)
+    assert.match(page, /const beside = big && said\.side === true \? \(said\.posture === 'phone' \? viewDrawn\(loadView\(sync, 'phone'\), \{ plain: false, short: said\.low \}\) : bigDrawn\(view, \{ posture, room, inSide: true \}\)\.view\) : view/)
+    assert.match(page, /const held = alone\.why === 'room' \? HELD_WORDS\.room\(viewWord\(alone\.view, place\)\) : beside !== view \? HELD_WORDS\.side\(viewWord\(beside, place\)\) : null/)
+    assert.equal(v.HELD_WORDS.side(v.viewWord('top', 'top')), 'With something open beside Play, Play shows Presets on top. Your pick comes back when Play has the screen again.')
+    /* The page reads and sends nothing: what is picked is written to the device alone. */
+    assert.doesNotMatch(page, /from '\.\.\/lib\/(relay|bluetooth|bleLink|presetNames)'/)
+    assert.deepEqual([...page.matchAll(/import \{ ([^}]*) \} from '\.\.\/lib\/device'/g)].map((m) => m[1]), ['slotCount'])
     const said = flat('mobile/src/lib/usePlayViews.js')
-    assert.match(said, /export function notePlayPosture\(posture, fell = null, more = null\)/)
+    assert.match(said, /export function notePlayPosture\(posture, more = null\)/)
     assert.match(said, /if \(Object\.keys\(next\)\.every\(\(k\) => now\[k\] === next\[k\]\)\) return/)
-    const stage = flat('mobile/src/screens/Stage.js')
-    assert.match(stage, /notePlayPosture\(posture, shownFell \? presetSource : null, viewKept !== null \? \{ row: viewRow, fold: viewFold, low: brief, kept: viewKept, drawn: view, why: bigView\?\.why \?\? null \} : null\)/)
   })
 
   test('big views: numbers held equal', async () => {
@@ -472,7 +478,7 @@ export function run(test) {
     assert.match(read('mobile/src/lib/theme.js'), new RegExp(`xl: ${v.COLUMN_GAP},`), 'the gap is not the theme\'s xl')
     assert.match(read('mobile/src/lib/features.js'), /export const PLAY_VIEWS_FOR_EVERYONE = false\n/)
     assert.doesNotMatch(read('mobile/src/lib/playView.js'), /^import /m)
-    const words = [...Object.values(v.BIG_VIEW_WORDS), v.HELD_WORDS.side, v.HELD_WORDS.knobs, v.HELD_WORDS.room('All three'), v.LIST_SHOWS]
+    const words = [...Object.values(v.BIG_VIEW_WORDS), v.HELD_WORDS.side('Presets on top'), v.HELD_WORDS.room('All three'), v.LAYOUT_TITLE, v.LAYOUT_NOTE('iPad'), v.LIST_SHOWS]
     for (const w of words) assert.doesNotMatch(w, /—|–/, `a dash in "${w}"`)
     for (const file of ['mobile/src/components/PresetList.js', 'mobile/src/components/ListLine.js']) assert.doesNotMatch(read(file), /—/, `an em dash in ${file}`)
   })
