@@ -161,8 +161,6 @@ export const BACK_TO_LIST_HELD = '‹ Back to the tones'
 /** The two buttons on a capture's line, as on the HeadRush app's tone view. */
 export const PREVIEW = 'Preview'
 export const GET = 'Get'
-/** Over a tone's captures: the kind listed, and why only that kind. */
-export const CAPTURES_HEAD = 'A2 captures (the kind the NAM block plays)'
 /** TONE3000 no longer takes the sign-in kept here. */
 export const SIGN_IN_AGAIN = 'Your TONE3000 sign-in has run out. Tap Continue to sign in again.'
 export const HOW_IT_WORKS = 'How it works'
@@ -1005,7 +1003,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
                 </Text>
               ) : null}
               {tone.description ? (
-                <Text numberOfLines={3} style={{ color: color.silk, fontSize: font.small, lineHeight: 19 }}>
+                <Text numberOfLines={2} style={{ color: color.silk, fontSize: font.small, lineHeight: 19 }}>
                   {String(tone.description)}
                 </Text>
               ) : null}
@@ -1015,12 +1013,7 @@ export default function Tone3000Test({ block = null, held = false, onDone = null
           </View>
           {busy === 'tone' ? <Note>Fetching its captures…</Note> : null}
           {models && !models.length ? <Note>{u('This tone has no A2 captures, which is the kind the Axe-Fx III’s NAM block plays.')}</Note> : null}
-          {models && models.length ? (
-            <View style={{ gap: 2 }}>
-              <Text style={{ color: color.silkDim, fontSize: font.small }}>{CAPTURES_HEAD}</Text>
-              <Text style={{ color: color.silkFaint, fontSize: font.small, lineHeight: 19 }}>{u(capturesNote(where))}</Text>
-            </View>
-          ) : null}
+          {models && models.length ? <Text style={{ color: color.silkDim, fontSize: font.small, lineHeight: 19 }}>{u(capturesNote(where))}</Text> : null}
           {/* The computer app is too old to have a capture kept: said once, here, as the view opens, so the buttons are not a surprise; a capture whose button was tapped says it under itself instead (lib/captureComputer tooOldUpTop). */}
           {!noUnit && tooOldUpTop({ computer, captures: !!(models && models.length), send }) ? <Note tone="warn">{u(tooOldWords(computer))}</Note> : null}
           {/* No unit here that can take a capture: said once up top as the view opens, and under a capture once its button is tapped instead. Never through the unit-name swap: it names the three units that can. */}

@@ -4,8 +4,10 @@
   "days": [
     {
       "date": "2026-12-30",
-      "version": "3.0.88",
+      "version": "3.0.89",
       "lines": [
+        "AM4 and VP4, through a computer or a Pi: opening an amp or a pedal, or picking another model, could still put noise in your sound. The knobs are read a few at a time now, the way a NAM block’s always were. An amp’s take about a second to come up. The computer’s app needs to be at 3.0.89 too.",
+        "TONE3000: Preview and Get sit higher on the page, so they’re on screen when you open a tone.",
         "An AM4 or VP4 is asked for much less after you change a scene, a preset or a knob. Reading every block again could put a short gap in your sound, and drew Play a second time. Through a computer, this needs its app at 3.0.88 too.",
         "Through a computer, a NAM or Pitch pedal that is off on an AM4 or VP4 now shows as off.",
         "If your unit doesn’t say which preset it’s on for a moment, Next and Previous go on from the last one it was on. Next used to jump to the first preset, or back to song 1 of a setlist. The preset buttons on Play and a song’s notes stay where they were too."

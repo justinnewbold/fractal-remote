@@ -69,7 +69,7 @@ export function run(test) {
     /* A Get from there goes back to the block's channels, and says so. */
     assert.equal(w.backToChannels(1), '‹ Back to NAM 1’s channels')
     assert.match(w.getSays('X', { n: 1, held: true, back: 'channels' }), /goes back to its channels$/)
-    assert.match(w.capturesNote({ n: 1, held: true, back: 'channels' }), /takes you back to its channels\./)
+    assert.match(w.stepsFor({ n: 1, held: true, back: 'channels' })[1], /takes you back to its channels\.$/)
     /* The page says each of its sentences through that one door, and plays in the unit's own blocks. */
     const card = flat(code(read('mobile/src/components/Tone3000Test.js')))
     assert.match(card, /const deviceName = useDeviceName\(\) const NAM_BLOCKS = namBlocksOf\(block\) \|\| namBlocksOf\(firstNamOf\(deviceName\)\) const playIn = NAM_BLOCKS\.includes\(block\) \? block : NAM_BLOCKS\[0\] const unit = unitOfNam\(playIn, deviceName\) const u = \(text\) => forUnit\(text, unit\)/)
@@ -256,8 +256,8 @@ export function run(test) {
     /* The two buttons a capture already on the unit used to have there are gone, words and all (17 November 2026): it keeps Preview and Get. */
     assert.equal(w.USE_AND_BACK, undefined)
     assert.equal(w.useAndBackSub, undefined)
-    /* From a held block: Preview plays there; Get does the same and goes back. Both keep the capture on the unit, and say so. One plain sentence each, over the captures. */
-    assert.equal(w.capturesNote({ n: 2, held: true }), 'Preview plays a capture in NAM 2, so you hear it through your own rig. Get does the same and takes you back to its knobs. Either way the capture goes on the unit and stays there. If NAM 2 is switched off in the scene you are on, it is switched on so you hear it.')
+    /* From a held block: Preview plays there; Get does the same and goes back. Both keep the capture on the unit, and say so. One plain sentence each, over the captures; that a block switched off is switched on is in the steps. */
+    assert.equal(w.capturesNote({ n: 2, held: true }), 'Preview plays it in NAM 2. Get does too, then goes back. Both stay on the unit.')
     assert.equal(w.getSays('Plexi', { n: 2, held: true }), 'Get Plexi: puts it on the Axe-Fx III, plays it in NAM 2 and goes back to its knobs')
     assert.equal(w.previewSays('Plexi', 2), 'Preview Plexi: puts it on the Axe-Fx III and plays it in NAM 2')
     /* On the unit already (`there`): read aloud as what the button does then, which is nothing put there a second time. */
@@ -272,7 +272,7 @@ export function run(test) {
     assert.equal(w.stepsFor().at(-1), 'A NAM block that is switched off in the scene you are on is switched on when a capture is played in it, so you hear it.')
     assert.equal(w.stepsFoot({ n: 2, held: true }), 'Which capture NAM 2 plays, and its being switched on, are not saved until you save the preset. A capture already on the unit is never written over.')
     /* On its own page they are what they were: NAM 1, and Get leaves what is playing alone. */
-    assert.equal(w.capturesNote(), 'Preview and Get both put the capture in an empty slot on the unit, and it stays there. Preview also plays it in NAM 1.')
+    assert.equal(w.capturesNote(), 'Both go on the unit and stay there. Preview also plays it in NAM 1.')
     assert.match(w.stepsFor()[1], /Get puts it on the unit and leaves what you are playing alone\.$/)
     assert.match(w.stepsFoot(), /^For Preview, the preset you are on needs NAM 1 in it/)
     /* Four steps, the last what happens to a block that is off; a fifth named TONE3000's own page, which is not offered (T3K_CATALOG_PAGE). No step names a button the page does not have. */
@@ -349,7 +349,7 @@ export function run(test) {
     const w = await words()
     assert.equal(w.BACK_TO_CAPTURES, '‹ Back to the captures on the unit')
     const at = { n: 1, held: true, back: 'captures' }
-    assert.equal(w.capturesNote(at), 'Preview plays a capture in NAM 1, so you hear it through your own rig. Get does the same and takes you back to the captures on the unit. Either way the capture goes on the unit and stays there. If NAM 1 is switched off in the scene you are on, it is switched on so you hear it.')
+    assert.equal(w.capturesNote(at), 'Preview plays it in NAM 1. Get does too, then goes back. Both stay on the unit.')
     assert.equal(w.getSays('Plexi', at), 'Get Plexi: puts it on the Axe-Fx III, plays it in NAM 1 and goes back to the captures on the unit')
     assert.equal(w.getSays('Plexi', { ...at, there: true }), 'Get Plexi: plays it in NAM 1 and goes back to the captures on the unit')
     assert.match(w.stepsFor(at)[1], /Get does the same and, once NAM 1 is playing it, takes you back to the captures on the unit\.$/)
