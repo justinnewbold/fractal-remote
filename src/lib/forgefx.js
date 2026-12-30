@@ -1140,10 +1140,29 @@ export const liveMeters = (effectId) =>
 /** What is said about a write whose value could not be read back. */
 const UNREAD = 'the app couldn’t read it back to check'
 
-/** Read one parameter's current value, for confirming a write landed. */
-async function readParamValue(eid, paramId) {
+/* An AM4, or a VP4 driven as one: four slots in a line. */
+const fourSlots = () => !mock && lastCaps?.slotModel === 'linear' && lastCaps?.slotCount === 4
+
+/*
+ * One knob's current value, for confirming a write landed: { value }, with
+ * its place (`norm`) where the unit was asked for it by itself. That is an
+ * AM4, whose sound is interrupted by sending a whole block's settings (the
+ * phone's device.js oneKnob, and its reasons there); a computer app older
+ * than 3.0.88 answers that address with this page, and is not asked again.
+ */
+async function readParam(eid, paramId) {
+  if (fourSlots()) {
+    const path = `/preset/blocks/${eid}/params/${paramId}`
+    try {
+      const one = await request(path)
+      if (typeof one?.value === 'number' && one.id === paramId) return one
+      refused.heard('GET', path, { status: 501 })
+    } catch (err) {
+      if (err?.linkDown) throw err
+    }
+  }
   const res = await blockParams(eid)
-  return (res?.named || []).find((p) => p.id === paramId)?.value
+  return { value: (res?.named || []).find((p) => p.id === paramId)?.value }
 }
 
 /**
@@ -1164,7 +1183,7 @@ export async function setParamConfirmed(eid, paramId, value, param) {
    * said as one with no second write.
    */
   /* And an AM4, or a VP4 driven as one (four slots in a line): the same fault there (an Attack of 0.525 ms sent again and put at 100, 20 December 2026; mobile/src/lib/device.js oneWayKnobs). */
-  const oneWay = lastCaps?.gridRouting === true || (!mock && lastCaps?.slotModel === 'linear' && lastCaps?.slotCount === 4)
+  const oneWay = lastCaps?.gridRouting === true || fourSlots()
   const first = oneWay ? true : preferredEncoding(eid, paramId)
 
   /* One the unit keeps as a whole number (a Pitch block's shift) is asked for as the number it will be: 9.4 lands on 9, and that is no miss. */
@@ -1185,7 +1204,7 @@ export async function setParamConfirmed(eid, paramId, value, param) {
   })
   if (checkA.ok) {
     rememberEncoding(eid, paramId, first)
-    return { ok: true, continuous: first, retried: false }
+    return { ok: true, continuous: first, retried: false, ...(checkA.one ? { one: checkA.one } : {}) }
   }
 
   /*
@@ -1262,10 +1281,10 @@ async function landed(eid, paramId, wanted) {
    * has to trust.
    */
   try {
-    const actual = await readParamValue(eid, paramId)
+    const { value: actual, norm } = await readParam(eid, paramId)
     if (typeof actual !== 'number') return { ok: false, actual: null, stale: true }
     const tolerance = Math.max(0.05, Math.abs(wanted) * 0.02)
-    return { ok: Math.abs(actual - wanted) <= tolerance, actual, stale: false }
+    return { ok: Math.abs(actual - wanted) <= tolerance, actual, stale: false, ...(typeof norm === 'number' ? { one: { value: actual, norm } } : {}) }
   } catch (err) {
     /* A dropped relay is not a check that came back empty: it stops a send. */
     if (err?.linkDown) throw err

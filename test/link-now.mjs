@@ -894,7 +894,7 @@ const repoUrl = (p) => new URL(`../${p}`, import.meta.url).href
  * one it was. Everything else is the real module, the tap gate included, so
  * a test sets the gate the way link.js does.
  */
-async function forgefxOnABench() {
+export async function forgefxOnABench() {
   const dir = mkdtempSync(join(tmpdir(), 'link-now-ffx-'))
   const remote = `
     export const relay = { handed: [], answer: async () => ({ ok: true }) }

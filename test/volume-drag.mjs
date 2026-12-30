@@ -193,7 +193,8 @@ const put = async (path, b) => {
   return { ok: true }
 }
 const setAm4Level = (eid, id, value) => put('/preset/blocks/' + eid + '/params/' + id, { value: { v: value }, continuous: true })
-const readParamValue = async (eid, id) => {
+const readParam = async (eid, id) => ({ value: await heldBy(eid, id) })
+const heldBy = async (eid, id) => {
   H.log.push(['check-read', eid, id])
   if (unit.readSlow) await new Promise((done) => setTimeout(done, unit.readSlow))
   if (unit.checkQuiet > 0) { unit.checkQuiet--; throw new Error('quiet') }

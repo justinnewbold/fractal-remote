@@ -83,7 +83,8 @@ import {
   SETTLING_TRIES,
   SETTLING_MS,
   writeBypass,
-  refreshBoost,
+  boostAsked,
+  boostFrom,
   writeTuner,
   setOnScreen as storeOnScreen,
   onConfigDoc,
@@ -2079,6 +2080,7 @@ export default function App() {
       /* Another unit than the last real one: what was read off that one goes before this one is read (deviceState.unitRead). Never between two demo units, as on the phone. */
       unitRead(currentDeviceSlug(), { demo: isDemo(), since: unitAt })
       doneReading = beginChainRead()
+      const boostAt = boostAsked()
       const [p, b] = await Promise.all([currentPreset(), presetBlocks()])
       if (mixedRef.current !== mixAt) return null
       setPreset(p)
@@ -2101,8 +2103,8 @@ export default function App() {
       if (vp4Here()) takeVp4Record(p?.number ?? null)
       /* So a screen that appears next does not read the same chain again. */
       chainWasRead(p?.number)
-      /* And an AM4 amp's boost, which its pedal on Play shows: out of the copy this chain was just read from (shared/am4-boost.mjs). Every later chain read asks it itself; this first one is App's own, and asked nothing, so Play opened with the pedal unread. A boost tapped since the last scene or preset sent is believed over it (deviceState.refreshBoost). */
-      refreshBoost().catch(() => {})
+      /* And an AM4 amp's boost, which its pedal on Play shows: in this chain, or read after it (deviceState.boostFrom). Every later chain read asks it itself; this first one is App's own, and asked nothing, so Play opened with the pedal unread. A boost tapped since the last scene or preset sent is believed over it (deviceState.refreshBoost). */
+      boostFrom(list, { ...boostAt, number: p?.number ?? null })
       setFaultReason(null)
       setStatus('live')
       // The unit answered, so whatever was lost is back.

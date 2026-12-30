@@ -109,7 +109,7 @@ import {
   toHex
 } from './fractal-sysex.mjs'
 import { outlineChain } from './chain-outline.js'
-import { am4EditAllowed, askBoostLevel, asksOf, blockParamsOf, boostTopOf, OUT_BOOST, withBoostTop, buildAm4ReadAll, buildAm4ReadOne, chunksFromEach, editBlock, knobFrame, modelFrame, modelsOf, readAllCollector, readAm4One, readEach, readsOf, registerFromEach, settingsOf } from './am4-edit.js'
+import { am4EditAllowed, askBoostLevel, askOneKnob, asksOf, blockParamsOf, boostTopOf, OUT_BOOST, withBoostTop, buildAm4ReadAll, buildAm4ReadOne, chunksFromEach, editBlock, knobFrame, modelFrame, modelsOf, readAllCollector, readAm4One, readEach, readsOf, registerFromEach, settingsOf } from './am4-edit.js'
 import * as fm3Edit from './fm3-edit.js'
 import * as fm9Edit from './fm9-edit.js'
 import * as axefx3Edit from './axefx3-edit.js'
@@ -5860,6 +5860,26 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   }
 
   /*
+   * GET /preset/blocks/<code>/params/<id>: ONE KNOB, as the computer answers
+   * it (ForgeFX oneParam), for the check after a turn. Its block's register
+   * is some hundreds of bytes to thousands, which takes a second over an
+   * adapter and interrupts an AM4's sound; this is 64.
+   */
+  async function am4OneParam(eid, id) {
+    const code = blockNumber(eid)
+    const q = am4KnobsShut(code) ? null : askOneKnob(code, id)
+    if (!q) throw failure('That setting isn’t asked for by itself.', 404)
+    await changesIn(code)
+    const at = moves
+    await placedHere(code)
+    const said = await askEach([{ out: q.out, match: q.match, ms: WAIT.am4Bypass, what: q.label, back: 64 }], { priority: 'editRead', still: () => moves === at })
+    if (!said) throw movedUnder()
+    const one = said[0] && !rejected(said[0]) ? q.read(said[0], boostTop) : null
+    if (!one) throw timedOut()
+    return one
+  }
+
+  /*
    * A BLOCK READ ONE SETTING AT A TIME (lib/am4-own-knobs.js: the NAM
    * Player). AM4-Edit's own question for each setting on its list, the only
    * read of that block ever recorded; never the read of the whole register.
@@ -8406,6 +8426,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (editing && part[0] === 'preset' && part[1] === 'blocks' && isNum(part[2])) {
       const eid = Number(part[2])
       if (method === 'GET' && part.length === 4 && part[3] === 'params') return editRoute(() => (am4 ? am4Params(eid) : gen3Params(eid, opts)))
+      if (method === 'GET' && am4 && part.length === 5 && part[3] === 'params' && isNum(part[4])) return editRoute(() => am4OneParam(eid, Number(part[4])))
       if (method === 'PUT' && part.length === 5 && part[3] === 'params' && isNum(part[4]) && !(am4 && eid === AM4_BLOCKS.amp && Number(part[4]) === AM4.OUT_BOOST)) {
         return editRoute(() => (am4 ? am4WriteKnob(eid, Number(part[4]), body) : gen3WriteKnob(eid, Number(part[4]), body)))
       }
