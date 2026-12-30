@@ -691,7 +691,7 @@ export default function Stage({
   /*
    * PLAY'S VIEW (lib/playView): preset tiles over the scenes and pedals, or
    * with the scenes alone, or alone. For an account the views are open to
-   * (lib/usePlayViews: his, until features PLAY_VIEWS_FOR_EVERYONE); for
+   * (lib/usePlayViews: everybody, by features PLAY_VIEWS_FOR_EVERYONE); for
    * every other, `view` is 'rig' and nothing below changes a number.
    *
    * Each way of holding the device keeps its own view (`posture`, from

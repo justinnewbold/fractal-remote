@@ -388,7 +388,7 @@ export default function Settings({
   /* A TONE3000 sign-in kept on this device, for its row in My rig: asked each time the front list comes up. */
   const t3kHere = useTone3000SignedIn(page === null)
   const starterChains = useStarterChains()
-  /* Play's layout (components/PlayLayout), its row and its page alike: his account's until features PLAY_VIEWS_FOR_EVERYONE. */
+  /* Play's layout (components/PlayLayout), its row and its page alike: every account's, by features PLAY_VIEWS_FOR_EVERYONE. */
   const layoutRow = useLayoutRow(frame)
 
   /* An account the service has vouched for is the top bar's photo's (lib/accountPhoto; nothing to do when App has said so already). */

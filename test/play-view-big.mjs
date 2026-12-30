@@ -476,7 +476,7 @@ export function run(test) {
     assert.equal(v.REST_LEAST, sides.SIDE_LEAST)
     assert.ok(v.LIST_ROW >= 44, 'a row under a thumb')
     assert.match(read('mobile/src/lib/theme.js'), new RegExp(`xl: ${v.COLUMN_GAP},`), 'the gap is not the theme\'s xl')
-    assert.match(read('mobile/src/lib/features.js'), /export const PLAY_VIEWS_FOR_EVERYONE = false\n/)
+    assert.match(read('mobile/src/lib/features.js'), /export const PLAY_VIEWS_FOR_EVERYONE = true\n/)
     assert.doesNotMatch(read('mobile/src/lib/playView.js'), /^import /m)
     const words = [...Object.values(v.BIG_VIEW_WORDS), v.HELD_WORDS.side('Presets on top'), v.HELD_WORDS.room('All three'), v.LAYOUT_TITLE, v.LAYOUT_NOTE('iPad'), v.LIST_SHOWS]
     for (const w of words) assert.doesNotMatch(w, /—|–/, `a dash in "${w}"`)

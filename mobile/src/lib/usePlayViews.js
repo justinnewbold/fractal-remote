@@ -5,8 +5,9 @@ import { PLAY_VIEWS_FOR_EVERYONE } from './features'
 
 /**
  * Whether whoever is signed in on this device has Play's layouts (lib/playView:
- * Settings → Appearance → Layout, and the preset tiles on Play): his account,
- * by the sign-in kept here, until features PLAY_VIEWS_FOR_EVERYONE.
+ * Settings → Appearance → Layout, and the preset tiles on Play): everybody, by
+ * features PLAY_VIEWS_FOR_EVERYONE; with that off, his account by the sign-in
+ * kept here.
  */
 export const usePlayViews = () => {
   const his = useBluetoothAdmin()

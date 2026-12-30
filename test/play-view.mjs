@@ -222,8 +222,8 @@ export function run(test) {
     }
   })
 
-  test('play view: his account only, picked in Settings → Appearance → Layout and nowhere on Play, and nothing changes for any other account', () => {
-    assert.match(read('mobile/src/lib/features.js'), /export const PLAY_VIEWS_FOR_EVERYONE = false\n/, 'Play\'s views are open to everybody before he said so')
+  test('play view: every account’s, picked in Settings → Appearance → Layout and nowhere on Play, and with the switch off nothing changes for any account but his', () => {
+    assert.match(read('mobile/src/lib/features.js'), /export const PLAY_VIEWS_FOR_EVERYONE = true\n/, 'Play\'s layouts are shut to customers again: tell Justin first')
     assert.match(flat('mobile/src/lib/usePlayViews.js'), /export const usePlayViews = \(\) => \{ const his = useBluetoothAdmin\(\) return PLAY_VIEWS_FOR_EVERYONE \|\| his \}/)
     /* "take it off of the Play screen header" (Justin, 29 December 2026). */
     const bar = flat('mobile/src/components/TopBar.js')
