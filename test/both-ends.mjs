@@ -1159,6 +1159,9 @@ export function run(test) {
       /* T3K_ROW_TITLE: "TONE3000" (mobile/src/lib/tone3000Words.js). */
       T3K_ROW_TITLE:
         'phone only: the way out of a TONE3000 sign-in kept on the device, drawn only while one is kept (useTone3000SignedIn, mobile/src/screens/Settings.js), from 2.0.1, 17 November 2026. TONE3000 is browsed from the phone app alone, so a browser never holds a sign-in to end',
+      /* LAYOUT_TITLE: "Layout" (mobile/src/lib/playView.js). */
+      LAYOUT_TITLE:
+        'phone only: which of the presets, scenes and pedals the phone app’s Play shows, moved here from a button on Play’s top bar on 29 December 2026; the browser’s Play has its own layout and no such choice. The row follows usePlayViews (PLAY_VIEWS_FOR_EVERYONE, mobile/src/lib/features.js)',
       STAGE_VIEW_NAME:
         'phone only, for now: Play drawn large to read from a stand, his account only until STAGE_VIEW_FOR_EVERYONE (mobile/src/lib/features.js); the browser has no such view yet, and the row is not drawn for an account without it (App.js hands Settings no onStageView)',
       'Get it on your phone or tablet': 'browser only, and only at the computer end (the computer app’s window, and the demo on a computer that could host the rig): a phone or tablet, in the app or in its browser, has no use for a way to get itself onto a phone, and the browser leaves it out there (phoneEnd). At the computer it stays on the front page rather than inside About because "somebody who has a rig connected and wants the remote in their pocket is the likeliest buyer there is"'

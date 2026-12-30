@@ -36,12 +36,16 @@ export const VIEW_WORDS = Object.freeze({ rig: 'Scenes & pedals', top: 'Presets 
 export const SOURCE_WORDS = Object.freeze({ around: 'Around this one', setlist: 'Setlist', starred: 'Starred', colour: 'By color' })
 /** Beside PRESETS on Play: what the tiles are showing. */
 export const SOURCE_SAID = Object.freeze({ around: 'Around this one', setlist: 'Setlist', starred: 'Starred', colour: 'Same color' })
-export const VIEW_TITLE = 'View'
-export const VIEW_NOTE = (device) => `Pick a picture. Play changes as you tap, and this ${device} remembers it for the way you are holding it.`
+/*
+ * WHERE IT IS PICKED: Settings → Appearance → Layout, since 29 December 2026
+ * ("Let's move the layout button to the settings, menu under appearance and
+ * take it off of the Play screen header", Justin). Until then a round button
+ * on Play's top bar opened the same pictures in a sheet.
+ */
+export const LAYOUT_TITLE = 'Layout'
+export const LAYOUT_NOTE = (device) => `Pick what Play shows. This ${device} remembers it for the way you’re holding it.`
 export const TILES_SHOW = 'Preset tiles show'
 export const HOW_MANY = 'How many'
-export const VIEW_BUTTON = 'View'
-export const VIEW_HINT = 'Choose what Play shows: presets, scenes and pedals'
 /** Under the choices, when the one picked has nothing to show and the tiles fall back to the presets around this one. */
 export const SOURCE_EMPTY = Object.freeze({
   setlist: 'No setlist is on, so the tiles show the presets around this one.',
@@ -67,7 +71,7 @@ export const postureOf = ({ wide = false, across = 0, tall = 0 } = {}) => (!wide
  * Which a big screen is offered goes by the room Play has across (`row`:
  * its page less a fold's padding) and whether a fold runs down its middle
  * (`fold`, lib/foldSeam), never by the kind of device (`viewsFor`). The view
- * KEPT is only ever written by a tap in the View sheet; where Play cannot
+ * KEPT is only ever written by a tap on the Layout page; where Play cannot
  * draw it this moment (a tool beside Play, a block's knobs open, too narrow)
  * it draws another and says why (`bigDrawn`), and the pick comes back with
  * the room.
@@ -103,8 +107,7 @@ export const listKey = (posture) => `fractal.play.list.${posture === 'tall' ? 't
 export const LIST_SHOWS = 'The list shows'
 /** Under the pictures, where Play draws another view than the one picked. */
 export const HELD_WORDS = Object.freeze({
-  side: 'With a side open beside Play, Play shows presets on top. Your pick comes back when Play has the screen again.',
-  knobs: 'With a block’s knobs open, Play shows presets on top until they close.',
+  side: (drawn) => `With something open beside Play, Play shows ${drawn}. Your pick comes back when Play has the screen again.`,
   room: (drawn) => `Play can’t show that here, so it shows ${drawn}. Your pick comes back when it can.`
 })
 
@@ -343,11 +346,11 @@ export const listFollows = ({ now = 0, touchedAt = 0, moving = false } = {}) => 
 export const listTapLoads = ({ now = 0, scrolledAt = 0, moving = false } = {}) => !moving && now - scrolledAt >= LIST_SETTLE_MS
 /** Whether How many means anything: the list shows the whole of its source. */
 export const countMatters = (view) => view !== 'list'
-/** The heading over the sources in the sheet. */
+/** The heading over the sources on the Layout page. */
 export const showsWord = (view) => (view === 'list' ? LIST_SHOWS : TILES_SHOW)
 
 /**
- * What a view's picture in the sheet draws: parts one over the other
+ * What a view's picture on the Layout page draws: parts one over the other
  * (`across` false), each [part, flex], as the phone's pictures always were;
  * or side by side (`across` true), where a part that is itself a list of
  * parts is a column of them.
@@ -366,7 +369,7 @@ export function pictureOf(view, place) {
 export const placeMatters = (view) => view === 'top' || view === 'both'
 /** Whether the preset tiles are drawn under the scenes and pedals, right above Play's buttons. */
 export const presetsLow = (view, place) => place === 'bottom' && placeMatters(view)
-/** What a view is called in the View sheet, for where the tiles go. */
+/** What a view is called on the Layout page, for where the tiles go. */
 export const viewWord = (view, place) =>
   presetsLow(view, place) ? (view === 'top' ? 'Presets at the bottom' : 'Scenes & presets') : (VIEW_WORDS[view] ?? BIG_VIEW_WORDS[view] ?? VIEW_WORDS.rig)
 /**

@@ -37,10 +37,8 @@ import { SAVE_LATE_WORDS, SAVE_WORKING_WORDS } from '../lib/save-wait'
 import { deviceNoun } from '../lib/device-word'
 import Avatar from './Avatar'
 import CycleName from './CycleName'
-import PlayViewButton from './PlayViewButton'
 import { InRail } from './RailIcon'
 import { InStrip, RoundWords } from './RailUnit'
-import { usePlayViews } from '../lib/usePlayViews'
 import { useProfilePhoto } from '../lib/accountPhoto'
 import { avatarShown } from '../lib/profile-photo'
 
@@ -109,7 +107,7 @@ function Notes({ rail, children }) {
 }
 const LEAD_ROW = { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }
 
-export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, onSwitchUnit = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, onPlay = false, rail: railAsked = null, railLead = false }) {
+export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onUnlock, onReport = null, onBluetoothPage = null, onSwitchUnit = null, connectFirst = false, saveHere: saveWanted = true, onOpenAccount = null, lead = null, slim = false, leadKeepsVersion = false, leadWide = 0, rail: railAsked = null, railLead = false }) {
   const unit = useRig(ofDeviceName)
   const unitState = useRig(ofUnitState)
   const blocks = useRig(ofAllBlocks)
@@ -392,9 +390,6 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
    * until the word is gone.
    */
   const photo = useProfilePhoto()
-  /* The round View button (components/PlayViewButton), between the speaker and the gear: only while Play is the screen, for an account Play's views are open to (lib/usePlayViews). */
-  const views = usePlayViews()
-  const viewHere = Boolean(onPlay) && views
   const { width: across, fontScale = 1 } = useWindowDimensions()
   /* The bar is the window less the side strips App's SafeAreaView keeps clear of (the Duo closed, a tablet with its camera down one side): 0 on a phone held upright. */
   const { left: stripLeft = 0, right: stripRight = 0 } = useSafeAreaInsets()
@@ -412,7 +407,7 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
   const whereNeeds = 2 + 2 * space.sm + String(pill.where || '').length * 0.56 * font.micro * (fontScale || 1)
   /* And less what the two sides' buttons keep on the bar's left on a big screen (`leadWide`, below: from the bar's edge, so its own left padding is already in it). Nothing on any other window. */
   const leadKeeps = Math.max(0, (Number(leadWide) || 0) - space.lg)
-  const besidePhoto = across - stripLeft - stripRight - 2 * space.lg - 3 * space.md - PHOTO - 22 - (hasOutput ? space.md + 24 : 0) - (viewHere ? space.md + 24 : 0) - leadKeeps
+  const besidePhoto = across - stripLeft - stripRight - 2 * space.lg - 3 * space.md - PHOTO - 22 - (hasOutput ? space.md + 24 : 0) - leadKeeps
   const showPhoto = !rail && Boolean(onOpenAccount) && avatarShown({ demo, account: photo }) && !canSave && Math.max(pillNeeds, whereNeeds) <= besidePhoto
   /*
    * ON A PHONE HELD ON ITS SIDE (App: lib/twoSides phoneSidewaysOn, his
@@ -792,8 +787,6 @@ export default function TopBar({ link, onOpenSettings, onOpenUnit, unitGoes, onU
         </Pressable>
         </InRail>
       ) : null}
-
-      {viewHere ? <InRail rail={rail}><PlayViewButton /></InRail> : null}
 
       {/*
         The gear is a picture now, and it is his own.

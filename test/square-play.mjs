@@ -226,7 +226,7 @@ export function run(test) {
     /* Asked only once Play knows its height and where the scenes start; never on a phone held upright. */
     assert.match(stage, /bigTiles && viewport > 0 && lanesAt > 0\s*\? \(stacked \? halfPlan : steady \? steadyPlan : tilePlan\)\(\{/)
     /* The scenes hold still everywhere but where the two halves are to be equal: a fold, and Play's view of all three. */
-    assert.match(stage, /const steady = !seam && !\(sideWide > 0 && columnEven\(view\)\)\n/)
+    assert.match(stage, /const steady = !seam && !hideChain && !\(sideWide > 0 && columnEven\(view\)\)\n/)
     /* Play's own plan, the pedals beside a block's knobs, and the scenes over the pedals there (laneAsk). */
     assert.equal(stage.match(/tilePlan\)?\(\{/g).length, 3, 'the tiles are planned somewhere else')
     /* Its numbers are Stage's own layout's: the heading and its gap, the gap between, the gap beside. */
@@ -248,7 +248,7 @@ export function run(test) {
     /* The grids are their tiles' own width, so they never wrap to more across than the plan; a half with no tiles has the row. */
     assert.match(stage, /const fillGrid = \(cols, wide\) => \[FILL_LANE, fill\.beside \? null : CENTRED, \{ width: fill\.beside && fill\.half \? fill\.half : cols > 0 \? gridWide\(cols, wide, space\.sm\) : fillRow \}\]/)
     /* With no pedals the chain's heading and note are still under the scenes, and come out of their room. */
-    assert.match(stage, /const chainAlone = fitBlocks > 0 \? 0 : \(tight \? space\.md : space\.lg\) \+ \(round\.current\.alone \?\? LANE_HEAD\)\n/)
+    assert.match(stage, /const chainAlone = fitBlocks > 0 \|\| hideChain \? 0 : \(tight \? space\.md : space\.lg\) \+ \(round\.current\.alone \?\? LANE_HEAD\)\n/)
     assert.match(stage, /room: fillRoom - chainAlone,\s*full: fillRoom,/)
     /* What sits round the pedals is measured only where the tiles fill the screen: a phone held upright listens for nothing new. */
     assert.match(stage, /const noteChainHead = bigTiles\s*\? \(e\) => \{\s*if \(!chainNow\.late\) noteRound\('head', e\.nativeEvent\.layout\.y\)\s*\}\s*: undefined\n/)

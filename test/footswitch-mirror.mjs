@@ -54,6 +54,14 @@ export function run(test) {
     assert.equal(m.loadLayout(store, 'fm3'), 'fc12')
     assert.equal(m.loadLayout(store, 'fm9'), 'unit', 'one unit’s choice is another’s')
     assert.equal(m.saveLayout(store, 'am4', 'fc6'), false, 'an AM4 is offered no FC')
+    /* Three buttons to a phone's row: each label short enough to be read whole. */
+    for (const slug of ['fm3', 'fm9', 'axefxiii']) for (const l of m.layoutsFor(slug)) assert.ok(m.layoutLabel(slug, l).length <= 5, `${slug} ${l}: ${m.layoutLabel(slug, l)}`)
+    assert.equal(m.layoutLabel('fm9', 'unit'), 'FM9')
+    const { readFileSync: file } = await import('node:fs')
+    assert.ok(file(new URL('../mobile/src/components/FootswitchMirror.js', import.meta.url), 'utf8').includes('label={layoutLabel(slug, l)}'))
+    assert.ok(file(new URL('../mobile/src/screens/Stage.js', import.meta.url), 'utf8').includes('slug={device}'))
+    /* A unit with no switches says where another layout is picked. */
+    assert.match(m.NO_SWITCHES, /Settings → Appearance → Layout/)
     assert.equal(m.loadLayout(store, 'axefxiii'), 'fc6')
   })
 

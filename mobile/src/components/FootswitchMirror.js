@@ -11,9 +11,9 @@ import { Pressable, Text, View } from 'react-native'
 
 import Press from './Press'
 import { color, font, space, TAP } from '../lib/theme'
-import { LAYOUTS, NO_SWITCHES, pageStep } from '../lib/footswitchMirror'
+import { NO_SWITCHES, layoutLabel, pageStep } from '../lib/footswitchMirror'
 
-export default function FootswitchMirror({ rows, pages, items, page, onPage, layouts = [], layout, onLayout, width = 360 }) {
+export default function FootswitchMirror({ rows, pages, items, page, onPage, layouts = [], layout, onLayout, slug = null, width = 360 }) {
   if (!rows.length) return <Text style={{ color: color.silkDim, fontSize: font.body, textAlign: 'center' }}>{NO_SWITCHES}</Text>
   const most = Math.max(...rows)
   const size = Math.max(56, Math.min(132, Math.floor((width - (most - 1) * space.md) / most)))
@@ -36,7 +36,7 @@ export default function FootswitchMirror({ rows, pages, items, page, onPage, lay
       {layouts.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: space.sm, alignSelf: 'stretch' }}>
           {layouts.map((l) => (
-            <Press key={l} grow height={44} label={LAYOUTS[l]} on={l === layout} onPress={() => onLayout(l)} />
+            <Press key={l} grow height={44} label={layoutLabel(slug, l)} on={l === layout} onPress={() => onLayout(l)} />
           ))}
         </View>
       ) : null}
