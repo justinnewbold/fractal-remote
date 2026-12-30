@@ -273,6 +273,29 @@ export function asksOf(code, key) {
 }
 
 /**
+ * ONE KNOB OF A BLOCK BY ITSELF, `id` as blockParamsOf gives it: what a knob
+ * just turned is checked by, so its block is not read whole for it (bleWire
+ * am4OneParam, device.js oneKnob). The question, and `read`, which makes of
+ * the answer that knob as the whole read would have given it: { id, value,
+ * norm }. Null for a list, and for a block read one setting at a time anyway.
+ */
+export function askOneKnob(code, id) {
+  const b = editBlock(code)
+  if (!b || readEach(code)) return null
+  const p = settingsOf(b.slug).find((x) => x.unit !== 'enum' && idOf(x, b.base) === id)
+  const q = p && asksOf(code, p.pidLow).find((x) => x.setting === p.pidHigh)
+  if (!q) return null
+  return {
+    ...q,
+    match: (f) => readAm4One(f, q.wire, q.setting),
+    read: (one, top) => {
+      const k = withBoostTop(blockParamsOf(code, new Map([[p.pidLow, registerFromEach(code, p.pidLow, new Map([[q.setting, one.wire]]))]])), top)?.named.find((x) => x.id === id)
+      return k ? { id, value: k.value, norm: k.norm } : null
+    }
+  }
+}
+
+/**
  * What asksOf brought back (`got`: setting → wire value), as one register
  * read whole: one copy, the channel the block is on (chunksFromEach). A
  * switch's number is in the low byte, with bits of something else over it at

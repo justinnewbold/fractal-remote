@@ -627,7 +627,8 @@ function on a merge.
   "You can edit over it too: knobs, models and blocks on and off, and save
   the preset from the app." Still no version number. The switch was left on
   through the deploy, and no sample was sent: he had the words in the chat.
-- **grant-access** (the "You have full access" email): it said "you also
+- **grant-access** (LIVE since 30 December 2026, version 22; the "You have
+  full access" email): it said "you also
   need the free computer app, which holds the USB cable", which breaks the
   9 December rule that a computer is never said to be required. It now says
   Bluetooth or a USB cable into the phone first (Settings → My rig →

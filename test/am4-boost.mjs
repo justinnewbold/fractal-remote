@@ -738,7 +738,7 @@ export function run(test) {
    */
   test('browser: a boost tapped while App’s own chain read is on its way is not put back by the copy that read was made from', async () => {
     const app = flat('src/App.jsx')
-    assert.match(app, /chainWasRead\(p\?\.number\) \/\*[^]*?\*\/ refreshBoost\(\)\.catch\(\(\) => \{\}\)/, 'App’s own chain read does not read the boost after it')
+    assert.match(app, /const boostAt = boostAsked\(\) const \[p, b\] = await Promise\.all\(\[currentPreset\(\), presetBlocks\(\)\]\)[^]*?chainWasRead\(p\?\.number\) \/\*[^]*?\*\/ boostFrom\(list, \{ \.\.\.boostAt, number: p\?\.number \?\? null \}\)/, 'App’s own chain read does not read the boost after it')
     assert.ok(!/boostPressCount/.test(app), 'App still counts the boost taps itself')
     const { unit, driver } = am4()
     await ds.refreshBlocks()
@@ -929,7 +929,7 @@ export function run(test) {
     assert.match(flat('src/App.jsx'), /deviceKey=\{currentDeviceSlug\(\)\}/, 'Play is not told which unit the tip is about')
     const app = flat('src/App.jsx')
     /* And App's own first read of the chain reads the boost after it, or Play opened on an unread amp. */
-    assert.match(app, /chainWasRead\(p\?\.number\) \/\*[^]*?\*\/ refreshBoost\(\)\.catch\(\(\) => \{\}\)/)
+    assert.match(app, /chainWasRead\(p\?\.number\) \/\*[^]*?\*\/ boostFrom\(list, /)
   })
 
   /* ------------------------------------------------------------------- the demo -- */

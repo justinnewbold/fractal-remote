@@ -153,8 +153,8 @@ export function createWatchQuick({ read, write, edited, sig, readable, params, v
   let reads = 0
   let heardAt = clock()
 
-  const take = (fresh) => {
-    const list = params(fresh)
+  const take = (fresh) => keep(params(fresh))
+  const keep = (list) => {
     sheet.list = list
     sheet.byKey = new Map(list.map((p) => [String(p.id), p]))
   }
@@ -194,9 +194,11 @@ export function createWatchQuick({ read, write, edited, sig, readable, params, v
         /* Before the read-back, as in Edit: the write is out, and the unit holds a value the slot does not. */
         edited()
         if (res?.ok === false) log('watch', 'quick edit: the unit did not take a turn', `${p.name || key} asked ${value}`)
-        const fresh = await read(id)
+        /* An AM4 asked for this knob by itself has said it took (device.js oneKnob): its block is not read again, as in Edit. */
+        const fresh = res?.one ? null : await read(id)
         if (!mine()) return
-        take(fresh)
+        if (!res?.one) take(fresh)
+        else if (sheet.list) keep(sheet.list.map((q) => (q.id === p.id ? { ...q, ...res.one } : q)))
       } catch (err) {
         log('watch', 'quick edit: a turn failed', err?.message || String(err))
         if (!mine()) return

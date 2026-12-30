@@ -563,6 +563,9 @@ async function rigOnTheBench(over = {}) {
         /* `unit.params(eid)` is the computer's answer to one block's params read: an AM4 amp's boost rides in it. */
         const params = path.match(/^\/preset\/blocks\/(\d+)\/params$/)
         if (params && unit.params) return unit.params(Number(params[1]))
+        /* `unit.one(eid, id)`: one knob asked by itself, which only an AM4 is (device.js oneKnob). */
+        const one = path.match(/^\/preset\/blocks\/(\d+)\/params\/(\d+)$/)
+        if (one && unit.one) return unit.one(Number(one[1]), Number(one[2]))
         /* `unit.store` is what the computer's store holds, by document: the scene names it filed, say. */
         if (path.startsWith('/store/config/')) return unit.store?.[decodeURIComponent(path.slice('/store/config/'.length))] ?? null
       }
@@ -16968,11 +16971,11 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
         am4LevelRowOk: am4Level.am4LevelRowOk,
         am4LevelPlace: am4Level.am4LevelPlace,
         am4Tenth: am4Level.am4Tenth,
-        readParamValue: async () => {
+        readParam: async () => {
           const a = answers[Math.min(reads, answers.length - 1)]
           reads++
           if (a instanceof Error) throw a
-          return a
+          return a !== null && typeof a === 'object' ? a : { value: a }
         },
         preferredEncoding: () => preferred,
         rememberEncoding: (eid, id, continuous) => remembered.push(continuous),
@@ -17052,7 +17055,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     const two = bench({ answers: [2, 2, 1.312], caps: { slotModel: 'grid', gridRouting: false } })
     assert.deepEqual(await two.run(), { ok: true, continuous: false, retried: true })
     /* The browser's rule is the same. */
-    assert.match(read('src/lib/forgefx.js'), /const oneWay = lastCaps\?\.gridRouting === true \|\| \(!mock && lastCaps\?\.slotModel === 'linear' && lastCaps\?\.slotCount === 4\)/)
+    assert.match(read('src/lib/forgefx.js'), /const fourSlots = \(\) => !mock && lastCaps\?\.slotModel === 'linear' && lastCaps\?\.slotCount === 4\n[^]*const oneWay = lastCaps\?\.gridRouting === true \|\| fourSlots\(\)/)
     assert.match(dev, /^  chainCaps = res\?\.capabilities \?\? null$/m)
 
     /* A setting the unit keeps as a whole number (gen3-edit isWhole): 10.46 is asked as 10, sent as 10's place, and a read of 10 is a write that took, not a miss. */
@@ -17070,7 +17073,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     assert.match(flat, /const notChecked = \(p\) => `Couldn’t check that \$\{p\.label \|\| p\.name\} took: the unit didn’t answer\. It may have\.`/)
     assert.match(flat, /catch \(err\) \{ \/\*[^]*?\*\/ if \(!res\.unverified && \(!live\.open \|\| res\.unsent === true\)\) throw err if \(!res\.unverified\) onError\(err\.message\) \}/, 'a read that fails after an unchecked write puts its own words over "Couldn’t check"')
     /* And with nothing read after it, the asked value stands on the knob (an independent read): it jumped back to the old number, and turning it back there sent nothing. */
-    assert.match(flat, /if \(fresh\) \{ setParams\(fresh\?\.named \|\| \[\]\) setEnums\(fresh\?\.enums \|\| \[\]\) \} else \{ \/\*[^]*?\*\/ const stands = !res\.ok && !res\.unverified && typeof res\.actual === 'number' \? res\.actual : next setParams\(\(prev\) => prev\.map\(\(q\) => \(q\.id === p\.id \? \{ \.\.\.q, value: q\.whole === true && Number\.isFinite\(stands\) \? Math\.round\(stands\) : stands \} : q\)\)\) \}/, 'an unchecked write with no read after it puts the knob back on the old number')
+    assert.match(flat, /if \(fresh\) \{ setParams\(fresh\?\.named \|\| \[\]\) setEnums\(fresh\?\.enums \|\| \[\]\) \} else if \(res\.one\) \{ setParams\(\(prev\) => prev\.map\(\(q\) => \(q\.id === p\.id \? \{ \.\.\.q, \.\.\.res\.one \} : q\)\)\) \} else \{ \/\*[^]*?\*\/ const stands = !res\.ok && !res\.unverified && typeof res\.actual === 'number' \? res\.actual : next setParams\(\(prev\) => prev\.map\(\(q\) => \(q\.id === p\.id \? \{ \.\.\.q, value: q\.whole === true && Number\.isFinite\(stands\) \? Math\.round\(stands\) : stands \} : q\)\)\) \}/, 'an unchecked write with no read after it puts the knob back on the old number')
     assert.match(read('mobile/src/components/Volume.js').replace(/\s+/g, ' '), /if \(res\.unverified\) \{ say\?\.\('Couldn’t check that the volume took: the unit didn’t answer\. It may have\.'\) return \}/)
 
     /*
@@ -17463,7 +17466,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     assert.ok(!/device\/cache'|dropReadCache|cacheDropRefused/.test(code), 'a checked write deletes the computer’s profile of the unit again')
     assert.match(dev, /export const READ_BACK_AGAIN_MS = 400/)
     assert.match(dev, /for \(let go = 0; go < 2; go\+\+\) \{ if \(go\) await new Promise\(\(r\) => setTimeout\(r, READ_BACK_AGAIN_MS\)\)/, 'a value that came back wrong is not read a second time')
-    assert.match(dev, /try \{ actual = await readParamValue\(eid, paramId\) \} catch \{ actual = null \}/, 'the read-back is not taken off the unit')
+    assert.match(dev, /try \{ const read = await readParam\(eid, paramId\) actual = read\.value one = typeof read\.norm === 'number' \? \{ value: read\.value, norm: read\.norm \} : null \} catch \{ actual = null one = null \}/, 'the read-back is not taken off the unit')
     /* The relay still carries the route, because the host still allows it —
        the two rules agree even though nothing here sends it. */
     const rules = await import('../shared/relay-rules.mjs')

@@ -96,7 +96,7 @@ async function bench({ block = DRIVE(), failRead = false } = {}) {
       if (unit.hold) await unit.hold
       const mine = unit.block.named.find((q) => q.id === p.id)
       if (mine && !unit.refuse) mine.value = value
-      return { ok: !unit.refuse }
+      return { ok: !unit.refuse, ...(unit.byItself ? { one: { value: mine.value, norm: 0.5 } } : {}) }
     },
     edited: () => unit.edited++,
     sig: () => unit.sig,
@@ -462,6 +462,26 @@ export function run(test) {
     assert.equal(quick.openOn(), null)
     assert.equal(quick.turn(50, '11', 0.1), undefined)
     assert.equal(unit.writes.length, 3, 'a turn was written with no sheet open')
+  })
+
+  test('watch quick edit: an AM4 asked for a turned knob by itself has said it took, and its block is not read again', async () => {
+    const { unit, quick } = await bench()
+    quick.open(50)
+    await settle()
+    const [first, second] = quick.now().knobs
+    unit.byItself = true
+    const reads = unit.reads
+    quick.turn(50, first.key, 0.5)
+    await settle()
+    assert.equal(unit.reads, reads, 'the block was read again after a turn')
+    const now = quick.now().knobs
+    assert.notEqual(now[0].text, first.text, 'the knob on the wrist did not move')
+    assert.deepEqual(now[1], second, 'another knob moved with it')
+    /* Shown is what the unit said, not what was asked, once it has answered. */
+    unit.byItself = false
+    quick.turn(50, second.key, 0.25)
+    await settle()
+    assert.equal(unit.reads, reads + 1, 'a turn checked out of the whole block is still followed by its read')
   })
 
   test('watch quick edit: a turn never lands on another scene’s, channel’s or preset’s block, and the sheet reads again when the block moves', async () => {

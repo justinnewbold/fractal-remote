@@ -908,10 +908,35 @@ export const blockHelp = async (slug) => {
   }
 }
 
-/** One knob's current value, read back off the unit. */
-async function readParamValue(eid, paramId) {
+/*
+ * ONE KNOB ASKED BY ITSELF, ON AN AM4 (or a VP4 driven as one). "After you
+ * press buttons ... I hear an interruption from my amp" (a customer, 30
+ * December 2026): sending the settings of a whole block interrupts an AM4's
+ * sound, and every knob let go of had the block read whole to check it. The
+ * unit answers one setting by itself in 64 bytes, which is how AM4-Edit
+ * reads. Null where it did not, and the block is read as before: a computer
+ * app older than 3.0.88 answers that address with its web page, and is not
+ * asked it again (`refused`, which a new unit clears).
+ */
+async function oneKnob(eid, paramId) {
+  if (!onAm4() || am4LevelHere(eid, paramId)) return null
+  const path = `/preset/blocks/${eid}/params/${paramId}`
+  try {
+    const one = await remoteRequest(path, EDITING)
+    if (typeof one?.value === 'number' && one.id === paramId) return one
+    refused.heard('GET', path, { status: 501 })
+  } catch (err) {
+    if (err?.linkDown) throw err
+  }
+  return null
+}
+
+/** One knob's current value, read back off the unit: { value }, with its place beside it (`norm`) where it was asked by itself. */
+async function readParam(eid, paramId) {
+  const one = await oneKnob(eid, paramId)
+  if (one) return one
   const res = await blockParams(eid)
-  return (res?.named || []).find((p) => p.id === paramId)?.value
+  return { value: (res?.named || []).find((p) => p.id === paramId)?.value }
 }
 
 /* ---------------------------------------------------------------- */
@@ -1749,6 +1774,8 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
      the unit is holding instead — which is the difference between "the app
      is broken" and "the unit is setting this itself". */
   let actual = null
+  /* What the last read was, where the unit was asked for this knob by itself: { value, norm }, and nothing else of the block has been read. */
+  let one = null
   /* Whether a read of the check now running came back with a number at all. */
   let heard = false
   const agrees = () =>
@@ -1797,9 +1824,12 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
       if (go) await new Promise((r) => setTimeout(r, READ_BACK_AGAIN_MS))
       if (dropped()) return null
       try {
-        actual = await readParamValue(eid, paramId)
+        const read = await readParam(eid, paramId)
+        actual = read.value
+        one = typeof read.norm === 'number' ? { value: read.value, norm: read.norm } : null
       } catch {
         actual = null
+        one = null
       }
       if (typeof actual !== 'number') actual = null
       else heard = true
@@ -1847,7 +1877,7 @@ export async function setParamConfirmed(eid, paramId, value, param, { still } = 
   const took = await landed(first)
   if (took === true) {
     if (!level) rememberEncoding(eid, paramId, first)
-    return { ok: true, continuous: first, retried: false }
+    return { ok: true, continuous: first, retried: false, ...(one ? { one } : {}) }
   }
   if (took === null) return superseded()
 

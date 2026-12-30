@@ -122,13 +122,20 @@
     "and nothing looked: his AM4's High Cut, asked for 11663 Hz, stayed on 4300 Hz. Where the AM4 is, is asked",
     "twice before it counts as not answering. And thirty-five settings the unit counts in whole steps, by a",
     "real AM4's cache, were drawn as travels, so a reverb's Density read 4 whatever it was on: those with",
-    "names are lists now, and the rest are read as the number they are."
+    "names are lists now, and the rest are read as the number they are.",
+    "",
+    "forgefx moved to 1f95dfa (30 December 2026): an AM4 or a VP4 is asked for its pedals by short questions",
+    "alone (the slots, each block's on and off and channel, the amp's boost), after a scene too, which it had",
+    "no answer for (sceneState); a block opened reads that block's registers and no other's (src/am4Block.ts);",
+    "and one knob is asked by itself (oneParam). Every one of those was a read of all four blocks' settings,",
+    "some 11 KB, and sending them interrupts an AM4's sound: a customer heard it after every press. And a",
+    "NAM or Pitch block's on and off is read from where a real AM4 says it; it read as on whatever it was."
   ],
   "forgefx": {
     "repo": "justinnewbold/forgefx",
     "upstream": "sKuhLight/forgefx",
-    "tag": "v0.7.5-beta+rename+host+tuner+dumphdr+presetloc+dumpcache+meterGate+cacheclear+reopen+diag+midifirst+readback+chslice+dumpdrain+axe2+am4scenes+looper+gridgen+am4tempo+am4fw+am4tempoparam+am4tunercc+relayheal+quietMeters+vp4midi+am4dumpretry+alsaseqin+am4structnames+linuxmidi+am4boosttap+am4crossedcopy+am4keywrite+am4tunerkeep+am4tunerlease+serverguard+deviceorigins+replug+fcread+ownblocks+namcaptures+namonepiece+namheads+nambyte+gridcable+unitbeat+ownchannels+name60+am4nam+am4pitch+am4rates+evthost+am4snapshot+am4levels+am4quietread+fm9nam+keepfirst+vp4am4+vp4name+pulse+am4foot+fw2026+tunergive+dynalist+am4places+am4shift+vp4blocks+am4receipt",
-    "commit": "f7659b6171b1c8d5e085e07288acb652a6a4dc2e",
+    "tag": "v0.7.5-beta+rename+host+tuner+dumphdr+presetloc+dumpcache+meterGate+cacheclear+reopen+diag+midifirst+readback+chslice+dumpdrain+axe2+am4scenes+looper+gridgen+am4tempo+am4fw+am4tempoparam+am4tunercc+relayheal+quietMeters+vp4midi+am4dumpretry+alsaseqin+am4structnames+linuxmidi+am4boosttap+am4crossedcopy+am4keywrite+am4tunerkeep+am4tunerlease+serverguard+deviceorigins+replug+fcread+ownblocks+namcaptures+namonepiece+namheads+nambyte+gridcable+unitbeat+ownchannels+name60+am4nam+am4pitch+am4rates+evthost+am4snapshot+am4levels+am4quietread+fm9nam+keepfirst+vp4am4+vp4name+pulse+am4foot+fw2026+tunergive+dynalist+am4places+am4shift+vp4blocks+am4receipt+am4short",
+    "commit": "1f95dfa4783919ec111674743045e1ac6898587a",
     "branch": "claude/intelligent-keller-854qlw"
   },
   "forgefx-midi": {

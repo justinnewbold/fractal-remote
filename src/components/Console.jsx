@@ -1530,11 +1530,12 @@ function KnownBlockPanel({ block, channels, onError, onChanged, busy, focus }) {
         onError(
           res.unverified ? `${called} was sent, but the app couldn't read it back to check.` : `${called} didn't take.`
         )
-      const fresh = await blockParams(eid)
+      /* An AM4 asked for this knob by itself has said it took: the rest of the block is not read again (lib/forgefx.js readParam). */
+      const fresh = res.one ? null : await blockParams(eid)
       /* Another block, channel or scene came up while this was out: its
          values are not this read's to replace. */
       if (liveKey.current === key) {
-        setParams(fresh?.named || [])
+        setParams((prev) => (res.one ? prev.map((q) => (q.id === p.id ? { ...q, ...res.one } : q)) : fresh?.named || []))
         setLocal((prev) => {
           if (prev[p.id] !== next) return prev
           const copy = { ...prev }

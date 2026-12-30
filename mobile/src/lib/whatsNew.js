@@ -12,8 +12,16 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-30",
     "day": "30 December 2026",
-    "version": "3.0.85",
+    "version": "3.0.88",
     "lines": [
+      {
+        "text": "An AM4 or VP4 is asked for much less after you change a scene, a preset or a knob. Reading every block again could put a short gap in your sound, and drew Play a second time. Through a computer, this needs its app at 3.0.88 too.",
+        "only": null
+      },
+      {
+        "text": "Through a computer, a NAM or Pitch pedal that is off on an AM4 or VP4 now shows as off.",
+        "only": null
+      },
       {
         "text": "If your unit doesn’t say which preset it’s on for a moment, Next and Previous go on from the last one it was on. Next used to jump to the first preset, or back to song 1 of a setlist. The preset buttons on Play and a song’s notes stay where they were too.",
         "only": null

@@ -391,6 +391,7 @@ async function followGridNews() {
     /* A preset change's own chain read is coming, and carries all of it. */
     if (presetBusy()) return
     let states = null
+    const asked = boostAsked()
     if (driver?.sceneState) {
       try {
         states = await driver.sceneState()
@@ -404,7 +405,7 @@ async function followGridNews() {
        never draws is not taken for a new one at every announcement. */
     if (Array.isArray(states) && states.length) statusIds = new Set(states.map((x) => x.effectId))
     if (news === 'switch') {
-      layStates(states)
+      layStates(states, asked)
       gridSwitched = true
       return
     }
@@ -680,11 +681,12 @@ export async function refreshBlocks({ reloaded = false } = {}) {
   const era = vp4Era
   const gen = followGen
   const done = beginChainRead()
+  const asked = boostAsked()
   try {
     const list = await driver.presetBlocks()
     if (!Array.isArray(list)) return null
     noteChainRead(number, gen)
-    lastRead = { key: keyFor(number), number, list }
+    lastRead = { key: keyFor(number), number, list, asked }
     /*
      * Never over a chain up from memory, by a read that may not be its
      * preset's: one for the preset this window has since left, or one whose
@@ -732,12 +734,12 @@ export async function refreshBlocks({ reloaded = false } = {}) {
     set(reloaded ? { blocks: list, ...whose, editRev: state.editRev + 1 } : { blocks: list, ...whose })
     if (!held) takeVp4Name(number, era)
     /*
-     * And an AM4 amp's boost, straight after: the computer answers it out of
-     * the copy this read was made from. Not while another preset picked
-     * since is still loading (loadWaits), and not over a boost tapped since
-     * the last scene or preset sent (refreshBoost).
+     * And an AM4 amp's boost: it comes with the chain (takeBoost), or from a
+     * computer app older than 3.0.88 is read straight after. Not while
+     * another preset picked since is still loading (loadWaits), and not over
+     * a boost tapped since the last scene or preset sent (refreshBoost).
      */
-    if (!held) refreshBoost().catch(() => {})
+    if (!held) boostFrom(list, asked)
     return list
   } catch (err) {
     // The last known chain stays on screen: better than emptying it because
@@ -1035,7 +1037,8 @@ const markJudged = (n) => {
   } else set({ chainFor: n })
   syncChainBusy()
   /* And an AM4 amp's boost, now the chain is this preset's: the read held for judging skipped it (refreshBlocks), and the demo's, whose reads are all judged, had no word until a tap. */
-  refreshBoost().catch(() => {})
+  if (lastRead?.number === n && lastRead.key === keyFor(n)) boostFrom(lastRead.list, lastRead.asked)
+  else refreshBoost().catch(() => {})
 }
 function copyWasStale(number) {
   if (staleAgain === number) return
@@ -1074,6 +1077,7 @@ export async function refreshSceneState() {
   clock.clearTimeout(sceneRetryTimer)
   sceneRetryTimer = null
   let states = null
+  const asked = boostAsked()
   try {
     states = await driver.sceneState()
   } catch (err) {
@@ -1090,7 +1094,7 @@ export async function refreshSceneState() {
     sceneStateSoon()
     return state.blocks
   }
-  layStates(states)
+  layStates(states, asked)
   return state.blocks
 }
 
@@ -1110,13 +1114,14 @@ function sceneStateSoon() {
     sceneRetryTimer = null
     if (presetBusy() || run !== presetRun) return
     let states = null
+    const asked = boostAsked()
     try {
       states = await driver?.sceneState?.()
     } catch {
       states = null
     }
     if (presetBusy() || run !== presetRun) return
-    if (Array.isArray(states) && states.length) layStates(states)
+    if (Array.isArray(states) && states.length) layStates(states, asked)
     else chainRead = null
   }, SCENE_RETRY_MS)
 }
@@ -1180,8 +1185,8 @@ let vp4Era = 0
 const vp4Selecting = new Set()
 const vp4ReadFresh = (era) => era === vp4Era && vp4Selecting.size === 0
 
-/** A status read, laid over the chain on screen. */
-function layStates(states) {
+/** A status read, laid over the chain on screen. `asked`: boostAsked() as the read went out. */
+function layStates(states, asked) {
   statusIds = new Set(states.map((s) => s.effectId))
   const byId = new Map(states.map((s) => [s.effectId, s]))
   const before = state.blocks
@@ -1205,8 +1210,8 @@ function layStates(states) {
     return { ...b, bypassed, channel }
   })
   if (moved) set({ blocks: next })
-  /* A scene that moved an AM4's amp to a channel whose boost is not known: read it, as the chain read does after a scene on a real AM4 (the demo's scenes come this way). */
-  if (boostAmp() && !boostFor(state.boost, boostAtNow(), boostAmp())) refreshBoost().catch(() => {})
+  /* A scene that moved an AM4's amp to a channel whose boost is not known: read it, where the answer did not bring it (the demo's scenes come this way). */
+  if (!takeBoost(states, asked) && boostAmp() && !boostFor(state.boost, boostAtNow(), boostAmp())) refreshBoost().catch(() => {})
 }
 
 /* ------------------------------------------------- a preset change, once --- */
@@ -2328,6 +2333,24 @@ export async function refreshBoost() {
       refreshBoost().catch(() => {})
     }
   }
+}
+
+/* The boost that came with the pedals, as the amp's `boost` in the chain and after a scene: the phone's rig.takeBoost, the same, and its reasons there. True where there is nothing left to read. */
+export const boostAsked = () => ({ era: boostEra, run: presetRun, unit: unitEra, number: state.preset?.number, presses: boostPresses })
+function takeBoost(list, asked) {
+  const amp = readsBoost() ? boostAmp() : null
+  const on = amp ? list.find((b) => b.effectId === amp.effectId)?.boost : undefined
+  if (typeof on !== 'boolean' || loadWaits()) return false
+  if (asked.era !== boostEra || asked.unit !== unitEra || asked.run !== presetRun || (Number.isInteger(asked.number) && asked.number !== state.preset?.number)) return false
+  const at = boostAtNow()
+  const channel = amp.channel ?? null
+  if (asked.presses === boostPresses && !heldFor(at, channel)) set({ boost: keptBoost(at, channel, on) })
+  return true
+}
+
+/* The boost out of a chain just read, or read on its own where it is not in there. */
+export const boostFrom = (list, asked) => {
+  if (!takeBoost(list, asked)) refreshBoost().catch(() => {})
 }
 
 /* true or false, kept; undefined when nothing is kept: a tap since it was asked, or one still believed (boostHeld), or an answer with no Out Boost in it that can be shown (what the computer answers when its read of the preset failed), after which the next tap reads it again. The phone's rig.readBoost, the same. */

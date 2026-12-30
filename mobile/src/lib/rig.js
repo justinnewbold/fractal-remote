@@ -1746,7 +1746,8 @@ function markJudged(n) {
    * so the demo's AM4 amp, whose reads are all judged, had no word on it at
    * all until somebody tapped it.
    */
-  refreshBoost().catch(() => {})
+  if (lastRead?.key === keyFor(n)) boostFrom(lastRead.all, lastRead.asked)
+  else refreshBoost().catch(() => {})
 }
 function copyWasStale(number) {
   if (staleAgain === number) {
@@ -2753,9 +2754,10 @@ async function readBlocks(quiet) {
      * See device.presetBlocks for why the two differ.
      */
     const gen = followGen
+    const asked = boostAsked()
     const all = await device.presetBlocks()
     chainRead = { key, at: Date.now(), gen }
-    lastRead = { key, all }
+    lastRead = { key, all, asked }
     /* Read after all (chainMissed): the words about it go, and only those. */
     if (chainFault !== null && state.error === chainFault) set({ error: null, errorLink: false })
     chainAgainOver()
@@ -2799,12 +2801,13 @@ async function readBlocks(quiet) {
     chainForBefore = state.chainFor
     set(patch)
     /*
-     * And an AM4 amp's boost, straight after: the computer answers it out of
-     * the copy this read was made from. Not while another preset picked
-     * since is still loading (loadWaits), and not over a boost tapped since
-     * the last scene or preset sent (refreshBoost).
+     * And an AM4 amp's boost: it comes with the chain (takeBoost), or from a
+     * computer app older than 3.0.88 is read straight after, out of the copy
+     * this read was made from. Not while another preset picked since is
+     * still loading (loadWaits), and not over a boost tapped since the last
+     * scene or preset sent (refreshBoost).
      */
-    if (!held) refreshBoost().catch(() => {})
+    if (!held) boostFrom(all, asked)
     /* A pedal the AM4 never answered for (lib/bleWire am4Placed), asked again and again: it shows what it did, and is asked once more in a moment. */
     if (all.some((b) => b.unsure === true)) sceneStateSoon()
     return true
@@ -3060,6 +3063,7 @@ export async function refreshSceneState() {
   clearTimeout(sceneRetryTimer)
   sceneRetryTimer = null
   let states = null
+  const asked = boostAsked()
   try {
     states = await device.sceneState()
   } catch (err) {
@@ -3074,7 +3078,7 @@ export async function refreshSceneState() {
     sceneStateSoon()
     return false
   }
-  layStates(states)
+  layStates(states, asked)
   /* One of them never said, asked again and again (lib/bleWire am4Placed): laid as it was, so it is asked once more. */
   if (states.some((s) => s.unsure === true)) sceneStateSoon()
   return true
@@ -3106,6 +3110,7 @@ function sceneStateSoon(turn = 0) {
     sceneRetryTimer = null
     if (presetBusy() || run !== presetRun) return
     let states = null
+    const asked = boostAsked()
     try {
       states = await device.sceneState()
     } catch {
@@ -3113,7 +3118,7 @@ function sceneStateSoon(turn = 0) {
     }
     if (presetBusy() || run !== presetRun) return
     const read = Array.isArray(states) && states.length > 0
-    if (read) layStates(states)
+    if (read) layStates(states, asked)
     /* All of them said, or a scene tapped meanwhile has this asked again already. */
     if ((read && !states.some((s) => s.unsure === true)) || sceneRetryTimer !== null) return
     if (turn + 1 < waits.length) sceneStateSoon(turn + 1)
@@ -3121,8 +3126,8 @@ function sceneStateSoon(turn = 0) {
   }, waits[Math.min(turn, waits.length - 1)])
 }
 
-/** A status read, laid over both lists. */
-function layStates(states) {
+/** A status read, laid over both lists. `asked`: boostAsked() as the read went out. */
+function layStates(states, asked) {
   statusIds = new Set(states.map((s) => s.effectId))
   const byId = new Map(states.map((s) => [s.effectId, s]))
   /*
@@ -3139,10 +3144,9 @@ function layStates(states) {
   set({ blocks: state.blocks.map(lay), allBlocks: state.allBlocks.map(lay) })
   /*
    * A scene that moved an AM4's amp to a channel whose boost is not known
-   * (lib/am4-boost): read it. The chain read does this after every scene on
-   * a real AM4; this is the road a status read takes, the demo's among them.
+   * (lib/am4-boost): read it, where the answer did not bring it.
    */
-  if (boostAmp() && !boostFor(state.boost, boostAtNow(), boostAmp())) refreshBoost().catch(() => {})
+  if (!takeBoost(states, asked) && boostAmp() && !boostFor(state.boost, boostAtNow(), boostAmp())) refreshBoost().catch(() => {})
 }
 
 /*
@@ -3346,6 +3350,33 @@ export async function refreshBoost() {
       refreshBoost().catch(() => {})
     }
   }
+}
+
+/*
+ * THE BOOST THAT CAME WITH THE PEDALS. The computer app asks an AM4 for its
+ * amp's boost beside the amp's on and off (ForgeFX am4.ts #pedals), and says
+ * it as the amp's `boost` in the chain and after a scene. Reading it on its
+ * own was the amp's whole register after every scene and preset, which an
+ * AM4's sound is interrupted by (30 December 2026). True where there is
+ * nothing left to read: it was taken, or one tapped since the read went out,
+ * or still believed (boostHeld), is what is shown. `asked` is boostAsked()
+ * from before the read; the channel is the one the same answer gave.
+ */
+const boostAsked = () => ({ era: boostEra, run: presetRun, unit: unitEra, number: state.preset?.number, presses: boostPresses })
+function takeBoost(list, asked) {
+  const amp = readsBoost() ? boostAmp() : null
+  const on = amp ? list.find((b) => idOf(b) === idOf(amp))?.boost : undefined
+  if (typeof on !== 'boolean' || loadWaits()) return false
+  if (asked.era !== boostEra || asked.unit !== unitEra || asked.run !== presetRun || (Number.isInteger(asked.number) && asked.number !== state.preset?.number)) return false
+  const at = boostAtNow()
+  const channel = amp.channel ?? null
+  if (asked.presses === boostPresses && !heldFor(at, channel)) set({ boost: keptBoost(at, channel, on) })
+  return true
+}
+
+/* The boost out of a chain just read, or read on its own where it is not in there. */
+const boostFrom = (list, asked) => {
+  if (!takeBoost(list, asked)) refreshBoost().catch(() => {})
 }
 
 /*

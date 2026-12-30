@@ -1611,7 +1611,8 @@ export function BlockPanel({
       /* A unit that answered neither read of the check: the words say the app could not check, and a third read that fails the same way does not put its own words over them. */
       let fresh = null
       try {
-        fresh = await blockParams(eid)
+        /* An AM4 asked for this knob by itself has said it took: the rest of the block is not read again, which its sound is interrupted by (device.js oneKnob). */
+        if (!res.one) fresh = await blockParams(eid)
       } catch (err) {
         /*
          * Where the knobs follow the unit, a write the unit took and checked
@@ -1627,6 +1628,8 @@ export function BlockPanel({
       if (fresh) {
         setParams(fresh?.named || [])
         setEnums(fresh?.enums || [])
+      } else if (res.one) {
+        setParams((prev) => prev.map((q) => (q.id === p.id ? { ...q, ...res.one } : q)))
       } else {
         /*
          * NOTHING READ, SO THE ASKED VALUE STANDS (an independent read, 16
