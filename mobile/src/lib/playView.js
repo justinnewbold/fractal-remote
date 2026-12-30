@@ -24,7 +24,7 @@
  * tag. Always as PAGES of `count`, so the tiles stand still while a player
  * taps within a page, and turn only when the preset moves to the next page.
  *
- * His account first (lib/features PLAY_VIEWS_FOR_EVERYONE, lib/usePlayViews).
+ * Every account's (lib/features PLAY_VIEWS_FOR_EVERYONE, lib/usePlayViews); his alone at first.
  * This file imports nothing, so a test runs it whole.
  */
 export const VIEWS = Object.freeze(['rig', 'top', 'both', 'presets', 'scenes', 'stomps', 'setlist', 'switches'])
