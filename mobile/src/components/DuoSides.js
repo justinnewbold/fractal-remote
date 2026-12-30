@@ -39,7 +39,7 @@ export function TilesSide({ onBack }) {
   const [wide, setWide] = useState(0)
   const source = loadSource(sync)
   const tiles = hands
-    ? tilesFor({ source, count: Math.max(8, loadCount(sync)), current: hands.current, slots: hands.slots, order: hands.order, starred: hands.starred, sameColour: hands.colour })
+    ? tilesFor({ source, count: Math.max(8, loadCount(sync)), current: hands.from, slots: hands.slots, order: hands.order, starred: hands.starred, sameColour: hands.colour })
     : { numbers: [], source: 'around' }
   const rows = Math.max(1, Math.ceil(tiles.numbers.length / ACROSS))
   /* The grid's own room: the half, less the heading over the tiles and the gaps between rows. */

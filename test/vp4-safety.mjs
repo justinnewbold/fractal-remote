@@ -837,7 +837,7 @@ export function run(test) {
   test('Previous and Next on a VP4 step only through a setlist or the stars, and say why otherwise, at both ends', () => {
     const stage = flat('mobile/src/screens/Stage.js')
     assert.match(stage, /const noSlotSteps = vp4Here\(\)/)
-    assert.match(stage, /const landing = \(by\) => order \? stepTarget\(\{ source, current: preset\?\.number, delta: by, favourites, lists \}\) : noSlotSteps \? null : stepSlot\(preset\?\.number, by, caps\)/, 'the phone steps a VP4 slot by slot')
+    assert.match(stage, /const landing = \(by\) => order \? stepTarget\(\{ source, current: stepsFrom, delta: by, favourites, lists \}\) : noSlotSteps \? null : stepSlot\(stepsFrom, by, caps\)/, 'the phone steps a VP4 slot by slot')
     assert.match(stage, /if \(!order && noSlotSteps\) sayFault\(vp4StepWords\(caps\)\)/, 'the phone does not say why a VP4 cannot step')
     const gig = flat('src/components/Gig.jsx')
     assert.match(gig, /const noSlotSteps = vp4Here\(\)/)

@@ -114,7 +114,8 @@ export default function Setlists({ onBack, notes = false }) {
   }
 
   const current = preset?.number
-  const here = Number.isInteger(current)
+  /* A unit that isn't saying which preset it is on is -1: nothing to star or add. */
+  const here = Number.isInteger(current) && current >= 0
   const starred = here && favourites.includes(current)
   const inList = here && !!chosen && chosen.presets.includes(current)
 

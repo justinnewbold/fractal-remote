@@ -7,6 +7,7 @@ import { ANY_WAY_UP, clearSides } from '../lib/screenShape'
 import { deviceNoun } from '../lib/device-word'
 import { STARRED, listsFor, setSource, sourceFor } from '../lib/lists'
 import { nameOf, useNamesHeard } from '../lib/presetNames'
+import { lastKnown } from '../lib/lastKnown'
 import { useStored } from '../lib/store'
 import { useRig } from '../lib/rig'
 import { tick } from '../lib/feedback'
@@ -141,7 +142,7 @@ export function NotesPage({ style }) {
   const device = useRig(ofSlug)
   const preset = useRig(ofPreset)
   const [editing, setEditing] = useState(false)
-  const song = songNow({ source: sourceFor(device), lists: listsFor(device), current: preset?.number })
+  const song = songNow({ source: sourceFor(device), lists: listsFor(device), current: lastKnown(preset) })
   const step = noteSize()
   if (!song) {
     return (
