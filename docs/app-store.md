@@ -4627,8 +4627,10 @@ so take both).
 2026). Built for testers first, as 2.0.0 and 3.0.0 were (docs/expo-builds.md
 has the row; CLAUDE.md, *Or build them for testers first*). What it carries
 that an update cannot: the store's own review pop-up, two Android Bluetooth
-crash fixes, the Apple Watch's words while the tuner shows on the unit
-alone, and an Android phone that keeps going for its watch while locked.
+crash fixes, and the Apple Watch's words while the tuner shows on the unit
+alone. (An Android phone that keeps going for its watch while locked was in
+the first Android build, version code 19, and is out of the one that goes to
+Google: below.)
 
 THE iPHONE GOES FIRST, BY ITSELF: "can you submit the iOS to review so that
 will release automatically once it's done being checked by Apple?" (Justin,
@@ -4639,14 +4641,19 @@ after approval). Android's was handed to GrokBot the same day with
 docs/play-console/sheet-4-release.txt, first WITHOUT THE VIDEO, on his word
 ("send without video"), and GOOGLE WOULD NOT TAKE IT: the form's Save stays
 grey until its Video link has something in it, and the release cannot be
-saved without the form. Nothing was sent. The sheet asks for the link now.
+saved without the form. Nothing was sent.
+
+ANDROID GOES WITHOUT THE VIDEO, FROM A SECOND BUILD: "Yeah, let's skip the
+video for now. Just put it on the back burner for later on. ... go ahead and
+send the android build without that" (Justin, 30 December 2026). wear-wakes
+is on the shelf (docs/shelf/README.md) and the new build, version code 20,
+has no service for Google to ask about. docs/play-console/sheet-5-release.txt
+puts it in the draft in place of 19 and sends it.
 
 ### Before it can go to either store
 
-1. **Google wants a video first** (docs/wear/README.md, *Before the phone
-   build that wakes for the watch*: how to get this very build onto the
-   phone, what to film, and the words for the form). Until that form is
-   filled in, the Android build is not sent.
+1. **No video** (30 December 2026, above): the Android build that goes out
+   has nothing Google wants one for.
 2. **The iPhone's Tested on line** (`testedOn` in store/app-store/3.0.80.json):
    what it was really run on. On 29 December TestFlight had build 36 on no
    device (Show the texts says it), so the line names his iPhone with 3.0.0
@@ -4662,7 +4669,9 @@ saved without the form. Nothing was sent. The sheet asks for the link now.
    needs no change (*App Privacy*, above).
 4. **The Description's two lines that name the VP4** (*Description, the next
    App Store version*, above): in the file, as two swaps on what is live.
-5. **Release day's pull request**, with Android, on his word: the four patches into main in
+5. **Release day's pull request**, once 3.0.80 is live in BOTH stores: until
+   then the 3.0.0 copies take main's own update and the 3.0.80 copies the
+   second one, so nobody is left behind. The three patches into main in
    the README's order (store-review brings a package: `npm ci` in mobile
    from the patched lock, then `npm run notices`), the patch files and
    next-store.json deleted, the recorded fingerprint next-store.json's own.
@@ -4727,13 +4736,14 @@ Videos:
 
 ### Google Play release notes, 3.0.80
 
-467 of Play's 500 characters.
+417 of Play's 500 characters. "Your Wear OS watch works with the phone
+locked." was the fourth line until 30 December 2026: that part is on the
+shelf (docs/shelf/README.md), and not in the build that goes out.
 
 ```
 • Hold a pedal and tap its model’s name to pick another.
 • A dot shows where a knob started. Double-tap to go back.
 • Scene levels are knobs.
-• Your Wear OS watch works with the phone locked.
 • New amps, effects and cabs from the latest Fractal firmware.
 • Axe-Fx III Mark II and Turbo: all 1,024 presets.
 • Switch between units you’ve connected over Bluetooth with one tap.
@@ -4743,11 +4753,12 @@ Videos:
 
 ### Google Play App access, 3.0.80
 
-The whole note, in place of 3.0.0's, in docs/play-console/sheet-4-release.txt.
+The whole note, in place of 3.0.0's, in docs/play-console/sheet-5-release.txt.
 What changed: a VP4 is driven as an AM4 for every account (3.0.23), so
-nothing leaves it out; and three paragraphs after the NAM one, the watch
-(store/google-play/wear-drafts.md's, shorter), the service that keeps the
-phone going for it, and Google's review dialog.
+nothing leaves it out; and after the NAM paragraph, the watch
+(store/google-play/wear-drafts.md's, shorter, with the phone kept unlocked)
+and Google's review dialog. A paragraph on the foreground service was in it
+until 30 December 2026 and comes back with wear-wakes.
 
 ```
 This account has the full version.
@@ -4769,9 +4780,7 @@ Edit over Bluetooth or a USB cable, on any of those units: once connected, Play 
 
 NAM and TONE3000: on an Axe-Fx III, a VP4, an AM4 with firmware 3.00 or an FM9 with firmware 13.00, holding a NAM block on Play, or Settings → TONE3000, opens TONE3000 (tone3000.com, a third-party library of NAM captures) to search, preview and get a capture onto the unit. Searching and TONE3000's own sign-in page work in the demo, with a free TONE3000 account (this review account is not one); Preview and Get need a real unit with a NAM block. Settings → My rig → TONE3000 signs out of it, and so does the app's own Sign out.
 
-Wear OS watch: the watch app works through the phone app and has no sign-in of its own. Pair the watch with an Android phone that has this version, sign in on the phone with this account (or use the demo) and open Play. Then open Fractal Remote on the watch and swipe up or down between Scenes, Pedals, Presets, Tempo and Tuner. A scene or a pedal tapped on the watch changes on the phone's Play screen too; hold a pedal for its channels and quick edit. A Wear OS watch paired with an iPhone cannot use Google's watch link, and the watch app says so.
-
-Foreground service (connected device), new in this version: with a watch that has the app paired and a real unit connected, locking the phone or opening another app keeps the connection to the unit going, so the watch still works. It ends an hour after the last use, and Settings → Help → Wear OS watch → Watch works with the phone locked switches it off.
+Wear OS watch: the watch app works through the phone app and has no sign-in of its own. Pair the watch with an Android phone that has this version, sign in on the phone with this account (or use the demo) and open Play. Keep the phone unlocked, with Play on its screen: locked, the watch asks for the phone. Then open Fractal Remote on the watch and swipe up or down between Scenes, Pedals, Presets, Tempo and Tuner. A scene or a pedal tapped on the watch changes on the phone's Play screen too; hold a pedal for its channels and quick edit. A Wear OS watch paired with an iPhone cannot use Google's watch link, and the watch app says so.
 
 Review dialog, new in this version: after a preset is saved the app may show Google Play's own review dialog, on a phone that has had a unit connected on four different days, and at most every 120 days. Never in the demo.
 

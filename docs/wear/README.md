@@ -27,11 +27,12 @@ password, a file on his computer or a new Google robot.
   nothing the watch asks can be done. (Until phone app 3.0.76 the phone
   still answered "Play is listening" there, so the watch drew live tiles
   and lost every tap: 28 December 2026.) An Android phone is not woken by
-  the watch the way an iPhone is, until the build that carries
-  docs/pending/wear-wakes.patch: from it on the phone keeps the app going for
+  the watch the way an iPhone is, until a build carries
+  docs/shelf/wear-wakes.patch: from it on the phone keeps the app going for
   the watch while it is locked or another app is open, for an hour after
-  either was last used, with a switch on the watch's page in Settings
-  (docs/pending/README.md, *wear-wakes*, says how).
+  either was last used, with a switch on the watch's page in Settings. It is
+  written and on the shelf since 30 December 2026, until Justin makes the
+  video Google wants (docs/shelf/README.md).
 - **Android phones only.** A Wear OS watch paired with an iPhone cannot use
   Google's watch link, and the watch says so. And phones, not tablets: a
   Wear OS watch pairs with a phone, so an Android tablet shows none of the
@@ -284,7 +285,9 @@ with only his own account on it.
 
 ### Before the phone build that wakes for the watch
 
-The next Android build carries docs/pending/wear-wakes.patch, which keeps the
+ON THE SHELF SINCE 30 DECEMBER 2026 ("let's skip the video for now ... I don't
+wanna make a video yet"): 3.0.80 goes to Google without it, and nothing here
+is to do until he wants it back. docs/shelf/wear-wakes.patch keeps the
 app going for the watch with the phone locked. It uses a kind of service that
 Google Play wants declared before a build with it can be released: Play
 Console → Policy and programs → App content → Foreground service permissions.

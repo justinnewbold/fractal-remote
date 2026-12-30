@@ -611,19 +611,22 @@ moves to that number first.
 If only one store has 1.90.0 that day, leave it off until the other has it
 too: the emails go to iPhone and Android buyers alike.
 
-### Words changed in three emails on 11 December 2026, NOT deployed
+### Words changed in three emails on 11 December 2026: one is live, two are NOT deployed
 
 The 3.0.0 review (its 2.10) found three emails saying things that are no
-longer so. Their words are changed **in the repository only**. What goes
-out today is still the old words, and stays so until Justin has read the new
-ones and said yes, and each function is redeployed. Nothing deploys a
+longer so. **setup-reminder's are live since 30 December 2026** (version 8,
+"Yes, fix the emails", Justin). The other two's are changed **in the
+repository only**: what goes out is still the old words, and stays so until
+he has said yes to them and each function is redeployed. Nothing deploys a
 function on a merge.
 
-- **setup-reminder**: the Bluetooth paragraph said you can edit over it
-  "with no saving (save on the unit itself)". Saving from the app over
-  Bluetooth or a USB cable has been open to everybody since 2.0.1 (17
-  November 2026). It now says "…knobs, models and blocks on and off, and
-  save the preset from the app." Still no version number.
+- **setup-reminder** (LIVE): the Bluetooth paragraph said you can edit over it
+  "with no saving (save on the unit itself)", which has not been so since
+  2.0.1 (17 November 2026), and gave a VP4 "presets and scenes only", which
+  has not been so since 17 December. It now names the five units and says
+  "You can edit over it too: knobs, models and blocks on and off, and save
+  the preset from the app." Still no version number. The switch was left on
+  through the deploy, and no sample was sent: he had the words in the chat.
 - **grant-access** (the "You have full access" email): it said "you also
   need the free computer app, which holds the USB cable", which breaks the
   9 December rule that a computer is never said to be required. It now says

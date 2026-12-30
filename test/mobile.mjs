@@ -5523,6 +5523,34 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     }
   })
 
+  test('a patch put on the shelf is in no build, and still goes in on top of the ones that are', () => {
+    /*
+     * docs/shelf holds finished work that waits for something outside the
+     * code (wear-wakes: a video for Google Play, 30 December 2026). In
+     * web.yml's second run every patch of docs/pending is already in the
+     * tree, so there this asks whether it still goes in on top of them.
+     */
+    const root = fileURLToPath(new URL('../', import.meta.url))
+    if (!existsSync(join(root, 'docs/shelf'))) return
+    const readme = readFileSync(join(root, 'docs/shelf/README.md'), 'utf8')
+    const pending = readFileSync(join(root, 'docs/pending/README.md'), 'utf8')
+    const shelved = readdirSync(join(root, 'docs/shelf')).filter((f) => f.endsWith('.patch'))
+    assert.deepEqual([...readme.matchAll(/^\| `([^`]+\.patch)` \|/gm)].map((m) => m[1]).sort(), [...shelved].sort(), 'the shelf’s table and its patches are not the same list')
+    for (const name of shelved) {
+      assert.ok(!pending.includes(`| \`${name}\` |`) && !existsSync(join(root, 'docs/pending', name)), `${name} is on the shelf and waiting for a build at once`)
+      try {
+        execFileSync('git', ['apply', '--check', join('docs/shelf', name)], { cwd: root, stdio: 'pipe' })
+      } catch (err) {
+        assert.fail(`docs/shelf/${name} no longer applies: ${String(err.stderr || err.message).trim()}`)
+      }
+    }
+    /* Nothing that builds or publishes the app reaches for the shelf: only the wake-up's own check does. */
+    const flows = join(root, '.github/workflows')
+    const users = readdirSync(flows).filter((f) => readFileSync(join(flows, f), 'utf8').includes('docs/shelf'))
+    assert.deepEqual(users, ['wake-check.yml'], 'a workflow other than wake-check reads docs/shelf')
+    assert.ok(!readFileSync(join(root, 'scripts/apply-pending.sh'), 'utf8').includes('docs/shelf'))
+  })
+
   test('every name the phone uses is one that exists', () => {
     /*
      * THE HOLE THIS FILLS, dug twice, and the second one reached a stage.

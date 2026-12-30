@@ -35,7 +35,7 @@ const change = (file, from, to) => {
 
 if (process.argv[2] === 'before') {
   if (!existsSync(`${KT}/WearGoing.kt`)) {
-    console.error('::error::WearGoing.kt is not there: docs/pending/wear-wakes.patch is neither waiting nor in main')
+    console.error('::error::WearGoing.kt is not there: docs/shelf/wear-wakes.patch has not been put in, and it is not in main')
     process.exit(1)
   }
   copyFileSync('mobile/wake-check/App.standin.js', 'mobile/App.js')
