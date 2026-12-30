@@ -535,7 +535,7 @@ export function run(test) {
     assert.match(card, /\{signedIn && T3K_CATALOG_PAGE \? <Press label=\{busy === 'open' \? 'Opening…' : 'Browse TONE3000'\} sub="Every capture the NAM block can play, on its own page, with play buttons" disabled=\{!!busy\} onPress=\{\(\) => browse\(\)\} \/> : null\}/)
     /* A tone's own view: its picture, title, maker by picture and name, kind and format, the creator and licence, its description, and its captures. */
     const toneView = card.slice(card.indexOf('{signedIn && tone ? ('), card.indexOf("{signedIn && T3K_CATALOG_PAGE ? <Press label={busy === 'open'"))
-    for (const piece of ['source={{ uri: picture }}', "{tone.title || 'Untitled tone'}", '<Avatar uri={creatorImage(tone)} size={16} />', "{[madeBy, gearSaid(tone.gear), 'NAM'].filter(Boolean).join(' · ')}", '{gearNamed}', '{toneCredit(tone)}', '{String(tone.description)}', '{(models || []).map((m) => {', '{where.held ? BACK_TO_LIST_HELD : BACK_TO_LIST}', '{CAPTURES_HEAD}']) {
+    for (const piece of ['source={{ uri: picture }}', "{tone.title || 'Untitled tone'}", '<Avatar uri={creatorImage(tone)} size={16} />', "{[madeBy, gearSaid(tone.gear), 'NAM'].filter(Boolean).join(' · ')}", '{gearNamed}', '{toneCredit(tone)}', '{String(tone.description)}', '{(models || []).map((m) => {', '{where.held ? BACK_TO_LIST_HELD : BACK_TO_LIST}', '{u(capturesNote(where))}']) {
       assert.ok(toneView.includes(piece), `a tone’s view no longer has ${piece}`)
     }
     /* A sign-in TONE3000 no longer takes goes back to the sign-in view with a reason, in place of a list that can only fail. */
@@ -559,7 +559,7 @@ export function run(test) {
     /* A tone picked on TONE3000's own page opens here, but never over a capture that is going to the unit. */
     assert.match(card, /if \(!done\.toneId\) return if \(goingNow\(\)\) setSaid\(PICK_AFTER_SEND\) else load\(done\.toneId\)/)
     /* The words on the screen: no browser by name, nothing promised, nothing called a beta. */
-    for (const said of [words.PARTNER, words.SIGN_IN_AGAIN, words.BACK_TO_LIST, words.HOW_IT_WORKS, words.PICK_AFTER_SEND, words.PREVIEW, words.GET, words.CAPTURES_HEAD, words.CAPTURES_NOTE, ...words.STEPS, words.STEPS_FOOT]) {
+    for (const said of [words.PARTNER, words.SIGN_IN_AGAIN, words.BACK_TO_LIST, words.HOW_IT_WORKS, words.PICK_AFTER_SEND, words.PREVIEW, words.GET, words.CAPTURES_NOTE, ...words.STEPS, words.STEPS_FOOT]) {
       assert.ok(!/\b(Safari|Chrome|beta|soon|coming|official|this phone|this device)\b/i.test(said), said)
     }
     /* What names the device in hand is read when it is shown, by the device's own word. */
@@ -650,12 +650,15 @@ export function runPreviewAndGet(test) {
     assert.match(steps, /Preview puts it on the Axe-Fx III and plays it in NAM 1, so you hear it through your own rig\. Get puts it on the unit and leaves what you are playing alone\./)
     assert.match(steps, /Either way it goes into the unit’s first empty capture slot and stays there: the Axe-Fx III can only play a capture that is in a slot\./)
     /* And the view itself says it, where he is looking when he taps: not only the steps behind the ⓘ. */
-    assert.equal(words.CAPTURES_NOTE, 'Preview and Get both put the capture in an empty slot on the unit, and it stays there. Preview also plays it in NAM 1.')
-    assert.match(card, /<Text style=\{\{[^}]*\}\}>\{CAPTURES_HEAD\}<\/Text> <Text style=\{\{[^}]*\}\}>\{u\(capturesNote\(where\)\)\}<\/Text>/)
+    assert.equal(words.CAPTURES_NOTE, 'Both go on the unit and stay there. Preview also plays it in NAM 1.')
+    assert.match(card, /\{models && models\.length \? <Text style=\{\{[^}]*\}\}>\{u\(capturesNote\(where\)\)\}<\/Text> : null\}/)
+    /* TWO LINES AT THE MOST on a phone, forty letters to a line (his picture), with the unit's name in or not, and nothing else between a tone and its captures: a heading and seven lines had pushed both buttons off the screen (a customer, 30 December 2026). */
+    for (const at of [{}, { n: 1, held: true }, { n: 2, held: true, back: 'captures' }, { n: 1, held: true, back: 'channels' }]) assert.ok(said.capturesNote(at).length <= 80, said.capturesNote(at))
+    assert.match(card, /<Text numberOfLines=\{2\} style=\{\{[^}]*\}\}> \{String\(tone\.description\)\}/)
     /* No words of the usual kinds say a preview is not kept, in anything this view can show or read aloud. (A list of words: it catches these, not every way of saying it.) */
     /* In both places the page can be: on its own, and from a held NAM block, either one. */
     const places = [{ n: 1, held: false }, { n: 1, held: true }, { n: 2, held: true }]
-    const shown = `${steps} ${words.STEPS_FOOT} ${words.CAPTURES_HEAD} ${places.map((at) => `${said.stepsFor(at).join(' ')} ${said.stepsFoot(at)} ${said.capturesNote(at)} ${said.previewSays('X', at.n)} ${said.previewSays('X', at.n, true)} ${said.getSays('X', at)} ${said.getSays('X', { ...at, there: true })}`).join(' ')}`
+    const shown = `${steps} ${words.STEPS_FOOT} ${places.map((at) => `${said.stepsFor(at).join(' ')} ${said.stepsFoot(at)} ${said.capturesNote(at)} ${said.previewSays('X', at.n)} ${said.previewSays('X', at.n, true)} ${said.getSays('X', at)} ${said.getSays('X', { ...at, there: true })}`).join(' ')}`
     assert.ok(!/without keeping|try before|temporar|not (be )?kept|isn’t kept|isn't kept|removed after|goes away|quick listen|just listen/i.test(shown), shown)
     assert.equal((shown.match(/puts it on the Axe-Fx III/g) || []).length >= 3, true)
     /* What waits for a preset save is which block plays it, not the capture, which is in its slot already. */
@@ -682,7 +685,6 @@ async function wordsOf() {
     PICK_AFTER_SEND: one('PICK_AFTER_SEND'),
     PREVIEW: one('PREVIEW'),
     GET: one('GET'),
-    CAPTURES_HEAD: one('CAPTURES_HEAD'),
     CONTINUE: one('CONTINUE'),
     BACK_TO_LIST: one('BACK_TO_LIST'),
     HOW_IT_WORKS: one('HOW_IT_WORKS'),

@@ -261,6 +261,18 @@ export function run(test) {
     assert.deepEqual(asked, [PUT, ALL])
   })
 
+  test('Bluetooth: a setting asked by itself is read under the bits an AM4 lays over a small number: a list’s, and a whole step’s, never a knob’s place', async () => {
+    const e = await import('../mobile/src/lib/am4-edit.js')
+    const read = (p, wire) => e.registerFromEach(p.code, p.pidLow, new Map([[p.pidHigh, wire]])).values[p.pidHigh]
+    const all = ['amp', 'delay', 'reverb', 'drive'].flatMap((slug) => e.settingsOf(slug).map((p) => ({ ...p, code: { amp: 0x3a, delay: 0x46, reverb: 0x42, drive: 0x76 }[slug] })))
+    const mode = all.find((p) => p.label === 'Bypass Mode' && p.enumValues?.[3])
+    assert.deepEqual([read(mode, 0x7f03), read(mode, 3), read(mode, 0)], [3, 3, 0])
+    const step = all.find((p) => e.isWholeAm4(p) && p.min >= 0 && p.max < 256)
+    assert.deepEqual([read(step, 0x7f00 | step.max), read(step, step.max), read(step, 0x7f00 | 255)], [step.max, step.max, 0x7fff])
+    const knob = all.find((p) => p.label === 'Gain' || p.label === 'Mix')
+    assert.equal(read(knob, 0x7f03), 0x7f03)
+  })
+
   test('Bluetooth: one knob is asked by its own short question and is what the whole block says, for every knob of an amp and a drive', async () => {
     const { settingsOf } = await import('../mobile/src/lib/am4-edit.js')
     const random = seeded(31)

@@ -114,11 +114,16 @@ export const stepsFoot = ({ n = 1, held = false } = {}) =>
     ? `Which capture ${namBlockSaid(n)} plays, and its being switched on, are not saved until you save the preset. A capture already on the unit is never written over.`
     : 'For Preview, the preset you are on needs NAM 1 in it (with only NAM 2 there, Play it in NAM 2 is under the capture once it is on the unit). Which NAM block plays a capture is not saved until you save the preset, and a capture already on the unit is never written over.'
 
-/** On the view itself, over a tone's captures: on this unit a preview is kept. */
-export const capturesNote = ({ n = 1, held = false, back = 'knobs' } = {}) =>
-  held
-    ? `Preview plays a capture in ${namBlockSaid(n)}, so you hear it through your own rig. Get does the same and takes you back to ${backPlace(back)}. Either way the capture goes on the unit and stays there. If ${namBlockSaid(n)} is switched off in the scene you are on, it is switched on so you hear it.`
-    : `Preview and Get both put the capture in an empty slot on the unit, and it stays there. Preview also plays it in ${namBlockSaid(n)}.`
+/**
+ * On the view itself, over a tone's captures: two lines on a phone, no
+ * more. It was a heading and seven, and they pushed Preview and Get off the
+ * bottom of the screen: "Do you need all the verbiage above that? ... Or at
+ * least move the buttons up higher" (a customer, 30 December 2026, with a
+ * picture). The rest of it is in the steps, behind the ⓘ. What stays is
+ * what a tap cannot take back: on this unit a preview is kept.
+ */
+export const capturesNote = ({ n = 1, held = false } = {}) =>
+  held ? `Preview plays it in ${namBlockSaid(n)}. Get does too, then goes back. Both stay on the unit.` : `Both go on the unit and stay there. Preview also plays it in ${namBlockSaid(n)}.`
 
 /** What a screen reader says of Preview on a capture's line. `there`: the capture is on the unit already, so nothing is put there. */
 export const previewSays = (name, n = 1, there = false) => (there === true ? `Preview ${name}: plays it in ${namBlockSaid(n)}` : `Preview ${name}: puts it on the Axe-Fx III and plays it in ${namBlockSaid(n)}`)

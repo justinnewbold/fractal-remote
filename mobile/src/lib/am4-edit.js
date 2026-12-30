@@ -300,7 +300,8 @@ export function askOneKnob(code, id) {
  * read whole: one copy, the channel the block is on (chunksFromEach). A
  * switch's number is in the low byte, with bits of something else over it at
  * times (Bypass Mode 3 as 0x7F03), so one its list does not have is read
- * without them.
+ * without them, and so is a whole step past its top. In step with ForgeFX
+ * server/src/am4Block.ts am4FromOne.
  */
 export function registerFromEach(code, key, got) {
   const b = editBlock(code)
@@ -308,7 +309,8 @@ export function registerFromEach(code, key, got) {
   for (const p of settingsOf(b.slug)) {
     if (p.pidLow !== key || !got.has(p.pidHigh)) continue
     const wire = got.get(p.pidHigh)
-    values[p.pidHigh] = p.unit === 'enum' && !p.enumValues?.[wire] && p.enumValues?.[wire & 0xff] ? wire & 0xff : wire
+    const under = p.unit === 'enum' ? !p.enumValues?.[wire] && p.enumValues?.[wire & 0xff] : isWholeAm4(p) && wire > p.max && wire <= 0x7fff && (wire & 0xff) <= p.max
+    values[p.pidHigh] = under ? wire & 0xff : wire
   }
   return { count: 1, values }
 }
