@@ -294,7 +294,7 @@ export function run(test) {
     assert.ok(at('<Heading>Your adapter</Heading>') < at('{!cableWay && warningFor(b.unit) ? <Note tone="fault">{warningFor(b.unit)}</Note> : null}'))
     assert.ok(at('{!cableWay && warningFor(b.unit) ? <Note tone="fault">{warningFor(b.unit)}</Note> : null}') < at('{shown.map('))
     /* A unit on a USB cable keeps the cable's own list, with no unit or adapter tabs over it and no adapter's heat warning. */
-    assert.match(trouble, /const steps = cableWay \? \[\.\.\.cableSteps\(deviceNoun\(\), \{ jacks \}\)/)
+    assert.match(trouble, /const steps = cableWay \? \[\.\.\.cableSteps\(deviceNoun\(\), \{ jacks, os: Platform\.OS \}\)/)
 
     /* HOW TO CONNECT: the same two rows, and one adapter under them. */
     /* `look`: the look-only page's chips (7 December 2026) pick what is read, never the unit kept; null everywhere else. */

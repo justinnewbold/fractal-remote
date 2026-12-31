@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2026-12-30",
     "day": "30 December 2026",
-    "version": "3.0.89",
+    "version": "3.0.90",
     "lines": [
+      {
+        "text": "Unit on a USB cable into your phone or tablet, with no computer: the app connects to it by itself now. If your phone or tablet doesn’t see the unit, the app says so, with what to try. It used to stay on “Finding your computer…”.",
+        "only": null
+      },
       {
         "text": "AM4 and VP4, through a computer or a Pi: opening an amp or a pedal, or picking another model, could still put noise in your sound. The knobs are read a few at a time now, the way a NAM block’s always were. An amp’s take about a second to come up. The computer’s app needs to be at 3.0.89 too.",
         "only": null

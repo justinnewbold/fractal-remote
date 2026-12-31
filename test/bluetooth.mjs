@@ -19792,7 +19792,7 @@ export function run(test) {
     /* The hint under Connect says what the tap does: the cables it takes, by the same rule (lib/bluetooth cablesConnectTakes). */
     assert.match(page, /const takes = cablesConnectTakes\(listed\)/)
     assert.match(page, /: takes\.length \? cableListedHint\(takes\)/)
-    assert.match(page, /\{b\.phase === 'connecting' && cable \? <Hint>\{cableAway\(\) \? CABLE_AWAY : CABLE_CONNECTING_HINT\}<\/Hint> : null\} \{b\.phase === 'connecting' && !cable && !fixing \? \(/, 'the page sends a cable to Apple’s screen while it connects')
+    assert.match(page, /\{b\.phase === 'connecting' && cable \? <Hint>\{cableAway\(\) \? cableAwayLine\(deviceNoun\(\)\) : CABLE_CONNECTING_HINT\}<\/Hint> : null\} \{b\.phase === 'connecting' && !cable && !fixing \? \(/, 'the page sends a cable to Apple’s screen while it connects')
   })
 
   /*
@@ -19911,7 +19911,7 @@ export function run(test) {
     assert.match(page, /\{offerAdapterInstead \? <Press label=\{CABLE_TO_ADAPTER\} sub=\{CABLE_TO_ADAPTER_SUB\} height=\{52\} disabled=\{searching\} onPress=\{adapterInstead\} \/> : null\}/)
     assert.match(page, /const back = adapterInsteadOfCable\(\{ byHand: true \}\) if \(!back\) return find\(\{ cableFirst: false \}\)/, 'the page’s Use a Bluetooth adapter instead can take the cable back')
     /* The hint under Connect says what it does with the cable out. */
-    assert.match(page, /: cableOut \? cableAwayHint\(before \? adapterName\(before\) \|\| 'the Bluetooth adapter' : null\)/)
+    assert.match(page, /: cableOut \? cableAwayHint\(before \? adapterName\(before\) \|\| 'the Bluetooth adapter' : null, deviceNoun\(\)\)/)
     /* On: the way off is said for what is connected (lib/cableWords leaveWords). */
     assert.match(page, /const stop = leaveWords\(\{ cable, connected \}\)/)
     const W = await import('../mobile/src/lib/cableWords.js')
@@ -19922,13 +19922,13 @@ export function run(test) {
       assert.ok(!/^Stop using/.test(off.label), `“${off.label}” for ${cable ? 'a cable' : 'an adapter'} that is not connected`)
       assert.equal(off.label, 'Use the computer instead')
     }
-    assert.equal(W.leaveWords({ cable: true, connected: false }).sub, 'The USB cable isn’t plugged in')
+    assert.equal(W.leaveWords({ cable: true, connected: false }).sub, 'No unit seen on the USB cable')
     assert.equal(W.CABLE_TO_ADAPTER, 'Use a Bluetooth adapter instead')
-    assert.match(W.cableAwayHint('WIDI Jack'), /Plug it in to use it, or tap Connect to use WIDI Jack again\.$/)
-    assert.match(W.cableAwayHint(null), /tap Connect to find a Bluetooth adapter\.$/)
+    assert.match(W.cableAwayHint('WIDI Jack', 'iPad'), /^This iPad doesn’t see a unit on the USB cable\. .*plug it back in to use it, or tap Connect to use WIDI Jack again\.$/)
+    assert.match(W.cableAwayHint(null, 'iPad'), /tap Connect to find a Bluetooth adapter\.$/)
     assert.equal(W.cableLeftWords({ to: 'adapter', name: 'WIDI Jack' }), 'USB cable unplugged. Back to WIDI Jack.')
     assert.equal(W.cableLeftWords({ to: 'computer' }), 'USB cable unplugged. Back to the computer.')
-    for (const words of [W.CABLE_TO_ADAPTER, W.CABLE_TO_ADAPTER_SUB, W.cableAwayHint('X'), W.cableAwayHint(null), W.cableLeftWords({}), ...[true, false].flatMap((c) => [true, false].map((n) => W.leaveWords({ cable: c, connected: n }).label))]) {
+    for (const words of [W.CABLE_TO_ADAPTER, W.CABLE_TO_ADAPTER_SUB, W.cableAwayHint('X', 'iPad'), W.cableAwayHint(null, 'iPad'), W.cableAwayLine('iPad'), W.cableLeftWords({}), ...[true, false].flatMap((c) => [true, false].map((n) => W.leaveWords({ cable: c, connected: n }).label))]) {
       assert.ok(!/this phone|beta/i.test(words), `“${words}”`)
     }
     /*
@@ -20115,7 +20115,7 @@ export function run(test) {
     const jackSteps = W.cableSteps('iPad', { jacks: true })
     assert.match(jackSteps[0], /the black plug in MIDI IN and the white in MIDI OUT/, 'a USB MIDI cable is not told which plug goes where')
     assert.ok(!jackSteps.some((l) => /unit’s USB port/.test(l)), 'a USB MIDI cable is sent to the unit’s USB port')
-    assert.match(W.cableSteps('iPad')[0], /unit’s USB port/)
+    assert.match(W.cableSteps('iPad')[1], /unit’s USB port/)
     assert.match(W.CABLE_VP4_CANT_HEAR_JACKS, /black plug is in the VP4’s MIDI IN/)
     /* Phone & computer's note is the way it is set, never "connected" (it is drawn with the cable pulled out too), and keeps the computer the best way. */
     assert.ok(!/connected/i.test(W.cableComputerNote('iPad')), 'the note says connected whatever the link is doing')
@@ -20697,7 +20697,7 @@ export function run(test) {
     assert.ok(!/icon=/.test(button), 'the USB cable’s button wears a picture')
     assert.match(page, /const useCable = \(d\) => \{ if \(!canStart\) return arm\(\) chooseCableHere\(d\) \}/)
     assert.match(page, /\{cableButtons\} \{differentButton\} \{\/\* The unit chips are not drawn while it is on/, 'the button is not drawn while it is on')
-    assert.match(page, /\{cableButtons\} \{differentButton\} \{offerAdapterInstead \?/, 'the button is not drawn under Connect')
+    assert.match(page, /\{cableButtons\} \{\/\* Nothing on a USB cable that this device lists[^}]*\} \{b\.unit && cablesHere\(\) && !cables\.length && \(cable \|\| \(!b\.adapter && b\.unit !== 'fm3'\)\) \? <CableHelp still=\{cable\} \/> : null\} \{differentButton\} \{offerAdapterInstead \?/, 'the button is not drawn under Connect')
     /* How to connect, for the FM3: the cable way with no adapter, where a unit can plug in at all. */
     const ways = page.slice(page.indexOf('export function BluetoothWays('), page.indexOf('function Way('))
     assert.match(ways, /\{b\.unit === 'fm3' && cablesHere\(\) \? <Hint>\{FM3_CABLE_WAY\(deviceNoun\(\)\)\}<\/Hint> : null\}/)
@@ -20713,7 +20713,7 @@ export function run(test) {
     assert.match(trouble, /const fm3 = b\.unit === 'fm3' && cablesHere\(\) \? fm3CableLine\(deviceNoun\(\)\) : null/)
     /* A USB MIDI cable on the unit's MIDI jacks keeps its plug steps and the unit's MIDI settings; a unit on its own cable has its own steps. */
     assert.match(trouble, /const jacks = cable && midiJacks\(b\.adapter\)/)
-    assert.match(trouble, /\? \[\.\.\.cableSteps\(deviceNoun\(\), \{ jacks \}\), \.\.\.\(jacks \? \[settings, midi\] : \[\]\), fm3, ANOTHER_UNIT\]\.filter\(Boolean\)/, 'Troubleshooting has no steps for a cable')
+    assert.match(trouble, /\? \[\.\.\.cableSteps\(deviceNoun\(\), \{ jacks, os: Platform\.OS \}\), \.\.\.\(jacks \? \[settings, midi\] : \[\]\), fm3, ANOTHER_UNIT\]\.filter\(Boolean\)/, 'Troubleshooting has no steps for a cable')
     /* cablesHere, run: an iPhone always; Android only from the build whose module says listsUsb (docs/pending/android-usb-midi.patch). */
     for (const [os, mod, here] of [
       ['ios', { supported: () => true, devices: () => [], addListener: () => ({ remove() {} }) }, true],

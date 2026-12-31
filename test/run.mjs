@@ -7290,6 +7290,10 @@ console.log('\nAn AM4 after a press: only what the press changed is asked, never
 const { run: am4Quiet } = await import('./am4-quiet.mjs')
 am4Quiet(test)
 
+console.log('\nA unit on a USB cable with no computer: used by itself when it is there, and said when this device does not see it')
+const { run: cableWaiting } = await import('./cable-wait.mjs')
+cableWaiting(test)
+
 test('both file kinds are listed and told apart', async () => {
   // A .syx goes back to the unit verbatim; a design re-validates first. Load
   // treating one as the other would either corrupt or silently no-op.

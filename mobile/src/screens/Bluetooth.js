@@ -133,7 +133,6 @@ import {
 } from '../lib/bluetooth-gear'
 import { cablesIn, isCable } from '../lib/bleAdapters'
 import {
-  CABLE_AWAY,
   CABLE_CLOSE_AND_REOPEN,
   CABLE_CONNECTING_HINT,
   CABLE_ROW,
@@ -144,6 +143,7 @@ import {
   CABLE_VP4_CANT_HEAR,
   CABLE_VP4_CANT_HEAR_JACKS,
   cableAwayHint,
+  cableAwayLine,
   cableConnectingLine,
   cableKeptHint,
   cableListedHint,
@@ -157,6 +157,7 @@ import { deviceNoun } from '../lib/device-word'
 import { probeNow } from '../lib/link'
 import { useRig } from '../lib/rig'
 import { mayDriveBluetooth } from '../lib/unlock-rule'
+import { CableHelp } from '../components/CableWaiting'
 import Note from '../components/Note'
 import Press from '../components/Press'
 import Tabs from '../components/Tabs'
@@ -987,7 +988,7 @@ export default function BluetoothPage({ purchase, admin = false, onReport = null
             {!fixing && (b.phase === 'connecting' || (quiet && !footswitch)) ? <Hint>{howToClose(Platform.OS)}</Hint> : null}
             {reportable && quiet && !fixing ? <ReportThis onPress={() => onReport(said.line)} /> : null}
             {/* A unit on a USB cable: unplugged is said as unplugged, and it connects by itself when it is back (lib/bluetooth cableAway). */}
-            {b.phase === 'connecting' && cable ? <Hint>{cableAway() ? CABLE_AWAY : CABLE_CONNECTING_HINT}</Hint> : null}
+            {b.phase === 'connecting' && cable ? <Hint>{cableAway() ? cableAwayLine(deviceNoun()) : CABLE_CONNECTING_HINT}</Hint> : null}
             {b.phase === 'connecting' && !cable && !fixing ? (
               <Hint>
                 {shut
@@ -1094,7 +1095,7 @@ export default function BluetoothPage({ purchase, admin = false, onReport = null
                         ? takes.length && offlineInList(b.adapter)
                           ? cableListedHint(takes)
                           : cableOut
-                            ? cableAwayHint(before ? adapterName(before) || 'the Bluetooth adapter' : null)
+                            ? cableAwayHint(before ? adapterName(before) || 'the Bluetooth adapter' : null, deviceNoun())
                             : cableKeptHint(b.adapter.name)
                         : `Uses ${b.adapter.name || 'the adapter'}, the ${unitName(b.unit)}’s adapter from last time.`
                       : takes.length
@@ -1109,6 +1110,8 @@ export default function BluetoothPage({ purchase, admin = false, onReport = null
               {/* And the other unit's adapter small, under Connect's line, for somebody who did move it. */}
               {offerFromOther && !offerMain ? <Press label={takeFromOther(b.offer.name, b.unit)} sub={takeFromOtherSub(b.offer.unit)} height={52} disabled={searching} onPress={takeOffer} /> : null}
               {cableButtons}
+              {/* Nothing on a USB cable that this device lists: said, with what to try (lib/cableWait has the report). Not beside a Bluetooth adapter kept from last time, nor for an FM3, whose own USB port never lists. */}
+              {b.unit && cablesHere() && !cables.length && (cable || (!b.adapter && b.unit !== 'fm3')) ? <CableHelp still={cable} /> : null}
               {differentButton}
               {offerAdapterInstead ? <Press label={CABLE_TO_ADAPTER} sub={CABLE_TO_ADAPTER_SUB} height={52} disabled={searching} onPress={adapterInstead} /> : null}
             </View>
@@ -1448,7 +1451,7 @@ export function BluetoothTrouble({ onReport = null, way = null }) {
    * holding the adapter first, then the rest one tap away, every line kept.
    */
   const steps = cableWay
-    ? [...cableSteps(deviceNoun(), { jacks }), ...(jacks ? [settings, midi] : []), fm3, ANOTHER_UNIT].filter(Boolean)
+    ? [...cableSteps(deviceNoun(), { jacks, os: Platform.OS }), ...(jacks ? [settings, midi] : []), fm3, ANOTHER_UNIT].filter(Boolean)
     : [fix('nearby'), firstTimeLine(b.unit), fix('restart'), fix('bluetooth'), fix('forget'), fix('reopen'), own.plugs].filter(Boolean)
   const rest = cableWay
     ? []

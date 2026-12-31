@@ -73,7 +73,7 @@ export const CABLE_TO_ADAPTER_SUB = 'Instead of the USB cable'
  * switch either way (setBluetooth(false)).
  */
 export function leaveWords({ cable = false, connected = false } = {}) {
-  if (!connected) return { label: 'Use the computer instead', sub: cable ? 'The USB cable isn’t plugged in' : 'Goes back to the computer' }
+  if (!connected) return { label: 'Use the computer instead', sub: cable ? 'No unit seen on the USB cable' : 'Goes back to the computer' }
   return { label: cable ? 'Stop using the USB cable' : 'Stop using Bluetooth', sub: 'Goes back to the computer' }
 }
 
@@ -88,12 +88,24 @@ export const CABLE_EDIT_NOTE =
 /* The page, while it connects. */
 export const CABLE_CONNECTING_HINT = 'If this stays here, check the USB cable is in at both ends and the unit is switched on.'
 /* A cable chosen that is not plugged in now: it connects by itself when it is (bleLink heardDevices). */
-export const CABLE_AWAY = 'The USB cable isn’t plugged in. Plug it back in and it connects by itself.'
+export const cableAwayLine = (noun) => `This ${noun} doesn’t see a unit on the USB cable. Unplug the cable, plug it back in, and it connects by itself.`
 /* The page's Connect hint, off, with the cable kept not plugged in: Connect uses a Bluetooth adapter then (lib/bluetooth adapterInsteadOfCable). */
-export const cableAwayHint = (adapter) =>
-  adapter
-    ? `The USB cable isn’t plugged in. Plug it in to use it, or tap Connect to use ${adapter} again.`
-    : 'The USB cable isn’t plugged in. Plug it in to use it, or tap Connect to find a Bluetooth adapter.'
+export const cableAwayHint = (adapter, noun) =>
+  `This ${noun} doesn’t see a unit on the USB cable. Unplug the cable and plug it back in to use it, or tap Connect to ${adapter ? `use ${adapter} again` : 'find a Bluetooth adapter'}.`
+/*
+ * NOTHING SEEN ON A CABLE, SAID (lib/cableWait). "The cables and connection
+ * that worked previously had not changed ... It keeps saying "finding your
+ * computer"" (a customer with an AM4 plugged into an Android tablet, 31
+ * December 2026). The tablet had stopped listing the AM4, and every line of
+ * the app's was about a computer or a Bluetooth adapter. "Doesn't see", never
+ * "isn't plugged in": it was.
+ */
+export const CABLE_ASK = 'Using a USB cable?'
+export const CABLE_STILL_NOTHING = 'Still nothing?'
+export const cableUnseen = (noun, name = null) => (name ? `This ${noun} doesn’t see your ${name} on the USB cable.` : `This ${noun} doesn’t see a unit on one.`)
+export const cableUnseenKept = (noun, name) => `${cableUnseen(noun, name || 'unit')} Unplug the cable, plug it back in, and it connects by itself.`
+/* Under Use USB cable on the waiting screen: the unit that is there. */
+export const cableHereSub = (name, noun) => `${name || 'Your unit'} is plugged into this ${noun}`
 /* The waiting screen, after fifteen seconds. */
 export const CABLE_WAITING = 'Check the USB cable is in at both ends, and the unit is switched on.'
 /* Still nothing after a replug: what worked for the adapter (shared/bluetooth-gear CLOSE_AND_REOPEN), for the cable. */
@@ -186,7 +198,7 @@ export const CABLE_USE_HERE = 'Use the USB cable'
  * first, the colours as PLUGS_CHECK says them for an adapter's, and that it
  * carries both ways; the unit's own USB port is not in it.
  */
-export const cableSteps = (noun, { jacks = false } = {}) =>
+export const cableSteps = (noun, { jacks = false, os = null } = {}) =>
   jacks
     ? [
         `Plug the USB MIDI cable straight into this ${noun}, with no hub in between, and its MIDI plugs into the unit’s MIDI jacks: the black plug in MIDI IN and the white in MIDI OUT. Swapped, nothing gets through.`,
@@ -196,9 +208,12 @@ export const cableSteps = (noun, { jacks = false } = {}) =>
         CABLE_CLOSE_AND_REOPEN
       ]
     : [
-        `Plug the USB cable straight into the unit’s USB port and this ${noun}’s, with no hub in between.`,
-        `If the plugs don’t fit, use a cable with the right plug at each end, or a USB plug adapter for this ${noun}’s socket.`,
         'Switch the unit on, and wait for it to finish starting up.',
+        `Unlock this ${noun}, then unplug the USB cable and plug it back in: one end in the unit’s USB port, the other straight into this ${noun}, with no hub in between.`,
+        'Use a USB data cable. A charge-only cable fits but carries nothing.',
+        `If the plugs don’t fit, use a cable with the right plug at each end, or a USB plug adapter for this ${noun}’s socket.`,
+        `Restart this ${noun} with the cable unplugged, then plug it back in.`,
+        ...(os === 'android' ? [`Pull down this ${noun}’s notifications and tap the one about USB, if there is one. “USB controlled by” has to be this ${noun}, not the connected device.`] : []),
         CABLE_CLOSE_AND_REOPEN
       ]
 
