@@ -648,9 +648,10 @@ Under one question that covers how the app gets used, the gear, the settings
 and what goes wrong with the log (lib/gear-share-rules shareAllWords), a phone
 or tablet counts which screens are open and for how long, which kinds of button
 are pressed, and a few choices from Settings (public.feature_use,
-lib/feature-use-rules; anonymous, a tag made up for this, kept a year). HIS
-ACCOUNT ONLY until `USE_NOTES_FOR_EVERYONE`; opened, everybody who said Yes to
-the older words is asked once more. **Neither store's form changes.** Apple:
+lib/feature-use-rules; anonymous, a tag made up for this, kept a year). Every
+account's since 3.0.97 (`USE_NOTES_FOR_EVERYONE`), with no build in review at
+either store: everybody who said Yes to the older words is asked once more, and
+nothing is counted before the answer. **Neither store's form changes.** Apple:
 Product Interaction (App Functionality, Analytics; linked, which says more than
 these are), Device ID for the tag (App Functionality, Analytics; not linked) and
 Purchase History for full version or trial (App Functionality, Analytics) are
