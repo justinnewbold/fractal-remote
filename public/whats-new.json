@@ -3,8 +3,12 @@
     {
       "date": "2026-12-31",
       "day": "31 December 2026",
-      "version": "3.0.91",
+      "version": "3.0.93",
       "lines": [
+        {
+          "text": "If a VPN, an ad blocker or a Wi-Fi filter gets between the app and your account, you stay signed in, and the app says what to try. It used to sign you out and show “JSON Parse error”.",
+          "only": null
+        },
         {
           "text": "If you move or rename presets on your unit or in Fractal’s editor, the preset list puts the names right by itself now. It used to keep the old ones until you tapped Refresh. On an FM3, FM9 or Axe-Fx III over Bluetooth, the names on Play are put right too, and the ones that only said “…” fill in.",
           "only": null

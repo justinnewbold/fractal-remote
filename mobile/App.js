@@ -22,6 +22,7 @@ import Note from './src/components/Note'
 import AdapterStillAway from './src/components/AdapterStillAway'
 import Press from './src/components/Press'
 import NoComputerWords from './src/components/NoComputer'
+import UnlessPage from './src/components/UnlessPage'
 import SendLinkButton from './src/components/SendLinkButton'
 import TopBar from './src/components/TopBar'
 import WrongAccount from './src/components/WrongAccount'
@@ -3036,7 +3037,7 @@ function Waking({ link, long, onRetry, onSwitch, onTroubleshoot, onBluetooth, on
             </Note>
           ) : (
             <Note tone="warn">
-              Open the Fractal Remote app on the computer, and check the computer is awake.
+              <UnlessPage>Open the Fractal Remote app on the computer, and check the computer is awake.</UnlessPage>
             </Note>
           )}
           {/* Android's own question to turn it on (lib/bluetooth turnOnBluetooth), under the note that says it is off: the link connects the moment it is on. */}

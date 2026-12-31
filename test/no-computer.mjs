@@ -781,7 +781,7 @@ export function run(test) {
     const advice = card.slice(0, card.indexOf('</Toast>'))
     assert.match(
       advice,
-      /<Note tone="warn" onDismiss=\{\(\) => onPutAway\?\.\(\)\}> \{noComputer \? \( <NoComputerWords email=\{noComputer\.email\} \/> \) : \( <> Can’t reach your computer\. Open the Fractal Remote app on the computer, and check the computer is awake\. If it was working a moment ago, give it a minute: it comes back by itself\. <\/> \)\} <\/Note>/,
+      /<Note tone="warn" onDismiss=\{\(\) => onPutAway\?\.\(\)\}> \{noComputer \? \( <NoComputerWords email=\{noComputer\.email\} \/> \) : \( <UnlessPage> Can’t reach your computer\. Open the Fractal Remote app on the computer, and check the computer is awake\. If it was working a moment ago, give it a minute: it comes back by itself\. <\/UnlessPage> \)\} <\/Note>/,
       'the play screen says the new words without a definite no, or lost today’s'
     )
     assert.match(advice, /<Press label="Look for the computer again" height=\{44\} onPress=\{\(\) => onLookAgain\?\.\(\)\} \/>/, 'Look for the computer again went')
@@ -795,7 +795,7 @@ export function run(test) {
     assert.match(waking, /const noneSaid = Boolean\(noComputer\) && !bluetooth && elsewhere === false/, 'the waiting screen says it over Bluetooth, or before the account warning has answered')
     assert.match(
       waking,
-      /\) : elsewhere \? \( <Note tone="fault">[\s\S]*?<\/Note> \) : noneSaid \? \( <Note tone="warn"> <NoComputerWords email=\{noComputer\.email\} \/> <\/Note> \) : \( <Note tone="warn"> Open the Fractal Remote app on the computer, and check the computer is awake\. <\/Note> \)\}/,
+      /\) : elsewhere \? \( <Note tone="fault">[\s\S]*?<\/Note> \) : noneSaid \? \( <Note tone="warn"> <NoComputerWords email=\{noComputer\.email\} \/> <\/Note> \) : \( <Note tone="warn"> <UnlessPage>Open the Fractal Remote app on the computer, and check the computer is awake\.<\/UnlessPage> <\/Note> \)\}/,
       'the waiting screen puts the new words before the account warning, or lost today’s'
     )
     /* Look again is its own component since 7 November 2026, which says it is looking (App.js LookAgain, held in test/mobile.mjs). */
@@ -808,7 +808,7 @@ export function run(test) {
     assert.match(
       settings,
       /* And, since 7 November 2026, the other way first, over the new words (NoComputerOtherWay: Bluetooth, where it is offered). */
-      /\{link === 'no-answer' && elsewhere \? \( <Note tone="fault">[\s\S]*?<\/Note> \) : noneSaid \? \( <> \{\/\*[^*]*\*\/\} <NoComputerOtherWay \/> <Note tone="warn"> <NoComputerWords email=\{noComputer\.email\} \/> <\/Note> <\/> \) : link === 'no-answer' \? \( <Note tone="warn"> Open the Fractal Remote app on the computer, and check the computer is awake\. <\/Note> \) : null\}/,
+      /\{link === 'no-answer' && elsewhere \? \( <Note tone="fault">[\s\S]*?<\/Note> \) : noneSaid \? \( <> \{\/\*[^*]*\*\/\} <NoComputerOtherWay \/> <Note tone="warn"> <NoComputerWords email=\{noComputer\.email\} \/> <\/Note> <\/> \) : link === 'no-answer' \? \( <Note tone="warn"> <UnlessPage>Open the Fractal Remote app on the computer, and check the computer is awake\.<\/UnlessPage> <\/Note> \) : null\}/,
       'Setup puts the new words before the account warning, or lost today’s'
     )
     assert.match(app, /noComputer=\{noComputer\} \/\* As the top bar says it[^*]*\*\/ link=\{shownLink\.link\}/, 'Setup is not told')

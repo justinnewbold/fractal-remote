@@ -226,7 +226,7 @@ async function relayOnABench(end, { picked = null, many = null, legacy = false, 
     'nothing.mjs':
       "import * as clock from './clock.mjs'\n" +
       'export const logged = []\nexport const logDebug = (...a) => { logged.push(a.filter((x) => x !== undefined).join(" ")) }\n' +
-      'export const notForever = (...a) => fetch(...a)\nexport const decode = async (p) => p.body\n' +
+      "export const accountFetch = (...a) => fetch(...a)\nexport const pageWords = () => 'a page'\nexport const decode = async (p) => p.body\n" +
       `export const kept = ${JSON.stringify(disk)}\n` +
       /* How the disk answers a read, and how many reads it was asked: \`disk.slow\` may be changed by a test. */
       `export const disk = { slow: ${JSON.stringify(slow)}, reads: 0 }\n` +
@@ -253,7 +253,7 @@ async function relayOnABench(end, { picked = null, many = null, legacy = false, 
           ["from './project'", "from './project.mjs'"],
           ["from './decode'", "from './nothing.mjs'"],
           ["from './retry'", "from './retry.mjs'"],
-          ["from './notForever'", "from './nothing.mjs'"],
+          ["from './accountFetch'", "from './nothing.mjs'"],
           ["from './socketWatch'", "from './socketWatch.mjs'"],
           ["from './relay-rules'", "from './relay-rules.mjs'"],
           ["from './confirm-code'", "from './confirm-code.mjs'"],

@@ -49,13 +49,13 @@ const MOST = 200
 const NO_REASON = 'no reason given'
 
 /** The system's reason as the log takes it: one line with no control or direction characters, the device's own address out, cut with a mark. */
-function tidy(reason) {
+export function tidy(reason, most = MOST) {
   const flat = reason
     .replace(/[\s\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ')
     .replace(/ from \/\S+ \(port \d+\)/g, '')
     .trim()
   /* Cut by the 200, and never through the middle of one character (an emoji is two of the 200). */
-  return flat.length > MOST ? `${flat.slice(0, MOST).replace(/[\ud800-\udbff]$/, '')}…` : flat
+  return flat.length > most ? `${flat.slice(0, most).replace(/[\ud800-\udbff]$/, '')}…` : flat
 }
 
 /** A close as the log says it: "1006 (Connection reset)", "1006 (no reason given)", or null where it says nothing. */

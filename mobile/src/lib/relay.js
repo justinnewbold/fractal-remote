@@ -26,7 +26,7 @@ import { logDebug } from './debugLog'
 import { DEFAULT_PROJECT } from './project'
 import { decode } from './decode'
 import { withRetry } from './retry'
-import { notForever } from './notForever'
+import { accountFetch, pageWords } from './accountFetch'
 import { socketWatch } from './socketWatch'
 import {
   RELAY_GRACE,
@@ -165,7 +165,7 @@ let proofFrom = null
 function supabase() {
   if (!client) {
     client = createClient(DEFAULT_PROJECT.url, DEFAULT_PROJECT.anonKey, {
-      global: { fetch: notForever },
+      global: { fetch: accountFetch },
       /*
        * A socket that died quietly — the phone stepped from wifi to cellular,
        * the screen locked — is only found out by a missed heartbeat, and the
@@ -202,7 +202,7 @@ export async function signIn({ email, password }) {
      account with that email yet (SignIn says so). `notConfirmed` is the
      email never confirmed, which SignIn offers to send again. */
   if (error) {
-    throw Object.assign(new Error(explainAuth(error.message)), {
+    throw Object.assign(new Error(error.message === pageWords() ? pageWords({ signingIn: true }) : explainAuth(error.message)), {
       noMatch: error.code === 'invalid_credentials' || /invalid login/i.test(error.message || ''),
       notConfirmed: notConfirmed(error)
     })

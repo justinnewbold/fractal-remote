@@ -89,6 +89,8 @@ const keptSignIn = ({ id = CUSTOMER, ago = 600, refresh = 'refresh-1' } = {}) =>
  *                would, by then with the signal back (whatever mode is set);
  *   'refused'  — the account service answers, and turns the renewal away with
  *                `net.code`;
+ *   'page'     — somebody else answers in its place, with `net.page` (its
+ *                status, its type, its words and what it calls its server);
  *   'ok'       — it answers, and renews.
  *
  * A password sign-in (the token grant that is not a renewal) is counted in
@@ -101,7 +103,8 @@ const keptSignIn = ({ id = CUSTOMER, ago = 600, refresh = 'refresh-1' } = {}) =>
  * runner waits well under a second for them.
  */
 const NET = `
-  export const net = { mode: 'offline', code: 'refresh_token_not_found', asked: [], renewals: 0, passwords: 0, held: [], tick: () => {} }
+  export const PAGE = { status: 403, type: 'text/html; charset=UTF-8', server: 'cloudflare', text: '<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body>Your IP: 203.0.113.9</body></html>' }
+  export const net = { mode: 'offline', code: 'refresh_token_not_found', page: PAGE, asked: [], renewals: 0, passwords: 0, held: [], tick: () => {} }
   net.release = () => {
     for (const fail of net.held.splice(0)) fail(new TypeError('Network request failed'))
   }
@@ -112,10 +115,11 @@ const NET = `
     const at = new URL(String(url))
     net.asked.push((options.method || 'GET') + ' ' + at.pathname)
     if (net.mode === 'captive') return new Promise((_, fail) => net.held.push(fail))
-    if (['offline', 'timeout', 'down'].includes(net.mode)) net.tick()
+    if (['offline', 'timeout', 'down', 'page'].includes(net.mode)) net.tick()
     if (net.mode === 'offline') throw new TypeError('Network request failed')
     if (net.mode === 'timeout') throw new Error('The account service timed out.')
     if (net.mode === 'down') return new Response('<html>502 Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' })
+    if (net.mode === 'page') return new Response(net.page.text, { status: net.page.status, headers: { 'content-type': net.page.type, ...(net.page.server ? { server: net.page.server } : {}) } })
     if (at.pathname === '/auth/v1/token' && at.searchParams.get('grant_type') === 'password') {
       net.passwords += 1
       const exp = Math.floor(Date.now() / 1000) + 3600
@@ -173,7 +177,7 @@ function clockOff() {
  * supabase-js, built on the first question, reads the phone and tries the
  * renewal there and then, as it does on the phone.
  */
-async function relayOnABench({ disk = {}, mode = 'offline' } = {}) {
+async function relayOnABench({ disk = {}, mode = 'offline', page = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kept-session-'))
   const files = {
     'package.json': '{ "type": "module" }',
@@ -181,7 +185,12 @@ async function relayOnABench({ disk = {}, mode = 'offline' } = {}) {
     'storage.mjs':
       `export const disk = new Map(Object.entries(${JSON.stringify(disk)}))\n` +
       'export default { getItem: async (k) => (disk.has(k) ? disk.get(k) : null), setItem: async (k, v) => { disk.set(k, String(v)) }, removeItem: async (k) => { disk.delete(k) } }\n',
-    'nothing.mjs': 'export const logDebug = () => {}\nexport const decode = async (p) => p.body\nexport const withRetry = (fn) => fn()\n',
+    'nothing.mjs': 'export const lines = []\nexport const logDebug = (...a) => { lines.push(a.filter((x) => x !== undefined).join(" | ")) }\nexport const decode = async (p) => p.body\nexport const withRetry = (fn) => fn()\n',
+    /* The phone's own way of asking the account service, as it is, over the bench's network. */
+    'accountFetch.mjs': read('mobile/src/lib/accountFetch.js')
+      .replace("from './debugLog'", "from './nothing.mjs'")
+      .replace("from './notForever'", "from './net.mjs'")
+      .replace("from './socketWatch'", "from './socketWatch.mjs'"),
     'relay-rules.mjs': read('shared/relay-rules.mjs'),
     'confirm-code.mjs': read('shared/confirm-code.mjs'),
     'account-name.mjs': read('shared/account-name.mjs'),
@@ -196,7 +205,7 @@ async function relayOnABench({ disk = {}, mode = 'offline' } = {}) {
     ["from './project'", "from './project.mjs'"],
     ["from './decode'", "from './nothing.mjs'"],
     ["from './retry'", "from './nothing.mjs'"],
-    ["from './notForever'", "from './net.mjs'"],
+    ["from './accountFetch'", "from './accountFetch.mjs'"],
     ["from './socketWatch'", "from './socketWatch.mjs'"],
     ["from './relay-rules'", "from './relay-rules.mjs'"],
     ["from './confirm-code'", "from './confirm-code.mjs'"],
@@ -217,6 +226,7 @@ async function relayOnABench({ disk = {}, mode = 'offline' } = {}) {
   const at = (f) => pathToFileURL(join(dir, f)).href
   const { net } = await import(at('net.mjs'))
   net.mode = mode
+  if (page) net.page = { ...net.page, ...page }
   net.tick = () => {
     benchClock.ahead += 10_000
   }
@@ -226,6 +236,9 @@ async function relayOnABench({ disk = {}, mode = 'offline' } = {}) {
   return {
     relay,
     net,
+    /* The page's own words and whether one was the last answer (lib/accountFetch), and the log. */
+    fetch: await import(at('accountFetch.mjs')),
+    lines: (await import(at('nothing.mjs'))).lines,
     disk: store,
     /* Whose sign-in the phone holds, and with which renewal token: what supabase-js wrote, read back. */
     kept: () => {
@@ -467,6 +480,153 @@ export function run(test) {
     } finally {
       await bench.done()
     }
+  })
+
+  test('a web page in place of the account service’s answer signs nobody out: the phone goes in as that account, and renews itself once the page is gone', async () => {
+    /*
+     * A customer, 31 December 2026: a page answered the renewal, supabase-js
+     * read a refusal that was not JSON as the account service's no and took
+     * the sign-in off the phone, and the sign-in screen that came up said
+     * "JSON Parse error: Unexpected character: <". The guards that answer so:
+     * a block page, a rate limit's page and its one line of text, a page that
+     * says it is fine, and one for a path that is not there.
+     */
+    const pages = [{}, { status: 429 }, { status: 429, type: 'text/plain; charset=UTF-8', text: 'error code: 1015' }, { status: 200 }, { status: 404, server: '' }]
+    for (const page of pages) {
+      const which = `${page.status || 403} ${page.type || 'text/html'}`
+      const bench = await relayOnABench({ disk: { [KEY]: keptSignIn() }, mode: 'page', page })
+      try {
+        assert.equal(await bench.relay.keptSession(), CUSTOMER, `${which}: a page in the way put a paid customer at the sign-in screen`)
+        assert.ok(bench.net.asked.includes('POST /auth/v1/token'), `${which}: the renewal was never asked for`)
+        assert.deepEqual(bench.kept(), { id: CUSTOMER, refresh: 'refresh-1' }, `${which}: a page took the sign-in off the phone`)
+        assert.equal(await bench.relay.restoreSession(), null, 'the relay takes a sign-in it could not renew for a good one')
+        assert.equal(bench.fetch.pageInTheWay(), true, `${which}: the waiting screen is not told`)
+
+        bench.net.mode = 'ok'
+        bench.pass(61_000)
+        assert.equal(await bench.relay.restoreSession(), CUSTOMER, `${which}: the sign-in was not renewed once the page was gone`)
+        assert.equal(bench.net.renewals, 1)
+        assert.equal(bench.fetch.pageInTheWay(), false, 'the waiting screen still blames a page that has gone')
+      } finally {
+        await bench.done()
+      }
+    }
+  })
+
+  test('a web page at the sign-in screen is said in words, the password is not blamed, and the account service’s own no is said as before', async () => {
+    const bench = await relayOnABench({ mode: 'page' })
+    const { relay, net, fetch: page } = bench
+    const email = 'player@example.com'
+    const saidBy = async (going) => going.then(() => 'nothing', (err) => err)
+    try {
+      const refused = await saidBy(relay.signIn({ email, password: 'pass<word1' }))
+      assert.equal(refused.message, 'A web page answered in place of the account service, so your password wasn’t checked. A VPN, an ad blocker or the Wi-Fi’s own filter can cause that. Turn it off or use another network, then try again.')
+      assert.equal(refused.noMatch, false, 'the paywall takes a page for "no such account"')
+      assert.equal(refused.notConfirmed, false)
+      const plain = 'A web page answered in place of the account service. A VPN, an ad blocker or the Wi-Fi’s own filter can cause that. Turn it off or use another network, then try again.'
+      assert.equal(page.pageWords(), plain)
+      const others = {
+        signUp: () => relay.signUp({ email, password: 'password1' }),
+        sendPasswordReset: () => relay.sendPasswordReset(email),
+        resendConfirmation: () => relay.resendConfirmation(email),
+        confirmWithCode: () => relay.confirmWithCode({ email, code: '123456' })
+      }
+      for (const [name, ask] of Object.entries(others)) assert.equal((await saidBy(ask())).message, plain, `${name} shows something else for a page`)
+
+      /* The account service's own gateway with nobody behind it: its trouble, and nothing of a VPN. */
+      net.page = { ...net.page, status: 522 }
+      assert.match((await saidBy(relay.signIn({ email, password: 'password1' }))).message, /^The account service is having trouble at its end\./)
+      assert.equal(page.pageInTheWay(), false, 'an outage is blamed on the player’s network')
+
+      /* Its own no, in JSON, is its own no. */
+      net.page = { status: 400, type: 'application/json', text: JSON.stringify({ code: 'invalid_credentials', message: 'Invalid login credentials' }) }
+      const wrong = await saidBy(relay.signIn({ email, password: 'password1' }))
+      assert.equal(wrong.message, 'Email or password didn’t match.')
+      assert.equal(wrong.noMatch, true)
+      /* And one that does not say what it is stays its own, as it always was. */
+      assert.equal(page.notTheirs({ path: '/auth/v1/token', ok: false, type: null }), false)
+      /* Plain text anywhere but the sign-in's address is somebody's file, not a guard; a page is a page everywhere. */
+      assert.equal(page.notTheirs({ path: '/storage/v1/object/x.txt', ok: false, type: 'text/plain' }), false)
+      assert.equal(page.notTheirs({ path: '/auth/v1/token', ok: true, type: 'text/plain' }), false)
+      assert.equal(page.notTheirs({ path: '/rest/v1/rpc/note_log', ok: true, type: 'Text/HTML' }), true)
+
+      net.mode = 'ok'
+      assert.equal(await relay.signIn({ email, password: 'password1' }), CUSTOMER, 'a good sign-in is refused')
+    } finally {
+      await bench.done()
+    }
+  })
+
+  test('the log says who answered in the account service’s place, once a minute, and nothing of the player', async () => {
+    const bench = await relayOnABench({ mode: 'page' })
+    const { relay, net, lines, fetch: page } = bench
+    const about = () => lines.filter((l) => l.includes('a web page answered'))
+    const ask = async () => {
+      await assert.rejects(relay.signIn({ email: 'player@example.com', password: 'secret<1' }))
+      await new Promise((go) => setTimeout(go, 20))
+    }
+    try {
+      const told = []
+      const stop = page.onPageInTheWay(() => told.push(page.pageInTheWay()))
+      await ask()
+      assert.deepEqual(about(), ['relay | a web page answered in place of the account service | 403, “Attention Required! | Cloudflare”, from cloudflare: /auth/v1/token'])
+      await ask()
+      assert.equal(about().length, 1, 'eight tries at a renewal are eight lines')
+      bench.pass(61_000)
+      await ask()
+      assert.equal(about().length, 2, 'said once and never again')
+      net.page = { ...net.page, status: 200, server: '', text: '<html><body>Sign in to use this Wi-Fi</body></html>' }
+      await ask()
+      assert.match(about()[2], /\| 200, no title: \/auth\/v1\/token$/, 'a different page inside the minute is not said')
+      assert.ok(!/player|secret|203\.0\.113/.test(lines.join('\n')), 'the sign-in, or the address a block page shows, is in the log')
+
+      /* Told once for each change, and no more once it has stopped listening. */
+      net.mode = 'ok'
+      await relay.signIn({ email: 'player@example.com', password: 'password1' })
+      assert.deepEqual(told, [true, false])
+      stop()
+      net.mode = 'page'
+      await ask()
+      assert.equal(told.length, 2)
+      /* No signal at all says nothing of a page. */
+      net.mode = 'offline'
+      await assert.rejects(relay.signIn({ email: 'player@example.com', password: 'password1' }))
+      assert.equal(page.pageInTheWay(), false, 'a page seen at home is still blamed at a gig with no signal')
+
+      assert.equal(page.whoAnswered({ status: 403, page: '<title>Blocked 203.0.113.9 and 2001:db8:0:1::9\u202e</title>', server: 'filter\r\nx' }), '403, “Blocked [address] and [address]”, from filter x')
+      assert.equal(page.whoAnswered({ status: 429, page: 'error code: 1015', server: 'cloudflare' }), '429, “error code: 1015”, from cloudflare')
+      assert.ok(page.whoAnswered({ status: 403, page: `<title>${'x'.repeat(250)}</title>` }).length < 100, 'a page can fill the log')
+      /* Whose photo it was is never in it. */
+      net.mode = 'page'
+      bench.pass(61_000)
+      await assert.rejects(page.accountFetch('https://x.supabase.co/storage/v1/object/profile-photos/0b6c7a51/photo.jpg?t=1'))
+      await new Promise((go) => setTimeout(go, 20))
+      assert.match(about().at(-1), /: \/storage\/v1\/object$/)
+    } finally {
+      await bench.done()
+    }
+  })
+
+  test('where a page is in the way, no screen gives advice about a computer nobody can reach', async () => {
+    /* The one component the three places wrap that advice in (test/no-computer.mjs holds them to it), run with what it asks stood in for. */
+    const src = read('mobile/src/components/UnlessPage.js')
+      .replace("import { useSyncExternalStore } from 'react'", 'const useSyncExternalStore = (watch, now) => { watch(() => {}); return now() }')
+      .replace("import { onPageInTheWay, pageInTheWay, pageWords } from '../lib/accountFetch'", "const page = globalThis.__page\nconst onPageInTheWay = () => {}\nconst pageInTheWay = () => page.there\nconst pageWords = () => 'the page’s words'")
+    assert.ok(!/from '/.test(src), 'it asks something new; this test reads it')
+    globalThis.__page = { there: false }
+    try {
+      const { default: UnlessPage } = await import(`data:text/javascript,${encodeURIComponent(src)}`)
+      assert.equal(UnlessPage({ children: 'the advice' }), 'the advice')
+      globalThis.__page.there = true
+      assert.equal(UnlessPage({ children: 'the advice' }), 'the page’s words')
+    } finally {
+      delete globalThis.__page
+    }
+    for (const file of ['mobile/App.js', 'mobile/src/screens/Stage.js', 'mobile/src/screens/Settings.js']) {
+      assert.equal(read(file).split('<UnlessPage>').length, 2, `${file} gives the advice whatever is in the way`)
+    }
+    /* And the account's one client asks that way, nothing else. */
+    assert.match(read('mobile/src/lib/relay.js'), /createClient\(DEFAULT_PROJECT\.url, DEFAULT_PROJECT\.anonKey, \{\s*global: \{ fetch: accountFetch \}/)
   })
 
   test('Sign out leaves no sign-in on the phone, even made with no signal on one that had run out', async () => {
