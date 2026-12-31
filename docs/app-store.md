@@ -4637,7 +4637,8 @@ will release automatically once it's done being checked by Apple?" (Justin,
 29 December 2026). Its texts are written by store-text and it is sent by
 store-submit (CLAUDE.md, *THE iPHONE'S 3.0.80 GOES FIRST*). SENT TO APPLE 29
 December 2026 (store-submit run 52588974920: WAITING_FOR_REVIEW, release
-after approval). Android's was handed to GrokBot the same day with
+after approval). APPROVED AND LIVE 31 December 2026, 00:11 UTC, by Apple's own
+listing. Android's was handed to GrokBot the same day it was sent, with
 docs/play-console/sheet-4-release.txt, first WITHOUT THE VIDEO, on his word
 ("send without video"), and GOOGLE WOULD NOT TAKE IT: the form's Save stays
 grey until its Video link has something in it, and the release cannot be
