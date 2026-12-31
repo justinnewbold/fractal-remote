@@ -28,7 +28,7 @@ import { DEFAULT_SLUG, deviceSlug, isAm4Like, unitMoved } from './device-slug'
 import { MARK_TWO_COUNT, MARK_TWO_FROM, couldBeMarkTwo, offersMarkTwo, onUpperPreset, provesMarkTwo, withMarkTwo, withoutMarkTwo } from './slots'
 import { rememberMarkTwo } from './markTwo'
 import { setColourUnit } from './looks'
-import { adopt as adoptNames, forget as forgetNames, learn as learnName, nameOf } from './presetNames'
+import { adopt as adoptNames, forget as forgetNames, heardName, learn as learnName, nameOf } from './presetNames'
 import { forget as forgetControls } from './paramIndex'
 import { forgetSceneNames, recallSceneNames, rememberSceneNames, sceneNamesKnown } from './sceneNameCache'
 import { subscribeHostSeen, subscribeRemoteEvents, subscribeRemoteState } from './relay'
@@ -2091,6 +2091,26 @@ function takePreset(fresh) {
   if (answered) lastAt = fresh.number
   set({ preset: withLast(fresh, lastAt), ...(fresh?.number === -1 ? { unit: 'silent' } : answered && state.unit !== 'missing' ? { unit: 'present' } : {}) })
   if (answered) seenOnPreset(fresh.number)
+  if (answered) keepUnitsName(fresh)
+}
+
+/*
+ * AND THE PRESET LIST TAKES THE NAME. "The preset list on the left side
+ * doesn't completely correspond to the actual preset" (a customer's FM9 over
+ * Bluetooth, 31 December 2026): this name went up at the top of Play, off the
+ * unit, and the list beside it went on with the one it had kept for the slot
+ * from before he moved his presets (lib/presetNames, WHAT THE UNIT SAYS).
+ *
+ * Only a unit whose one answer carries the number and the name together, so
+ * no name can land under the preset it was stepped away from: an FM3, FM9 and
+ * Axe-Fx III, an AM4, and a VP4 driven as one. Not between two computers
+ * (seenOnPreset), and never the demo's. A name changed here and not saved yet
+ * is what takePreset has already put in the answer's place, above.
+ */
+const NAMED_IN_ONE = ['fm3', 'fm9', 'axefxiii', 'am4', 'vp4am4']
+function keepUnitsName(fresh) {
+  if (!unitSettled || isDemo() || !NAMED_IN_ONE.includes(state.deviceSlug)) return
+  if (heardName(device.nameOwner(state.deviceSlug), fresh.number, fresh.name, { empty: fresh.empty === true }) === 'changed') logDebug('names', `the name kept for preset ${fresh.number} was not the unit's: the unit's is up now`)
 }
 
 /*

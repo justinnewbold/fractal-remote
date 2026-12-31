@@ -219,6 +219,8 @@ export const WAIT = {
   scene: 700,
   tempo: 700,
   preset: 1500,
+  /* A stored preset's name asked about again (nameWaits), which nobody is waiting for: a tap behind it waits no longer than this. */
+  nameCheck: 600,
   sceneName: 1000,
   status: 1500,
   tunerPoll: 300,
@@ -366,6 +368,8 @@ export const OWN_OLDER_PC_MS = 600
 export const PC_BURST_MS = 300
 /** The AM4 is asked one stored name at a time, at least this far apart. */
 export const NAME_GAP_MS = 600
+/* How long nothing but the footswitch watch has been on the line before Play's own names are asked about again (nameWaits). */
+export const NAME_CALM_MS = 3000
 /*
  * SEVERAL OF AN AM4'S QUESTIONS CLOSE TOGETHER (askEach): how fast a MIDI
  * cable carries an answer, 31,250 baud and ten bits a byte, and the unit's
@@ -1307,6 +1311,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   let tracing = null
   /* When the last write of this device's ended (end): a block report this soon after it is that write's (REPORT_OWN_MS). */
   let wroteEnd = -Infinity
+  /* When anything but the footswitch watch, or a name asked about again, was last on the line (nameWaits). */
+  let busyAt = -Infinity
 
   /*
    * PLAY GOES FIRST, AND ITS READS STAY TOGETHER. With Edit beside Play both
@@ -1917,6 +1923,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     }
     current = job
     job.started = time.now()
+    if (job.priority !== PRI.poll) busyAt = job.started
     /* What comes in while it is out, by kind: said if it goes unanswered (`cameBack`). `framed` is how many of the bytes the messages counted account for. */
     job.came = { bytes: 0, framed: 0, own: 0, elsewhere: 0, parts: 0, receipts: 0, short: 0, others: 0, last: null }
     /* Whoever asked may need to know when it really left, which can be long after it was asked for (a capture slot's question waits behind Play: namSlotHead). */
@@ -2272,6 +2279,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     if (current !== job) return
     if (job.timer !== undefined) time.clearTimeout(job.timer)
     current = null
+    if (job.priority !== PRI.poll) busyAt = time.now()
     if (job.priority === PRI.write || job.priority === PRI.editWrite) wroteEnd = time.now()
     /* An AM4 has answered something asked after a change: that change's receipt should have come first (passed). */
     else if (am4 && job.back) passed(answering?.t ?? job.started)
@@ -4305,6 +4313,20 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   }
 
   /*
+   * A NAME THE LIST ALREADY HAS, OR PLAY'S, ASKED ABOUT AGAIN (lib/nameCheck,
+   * `how.check`): the lowest thing on the line. It goes only when nothing is
+   * on it or waiting, the unit is answering and the app is on the screen
+   * (polls), it is given less time than a name somebody is waiting for, and
+   * where Play asks (`calm`) nothing but the footswitch watch has been on the
+   * line for NAME_CALM_MS, so none goes out in the seconds around a tap, a
+   * scene or a preset. Otherwise nothing is sent, and the error says so
+   * (`skipped`): whoever asked tries again later.
+   */
+  const nameWaits = (how) =>
+    current !== null || waiting.length > 0 || draining() || captureBusy || tuner.on || checking || quiet() || !answered || !polls.on || (how.calm === true && time.now() - busyAt < NAME_CALM_MS)
+  const lineBusy = () => failure('The line is busy: the name is asked for again in a moment.', 409, { skipped: true })
+
+  /*
    * A STORED SLOT'S NAME, OR NOTHING — NEVER A BLANK.
    *
    * The phone files whatever this answers under the unit's name, on disk. A
@@ -4314,8 +4336,9 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * (After any preset question goes unanswered, this one waits for the late
    * answer to pass rather than take it: see heldFor.)
    */
-  async function gen3StoredName(n) {
+  async function gen3StoredName(n, how = null) {
     presetNumber(n)
+    const check = how?.check === true
     if (numberedOff) throw unsupported()
     /*
      * A PRESET FROM 512 UP IS ONLY ON AN AXE-FX III MARK II (the one unit
@@ -4332,7 +4355,9 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
      */
     const upper = n >= EVERY_GEN3_HOLDS
     if (upper && upperOff) throw noSuchPreset(n, upperRefused)
-    const got = await ask(buildGetPresetName(model, n), (f) => parsePresetName(f, model), WAIT.preset, `preset ${n}’s name`)
+    if (check && nameWaits(how)) throw lineBusy()
+    const got = await ask(buildGetPresetName(model, n), (f) => parsePresetName(f, model), check ? WAIT.nameCheck : WAIT.preset, `preset ${n}’s name`, check ? { priority: 'poll' } : undefined)
+    if (got === SKIPPED) throw lineBusy()
     /*
      * And a unit that says nothing about them, twice, having never named one:
      * each silence holds the line for a whole wait, and a list scrolled past
@@ -5410,12 +5435,14 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
   let nameAt = -Infinity
   let quietUntil = 0
   let nameChain = Promise.resolve()
-  function am4NameOf(n) {
+  function am4NameOf(n, how = null) {
+    const check = how?.check === true
     const run = nameChain.then(async () => {
       const wait = Math.max(nameAt + NAME_GAP_MS, quietUntil) - time.now()
       if (wait > 0) await pause(wait)
+      if (check && nameWaits(how)) return SKIPPED
       try {
-        const got = await ask(buildAm4StoredName(n), parseAm4StoredName, WAIT.am4Name, `${am4LocationCode(n)}’s name`)
+        const got = await ask(buildAm4StoredName(n), parseAm4StoredName, WAIT.am4Name, `${am4LocationCode(n)}’s name`, check ? { priority: 'poll' } : undefined)
         if (got === null) quietUntil = time.now() + LATE_MS
         return got
       } finally {
@@ -5426,9 +5453,10 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
     return run
   }
 
-  async function am4StoredName(n) {
+  async function am4StoredName(n, how = null) {
     presetNumber(n)
-    const got = await am4NameOf(n)
+    const got = await am4NameOf(n, how)
+    if (got === SKIPPED) throw lineBusy()
     if (rejected(got)) throw refusedBy(got.rejected)
     if (!got) throw timedOut()
     /* '<EMPTY>' is a slot the unit says is empty: that blank is the truth. */
@@ -8506,7 +8534,8 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
       if (path === '/preset/scene-state') return am4 ? am4SceneNow : gen3SceneState
       if (part[0] === 'presets' && isNum(part[1])) {
         const n = Number(part[1])
-        if (part.length === 2) return () => (am4 ? am4StoredName(n) : gen3StoredName(n))
+        /* One asked about again holds nothing of Edit's back, as Edit's own requests do not (editWaits): nobody is waiting for it. */
+        if (part.length === 2) return Object.assign(() => (am4 ? am4StoredName(n, opts) : gen3StoredName(n, opts)), opts?.check === true ? { edit: true } : {})
         /* The AM4 says the scene names of the preset it is on and of no other:
            never as a summary, which Play asks of the slots either side of
            this one. */

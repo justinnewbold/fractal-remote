@@ -994,10 +994,10 @@ const saysOriginal = (number) => {
   } catch {}
 }
 
-export async function presetName(number) {
+export async function presetName(number, how) {
   let res
   try {
-    res = await remoteRequest(`/presets/${number}`)
+    res = await remoteRequest(`/presets/${number}`, how)
   } catch (e) {
     if (e?.original && number >= 512) saysOriginal(number)
     throw e
@@ -1015,6 +1015,40 @@ export async function presetName(number) {
   const name = typeof res?.name === 'string' ? res.name : null
   if (name === null) return { number, name: null, empty: false }
   return { number, name: cleanPresetName(name), empty: isEmptySlotName(name) }
+}
+
+/*
+ * A NAME ALREADY IN THE LIST, ASKED OF THE UNIT AGAIN (lib/nameCheck).
+ *
+ * `namesCheckable` is where that may be done: the rows of the preset list on
+ * any unit that can name a preset it is not on, over its own wire, and on an
+ * FM3, FM9 or Axe-Fx III through a computer too, where a name is one small
+ * question; and the names Play shows (`play`) only on those three over
+ * Bluetooth or the cable, where the wire asks on an empty line and nowhere
+ * else. Never in the demo, whose presets nobody moves, and never on a plain
+ * VP4, which names no preset it is not on.
+ */
+const SMALL_NAMES = ['fm3', 'fm9', 'axefxiii']
+export function namesCheckable(slug) {
+  if (!slug || demoDevice() || onVp4) return { list: false, play: false }
+  const small = SMALL_NAMES.includes(slug)
+  const wire = Boolean(bluetoothWire())
+  return { list: wire || small, play: wire && small }
+}
+const NAME_CHECKS = Object.freeze({ list: Object.freeze({ check: true }), play: Object.freeze({ check: true, calm: true }) })
+/**
+ * The unit's own word for one slot: `{ name, empty }`, or null where it gave
+ * none: a blank through a computer is a unit that said nothing (the engine
+ * never fails on silence), and an answer for another slot is not this one's.
+ * Throws as any read does; `skipped` on the error is the wire saying the line
+ * was in use and nothing was sent.
+ */
+export async function checkPresetName(number, { play = false } = {}) {
+  const res = await remoteRequest(`/presets/${number}`, play ? NAME_CHECKS.play : NAME_CHECKS.list)
+  if (typeof res?.name !== 'string' || (Number.isInteger(res.number) && res.number !== number)) return null
+  const name = cleanPresetName(res.name)
+  const empty = isEmptySlotName(res.name) || (!name && Boolean(bluetoothWire()))
+  return name || empty ? { name, empty } : null
 }
 
 /**

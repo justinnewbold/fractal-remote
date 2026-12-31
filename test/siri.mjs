@@ -347,7 +347,7 @@ async function demoOnTheBench(unit = 'fm3') {
     /* The device's own storage, empty: lib/markTwo asks it whether this device knows its Axe-Fx III is a Mark II (never the demo's unit). */
     'store.js': 'const kept = new Map()\nexport const sync = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)) } }\nexport const hydrate = async () => {}\n',
     'markTwo.js': esm(lib('markTwo.js')),
-    'presetNames.js': 'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const nameOf = () => undefined\n',
+    'presetNames.js': 'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const heardName = () => false\nexport const nameOf = () => undefined\n',
     'paramIndex.js': 'export const forget = () => {}\n',
     'sceneNameCache.js':
       'export const forgetSceneNames = () => true\nexport const recallSceneNames = async () => []\nexport const rememberSceneNames = () => true\nexport const sceneNamesKnown = async () => false\n',

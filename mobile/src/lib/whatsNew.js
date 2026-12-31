@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2026-12-31",
+    "day": "31 December 2026",
+    "version": "3.0.91",
+    "lines": [
+      {
+        "text": "If you move or rename presets on your unit or in Fractal’s editor, the preset list puts the names right by itself now. It used to keep the old ones until you tapped Refresh. On an FM3, FM9 or Axe-Fx III over Bluetooth, the names on Play are put right too, and the ones that only said “…” fill in.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-30",
     "day": "30 December 2026",
     "version": "3.0.90",

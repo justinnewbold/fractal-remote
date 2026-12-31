@@ -652,7 +652,7 @@ async function stackOnABench({ pick = null } = {}) {
     'bleSwitch.js': "export const bluetoothWire = () => null\nexport const bluetoothOn = () => false\nexport const overBluetooth = (caps) => caps?.via === 'bluetooth'\n",
     'bleLink.js': 'export const pokeBluetooth = () => {}\nexport const startBluetoothLink = () => {}\nexport const stopBluetoothLink = () => {}\n',
     'lineage.js': 'export const withLineage = (x) => x\n',
-    'presetNames.js': 'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const nameOf = () => undefined\n',
+    'presetNames.js': 'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const heardName = () => false\nexport const nameOf = () => undefined\n',
     'paramIndex.js': 'export const forget = () => {}\n',
     'sceneNameCache.js': 'export const forgetSceneNames = () => true\nexport const recallSceneNames = async () => []\nexport const rememberSceneNames = () => true\nexport const sceneNamesKnown = async () => false\n',
     'notForever.js': 'export const notForever = (...a) => fetch(...a)\n',

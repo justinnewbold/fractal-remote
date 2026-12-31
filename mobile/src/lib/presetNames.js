@@ -23,8 +23,9 @@ import { hydrate, sync } from './store'
  * and the queue drains only while that count is above zero. Without it, closing
  * the picker after a scroll would leave the unit reading presets for the next
  * half-minute while somebody is playing — work nobody can see the result of.
- * What has already been read is kept: names do not go stale, and coming back to
- * the list should not mean reading them again.
+ * What has already been read is kept, and coming back to the list does not mean
+ * waiting for it again. It does go stale, though: see "WHAT THE UNIT SAYS",
+ * below.
  *
  * AND MOST OF THEM ARE NEVER READ FROM HERE AT ALL. "When selecting presets for
  * the first time, it scrolls through and has to load them all as you're
@@ -62,6 +63,34 @@ let onScreen = []
  * disk until then, dropped once the unit has answered.
  */
 const blanked = new Map()
+
+/*
+ * WHAT THE UNIT SAYS WINS OVER WHAT WAS KEPT.
+ *
+ * "The preset list on the left side doesn't completely correspond to the
+ * actual preset" (a customer's FM9 over Bluetooth, 31 December 2026: his
+ * screen said "Texas/XTC" at the top and "Fried BE-100" for the same slot in
+ * the list beside it). A name once kept here was never asked for again, so
+ * presets moved or renamed on the unit or in Fractal's editor kept their old
+ * names in every list, in Next and Previous and in a setlist, until Refresh.
+ *
+ * So the unit's own answers come in here from two places: which preset it is
+ * on, with that preset's name (rig takePreset, `heardName`), and the rows on
+ * show, asked again quietly (lib/nameCheck). `saidAt` is when the unit last
+ * said a slot's name itself, and only that: a name off the disk or out of the
+ * computer's list has none.
+ */
+const saidAt = new Map()
+/*
+ * And the computer's copy does not undo it. The computer keeps a name the
+ * same way this phone did, so its list goes on saying the old one, and every
+ * reconnect takes that list in with the computer winning. `hostSays` is what
+ * its list last said for a slot (this run), `overruled` the word of its list
+ * the unit has contradicted (kept on disk): the same word again is not news.
+ * A different one is: a preset saved at the computer lands there first.
+ */
+const hostSays = new Map()
+const overruled = new Map()
 
 /** How many mounted screens are waiting on these. Zero stops the drain. */
 let interest = 0
@@ -111,6 +140,8 @@ async function drain() {
       try {
         const got = await presetName(n)
         blanked.delete(n)
+        /* Through a computer a unit that said nothing comes back as a blank too, so a blank is not the unit's word (saidAt), and is asked about again. */
+        if (got.empty || got.name) unitSaid(n, got.empty ? '' : got.name)
         names.set(n, got.empty ? '' : got.name)
         persist()
         announce()
@@ -199,7 +230,50 @@ export function learn(n, name) {
   names.set(n, cleanPresetName(name))
   persist()
   announce()
+  unitSaid(n, cleanPresetName(name))
 }
+
+/* The unit's word for a slot, against the computer's: see WHAT THE UNIT SAYS. `was`: what was kept, which is the computer's word where its list has not been heard yet. */
+function unitSaid(n, name, was) {
+  saidAt.set(n, Date.now())
+  const theirs = hostSays.has(n) ? hostSays.get(n) : overruled.has(n) ? overruled.get(n) : was
+  if (theirs === undefined) return
+  if (theirs === name) overruled.delete(n)
+  else overruled.set(n, theirs)
+}
+
+/**
+ * A slot's name as the unit has just said it itself: the preset it is on
+ * (rig takePreset), or a row asked about again (lib/nameCheck). Taken over
+ * whatever was kept. 'changed' where another name was kept, 'new' where none
+ * was, false where nothing changed.
+ *
+ * `owner` is the unit it came from, and one that is not the unit these names
+ * are for is dropped. A blank is no answer (through a computer a unit that
+ * said nothing reads so) unless `empty` says the unit called the slot empty.
+ */
+export function heardName(from, n, name, { empty = false } = {}) {
+  if (!from || from !== owner || !Number.isInteger(n) || n < 0 || typeof name !== 'string') return false
+  const said = empty ? '' : cleanPresetName(name)
+  if (!said && !empty) return false
+  const was = names.has(n) ? names.get(n) : blanked.get(n)
+  unitSaid(n, said, was)
+  blanked.delete(n)
+  if (names.get(n) === said) return false
+  names.set(n, said)
+  persist()
+  announce()
+  return was === undefined ? 'new' : 'changed'
+}
+
+/** When the unit itself last said this slot's name, on this run; never, for one off the disk or the computer's list. */
+export const saidWhen = (n) => saidAt.get(n) ?? -Infinity
+
+/** The unit these names are for, and the rows the preset list last said were in front of somebody (none while no list is up): what lib/nameCheck goes by. */
+export const namesOwner = () => owner
+export const rowsOnShow = () => (interest > 0 ? onScreen : [])
+/** Whether a name is being read for the first time, or is waiting to be: those go before any row is asked about again. */
+export const readingNames = () => draining || queue.length > 0
 
 /** Whether the unit stopped answering while names were being read. */
 export const readFailed = () => failed
@@ -238,6 +312,8 @@ let saveTimer = null
 
 /* What is known, and what a refresh has taken off the screen but not yet replaced. */
 const onDisk = () => ({ ...Object.fromEntries(blanked), ...Object.fromEntries(names) })
+/* One unit's part of the disk copy: `over` is the computer's words the unit has contradicted (overruled), left out where there are none. */
+const keptNow = () => ({ at: tookHostAt, names: onDisk(), ...(overruled.size ? { over: Object.fromEntries(overruled) } : {}) })
 
 /**
  * Write what is known to disk, coalesced: a scroll learns names one at a time
@@ -249,7 +325,7 @@ function persist() {
   saveTimer = setTimeout(() => {
     saveTimer = null
     const all = readDisk()
-    all[owner] = { at: tookHostAt, names: onDisk() }
+    all[owner] = keptNow()
     sync.setItem(KEY, JSON.stringify(all))
   }, 500)
 }
@@ -260,7 +336,7 @@ export const flushPersist = () => {
   clearTimeout(saveTimer)
   saveTimer = null
   const all = readDisk()
-  all[owner] = { at: tookHostAt, names: onDisk() }
+  all[owner] = keptNow()
   sync.setItem(KEY, JSON.stringify(all))
 }
 
@@ -275,8 +351,13 @@ export const flushPersist = () => {
  * were saved, still said those slots were empty — and every reconnect took
  * that copy in again, over names the unit had just given. Only the unit can
  * say a slot is empty: a read of the slot does that, and still does.
+ *
+ * NOR DOES THE COMPUTER'S OLD WORD WIPE OUT THE UNIT'S NEWER ONE (`host`: the
+ * computer's list, not the disk): the word the unit has contradicted already
+ * (overruled) is not news, and nor is the first list heard on this run where
+ * the unit has said the name itself meanwhile.
  */
-function takeIn(doc) {
+function takeIn(doc, { host = false } = {}) {
   let changed = 0
   for (const [key, raw] of Object.entries(doc || {})) {
     const n = Number(key)
@@ -292,6 +373,16 @@ function takeIn(doc) {
      * computer's copy before. The browser does the same (lib/forgefx.js).
      */
     if (!name && vp4Here()) continue
+    if (host) {
+      const first = !hostSays.has(n)
+      hostSays.set(n, name)
+      if (names.get(n) === name) overruled.delete(n)
+      else if (overruled.get(n) === name) continue
+      else if (first && saidAt.has(n)) {
+        overruled.set(n, name)
+        continue
+      } else overruled.delete(n)
+    }
     if (names.get(n) === name) continue
     if (!name && names.get(n)) continue
     names.set(n, name)
@@ -320,12 +411,21 @@ export async function adopt(slug) {
     asked.clear()
     queue.length = 0
     failed = false
+    forgetSaid()
     const kept = readDisk()[slug]
     tookHostAt = Number(kept?.at) || 0
     if (kept?.names) takeIn(kept.names)
+    for (const [n, word] of Object.entries(kept?.over || {})) if (typeof word === 'string') overruled.set(Number(n), word)
     announce()
   }
   return pullHost()
+}
+
+/* What was said, and by whom, belongs to one unit. */
+function forgetSaid() {
+  saidAt.clear()
+  hostSays.clear()
+  overruled.clear()
 }
 
 /** The computer's copy, taken in. How many names changed here. */
@@ -339,7 +439,7 @@ async function pullHost() {
   }
   if (!doc || owner !== slug) return 0
   tookHostAt = Date.now()
-  const changed = takeIn(doc)
+  const changed = takeIn(doc, { host: true })
   if (changed) announce()
   persist()
   return changed
@@ -403,7 +503,8 @@ export function useNames() {
  * the queue draining while Play is up, and no `want`. What Play shows is what
  * the preset list already holds (the computer's copy, and whatever the list
  * itself has read), and a name that arrives while Play is up is drawn when it
- * lands.
+ * lands. The one thing Play does have asked is what it already shows, one
+ * small question at a time on a line nobody is using: lib/nameCheck.
  */
 export const useNamesHeard = () => useSyncExternalStore(subscribe, () => revision, () => revision)
 
@@ -419,6 +520,7 @@ export function forget() {
   asked.clear()
   queue.length = 0
   failed = false
+  forgetSaid()
   owner = null
   tookHostAt = 0
   announce()
