@@ -2757,6 +2757,18 @@ export function run(test) {
         assert.equal(run.said.message, 'That’s Apple’s review login. Apple signs in with it for every review, so it stays.')
       }
     })
+    /* And Google's, the same way, since 31 December 2026. */
+    await asReviewLogin(
+      'stand-in@play.test',
+      async () => {
+        for (const body of [{}, { confirm: 'delete', id: CUSTOMER }]) {
+          const run = await asHim({ ...body, email: 'Stand-In@Play.test' }, { account: { id: CUSTOMER, email: 'stand-in@play.test' } })
+          assert.deepEqual([run.status, run.said.kept, deleted(run).length], [403, 'review', 0], run.said.message)
+          assert.equal(run.said.message, 'That’s Google’s review login. Google signs in with it for every review, so it stays.')
+        }
+      },
+      googleDigest()
+    )
 
     /* And the real thing: the account itself, by its id, as the service role, and a line in the log with the id and never the address. */
     const done = await asHim({ confirm: 'delete', id: CUSTOMER })
@@ -2812,6 +2824,27 @@ export function run(test) {
     } finally {
       delete globalThis.Deno
     }
+  })
+
+  /*
+   * GOOGLE'S REVIEW LOGIN WAS DELETED FROM INSIDE THE APP on 12 December 2026,
+   * most likely by one of Google's own test machines signed in as it, and the
+   * next review met a login that was gone.
+   */
+  test('a store’s review login asked to delete itself in the app is told why not, and nothing of it goes', async () => {
+    const { REVIEW_LOGINS } = await import('../shared/admin.mjs')
+    const google = googleDigest()
+    assert.match(google, /^[0-9a-f]{64}$/)
+    assert.ok(!/^(.)\1+$/.test(google) && !REVIEW_LOGINS.includes(google), 'Google’s review login has no fingerprint of its own')
+    const listed = JSON.parse(read('supabase/functions/delete-account/index.ts').match(/const REVIEW_LOGINS = (\[[^\]]*\])/)[1].replace(/'/g, '"'))
+    assert.deepEqual(listed, [...REVIEW_LOGINS, google], 'the two functions that delete keep different logins')
+    for (const digest of listed) {
+      const run = await asReviewLogin('stand-in@review.test', () => deleteAccountAs({ id: CUSTOMER, email: 'Stand-In@Review.test' }, deletes()), digest)
+      assert.deepEqual([run.status, run.said], [403, { error: 'This sign-in is kept for app store reviews, so it can’t be deleted. To try Delete account, make a new account and delete that one.' }])
+      assert.deepEqual(run.calls.map((c) => c.url), [`${PROJECT}/auth/v1/user`], 'something of a review login was touched')
+    }
+    /* Anybody else's goes, as ever. */
+    assert.deepEqual((await deleteAccountAs({ id: CUSTOMER, email: 'player@x.com' }, deletes())).said, { deleted: true })
   })
 
   test('Everyone with an account comes marked: Apple’s review login, his own account, and that this server can delete', async () => {
@@ -2901,15 +2934,18 @@ function deletes({ auth = 200 } = {}) {
 /* A purchase as RevenueCat lists one: real money, kept, unless `over` says otherwise. */
 const bought = (store, over = {}) => ({ store, purchased_at: Date.now(), environment: 'production', status: 'owned', product_id: 'full', ...over })
 
+/* Google's review login, as grant-access keeps it. */
+const googleDigest = () => read('supabase/functions/grant-access/index.ts').match(/^const GOOGLE_REVIEW_LOGIN = '([^']*)'$/m)?.[1]
+
 /*
- * Run `job` with `address` standing in for Apple's review login: its sha256
- * answered as the review login's digest, every other one as it is. The real
- * address is never written here (the repository is public), so this is how
- * the refusal is tried.
+ * Run `job` with `address` standing in for a store's review login, Apple's
+ * unless `known` says whose: its sha256 answered as that login's digest, every
+ * other one as it is. The real addresses are never written here (the
+ * repository is public), so this is how the refusal is tried.
  */
-async function asReviewLogin(address, job) {
+async function asReviewLogin(address, job, known = null) {
   const { REVIEW_LOGINS } = await import('../shared/admin.mjs')
-  const digest = Uint8Array.from(REVIEW_LOGINS[0].match(/../g).map((h) => parseInt(h, 16)))
+  const digest = Uint8Array.from((known || REVIEW_LOGINS[0]).match(/../g).map((h) => parseInt(h, 16)))
   const real = crypto.subtle.digest.bind(crypto.subtle)
   crypto.subtle.digest = async (alg, data) => (new TextDecoder().decode(data) === address ? digest.slice().buffer : real(alg, data))
   try {

@@ -23,6 +23,27 @@
  */
 import { forgetAccount } from '../_shared/forget-account.ts'
 
+/*
+ * THE STORES' REVIEW LOGINS STAY: Apple's, then Google's, each by the sha256
+ * of its trimmed, lower-case address and never the address, since this
+ * repository is public. grant-access keeps the same two from Developer →
+ * Accounts, and a test holds the files to each other.
+ *
+ * Google's was deleted here on 12 December 2026, within the hour of a build
+ * reaching Google Play, whose own test machines try every build signed in as
+ * that account: most likely one of them pressed the button. Nobody knew until
+ * 31 December, when those machines tried the login thirty-five times at the
+ * next review and never got in. So a review login is told why not, and how to
+ * see the button work.
+ */
+const REVIEW_LOGINS = ['132dcf3f4a48ad6cad50a6389e88c02c2f27a09e3ec89f92b67987a1d592acb9', 'c94219680c7f64b71da6da53c6a41f743cd846fb9e7e7b2c7c5496bb08d3be4c']
+const KEPT = 'This sign-in is kept for app store reviews, so it can’t be deleted. To try Delete account, make a new account and delete that one.'
+
+async function isReviewLogin(address: string): Promise<boolean> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address.trim().toLowerCase()))
+  return REVIEW_LOGINS.includes([...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join(''))
+}
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -66,6 +87,10 @@ Deno.serve(async (req) => {
   const who = token ? await accountFrom(url, anon, token) : null
   if (!who) return json({ error: 'Sign in again, then delete the account.' }, 401)
   const id = who.id
+  if (await isReviewLogin(who.email)) {
+    console.log(`delete-account: kept a review login (${id})`)
+    return json({ error: KEPT }, 403)
+  }
 
   /* Everything that goes with it, in its order (../_shared/forget-account.ts). */
   const done = await forgetAccount(url, service, who, 'delete-account')
