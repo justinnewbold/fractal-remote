@@ -4687,13 +4687,16 @@ puts it in the draft in place of 19 and sends it.
 
 SENT TO GOOGLE'S REVIEW ON 31 DECEMBER 2026, by GrokBot with sheet 5: version
 code 20 at 100%, no error and no warning on the preview, nothing about a
-foreground service. The reviewer note was NOT replaced: "Sign in details" lists
-three sets of instructions now, and the sheet stops at more than one. So the
-note Google has is 3.0.0's (sheet 4 stopped before that job too, so nothing in
-it speaks of a service). It is left alone while the review is on, since another
-change sent now can put the release at the back of the queue; once 3.0.80 is
-approved, docs/play-console/sheet-6-reviewer-note.txt replaces it, in the set
-named "Full version (review account)" and no other.
+foreground service. APPROVED AND LIVE THE SAME DAY: the public listing says
+"Updated on Dec 31, 2026" and carries the release notes below, in every country
+looked at (read 19:57 UTC). public/store-versions.json says 3.0.80 for both
+stores.
+
+STILL TO DO ON GOOGLE PLAY: the reviewer note. It was NOT replaced: "Sign in
+details" lists three sets of instructions now, and sheet 5 stops at more than
+one. So the note Google has is 3.0.0's (sheet 4 stopped before that job too, so
+nothing in it speaks of a service). docs/play-console/sheet-6-reviewer-note.txt
+replaces it, in the set named "Full version (review account)" and no other.
 
 ### Before it can go to either store
 
@@ -4714,7 +4717,8 @@ named "Full version (review account)" and no other.
    needs no change (*App Privacy*, above).
 4. **The Description's two lines that name the VP4** (*Description, the next
    App Store version*, above): in the file, as two swaps on what is live.
-5. **Release day's pull request**, once 3.0.80 is live in BOTH stores: until
+5. **Release day's pull request**, about a week after 3.0.80 is live in BOTH
+   stores (it is, since 31 December 2026, so about 7 January 2027): until
    then the 3.0.0 copies take main's own update and the 3.0.80 copies the
    second one, so nobody is left behind. The three patches into main in
    the README's order (store-review brings a package: `npm ci` in mobile
