@@ -29,6 +29,7 @@ import UpdateReady from './src/components/UpdateReady'
 import { WHATS_NEW_PAGE } from './src/lib/whats-new-rule'
 import { LookUndo } from './src/components/Colours'
 import { CablePlugIn } from './src/components/CablePlugIn'
+import { CableOffered, CableUnseen } from './src/components/CableWaiting'
 import { watchCables } from './src/lib/cablePlugIn'
 import { watchForUpdates } from './src/lib/updates'
 import { useReadyStays } from './src/lib/readyStaysHere'
@@ -2921,6 +2922,13 @@ function Waking({ link, long, onRetry, onSwitch, onTroubleshoot, onBluetooth, on
       contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xl }}
     >
       {/*
+        A UNIT PLUGGED IN BY USB CABLE, OVER EVERYTHING HERE (lib/cableWait):
+        its button at once, and used by itself once no computer has answered.
+        Play's own card for it is not up on this screen. Behind the Bluetooth
+        page's gate, as the cable's watch is (App `watchingCables`).
+      */}
+      {!bluetooth && onBluetooth && link.link !== 'connected' ? <CableOffered /> : null}
+      {/*
         BLUETOOTH FIRST, FROM THE FIRST SECOND. "I think most people are gonna
         opt for Bluetooth, probably 90%. So we need to make that the most
         prominent thing" (Justin, 7 November 2026). It came after fifteen
@@ -2949,6 +2957,8 @@ function Waking({ link, long, onRetry, onSwitch, onTroubleshoot, onBluetooth, on
       ) : null}
       <ActivityIndicator color={color.silkDim} />
       <Text style={{ color: color.silkDim, fontSize: font.body, textAlign: 'center' }}>{said}</Text>
+      {/* And none seen on a cable: said, with what to try (components/CableWaiting). */}
+      {!bluetooth && onBluetooth && link.link !== 'connected' ? <CableUnseen /> : null}
       {/* Not over "No computer is signed in with this account yet", which
           names the account already: beside it, "make sure you're connected"
           is about a computer that is not there. Nor over the account

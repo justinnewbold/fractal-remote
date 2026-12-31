@@ -4,8 +4,9 @@
   "days": [
     {
       "date": "2026-12-30",
-      "version": "3.0.89",
+      "version": "3.0.90",
       "lines": [
+        "Unit on a USB cable into your phone or tablet, with no computer: the app connects to it by itself now. If your phone or tablet doesn’t see the unit, the app says so, with what to try. It used to stay on “Finding your computer…”.",
         "AM4 and VP4, through a computer or a Pi: opening an amp or a pedal, or picking another model, could still put noise in your sound. The knobs are read a few at a time now, the way a NAM block’s always were. An amp’s take about a second to come up. The computer’s app needs to be at 3.0.89 too.",
         "TONE3000: Preview and Get sit higher on the page, so they’re on screen when you open a tone.",
         "An AM4 or VP4 is asked for much less after you change a scene, a preset or a knob. Reading every block again could put a short gap in your sound, and drew Play a second time. Through a computer, this needs its app at 3.0.88 too.",

@@ -101,6 +101,27 @@ const read = () => state
 /** Play's card, redrawn when it changes. */
 export const useCablePlugIn = () => useSyncExternalStore(watch, read, read)
 
+/*
+ * WHETHER THIS DEVICE LISTS ANYTHING ON A USB CABLE AT ALL: true, false, or
+ * null while nothing is watched. An AM4 plugged into an Android tablet worked,
+ * and hours later the tablet no longer listed it (a customer, 31 December
+ * 2026: four launches, and never "USB cable seen" in the log). The app then
+ * looked for a computer, or for a Bluetooth adapter, and no screen said what
+ * was wrong. So the waiting screen and the Bluetooth page say it
+ * (components/CableWaiting, lib/cableWait), and the log does once, a moment
+ * after the watch starts: an iPhone's list is empty until its MIDI is made.
+ */
+let seen = null
+const readSeen = () => seen
+export const useCableSeen = () => useSyncExternalStore(watch, readSeen, readSeen)
+function setSeen(next) {
+  if (seen === next) return
+  seen = next
+  tell({})
+}
+export const NONE_SEEN_SAY_MS = 3000
+let noneTimer = null
+
 let open = false
 let offs = []
 /* The module's list as last heard, and the cables plugged in in it. */
@@ -142,11 +163,18 @@ export function watchCables(on) {
     wasMode = null
     clearGone()
     back = null
+    if (noneTimer) clearTimeout(noneTimer)
+    noneTimer = null
+    setSeen(null)
     if (state.offer || state.switched) tell({ offer: null, switched: null })
     return
   }
   offs = [onAdapter('onDevices', (e) => heard(e?.devices)), subscribeBluetooth(() => judge())]
   heard(adapterDevices())
+  noneTimer = setTimeout(() => {
+    noneTimer = null
+    if (open && seen === false) logDebug('ble', 'no unit seen on a USB cable', 'this device lists none')
+  }, NONE_SEEN_SAY_MS)
 }
 
 /* A new list from the module: the cables plugged in noted (and a Not now let go once its cable is out), then judged. */
@@ -162,7 +190,9 @@ function note(list) {
   const now = new Set(cables.map((d) => d.id))
   for (const id of [...dismissed]) if (!now.has(id)) dismissed.delete(id)
   for (const d of cables) if (!known.has(d.id)) logDebug('ble', `USB cable seen: ${cableName(d)}`)
+  if (known.size && !now.size) logDebug('ble', 'USB cable gone: this device lists none now')
   known = now
+  setSeen(now.size > 0)
 }
 
 /*
@@ -260,6 +290,26 @@ export function acceptCable() {
   }
   const on = takeCable(still, o.unit)
   logDebug('ble', on ? `Use USB cable tapped: ${cableName(still)}, for the ${unitName(o.unit)}` : `Use USB cable tapped, and ${cableName(still)} could not be used`)
+  return on
+}
+
+/**
+ * NO COMPUTER ANSWERED, AND A UNIT IS ON THE CABLE: taken by itself, from the
+ * waiting screen alone (components/CableWaiting, once it has looked for a
+ * computer for CABLE_ALONE_MS). The card that asks is Play's, and Play is not
+ * up until something answers: a player with no computer was never shown it.
+ * Nothing is swapped from under anybody there. Not one put off with Not now,
+ * nor one left for the computer by hand (`dismissed`): neither is on offer.
+ */
+export function takeCableAlone() {
+  const o = state.offer
+  if (!o || o.mode !== 'computer') return false
+  const still = cablesIn(last).find((d) => d.id === o.cable.id)
+  tell({ offer: null })
+  if (!still) return false
+  const on = takeCable(still, o.unit)
+  logDebug('ble', on ? `no computer answered, so the USB cable is used: ${cableName(still)}, for the ${unitName(o.unit)}` : `no computer answered, and ${cableName(still)} could not be used`)
+  if (on) tell({ switched: { at: Date.now(), shownAt: null } })
   return on
 }
 
