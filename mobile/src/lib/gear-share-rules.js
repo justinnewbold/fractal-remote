@@ -77,8 +77,9 @@ export const shareWords = () => [
  * account. The privacy page lists every field under them. Something that is
  * none of these (a sound, a place, a name somebody typed) is asked again.
  *
- * Shown where lib/gearShare useOffered() says: his account until
- * USE_NOTES_FOR_EVERYONE opens it. Everybody else reads the words above.
+ * Shown where lib/gearShare useOffered() says: every account since 3.0.97
+ * (features USE_NOTES_FOR_EVERYONE). The words above are what is read again
+ * if that is ever shut.
  */
 export const shareAllWords = () => [
   `This ${deviceNoun()} shares how you use the app: your gear, the screens and buttons you use and for how long, the settings you pick, and what goes wrong, with the app’s log. It can go with your account, so we can help you.`,

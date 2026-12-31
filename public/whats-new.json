@@ -3,8 +3,12 @@
     {
       "date": "2026-12-31",
       "day": "31 December 2026",
-      "version": "3.0.93",
+      "version": "3.0.97",
       "lines": [
+        {
+          "text": "The app asks one question about sharing now, and it covers everything: your gear, how you use the app, the settings you pick and what goes wrong, with the app’s log. If you said yes before, you’re asked once more. It’s off unless you tap Yes, share, and you can change it any time in Settings → Troubleshooting.",
+          "only": null
+        },
         {
           "text": "If a VPN, an ad blocker or a Wi-Fi filter gets between the app and your account, you stay signed in, and the app says what to try. It used to sign you out and show “JSON Parse error”.",
           "only": null

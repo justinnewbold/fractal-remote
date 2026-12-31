@@ -648,9 +648,10 @@ Under one question that covers how the app gets used, the gear, the settings
 and what goes wrong with the log (lib/gear-share-rules shareAllWords), a phone
 or tablet counts which screens are open and for how long, which kinds of button
 are pressed, and a few choices from Settings (public.feature_use,
-lib/feature-use-rules; anonymous, a tag made up for this, kept a year). HIS
-ACCOUNT ONLY until `USE_NOTES_FOR_EVERYONE`; opened, everybody who said Yes to
-the older words is asked once more. **Neither store's form changes.** Apple:
+lib/feature-use-rules; anonymous, a tag made up for this, kept a year). Every
+account's since 3.0.97 (`USE_NOTES_FOR_EVERYONE`), with no build in review at
+either store: everybody who said Yes to the older words is asked once more, and
+nothing is counted before the answer. **Neither store's form changes.** Apple:
 Product Interaction (App Functionality, Analytics; linked, which says more than
 these are), Device ID for the tag (App Functionality, Analytics; not linked) and
 Purchase History for full version or trial (App Functionality, Analytics) are
@@ -1615,8 +1616,9 @@ December, with 3.0.80 in review: those machines tried the login thirty-five
 times and never got in. Only Play Console has its password, which nobody can
 read from a cloud session, so GrokBot made it again on the website's own sign-up
 the same day (18:08 UTC), and its email was confirmed on the server at 18:51. The
-address waits on public.waiting_grants, so it has the full version from its first
-sign-in. THAT THE PASSWORD IS PLAY CONSOLE'S is shown by the first 200 below. Both
+address waited on public.waiting_grants, so it had the full version from its first
+sign-in. THE PASSWORD IS PLAY CONSOLE'S: Google's network signed in with it at 20:54
+UTC that day, the first 200, and used the app for some seventeen minutes. Both
 stores' logins are refused a deletion since then, in the app and on the Accounts
 page (REVIEW_LOGINS in delete-account, REVIEW_LOGINS and GOOGLE_REVIEW_LOGIN in
 grant-access, by their digests; live on the server the same day).
