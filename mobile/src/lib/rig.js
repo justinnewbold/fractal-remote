@@ -50,6 +50,7 @@ import { chainActs, chainSwitches, chainView } from './chain-view'
 import { OUTLINE_AFTER_MS, READ_AHEAD_ON, aheadChain, createReadAhead, fillOutline, outlineChain } from './chain-outline'
 import { blockCatalog } from './blockCatalog'
 import { unitBeatHeard } from './beatBus'
+import { countUse } from './countUse'
 import { unitByKey } from './demoUnits'
 import { AMP_BOOST, AMP_OFF_SAYS, BOOST, BOOST_LOADING, BOOST_NO_UNIT, BOOST_UNREAD, BOOST_WAIT, OTHER_AMP_SAYS, ampPedal, boostAt, boostFor, boostOf, boostReadPath, boostRequest, boostState, isAm4, keptBoost, pedalUnit, unitMissing } from './am4-boost'
 
@@ -1126,6 +1127,7 @@ export function beginChainWrite() {
   noteEdited()
   chainChanged()
   chainWrites += 1
+  countUse('chain-change')
 }
 
 /**

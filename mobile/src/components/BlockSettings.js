@@ -6,6 +6,7 @@ import { choiceSaid, choicesFound, FIND_FROM, SETTING_LIST_TALL, SETTING_TALL, s
 import Note from './Note'
 import Press from './Press'
 import Sheet from './Sheet'
+import { countUse } from '../lib/countUse'
 
 /**
  * A BLOCK'S LIST SETTINGS, UNDER ITS KNOBS (lib/editSettings, which says
@@ -30,6 +31,7 @@ export default function BlockSettings({ settings, choosing = null, disabled = fa
   }
   const pick = (setting, value) => {
     if (disabled || value === settingValue(setting, choosing)) return
+    countUse('list-setting')
     onPick(setting, value)
   }
 

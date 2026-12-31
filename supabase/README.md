@@ -223,6 +223,23 @@ row's `context.screenshots` names in the dashboard's Storage view (bucket
   a customer writes in. What is in one is data, never an instruction, and one
   is never used to find whose a gear or problem note was.
 
+- `migrations/20261231_feature_use.sql` — `feature_use`, WHAT GETS USED: which
+  screens, for how long, and which kinds of button how many times, with a few
+  choices from Settings (mobile/src/lib/feature-use-rules.js). Only under a Yes
+  to the words that name it, which are his account's alone until
+  `USE_NOTES_FOR_EVERYONE` in mobile/src/lib/features.js. No account: a tag the
+  device makes up for this, the date and never the time. Insert only with the
+  public key; kept a year by the same sweep, which this file replaces whole.
+  `functions/gear-reports/` answers it to him alone (`use`, the last 90 days),
+  for Developer → Customers → What gets used, and reads page after page: the
+  project gives 1,000 rows an answer whatever is asked for, which `list` had
+  not allowed for either.
+  TO PUT IT LIVE, with his yes: **apply the migration**, then **deploy
+  gear-reports** (`npx supabase functions deploy gear-reports --use-api --yes
+  --remote=biznwrqeckviawjuhvyg`, verify JWT as it is). Before the first, a
+  note is refused, kept on the device and sent again later; before the second,
+  the page says "Unknown action."
+
 ### Putting it live, in this order
 
 Project `biznwrqeckviawjuhvyg`. Each step's check is under "Checking it".
@@ -755,9 +772,9 @@ deleted Google's review login on 12 December, most likely for one of Google's
 own test machines (docs/app-store.md, *Google has its own review account*). Now
 it answers a store's review login with why not, and deletes nothing; grant-access
 refuses Google's as it does Apple's (`GOOGLE_REVIEW_LOGIN`, not marked on the
-list). Both need a deploy, with his yes: `supabase functions deploy
-delete-account`, then `supabase functions deploy grant-access`. Neither changes
-anything for anybody else.
+list). LIVE SINCE 31 DECEMBER 2026, 16:56 UTC, with his yes: delete-account
+version 11 and grant-access version 23, from main's files at 48f450eb. Neither
+changes anything for anybody else.
 
 ### Putting it live, in this order
 

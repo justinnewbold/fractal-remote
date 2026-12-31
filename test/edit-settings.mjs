@@ -175,7 +175,7 @@ export function run(test) {
     assert.deepEqual([sizes.SETTING_TALL, sizes.SETTING_LIST_TALL], [44, 48])
     assert.match(flat(code(read('mobile/src/screens/Edit.js'))), /label=\{working \? 'Copying…' : `Copy channel \$\{from\} to…`\} height=\{44\}/)
     assert.match(flat(comp), /<Sheet open=\{!!shown\} onClose=\{close\} title=\{shown\?\.name \|\| ''\}>/)
-    assert.match(flat(comp), /const pick = \(setting, value\) => \{ if \(disabled \|\| value === settingValue\(setting, choosing\)\) return onPick\(setting, value\) \}/)
+    assert.match(flat(comp), /const pick = \(setting, value\) => \{ if \(disabled \|\| value === settingValue\(setting, choosing\)\) return countUse\('list-setting'\) onPick\(setting, value\) \}/)
     /* Phone only, and the page rule it reads is not changed: nothing of it in the files the computer app is made of. */
     assert.equal(read('mobile/src/lib/editSettings.js').match(/^import .*$/gm).join('\n'), "import { currentPages } from './editPages.js'")
     for (const f of ['src/lib/editPages.js', 'src/components/Console.jsx']) assert.ok(!/editSettings|BlockSettings|settingsByPage/.test(read(f)), f)

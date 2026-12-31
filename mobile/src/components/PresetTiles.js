@@ -4,6 +4,7 @@ import { Platform, Pressable, Text, View } from 'react-native'
 import { color, font, mono, radius, space } from '../lib/theme'
 import { tileWidth } from '../lib/tileGrid'
 import { thud } from '../lib/feedback'
+import { countUse } from '../lib/countUse'
 import { tagEdge } from './PresetTag'
 
 /*
@@ -62,6 +63,7 @@ export default function PresetTiles({ numbers, current, cols, tall, row, said, l
               onPress={() => {
                 if (on) return
                 thud()
+                countUse('preset-tile')
                 onPick(n)
               }}
               style={({ pressed }) => ({

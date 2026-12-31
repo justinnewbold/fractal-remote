@@ -48,6 +48,8 @@ export default function Press({
   label,
   sub,
   caption,
+  /* What kind of button it is, for the counts of what gets used (lib/feature-use-rules), where the words on it are the player's own. */
+  use,
   /*
    * A picture beside the words, cut from Justin's mockup of the play screen.
    * White in the file and tinted to whatever the label is, so one copy works
@@ -258,7 +260,7 @@ export default function Press({
       disabled={disabled}
       onPress={() => {
         haptic?.()
-        fire(`press ${said(caption, label)}`, onPress)
+        fire(`press ${said(caption, label)}`, onPress, use)
       }}
       /* A hold is a different thing from a press, and RN keeps them apart: a
          press that becomes a hold never fires onPress. Only wired when asked
@@ -267,7 +269,7 @@ export default function Press({
         onLongPress
           ? () => {
               haptic?.()
-              fire(`hold ${said(caption, label)}`, onLongPress)
+              fire(`hold ${said(caption, label)}`, onLongPress, use ? `${use}-hold` : undefined)
             }
           : undefined
       }

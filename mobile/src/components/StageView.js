@@ -10,6 +10,7 @@ import { sceneColor } from '../lib/sceneColors'
 import { thud } from '../lib/feedback'
 import { STAGE_GAP, STAGE_TOP, STAGE_TUNER, STAGE_VIEW_DONE, STAGE_VIEW_NAME, bigType, stageNext, stagePlan, stageShares, stageTempo } from '../lib/stageView'
 import { NOTES_NAME } from '../lib/songNotes'
+import { countUse } from '../lib/countUse'
 import Press from './Press'
 import Tile from './Tile'
 import { TunerStrip } from './Tuner'
@@ -116,6 +117,7 @@ export default function StageView({
     <Pressable
       onPress={() => {
         thud()
+        countUse(by < 0 ? 'previous' : 'next')
         onStep?.(by)
       }}
       accessibilityRole="button"

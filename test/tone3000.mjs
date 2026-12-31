@@ -490,7 +490,7 @@ export function run(test) {
     const shareSrc = read('mobile/src/lib/gearShare.js').replace(/\/\*[\s\S]*?\*\//g, '')
     assert.deepEqual(shareSrc.match(/^import \{[^}]*\} from '\.\/(rig|link|bluetooth)'$/gm), [
       "import { getState as rigState, subscribeRig, unitReadSince } from './rig'",
-      "import { adapterName, bluetoothFacts, bluetoothPhase, bluetoothSettings, cableNow, subscribeBluetooth, unitName } from './bluetooth'",
+      "import { adapterName, bluetoothAdmin, bluetoothFacts, bluetoothPhase, bluetoothSettings, cableNow, subscribeBluetooth, unitName, useBluetoothAdmin } from './bluetooth'",
       "import { linkState, linkVia, subscribeLink } from './link'"
     ])
     /* What it reads of the computer, to say one is too old for a capture to be kept (lib/captureComputerHere), it reads off the link and the device's one yes-or-no: nothing sent, nothing asked of the unit. */

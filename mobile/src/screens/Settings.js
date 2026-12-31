@@ -109,6 +109,8 @@ import AccountsTool from '../components/AccountsTool'
 import SalesTool from '../components/SalesTool'
 import MessagesTool from '../components/MessagesTool'
 import WhatWorksTool from '../components/WhatWorksTool'
+import WhatGetsUsedTool from '../components/WhatGetsUsedTool'
+import { countUse } from '../lib/countUse'
 import GearShareSwitch from '../components/GearShareSwitch'
 import NewsSwitch from '../components/NewsSwitch'
 import AxiomSwitch from '../components/AxiomSwitch'
@@ -391,6 +393,11 @@ export default function Settings({
   const starterChains = useStarterChains()
   /* Play's layout (components/PlayLayout), its row and its page alike: every account's, by features PLAY_VIEWS_FOR_EVERYONE. */
   const layoutRow = useLayoutRow(frame)
+
+  /* Each page as it opens, for the counts of what gets used (lib/feature-use-rules PAGES). */
+  useEffect(() => {
+    if (page) countUse(`page ${page}`)
+  }, [page])
 
   /* An account the service has vouched for is the top bar's photo's (lib/accountPhoto; nothing to do when App has said so already). */
   useEffect(() => {
@@ -1466,6 +1473,8 @@ export default function Settings({
           {devTab.customers === 'sales' ? <SalesTool /> : null}
           {devTab.customers === 'trials' ? <TrialsTool /> : null}
           {devTab.customers === 'usage' ? <UsageTool /> : null}
+          {/* Which screens and buttons people use, from everybody whose Yes covers it (31 December 2026). */}
+          {devTab.customers === 'used' ? <WhatGetsUsedTool /> : null}
           {devTab.customers === 'accounts' ? <AccountsTool /> : null}
           {/* "A 'paid but stuck' list on your Developer page" (15 October 2026). */}
           {devTab.customers === 'stuck' ? <StuckTool /> : null}
@@ -2501,6 +2510,7 @@ const CUSTOMER_TABS = [
   /* Who is on a free trial now, and how many started today, this week and this month (8 November 2026). */
   { key: 'trials', label: 'Trials' },
   { key: 'usage', label: 'People' },
+  { key: 'used', label: 'What gets used' },
   { key: 'accounts', label: 'Accounts' },
   { key: 'stuck', label: 'No computer' },
   { key: 'access', label: 'Give access' }

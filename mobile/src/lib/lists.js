@@ -44,6 +44,7 @@ import {
   remember as rememberIn,
   toggleFavourite as toggleFavouriteIn
 } from './presetMarks'
+import { countUse } from './countUse'
 
 export { ALL, STARRED } from './setlists'
 export { addAll, addTo, applySong, moveIn, nextWords, orderFor, pickMatches, positionIn, previousWords, removeFrom, songFor, songIn, songsWith, songWords, sourceLabel, stepTarget, togglePick, NEXT_WRAPS, PREVIOUS_WRAPS, SCENES, SONG_BPM } from './setlists'
@@ -74,7 +75,10 @@ export const deleteList = (device, id) => deleteListIn(drawer(device), id, sync)
 export const marksFor = (device) => marksForIn(drawer(device), sync)
 
 /** Star or unstar a slot. Returns the stars as they now stand. */
-export const toggleFavourite = (device, n) => toggleFavouriteIn(drawer(device), n, sync)
+export const toggleFavourite = (device, n) => {
+  countUse('star')
+  return toggleFavouriteIn(drawer(device), n, sync)
+}
 
 /** Note that a slot was loaded, for the recents list. */
 export const remember = (device, n) => rememberIn(drawer(device), n, sync)

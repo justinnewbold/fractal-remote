@@ -1099,3 +1099,16 @@ export const PLAY_HOLDS_FOR_EVERYONE = false
  * wire does.
  */
 export const VP4_LIKE_AM4_FOR_EVERYONE = true
+
+/**
+ * ONE QUESTION THAT COVERS HOW THE APP GETS USED, and the counting behind it
+ * (31 December 2026): "Is there a way we can tell what users are using the
+ * edit feature compared to the setlist feature?" and "Let's just get all the
+ * permissions out front for anything we might need". lib/gear-share-rules
+ * shareAllWords has the words, lib/feature-use-rules what is counted. HIS
+ * ACCOUNT ONLY until he says: opened, everybody who said Yes to the older
+ * words is asked once more, and everybody else is asked in these. It opens
+ * with a What's new line, and not while a store is reviewing a copy unless he
+ * says so knowing that.
+ */
+export const USE_NOTES_FOR_EVERYONE = false

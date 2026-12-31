@@ -8,6 +8,7 @@ import { keyTarget, settleWrites } from '../lib/knob-keys'
 import { dialAngle, litMarks } from '../lib/knob-dial'
 import { HOLD_MS, HOLD_SLOP } from '../lib/editMore'
 import { DOUBLE_TAP_MS, hasMoved, isTap } from '../lib/knobStart'
+import { countUse } from '../lib/countUse'
 
 const face = Platform.select(mono)
 
@@ -191,6 +192,7 @@ export default function Knob({ param, value, onChange, onCommit, size = 64, labe
           dragged.current = undefined
           return
         }
+        if (dragged.current !== undefined) countUse('knob')
         const now = Date.now()
         if (live.current.onTap && isTap({ ms: now - touch.current.at, moved: touch.current.far })) {
           dragged.current = undefined

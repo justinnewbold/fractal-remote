@@ -47,9 +47,11 @@ import SignIn from './src/screens/SignIn'
 import Onboarding from './src/screens/Onboarding'
 import GearShareNotice from './src/components/GearShareNotice'
 import HowConnect from './src/components/HowConnect'
-import { setSharing, shareQuestionDue, startGearShare } from './src/lib/gearShare'
+import { setSharing, shareQuestionDue, startGearShare, useUseOffered } from './src/lib/gearShare'
 import { startProblemNotes } from './src/lib/problemNotes'
 import { startAutoLog } from './src/lib/autoLog'
+import { showing, startFeatureUse } from './src/lib/featureUse'
+import { areasUp } from './src/lib/feature-use-rules'
 import { startPulse } from './src/lib/pulse'
 import { startReviews } from './src/lib/reviews'
 import { startTrialGear } from './src/lib/trialGear'
@@ -273,7 +275,14 @@ export default function App() {
     startTrialGear()
     /* And the log itself, by itself, when something went wrong, where the Yes was to words that say so (lib/autoLog). */
     startAutoLog()
+    /* And which screens and buttons get used, counted, where the Yes was to words that cover it (lib/featureUse). */
+    startFeatureUse()
   }, [])
+  /* And once more when the account turns out to be one whose question covers how the app gets used (lib/gearShare): a Yes to the older words is asked again there. */
+  const shareCoversUse = useUseOffered()
+  useEffect(() => {
+    if (shareCoversUse) shareQuestionDue().then(setShareDue)
+  }, [shareCoversUse])
   const [screen, setScreen] = useState('stage')
   /*
    * WHICH PAGE OF SETTINGS, because Settings has pages inside it and the
@@ -1369,6 +1378,11 @@ export default function App() {
    * drops. A tablet is asked for nothing.
    */
   const turnsInApp = auth === 'in' && seenWalk === true && !askHow && !askShare && !buying
+  /* The screens in front of the player, for the counts of what gets used (lib/featureUse); none while something stands in front of the app. */
+  const inFront = turnsInApp
+    ? areasUp({ screen, beside: playBeside, full: playHidden, tool: sideTool, third: thirdUp ? third : null, tuner: tunerHere && !tunerBeside, waiting: settling && screen === 'stage' }).join(' ')
+    : ''
+  useEffect(() => showing(inFront ? inFront.split(' ') : []), [inFront])
   /*
    * LAPTOP MODE (lib/duoLaptop; components/LaptopView): the iPhone Duo half
    * folded and standing up, his account and the Duo extra 'laptop'. It is
@@ -2134,6 +2148,7 @@ export default function App() {
            */
           <GearShareNotice
             again={shareDue === 'again'}
+            all={shareCoversUse}
             onAnswer={(yes) => {
               setSharing(yes)
               setShareDue(false)

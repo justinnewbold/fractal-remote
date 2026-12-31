@@ -642,6 +642,22 @@ kept 30 days). **Neither store's form changes.** Apple: Other Diagnostic Data
 is declared Linked, for App Functionality and Analytics. Google: Diagnostics,
 optional, App functionality and Analytics.
 
+### What gets used (31 December 2026)
+
+Under one question that covers how the app gets used, the gear, the settings
+and what goes wrong with the log (lib/gear-share-rules shareAllWords), a phone
+or tablet counts which screens are open and for how long, which kinds of button
+are pressed, and a few choices from Settings (public.feature_use,
+lib/feature-use-rules; anonymous, a tag made up for this, kept a year). HIS
+ACCOUNT ONLY until `USE_NOTES_FOR_EVERYONE`; opened, everybody who said Yes to
+the older words is asked once more. **Neither store's form changes.** Apple:
+Product Interaction (App Functionality, Analytics; linked, which says more than
+these are), Device ID for the tag (App Functionality, Analytics; not linked) and
+Purchase History for full version or trial (App Functionality, Analytics) are
+all declared. Google: App interactions, Device or other IDs and Purchase
+history, each with Analytics. Apple asks for the Yes even of numbers that name
+nobody (5.1.1(ii)), and the words have to name what goes, never "anything".
+
 ### What works: the gear notes (26 October 2026)
 
 "Help make Fractal Remote better?" asks once, Yes, share or No thanks, and is
@@ -1596,11 +1612,14 @@ build reaching Google Play. Google tries every build on machines of its own,
 signed in as that account, and most likely one of them pressed Delete account.
 The reviews of 3.0.0 and of the watch passed without it. It was found on 31
 December, with 3.0.80 in review: those machines tried the login thirty-five
-times and never got in. It has to be made again with the same address and the
-password in Play Console, and given the full version. Both stores' logins are
-refused a deletion since then, in the app and on the Accounts page (REVIEW_LOGINS
-in delete-account, REVIEW_LOGINS and GOOGLE_REVIEW_LOGIN in grant-access, by
-their digests).
+times and never got in. Only Play Console has its password, which nobody can
+read from a cloud session, so GrokBot made it again on the website's own sign-up
+the same day (18:08 UTC), and its email was confirmed on the server at 18:51. The
+address waits on public.waiting_grants, so it has the full version from its first
+sign-in. THAT THE PASSWORD IS PLAY CONSOLE'S is shown by the first 200 below. Both
+stores' logins are refused a deletion since then, in the app and on the Accounts
+page (REVIEW_LOGINS in delete-account, REVIEW_LOGINS and GOOGLE_REVIEW_LOGIN in
+grant-access, by their digests; live on the server the same day).
 
 AFTER EVERY ANDROID SUBMISSION, LOOK WHETHER IT WORKS. Supabase's edge_logs,
 an hour or so after the build is sent: requests to /auth/v1/token from Google's

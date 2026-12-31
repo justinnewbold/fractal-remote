@@ -421,7 +421,7 @@ export function run(test) {
     const list = flat('mobile/src/components/PresetList.js')
     assert.equal(list.split('onPick(').length - 1, 1, 'the list loads from somewhere else')
     const press = list.slice(list.indexOf('const press = (n, on) =>'), list.indexOf('const ended ='))
-    assert.match(press, /^const press = \(n, on\) => \{ if \(on\) return if \(!listTapLoads\(\{ now: Date\.now\(\), scrolledAt: scrolledAt\.current, moving: moving\.current \}\)\) return thud\(\) hands\.current\.onPick\(n\) \}/, 'a load before the scroll is asked')
+    assert.match(press, /^const press = \(n, on\) => \{ if \(on\) return if \(!listTapLoads\(\{ now: Date\.now\(\), scrolledAt: scrolledAt\.current, moving: moving\.current \}\)\) return thud\(\) hands\.current\.onPick\(n\) countUse\('preset-tile'\) \}/, 'a load before the scroll is asked')
     for (const handler of ['onScroll=', 'onScrollBeginDrag=', 'onScrollEndDrag=', 'onMomentumScrollBegin=', 'onMomentumScrollEnd=', 'onTouchStart=']) {
       const at = list.indexOf(handler)
       assert.ok(at > 0, handler)

@@ -31,6 +31,7 @@ export default function PlayHead({ onOpenPresets = null, onOpenSetlists = null }
         onLongPress={hold || undefined}
         accessibilityHint={hold ? PRESET_HOLD.hint : undefined}
         style={[PRESET, head.edge || null]}
+        use="preset-name"
       />
       {/* None in one half of the Duo held upright: it is in Play's own row there (Stage `stacked`). */}
       {head.setlists === null ? null : <Press

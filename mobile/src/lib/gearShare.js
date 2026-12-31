@@ -8,10 +8,11 @@ import { APP_VERSION } from './version'
 import { logDebug } from './debugLog'
 import { notForever } from './notForever'
 import { getState as rigState, subscribeRig, unitReadSince } from './rig'
-import { adapterName, bluetoothFacts, bluetoothPhase, bluetoothSettings, cableNow, subscribeBluetooth, unitName } from './bluetooth'
+import { adapterName, bluetoothAdmin, bluetoothFacts, bluetoothPhase, bluetoothSettings, cableNow, subscribeBluetooth, unitName, useBluetoothAdmin } from './bluetooth'
 import { linkState, linkVia, subscribeLink } from './link'
 import { deviceFacts } from './thisDevice'
 import { onTapTime } from './tapTimes'
+import { USE_NOTES_FOR_EVERYONE } from './features'
 
 /**
  * WHAT WORKS, ON THE PHONE: the question's answer kept on this device, and
@@ -83,12 +84,23 @@ sharer.answer().then((a) => {
  * owes it, and the answer stays off.
  */
 export async function shareQuestionDue() {
-  return sharer.owed()
+  return sharer.owed(useOffered())
+}
+
+/**
+ * Whether the question covers how the app gets used here (lib/gear-share-rules
+ * shareAllWords): his account until features USE_NOTES_FOR_EVERYONE. The same
+ * answer decides which words are shown and what a Yes to them is good for.
+ */
+const useOffered = () => USE_NOTES_FOR_EVERYONE || bluetoothAdmin()
+export const useUseOffered = () => {
+  const his = useBluetoothAdmin()
+  return USE_NOTES_FOR_EVERYONE || his
 }
 
 /** Yes (true) or No thanks (false), from the card or the Settings row. */
 export async function setSharing(yes) {
-  answer = await sharer.setAnswer(yes)
+  answer = await sharer.setAnswer(yes, useOffered())
   tell()
   if (yes) look()
 }
@@ -101,6 +113,8 @@ const subscribe = (fn) => {
 export const sharingProblems = () => sharer.problemsOn()
 /** And whether it says the app's log goes by itself (lib/autoLog). */
 export const sharingLogs = () => sharer.logsOn()
+/** And whether it covers how the app gets used (lib/featureUse). */
+export const sharingUse = async () => useOffered() && (await sharer.useOn())
 export const onSharing = subscribe
 const readOn = () => sharing(answer)
 /** Whether sharing is on, for the Settings row. Off until storage has answered. */

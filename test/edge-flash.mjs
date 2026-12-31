@@ -253,7 +253,7 @@ export function run(test) {
     /* One row of the app’s own buttons: words, the picked one lit and said selected, each fitted at one size. */
     assert.match(
       sw,
-      /<View accessibilityRole="radiogroup" accessibilityLabel=\{SOUND_WORDS\.section\} style=\{\{ flexDirection: 'row', gap: space\.sm \}\}> \{sounds\.map\(\(c\) => \( <Press key=\{c\.key\} label=\{c\.label\} tone="ok" on=\{c\.key === lit\} grow fit fitWith=\{sounds\.filter\(\(o\) => o\.key !== c\.key\)\.map\(\(o\) => o\.label\)\} height=\{TAP\} accessibilityLabel=\{SOUND_WORDS\.said\(c\.label\)\} onPress=\{\(\) => pickSound\(c\.key\)\} \/> \)\)\} <\/View>/
+      /<View accessibilityRole="radiogroup" accessibilityLabel=\{SOUND_WORDS\.section\} style=\{\{ flexDirection: 'row', gap: space\.sm \}\}> \{sounds\.map\(\(c\) => \( <Press key=\{c\.key\} label=\{c\.label\} tone="ok" on=\{c\.key === lit\} grow fit fitWith=\{sounds\.filter\(\(o\) => o\.key !== c\.key\)\.map\(\(o\) => o\.label\)\} height=\{TAP\} accessibilityLabel=\{SOUND_WORDS\.said\(c\.label\)\} onPress=\{\(\) => pickSound\(c\.key\)\} use="metronome" \/> \)\)\} <\/View>/
     )
     assert.match(sw, /const sounds = soundChoices\(places\)/)
     assert.match(sw, /const places = placesFor\(unitCan\.can\)/)

@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { color, font, mono, radius, space } from '../lib/theme'
 import { thud } from '../lib/feedback'
+import { countUse } from '../lib/countUse'
 import { LIST_QUIET_MS, LIST_ROW, listCentre, listFollows, listInView, listTapLoads, listWindow } from '../lib/playView'
 import { tagEdge } from './PresetTag'
 
@@ -142,6 +143,7 @@ export default function PresetList({ numbers, current, said, labelOf, nameOf, ta
     if (!listTapLoads({ now: Date.now(), scrolledAt: scrolledAt.current, moving: moving.current })) return
     thud()
     hands.current.onPick(n)
+    countUse('preset-tile')
   }
 
   const ended = () => {
