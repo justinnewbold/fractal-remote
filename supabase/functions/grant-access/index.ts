@@ -80,6 +80,8 @@ const ADMINS = ['7dfe6912-e43b-49bf-84e4-b56afbd442b1']
  * public repository.
  */
 const REVIEW_LOGINS = ['132dcf3f4a48ad6cad50a6389e88c02c2f27a09e3ec89f92b67987a1d592acb9']
+/* Google's own, since 3 November 2026: Delete never touches it either. Not labelled on the list, whose words are Apple's (shared/admin.mjs REVIEW_LOGIN_LINE). */
+const GOOGLE_REVIEW_LOGIN = 'c94219680c7f64b71da6da53c6a41f743cd846fb9e7e7b2c7c5496bb08d3be4c'
 
 async function digestOf(address: unknown): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(address || '').trim().toLowerCase()))
@@ -1126,10 +1128,11 @@ async function markEveryone(list: Record<string, any>) {
  * place that says what goes with it (rows, report pictures and videos, the
  * note about report emails, the account, its RevenueCat customer).
  *
- * TWO ACCOUNTS NEVER GO, whatever the page sends, and the page is told so in
+ * THREE ACCOUNTS NEVER GO, whatever the page sends, and the page is told so in
  * words: an ADMINS account, his own (deleting it would take every tool on
- * both ends with it, shared/admin.mjs ADMINS says why), and Apple's review
- * login (REVIEW_LOGINS), which Apple signs in with at every review.
+ * both ends with it, shared/admin.mjs ADMINS says why), and the stores' review
+ * logins (REVIEW_LOGINS and GOOGLE_REVIEW_LOGIN), which Apple and Google sign
+ * in with at every review.
  *
  * ASKED TWICE. Without { confirm: 'delete' } it deletes nothing: it looks,
  * and answers with the account's id and what it holds (`paid`), for the
@@ -1150,6 +1153,9 @@ async function deleteByHand(found: Record<string, any> | null, email: string, in
   }
   if (await isReviewLogin(address)) {
     return json({ ok: false, found: true, kept: 'review', email, message: 'That’s Apple’s review login. Apple signs in with it for every review, so it stays.' }, 403)
+  }
+  if ((await digestOf(address)) === GOOGLE_REVIEW_LOGIN) {
+    return json({ ok: false, found: true, kept: 'review', email, message: 'That’s Google’s review login. Google signs in with it for every review, so it stays.' }, 403)
   }
 
   if (input.confirm !== 'delete') {

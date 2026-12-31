@@ -750,6 +750,15 @@ both whatever is asked. No migration. Four pieces:
 The review login is named by the sha256 of its address in all of these
 (shared/admin.mjs `REVIEW_LOGINS`), never by the address.
 
+**And in the app, since 31 December 2026, for Google's too.** delete-account
+deleted Google's review login on 12 December, most likely for one of Google's
+own test machines (docs/app-store.md, *Google has its own review account*). Now
+it answers a store's review login with why not, and deletes nothing; grant-access
+refuses Google's as it does Apple's (`GOOGLE_REVIEW_LOGIN`, not marked on the
+list). Both need a deploy, with his yes: `supabase functions deploy
+delete-account`, then `supabase functions deploy grant-access`. Neither changes
+anything for anybody else.
+
 ### Putting it live, in this order
 
 1. **Deploy delete-account**: `supabase functions deploy delete-account`.

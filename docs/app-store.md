@@ -1588,9 +1588,24 @@ until then. The new one was made for Google alone: it has the full version
 for good, it is left out of the setup emails, and it is not Justin's, so it
 shows no Developer pages. Its email and password are only in Play Console's
 App access boxes, never here, because this repository is public. Apple's
-stays in App Store Connect → App Review Information. Only Apple's is kept
-from deletion on the Accounts page (REVIEW_LOGINS in grant-access, by its
-digest); Google's is an ordinary account there, so never delete it.
+stays in App Store Connect → App Review Information.
+
+GOOGLE'S WAS DELETED FROM INSIDE THE APP ON 12 DECEMBER 2026, 06:47 UTC (the
+server's own "Account deleted" email dates it), within the hour of the 3.0.0
+build reaching Google Play. Google tries every build on machines of its own,
+signed in as that account, and most likely one of them pressed Delete account.
+The reviews of 3.0.0 and of the watch passed without it. It was found on 31
+December, with 3.0.80 in review: those machines tried the login thirty-five
+times and never got in. It has to be made again with the same address and the
+password in Play Console, and given the full version. Both stores' logins are
+refused a deletion since then, in the app and on the Accounts page (REVIEW_LOGINS
+in delete-account, REVIEW_LOGINS and GOOGLE_REVIEW_LOGIN in grant-access, by
+their digests).
+
+AFTER EVERY ANDROID SUBMISSION, LOOK WHETHER IT WORKS. Supabase's edge_logs,
+an hour or so after the build is sent: requests to /auth/v1/token from Google's
+network (`request.cf.asOrganization`), user agent okhttp. A 200 is the login
+working; 400s alone are not.
 
 Replace whatever is in "Any other information" now (the 1.87.1 note, if it
 was pasted: it described a first-launch Bluetooth card that this build does
