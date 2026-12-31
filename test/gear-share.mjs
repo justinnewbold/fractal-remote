@@ -79,7 +79,7 @@ const AM4_BLUETOOTH = {
  * test turns (Date.now, the timers and Math.random). What is under test is
  * when a note goes and what it carries, the way the phone really decides it.
  */
-async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes' } } = {}) {
+async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes' }, everyone = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gear-share-'))
   const lib = (f) => read(`mobile/src/lib/${f}`)
   const esm = (src) =>
@@ -155,7 +155,7 @@ async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fr
     'debugLog.js': 'export const lines = []\nexport const logDebug = (...said) => { lines.push(said.join(" ")) }\n',
     'notForever.js': "export const notForever = () => { throw new Error('no network on this bench') }\n",
     'admin.js': "export const ago = () => 'today'\n",
-    'features.js': 'export const USE_NOTES_FOR_EVERYONE = false\n',
+    'features.js': `export const USE_NOTES_FOR_EVERYONE = ${everyone}\n`,
     'thisDevice.js': "export const deviceFacts = () => ({ os: 'ios', osVersion: '27.2', model: 'iPhone' })\n",
     'rig.js': `
       import * as clock from './clock.js'
@@ -273,6 +273,45 @@ export function run(test) {
     const glue = read('mobile/src/lib/gearShare.js')
     assert.match(glue, /export async function shareQuestionDue\(\) \{\n  return sharer\.owed\(useOffered\(\)\)\n\}/, 'the card is owed on some other condition than the sharer says')
     assert.match(glue, /const readOn = \(\) => sharing\(answer\)/, 'the Settings switch reads something other than the stored answer')
+  })
+
+  test('One question for everything, opened to every account: a customer who said Yes before is asked once more, a No stays a No, and nothing about use is counted until the answer', async () => {
+    const said = { 'fractal.gearShare.v2': 'yes', 'fractal.gearShare.v1': 'yes', 'fractal.gearShare.captures': 'yes', 'fractal.gearShare.problems': 'yes', 'fractal.gearShare.logs': 'yes' }
+    /* Yes to every word there was before these: owed once, and the rest of the Yes goes on meanwhile. */
+    let b = await gearShareOnABench({ stored: { ...said }, everyone: true })
+    try {
+      assert.equal(await b.glue.shareQuestionDue(), 'again', 'a customer who said Yes to the older words is never asked about use')
+      assert.deepEqual([await b.glue.sharingUse(), await b.glue.sharingProblems(), await b.glue.sharingLogs()], [false, true, true], 'use is counted before the question was answered, or the older Yes stopped')
+      await b.glue.setSharing(true)
+      assert.deepEqual([await b.glue.shareQuestionDue(), await b.glue.sharingUse()], [false, true], 'the card comes back after a Yes, or the Yes counts for nothing')
+      await b.glue.setSharing(false)
+      assert.deepEqual([await b.glue.shareQuestionDue(), await b.glue.sharingUse(), await b.glue.sharingLogs()], [false, false, false], 'turned off in Settings and something still goes')
+    } finally {
+      b.done()
+    }
+    /* A No to the older words is a No still. */
+    b = await gearShareOnABench({ stored: { 'fractal.gearShare.v2': 'no', 'fractal.gearShare.v1': 'no' }, everyone: true })
+    try {
+      assert.deepEqual([await b.glue.shareQuestionDue(), await b.glue.sharingUse()], [false, false], 'somebody who said No is asked again')
+    } finally {
+      b.done()
+    }
+    /* Never asked: asked the once, in these words. */
+    b = await gearShareOnABench({ stored: {}, everyone: true })
+    try {
+      assert.deepEqual([await b.glue.shareQuestionDue(), await b.glue.sharingUse()], ['first', false])
+    } finally {
+      b.done()
+    }
+    /* Shut again: a customer is not asked, and a Yes the device has kept to these words counts nothing. */
+    b = await gearShareOnABench({ stored: { ...said, 'fractal.gearShare.use': 'yes' }, everyone: false })
+    try {
+      assert.deepEqual([await b.glue.shareQuestionDue(), await b.glue.sharingUse()], [false, false], 'shut, and a customer’s use is still counted')
+      b.bt.set({ his: true })
+      assert.equal(await b.glue.sharingUse(), true, 'shut, and his own account lost it too')
+    } finally {
+      b.done()
+    }
   })
 
   test('Nothing is sent while sharing is off, whatever connects', async () => {

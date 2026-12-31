@@ -226,19 +226,18 @@ row's `context.screenshots` names in the dashboard's Storage view (bucket
 - `migrations/20261231_feature_use.sql` — `feature_use`, WHAT GETS USED: which
   screens, for how long, and which kinds of button how many times, with a few
   choices from Settings (mobile/src/lib/feature-use-rules.js). Only under a Yes
-  to the words that name it, which are his account's alone until
-  `USE_NOTES_FOR_EVERYONE` in mobile/src/lib/features.js. No account: a tag the
+  to the words that name it, shown to every account since 3.0.97
+  (`USE_NOTES_FOR_EVERYONE` in mobile/src/lib/features.js). No account: a tag the
   device makes up for this, the date and never the time. Insert only with the
   public key; kept a year by the same sweep, which this file replaces whole.
   `functions/gear-reports/` answers it to him alone (`use`, the last 90 days),
   for Developer → Customers → What gets used, and reads page after page: the
   project gives 1,000 rows an answer whatever is asked for, which `list` had
   not allowed for either.
-  TO PUT IT LIVE, with his yes: **apply the migration**, then **deploy
-  gear-reports** (`npx supabase functions deploy gear-reports --use-api --yes
-  --remote=biznwrqeckviawjuhvyg`, verify JWT as it is). Before the first, a
-  note is refused, kept on the device and sent again later; before the second,
-  the page says "Unknown action."
+  LIVE SINCE 31 DECEMBER 2026, on his yes: the migration applied, then
+  gear-reports deployed (`npx supabase functions deploy gear-reports --use-api
+  --yes --remote=biznwrqeckviawjuhvyg`, verify JWT as it was), which is also
+  how it is deployed again.
 
 ### Putting it live, in this order
 
