@@ -131,6 +131,7 @@ import QuickBuild from '../components/QuickBuild'
 import { quickBuildHere } from '../lib/quickBuild'
 import { useQuickBuild } from '../lib/useQuickBuild'
 import { isBareChain } from '../lib/starter-chains'
+import { countUse } from '../lib/countUse'
 import searchIcon from '../../assets/icons/search.png'
 import moreIcon from '../../assets/icons/more.png'
 import moreAndroidIcon from '../../assets/icons/more-vertical.png'
@@ -1991,6 +1992,7 @@ export function BlockPanel({
                   tone="signal"
                   on={m.value === current?.value}
                   onPress={() => swap(m.value)}
+                  use="model"
                 />
               ))}
               {more > 0 ? (
@@ -3985,6 +3987,7 @@ function ValueBox({ param, value, onCommit }) {
     const n = fieldNumber(field)
     setField(null)
     if (n === null || n === value) return
+    countUse('number')
     const lo = typeof param.min === 'number' ? param.min : -Infinity
     const hi = typeof param.max === 'number' ? param.max : Infinity
     onCommit(Math.min(hi, Math.max(lo, n)))

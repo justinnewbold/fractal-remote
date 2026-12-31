@@ -39,6 +39,7 @@ import { tagEdge } from '../components/PresetTag'
 import { classic, glassCard } from '../lib/glass'
 import { presetTag } from '../lib/colourPage'
 import { useDoneLeft } from '../lib/doneSide'
+import { countUse } from '../lib/countUse'
 
 const face = Platform.select(mono)
 
@@ -590,6 +591,7 @@ function Song({ position, slot, name, playing, tag, alone, lifted, onPlay, onDra
         accessibilityLabel={playing ? `${name}, playing` : `Play ${name}`}
         onPress={() => {
           tick()
+          countUse('song')
           onPlay()
         }}
         style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, opacity: pressed ? 0.7 : 1 })}

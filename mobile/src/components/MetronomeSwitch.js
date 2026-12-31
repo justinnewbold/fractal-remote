@@ -188,6 +188,7 @@ export default function MetronomeSwitch({ compact = false, lines }) {
                 height={TAP}
                 accessibilityLabel={SOUND_WORDS.said(c.label)}
                 onPress={() => pickSound(c.key)}
+                use="metronome"
               />
             ))}
           </View>

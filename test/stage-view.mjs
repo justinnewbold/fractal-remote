@@ -223,6 +223,8 @@ export function run(test) {
     const view = code(read('mobile/src/components/StageView.js'))
     const from = [...view.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort()
     assert.deepEqual(from, [
+      /* Says that Previous or Next was pressed, for the counts of what gets used, and reaches nothing (lib/countUse). */
+      '../lib/countUse',
       '../lib/duoStack',
       '../lib/feedback',
       '../lib/relay-rules',
@@ -247,7 +249,7 @@ export function run(test) {
     assert.match(v, /const faded = down \? \{ opacity: dim \} : null/)
     assert.match(v, /\{tunerOffered \? <Press label=\{tunerOn \? 'Stop tuner' : 'Tuner'\} /)
     assert.match(v, /\{tunerHere \? <TunerStrip reading=\{tuning\} down=\{down\} tall=\{STAGE_TUNER\} \/> : null\}/)
-    assert.match(v, /onPress=\{\(\) => \{ thud\(\) onStep\?\.\(by\) \}\}/)
+    assert.match(v, /onPress=\{\(\) => \{ thud\(\) countUse\(by < 0 \? 'previous' : 'next'\) onStep\?\.\(by\) \}\}/)
     assert.match(v, /onPress=\{\(\) => onScene\?\.\(i\)\}/)
     /* Under Play's own notices, so a press that could not be sent is still said over the view. */
     assert.match(v, /position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1, backgroundColor: color\.chassis/)

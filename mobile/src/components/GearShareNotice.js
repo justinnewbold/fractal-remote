@@ -1,6 +1,6 @@
 import { Linking, ScrollView, Text, View } from 'react-native'
 
-import { SHARE_AGAIN, SHARE_DETAILS, SHARE_DETAILS_URL, SHARE_NO, SHARE_TITLE, SHARE_YES, shareWords } from '../lib/gear-share-rules'
+import { SHARE_AGAIN, SHARE_AGAIN_ALL, SHARE_DETAILS, SHARE_DETAILS_URL, SHARE_NO, SHARE_TITLE, SHARE_YES, shareAllWords, shareWords } from '../lib/gear-share-rules'
 import { color, font, radius, space, TAP } from '../lib/theme'
 import { cardCorner, glassCard } from '../lib/glass'
 import Press from './Press'
@@ -31,9 +31,12 @@ import Press from './Press'
  * the card comes back once, saying so first (SHARE_AGAIN), and until it is
  * answered their notes carry only what those words did (lib/gear-share-rules
  * createGearSharer).
+ *
+ * `all`: the words that cover how the app gets used as well, one question for
+ * everything (shareAllWords), where lib/gearShare useUseOffered says.
  */
-export default function GearShareNotice({ onAnswer, again = false }) {
-  const [what, never, change] = shareWords()
+export default function GearShareNotice({ onAnswer, again = false, all = false }) {
+  const [what, never, change] = all ? shareAllWords() : shareWords()
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: space.xl }}>
       {/* Centred by a view that grows with the card, as IndependentNotice is, so a tall card scrolls rather than being cut. */}
@@ -52,7 +55,7 @@ export default function GearShareNotice({ onAnswer, again = false }) {
           <Text accessibilityRole="header" style={{ color: color.silk, fontSize: font.title, fontWeight: '800' }}>
             {SHARE_TITLE}
           </Text>
-          {again ? <Text style={{ color: color.silk, fontSize: font.body, lineHeight: Math.round(font.body * 1.45), fontWeight: '600' }}>{SHARE_AGAIN}</Text> : null}
+          {again ? <Text style={{ color: color.silk, fontSize: font.body, lineHeight: Math.round(font.body * 1.45), fontWeight: '600' }}>{all ? SHARE_AGAIN_ALL : SHARE_AGAIN}</Text> : null}
           <Text style={{ color: color.silk, fontSize: font.body, lineHeight: Math.round(font.body * 1.45) }}>{what}</Text>
           <Text style={{ color: color.silk, fontSize: font.body, lineHeight: Math.round(font.body * 1.45), fontWeight: '600' }}>{never}</Text>
           <Text style={{ color: color.silkDim, fontSize: font.small, lineHeight: Math.round(font.small * 1.45) }}>{change}</Text>

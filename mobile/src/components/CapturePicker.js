@@ -176,6 +176,7 @@ export default function CapturePicker({ slot, choosing = null, disabled = false,
                   if (h.slot !== at) onPick(h.slot)
                   close()
                 }}
+                use="capture"
               />
             ))}
             {found.length > CAPTURES_SHOWN ? <Note>{`${found.length - CAPTURES_SHOWN} more. Type to narrow it down.`}</Note> : null}

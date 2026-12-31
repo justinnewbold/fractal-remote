@@ -83,6 +83,8 @@ export default function Tile({
   label: given,
   sub,
   caption,
+  /* What kind of button it is, for the counts of what gets used (lib/feature-use-rules): the words on it are the player's own. */
+  use,
   /*
    * THE TWO CORNERS: On or Off at the top left, the channel at the top right.
    *
@@ -571,13 +573,13 @@ export default function Tile({
       accessibilityLabel={[label, saysLeft ?? topLeft, topRight, sub, caption].filter((part) => !!String(part ?? '').trim()).join(', ')}
       onPress={() => {
         haptic?.()
-        fire(`press ${said(label, sub || topLeft)}`, onPress)
+        fire(`press ${said(label, sub || topLeft)}`, onPress, use)
       }}
       onLongPress={
         onLongPress
           ? () => {
               haptic?.()
-              fire(`hold ${said(label, sub || topLeft)}`, onLongPress)
+              fire(`hold ${said(label, sub || topLeft)}`, onLongPress, use ? `${use}-hold` : undefined)
             }
           : undefined
       }

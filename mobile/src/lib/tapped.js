@@ -1,4 +1,5 @@
 import { logTap } from './debugLog'
+import { countUse } from './countUse'
 
 /**
  * Press it, and write down that it was pressed.
@@ -22,9 +23,13 @@ import { logTap } from './debugLog'
  * normally the wrong trade; on a stage it is the right one, and it is not
  * silent — the line is in the log with the message on it, which is more than a
  * dead app gives anybody.
+ *
+ * `use` says what kind of button it was, where the words on it are the
+ * player's own (lib/feature-use-rules USES).
  */
-export async function fire(what, run) {
+export async function fire(what, run, use) {
   const done = logTap(what)
+  countUse(use || what)
   try {
     await run?.()
     done()

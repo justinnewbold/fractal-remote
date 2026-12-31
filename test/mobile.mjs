@@ -477,7 +477,7 @@ async function rigOnTheBench(over = {}) {
   files['blockCatalog.js'] = `export const blockCatalog = ${read('mobile/src/data/blocks.json')}\n`
   /* The gate a tap asks while the link is down, and the rules its deadline and its words come from: both real, as they are. */
   /* And the colours, which rig.js tells which unit answered (lib/looks), with the colour sums the palettes use (lib/ink). */
-  for (const f of ['beatBus.js', 'lastKnown.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
+  for (const f of ['beatBus.js', 'countUse.js', 'lastKnown.js', 'nam-travel.js', 'am4-level.js', 'fractal-sysex.mjs', 'own-echo.js', 'chain-view.js', 'chain-outline.js', 'demoUnits.js', 'firmware.js', 'fault-rule.js', 'tempo.js', 'unit-watch.js', 'device-slug.js', 'grid-plan.js', 'new-block.js', 'encoding.js', 'scale.js', 'presetName.js', 'slots.js', 'unit.mjs', 'param-fixes.js', 'metronome-rules.js', 'device-word.js', 'unsupported.js', 'vp4-safety.js', 'tapGate.js', 'tapTimes.js', 'chainShape.js', 'relay-rules.js', 'looks.js', 'blockPalettes.js', 'ink.js', 'am4-boost.js', 'axiom.js']) {
     files[f] = esm(lib(f))
   }
   files['device.js'] = clocked(esm(lib('device.js')))
@@ -1881,7 +1881,7 @@ export function run(test) {
         ].join('\n'),
         'demo.js': 'let on = false\nexport const isDemo = () => on\nexport const turn = (v) => { on = !!v }\n'
       }
-      for (const f of ['lists.js', 'setlists.js', 'presetMarks.js', 'presetName.js', 'device-slug.js', 'setlistMerge.js']) {
+      for (const f of ['lists.js', 'countUse.js', 'setlists.js', 'presetMarks.js', 'presetName.js', 'device-slug.js', 'setlistMerge.js']) {
         files[f] = esm(read(`mobile/src/lib/${f}`))
       }
       for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)

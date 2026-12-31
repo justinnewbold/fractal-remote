@@ -155,6 +155,7 @@ async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fr
     'debugLog.js': 'export const lines = []\nexport const logDebug = (...said) => { lines.push(said.join(" ")) }\n',
     'notForever.js': "export const notForever = () => { throw new Error('no network on this bench') }\n",
     'admin.js': "export const ago = () => 'today'\n",
+    'features.js': 'export const USE_NOTES_FOR_EVERYONE = false\n',
     'thisDevice.js': "export const deviceFacts = () => ({ os: 'ios', osVersion: '27.2', model: 'iPhone' })\n",
     'rig.js': `
       import * as clock from './clock.js'
@@ -196,7 +197,12 @@ async function gearShareOnABench({ stored = { 'fractal.gearShare.v2': 'yes', 'fr
       export const adapterName = (a) => (a && a.name) || null
       export const cableNow = () => cable
       export const bluetoothFacts = () => ({ answeredAs: null })
+      /* Whether the account signed in here is his (lib/gearShare useOffered). */
+      let his = false
+      export const bluetoothAdmin = () => his
+      export const useBluetoothAdmin = () => his
       export function set(next) {
+        if ('his' in next) his = next.his
         if ('phase' in next) phase = next.phase
         if ('saved' in next) saved = next.saved
         if ('cable' in next) cable = next.cable
@@ -265,7 +271,7 @@ export function run(test) {
     assert.equal(await fresh.owed(), 'first')
     assert.equal(await broken.owed(), 'first')
     const glue = read('mobile/src/lib/gearShare.js')
-    assert.match(glue, /export async function shareQuestionDue\(\) \{\n  return sharer\.owed\(\)\n\}/, 'the card is owed on some other condition than the sharer says')
+    assert.match(glue, /export async function shareQuestionDue\(\) \{\n  return sharer\.owed\(useOffered\(\)\)\n\}/, 'the card is owed on some other condition than the sharer says')
     assert.match(glue, /const readOn = \(\) => sharing\(answer\)/, 'the Settings switch reads something other than the stored answer')
   })
 
@@ -460,8 +466,8 @@ export function run(test) {
     assert.ok(!/this phone/.test(read('mobile/src/lib/gear-share-rules.js').replace(/\/\*[\s\S]*?\*\//g, '')), 'the gear words type "this phone"')
     /* The card draws those words and those two buttons, and says first what is new to somebody who said Yes to less. */
     const card = read('mobile/src/components/GearShareNotice.js')
-    assert.match(card, /const \[what, never, change\] = shareWords\(\)/)
-    assert.match(card, /\{again \? <Text[^\n]*\{SHARE_AGAIN\}<\/Text> : null\}/, 'the card shown again does not say why')
+    assert.match(card, /const \[what, never, change\] = all \? shareAllWords\(\) : shareWords\(\)/)
+    assert.match(card, /\{again \? <Text[^\n]*\{all \? SHARE_AGAIN_ALL : SHARE_AGAIN\}<\/Text> : null\}/, 'the card shown again does not say why')
     for (const want of ['sends its log by itself', 'with your account', 'problems the app runs into', 'a USB cable', 'how fast your unit answers', 'nothing new is sent']) {
       assert.ok(r.SHARE_AGAIN.includes(want), `the card shown again does not say ${want}`)
     }
@@ -564,7 +570,7 @@ export function run(test) {
   test('The privacy page and the store notes say what the gear notes are', async () => {
     const page = read('public/privacy.html').replace(/<[^>]+>/g, ' ').replace(/&rsquo;/g, '’').replace(/&ldquo;|&rdquo;/g, '"').replace(/&rarr;/g, '→').replace(/\s+/g, ' ')
     for (const want of [
-      'Which gear works, and what goes wrong — only if you say yes',
+      'Which gear works, what goes wrong and what gets used — only if you say yes',
       'It is off unless you tap Yes, share',
       'Settings → Troubleshooting → Share gear and problems',
       'Those notes are not linked to you.',

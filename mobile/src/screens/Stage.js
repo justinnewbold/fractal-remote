@@ -2009,6 +2009,7 @@ export default function Stage({
         fitCap={sceneNameSize}
         onFit={(size, name) => noteSceneFit(i, size, name)}
         style={{ width: sceneWide }}
+        use="scene"
       />
     )
   })
@@ -2069,6 +2070,7 @@ export default function Stage({
             : undefined
         }
         style={{ width: pedalWide }}
+        use="pedal"
       />
     )
   })
@@ -2092,6 +2094,7 @@ export default function Stage({
       full={shape.names ? pedalName(looperHere) : undefined}
       nameSize={pedalWords}
       style={{ width: pedalWide }}
+      use="looper"
     />
   ) : null
 
@@ -2173,6 +2176,7 @@ export default function Stage({
                the bar comes and goes from one preset to the next. */
             bar
             style={[{ paddingHorizontal: space.lg }, tagEdge(presetTag(preset?.number))]}
+            use="preset-name"
           />
           {lined ? <SetlistsPress {...footing} height={tight ? TAP : TAP + 12} style={SETLISTS_BESIDE} /> : null}
           </View>
@@ -2287,6 +2291,7 @@ export default function Stage({
                 accessibilityHint={presetHolds ? PRESET_HOLD.hint : undefined}
                 bar
                 style={[LOW_PRESET, tagEdge(presetTag(preset?.number))]}
+                use="preset-name"
               />
               <SetlistsPress {...footing} grow={!inSide} height={LOW_HEAD} style={inSide ? SETLISTS_IN_HALF : LOW_PRESS} />
             </View>

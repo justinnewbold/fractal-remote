@@ -3412,10 +3412,12 @@ export function run(test) {
       /* gear_reports since 26 October 2026: the opt-in gear notes, under "Which gear works". */
       /* capture_reports since 13 December 2026: the opt-in capture notes, under the same heading. */
       /* problem_notes since 22 December 2026: what went wrong, under the same heading and the same Yes. */
-      ['capture_reports', 'feedback', 'gear_reports', 'problem_notes', 'stage_lists'],
+      /* feature_use since 31 December 2026: which screens and buttons get used, the same (id="what-gets-used"). */
+      ['capture_reports', 'feature_use', 'feedback', 'gear_reports', 'problem_notes', 'stage_lists'],
       'the apps write to a table the privacy policy has never been checked against'
     )
-    assert.match(policy, /Which gear works, and what goes wrong — only if you say yes/, 'nothing is said about the gear notes')
+    assert.match(policy, /Which gear works, what goes wrong and what gets used — only if you say yes/, 'nothing is said about the gear notes')
+    assert.match(policy, /<p id="what-gets-used">/, 'nothing is said about the counts of what gets used')
 
     /* And each of those is described, in the words a person would search for
        rather than the table's name. */

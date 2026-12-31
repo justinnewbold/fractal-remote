@@ -27,6 +27,7 @@ import Sheet from '../components/Sheet'
 import Toast, { useStillNews } from '../components/Toast'
 import { tagEdge } from '../components/PresetTag'
 import { useDoneLeft } from '../lib/doneSide'
+import { countUse } from '../lib/countUse'
 
 const face = Platform.select(mono)
 
@@ -359,6 +360,7 @@ export default function Presets({ onBack, stay = false }) {
           amber on its own is a thing to learn and "Playing" is not.
         */}
         <Press
+          use="preset-row"
           grow
           height={ROW}
           label={typeof name === 'string' ? (name || 'Empty') : `Slot ${slotLabel(n, addressing)}`}
@@ -495,7 +497,10 @@ export default function Presets({ onBack, stay = false }) {
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
           <TextInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(t) => {
+              if (t && !query) countUse('preset-search')
+              setQuery(t)
+            }}
             placeholder="Find by name or number"
             placeholderTextColor={color.silkFaint}
             autoCorrect={false}

@@ -73,6 +73,7 @@ export default function PopModel({ name, channel, current, matches, more, hunt, 
               tone="signal"
               on={m.value === current?.value}
               onPress={() => (m.value === current?.value ? onOpen(false) : onPick(m))}
+              use="model"
             />
           ))}
           {more > 0 ? <Text style={{ color: color.silkDim, fontSize: font.micro }}>{`${more} more — type to narrow it down.`}</Text> : null}

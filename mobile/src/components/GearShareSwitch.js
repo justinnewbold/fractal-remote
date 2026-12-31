@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native'
 
-import { SHARE_ROW, shareRowLine } from '../lib/gear-share-rules'
-import { setSharing, useSharing } from '../lib/gearShare'
+import { SHARE_ROW, SHARE_ROW_ALL, shareRowAllLine, shareRowLine } from '../lib/gear-share-rules'
+import { setSharing, useSharing, useUseOffered } from '../lib/gearShare'
 import { color, font, space, TAP } from '../lib/theme'
 import Press from './Press'
 
@@ -13,10 +13,12 @@ import Press from './Press'
  */
 export default function GearShareSwitch() {
   const on = useSharing()
+  /* The words that cover how the app gets used, for an account they are shown to. */
+  const all = useUseOffered()
   return (
     <View style={{ gap: space.sm }}>
-      <Press label={`${SHARE_ROW}: ${on ? 'On' : 'Off'}`} tone="live" on={on} height={TAP} onPress={() => setSharing(!on)} />
-      <Text style={{ color: color.silkDim, fontSize: font.small, paddingHorizontal: space.sm }}>{shareRowLine(on)}</Text>
+      <Press label={`${all ? SHARE_ROW_ALL : SHARE_ROW}: ${on ? 'On' : 'Off'}`} tone="live" on={on} height={TAP} onPress={() => setSharing(!on)} />
+      <Text style={{ color: color.silkDim, fontSize: font.small, paddingHorizontal: space.sm }}>{all ? shareRowAllLine(on) : shareRowLine(on)}</Text>
     </View>
   )
 }

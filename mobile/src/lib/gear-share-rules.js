@@ -67,6 +67,26 @@ export const shareWords = () => [
 ]
 
 /*
+ * ONE QUESTION FOR ALL OF IT. "Let's just get all the permissions out front
+ * for anything we might need", "so I don't have to keep re-asking people for
+ * permission" (Justin, 31 December 2026), after four times of asking again
+ * for one more thing. Neither store nor the privacy laws take a Yes to
+ * "anything", so the words name the KINDS of thing, wide enough that the next
+ * one is most likely inside them already: the gear, how the app gets used,
+ * the settings, what goes wrong and the log, and that it can go with the
+ * account. The privacy page lists every field under them. Something that is
+ * none of these (a sound, a place, a name somebody typed) is asked again.
+ *
+ * Shown where lib/gearShare useOffered() says: his account until
+ * USE_NOTES_FOR_EVERYONE opens it. Everybody else reads the words above.
+ */
+export const shareAllWords = () => [
+  `This ${deviceNoun()} shares how you use the app: your gear, the screens and buttons you use and for how long, the settings you pick, and what goes wrong, with the app’s log. It can go with your account, so we can help you.`,
+  'Never your password, any sound, or where you are. Never sold.',
+  'Off unless you tap Yes, share. Change it any time in Settings → Troubleshooting.'
+]
+
+/*
  * THE WHOLE OF IT, ON THE WEBSITE. "We need to shorten this a lot. That's a
  * massive amount of text ... we could provide a link to the full text on the
  * website" (Justin, 6 November 2026), and then "just make it very simple
@@ -86,6 +106,8 @@ export const SHARE_DETAILS_URL = 'https://fractal.newbold.cloud/privacy.html#whi
  * words promised (createGearSharer `given`).
  */
 export const SHARE_AGAIN = 'New: when something goes wrong, the app sends its log by itself, so you don’t have to report it. It goes with your account, so we can help you. It also shares problems the app runs into, when you get or play a NAM capture, when you use a USB cable and how fast your unit answers. Until you answer, nothing new is sent.'
+/** The same for the words that cover all of it. */
+export const SHARE_AGAIN_ALL = 'New: this one question covers everything now. That’s how you use the app, like which screens and buttons you use most, and its log when something goes wrong. Until you answer, nothing new is sent.'
 
 export const SHARE_YES = 'Yes, share'
 export const SHARE_NO = 'No thanks'
@@ -96,6 +118,12 @@ export const shareRowLine = (on) =>
   on
     ? 'On. When your unit connects through a computer, Bluetooth or a USB cable, a short note says which gear it was, whether it answered and how quickly, and when you get or play a NAM capture. Once a day or so, another says what went wrong in the app and how many times. Those don’t say who you are. When something goes wrong, the app’s log is sent too, with your account, so it can be fixed.'
     : 'Off. Nothing about your gear or what goes wrong is sent. Turn it on to help build the list of gear that works and get problems fixed.'
+/** And under the words that cover all of it. */
+export const SHARE_ROW_ALL = 'Share how you use the app'
+export const shareRowAllLine = (on) =>
+  on
+    ? 'On. Shared: your gear, whether it connects through a computer, Bluetooth or a USB cable and how quickly it answers, the screens and buttons you use and for how long, the settings you pick, and what goes wrong. Those don’t say who you are. When something goes wrong, the app’s log is sent too, with your account, so it can be fixed.'
+    : 'Off. Nothing about your gear, how you use the app or what goes wrong is sent. Turn it on to help decide what gets better next.'
 
 /* ------------------------------------------------------------------------ */
 /* The answer, kept on the device                                            */
@@ -137,6 +165,13 @@ export const SHARE_PROBLEMS_KEY = 'fractal.gearShare.problems'
  * before the card has been answered again (`logsOn`).
  */
 export const SHARE_LOGS_KEY = 'fractal.gearShare.logs'
+/*
+ * AND WHETHER IT WAS GIVEN TO THE WORDS THAT COVER ALL OF IT (31 December
+ * 2026, shareAllWords): how the app gets used is counted only after that
+ * (`useOn`, lib/feature-use-rules). A Yes tapped under the older words is
+ * kept here as a no, so the card is owed once where these are offered.
+ */
+export const SHARE_USE_KEY = 'fractal.gearShare.use'
 /** Which combinations were sent, and when: { key: ms }. Never sent anywhere. */
 export const SENT_KEY = 'fractal.gearShare.sent.v1'
 
@@ -640,15 +675,26 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     return logs === 'yes'
   }
 
-  async function owed() {
+  /* And 'yes' once it was given to the words that cover how the app gets used. */
+  let use
+  async function useOn() {
+    if (!sharing(await getAnswer())) return false
+    if (use === undefined) use = answerFrom(await read(SHARE_USE_KEY))
+    return use === 'yes'
+  }
+
+  /* `all`: whether this device is shown the words that cover all of it. */
+  async function owed(all = false) {
     const a = await getAnswer()
     if (a === null) return 'first'
     if (a !== 'yes') return false
+    if (all && !(await useOn())) return 'again'
     return given === 'before' || !(await capturesOn()) || !(await problemsOn()) || !(await logsOn()) ? 'again' : false
   }
 
-  async function setAnswer(yes) {
+  async function setAnswer(yes, all = false) {
     answer = yes ? 'yes' : 'no'
+    use = all ? answer : 'no'
     given = 'now'
     captures = answer
     problems = answer
@@ -658,6 +704,7 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     await write(SHARE_CAPTURES_KEY, answer)
     await write(SHARE_PROBLEMS_KEY, answer)
     await write(SHARE_LOGS_KEY, answer)
+    await write(SHARE_USE_KEY, use)
     log(yes ? 'sharing what gear works: on' : 'sharing what gear works: off')
     return answer
   }
@@ -716,7 +763,7 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
     return run
   }
 
-  return { answer: getAnswer, owed, setAnswer, report, capturesOn, problemsOn, logsOn }
+  return { answer: getAnswer, owed, setAnswer, report, capturesOn, problemsOn, logsOn, useOn }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -728,13 +775,13 @@ export function createGearSharer({ storage, insert, now = Date.now, log = () => 
  * with the same lock as owner-messages: his account, read from a token
  * Supabase signed. Never throws.
  */
-export async function gearAction({ url, anonKey, token, fetchImpl }) {
+export async function gearAction({ url, anonKey, token, fetchImpl, action = 'list' }) {
   if (!token) return { ok: false, message: 'Sign in first.' }
   try {
     const res = await (fetchImpl || globalThis.fetch)(`${url}/functions/v1/gear-reports`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action: 'list' })
+      body: JSON.stringify({ action })
     })
     const body = await res.json().catch(() => ({}))
     return { ...body, ok: Boolean(body?.ok), ...(body?.ok ? {} : { message: body?.message || `The server answered ${res.status}.` }) }

@@ -217,7 +217,7 @@ export function run(test) {
     /* And `fire` itself writes "press …" through the log's tap line, with the work run: the same line every Press writes. */
     const lines = []
     globalThis.__tap = { logTap: (what) => (lines.push(what), () => {}) }
-    const t = await loadAs("const { logTap } = globalThis.__tap\n" + read('mobile/src/lib/tapped.js').replace(/^import [^\n]+$/gm, ''), 'tapped')
+    const t = await loadAs("const { logTap } = globalThis.__tap\nconst countUse = () => {}\n" + read('mobile/src/lib/tapped.js').replace(/^import [^\n]+$/gm, ''), 'tapped')
     let ran = 0
     await t.fire('press Volume', () => ran++)
     assert.deepEqual(lines, ['press Volume'])
