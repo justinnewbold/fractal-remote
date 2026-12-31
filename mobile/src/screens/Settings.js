@@ -70,6 +70,7 @@ import { isPairAccount } from '../lib/pairing'
 import { mayDrive, mayDriveBluetooth } from '../lib/unlock-rule'
 import { useComputerElsewhere } from '../lib/useComputerElsewhere'
 import NoComputerWords, { NoComputerOtherWay } from '../components/NoComputer'
+import UnlessPage from '../components/UnlessPage'
 import SendLinkButton from '../components/SendLinkButton'
 import { quitEditor } from '../lib/editors'
 import { isAdmin } from '../lib/admin'
@@ -1833,7 +1834,7 @@ export default function Settings({
               </>
             ) : link === 'no-answer' ? (
               <Note tone="warn">
-                Open the Fractal Remote app on the computer, and check the computer is awake.
+                <UnlessPage>Open the Fractal Remote app on the computer, and check the computer is awake.</UnlessPage>
               </Note>
             ) : null}
             {/* And the download link to their inbox, under those words and

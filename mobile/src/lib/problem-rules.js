@@ -48,6 +48,7 @@ export const KINDS = [
   { kind: 'join-failed', source: 'link', is: has(/^join failed after /), said: (e) => e.detail },
   { kind: 'computer-struggled', source: 'computer', is: has(/: it struggled: /), said: (e) => e.message.replace(/^.*?: it struggled: /, '') },
   { kind: 'connection-broke', source: 'relay', is: has(/^socket closed after an error/), said: (e) => e.detail },
+  { kind: 'page-in-the-way', source: 'relay', is: has(/^a web page answered in place of the account service/), said: (e) => e.detail },
   { kind: 'chain-unread', source: 'chain', is: has(/^the chain could not be read/), said: (e) => e.detail },
   { kind: 'chain-change-failed', source: 'chain', is: failedIn(/^(join|move)/), said: (e) => e.detail },
   { kind: 'capture-not-sent', source: 'tone3000', is: has(/^capture \S+ was not sent: /), said: (e) => e.message.replace(/^capture \S+ was not sent: /, '') },

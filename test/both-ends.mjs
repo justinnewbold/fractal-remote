@@ -4044,7 +4044,7 @@ export function run(test) {
             }
           }
         }`,
-      'nothing.mjs': 'export const logDebug = () => {}\nexport const decode = () => null\nexport const withRetry = (fn) => fn()\nexport const notForever = (...a) => fetch(...a)\nexport default {}\n',
+      'nothing.mjs': 'export const logDebug = () => {}\nexport const decode = () => null\nexport const withRetry = (fn) => fn()\nexport const accountFetch = (...a) => fetch(...a)\nexport const pageWords = () => "a page"\nexport default {}\n',
       'confirm-code.mjs': read('shared/confirm-code.mjs'),
       'account-name.mjs': read('shared/account-name.mjs'),
       'relay-rules.mjs': read('shared/relay-rules.mjs'),
@@ -4061,7 +4061,7 @@ export function run(test) {
             ["from './project'", "from './project.mjs'"],
             ["from './decode'", "from './nothing.mjs'"],
             ["from './retry'", "from './nothing.mjs'"],
-            ["from './notForever'", "from './nothing.mjs'"],
+            ["from './accountFetch'", "from './nothing.mjs'"],
             ["from './socketWatch'", "from './socketWatch.mjs'"],
             ["from './relay-rules'", "from './relay-rules.mjs'"],
             ["from './confirm-code'", "from './confirm-code.mjs'"],

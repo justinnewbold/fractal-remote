@@ -35,6 +35,7 @@ export function run(test) {
       ['join-failed', line('link', 'join failed after 25s', 'timed out'), 'link.js', "logDebug('link', `join failed after ${"],
       ['computer-struggled', line('computer', 'pedalboard: it struggled: weak Wi-Fi', ''), 'pulse-rules.js', '`it struggled: ${'],
       ['connection-broke', line('relay', 'socket closed after an error', '1006 (Connection reset)'), 'relay.js', "logDebug('relay', 'socket closed after an error'"],
+      ['page-in-the-way', line('relay', 'a web page answered in place of the account service', '403, “Attention Required! | Cloudflare”, from cloudflare: /auth/v1/token'), 'accountFetch.js', "logDebug('relay', 'a web page answered in place of the account service'"],
       ['chain-unread', line('chain', 'the chain could not be read — buttons kept from the last read', 'late'), 'rig.js', "'the chain could not be read — buttons kept from the last read'"],
       ['chain-change-failed', line('chain', 'join row 3, column 1', 'failed — no'), 'chain-move.js', 'log(`join ${joinSaid(j)}`, `failed — ${failed}`)'],
       ['capture-not-sent', line('tone3000', 'capture 12 was not sent: no answer'), '../components/Tone3000Test.js', 'was not sent: ${err?.message || err}'],

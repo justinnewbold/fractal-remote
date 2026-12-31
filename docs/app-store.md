@@ -4651,6 +4651,16 @@ is on the shelf (docs/shelf/README.md) and the new build, version code 20,
 has no service for Google to ask about. docs/play-console/sheet-5-release.txt
 puts it in the draft in place of 19 and sends it.
 
+SENT TO GOOGLE'S REVIEW ON 31 DECEMBER 2026, by GrokBot with sheet 5: version
+code 20 at 100%, no error and no warning on the preview, nothing about a
+foreground service. The reviewer note was NOT replaced: "Sign in details" lists
+three sets of instructions now, and the sheet stops at more than one. So the
+note Google has is 3.0.0's (sheet 4 stopped before that job too, so nothing in
+it speaks of a service). It is left alone while the review is on, since another
+change sent now can put the release at the back of the queue; once 3.0.80 is
+approved, docs/play-console/sheet-6-reviewer-note.txt replaces it, in the set
+named "Full version (review account)" and no other.
+
 ### Before it can go to either store
 
 1. **No video** (30 December 2026, above): the Android build that goes out

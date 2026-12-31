@@ -129,6 +129,7 @@ import ComputerCard from '../components/ComputerCard'
 import Note from '../components/Note'
 import { useSaveAfterGet } from '../components/SaveAfterGet'
 import NoComputerWords from '../components/NoComputer'
+import UnlessPage from '../components/UnlessPage'
 import SendLinkButton from '../components/SendLinkButton'
 import { fixById, fixFor } from '../lib/troubleshooting'
 import Press from '../components/Press'
@@ -2779,10 +2780,10 @@ export default function Stage({
           {noComputer ? (
             <NoComputerWords email={noComputer.email} />
           ) : (
-            <>
+            <UnlessPage>
               Can’t reach your computer. Open the Fractal Remote app on the computer, and check the computer is
               awake. If it was working a moment ago, give it a minute: it comes back by itself.
-            </>
+            </UnlessPage>
           )}
         </Note>
         {/* The download link to their inbox, under the words that say no

@@ -302,4 +302,17 @@ export function run(test) {
     assert.match(sheet, /5\. Do not upload any file or picture, except the one \.aab file in Job 2\./)
     assert.match(sheet, /If "Changes not yet sent for review" is NOT empty: STOP THE WHOLE SHEET here/)
   })
+
+  test('sheet 6 for Play Console changes the reviewer note alone, in the one set that is named, and only once 3.0.80 is approved', () => {
+    const doc = read('docs/app-store.md')
+    const sheet = read('docs/play-console/sheet-6-reviewer-note.txt')
+    const row = (words) => `==================== APP ACCESS NOTE: ${words} ====================`
+    const note = sheet.split(`${row('COPY FROM THE NEXT LINE')}\n`)[1].split(`\n${row('STOP AT THE LINE ABOVE')}`)[0]
+    assert.equal(note, fenced(doc, '### Google Play App access, 3.0.80', doc.indexOf('## 3.0.80:')))
+    assert.doesNotMatch(sheet, /https?:\/\/\w|@[a-z0-9-]+\.[a-z]{2,}/i, 'a link or an address is in the sheet')
+    assert.match(sheet, /^USE THIS SHEET ONLY AFTER GOOGLE HAS APPROVED ANDROID 3\.0\.80\./m)
+    assert.match(sheet, /If it is not, or it still says "In review": STOP THE WHOLE SHEET/)
+    assert.match(sheet, /One of them must be "Full version \(review account\)"\..*\n2\. Do NOT open or change any other set\./)
+    assert.deepEqual([...sheet.matchAll(/^JOB (\d)\./gm)].map((m) => m[1]), ['1', '2', '3'])
+  })
 }
