@@ -28,9 +28,10 @@ import { tagEdge } from './PresetTag'
  *   Play's own scroll is React Native's "should never be nested" error.
  *
  * NAMES ARE ONLY WHAT THE APP ALREADY KNOWS (`nameOf`, lib/presetNames, read
- * from memory; Play redraws as All presets or the computer fills it in).
- * Nothing here asks the unit or the computer for one: Play is no reason to
- * read a preset mid-song. A name not known is "…".
+ * from memory; Play redraws as a name lands). Nothing here asks the unit or
+ * the computer for one, and a name not known is "…". The rows near what shows
+ * are said to whoever drew the list (`onRows`), and Play has the unit asked
+ * about those while nothing is going on, never mid-song (lib/nameCheck).
  */
 const FACE = Platform.select(mono)
 const WORD = { fontSize: font.micro, letterSpacing: 1.5, textTransform: 'uppercase' }
@@ -71,7 +72,7 @@ const Row = memo(function Row({ n, on, slot, name, tag, dimmed, top, onPress }) 
   )
 })
 
-export default function PresetList({ numbers, current, said, labelOf, nameOf, tagOf, onPick, dimmed = false, height = 0 }) {
+export default function PresetList({ numbers, current, said, labelOf, nameOf, tagOf, onPick, onRows, dimmed = false, height = 0 }) {
   const view = Math.max(0, height - HEAD_TALL - space.sm)
   const rows = numbers.length
   const scroll = useRef(null)
@@ -129,6 +130,11 @@ export default function PresetList({ numbers, current, said, labelOf, nameOf, ta
   }, [current, rows, view])
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => show(y.current), [rows, view])
+  /* The rows drawn, said as they change: by what they are, since the list handed in is a new one at every draw of Play. */
+  const drawn = numbers.slice(win.from, win.to)
+  useEffect(() => {
+    onRows?.(drawn)
+  }, [drawn.join()])
 
   /* A row's press: the only load from here. */
   const press = (n, on) => {
@@ -186,7 +192,7 @@ export default function PresetList({ numbers, current, said, labelOf, nameOf, ta
         }}
       >
         <View style={{ height: rows * LIST_ROW }}>
-          {numbers.slice(win.from, win.to).map((n, i) => {
+          {drawn.map((n, i) => {
             const index = win.from + i
             return <Row key={n} n={n} on={n === current} slot={labelOf(n)} name={nameOf(n)} tag={tagOf(n)} dimmed={dimmed} top={index * LIST_ROW} onPress={press} />
           })}

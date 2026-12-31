@@ -465,7 +465,7 @@ async function rigOnTheBench(over = {}) {
     /* `presetNames` is what this phone's list already calls a slot (the computer's copy, taken in). */
     'presetNames.js':
       `const listed = ${JSON.stringify(over.presetNames || {})}\n` +
-      'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const nameOf = (n) => listed[n]\n',
+      'export const adopt = async () => 0\nexport const forget = () => {}\nexport const learn = () => {}\nexport const heardName = () => false\nexport const nameOf = (n) => listed[n]\n',
     'paramIndex.js': 'export const forget = () => {}\n',
     /* `keptNames` is what this phone's disk holds for a slot, from an earlier visit. */
     'sceneNameCache.js':
@@ -482,6 +482,14 @@ async function rigOnTheBench(over = {}) {
   }
   files['device.js'] = clocked(esm(lib('device.js')))
   files['rig.js'] = clocked(esm(lib('rig.js')))
+  /* `realNames`: the preset names kept, as they are (lib/presetNames), and the quiet check of the ones on show (lib/nameCheckHere), whose hook runs its effect there and then; `stops` is how it is taken down, `app` whether the app is on the screen. */
+  if (over.realNames) {
+    files['presetNames.js'] = clocked(esm(lib('presetNames.js').replace("from 'react'", "from './react-run.js'")))
+    files['nameCheck.js'] = lib('nameCheck.js')
+    files['react-run.js'] = 'export const stops = []\nexport const useRef = (v) => ({ current: v })\nexport const useEffect = (fn) => { stops.push(fn()) }\nexport const useSyncExternalStore = () => 0\n'
+    files['react-native.js'] = "export const app = { currentState: 'active' }\nexport const AppState = app\n"
+    files['nameCheckHere.js'] = clocked(esm(lib('nameCheckHere.js').replace("from 'react'", "from './react-run.js'").replace("from 'react-native'", "from './react-native.js'")))
+  }
   /* Whether the device knows its Axe-Fx III is a Mark II: the real file, over the storage above. */
   files['markTwo.js'] = esm(lib('markTwo.js'))
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
@@ -604,7 +612,8 @@ async function rigOnTheBench(over = {}) {
     const kept = (await import(at('store.js'))).kept
     /* Every slot's scene names written down for the next time it is chosen, as they were. */
     const { written, forgotten } = await import(at('sceneNameCache.js'))
-    return { rig, clock, unit, wire: relay.wire, asked, nameOf, relay, heard, gate, device: deviceLayer, log, ble, beat, kept, written, forgotten }
+    const names = over.realNames ? { ...(await import(at('presetNames.js'))), ...(await import(at('nameCheckHere.js'))), ...(await import(at('react-run.js'))), ...(await import(at('react-native.js'))) } : null
+    return { rig, clock, unit, names, disk: (await import(at('store.js'))).sync, wire: relay.wire, asked, nameOf, relay, heard, gate, device: deviceLayer, log, ble, beat, kept, written, forgotten }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

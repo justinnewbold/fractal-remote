@@ -8,6 +8,7 @@ import { slotCount, slotLabel, vp4Here, vp4PresetName } from '../lib/device'
 import { VP4_NO_NAMES, VP4_RELOAD, VP4_UPDATE_COMPUTER, vp4ComputerCan, vp4PresetCode } from '../lib/vp4-safety'
 import { jumpsFor } from '../lib/presetJumps'
 import { knownCount, nameOf, namedSlots, readFailed, refresh, useNames, wantOnly } from '../lib/presetNames'
+import { useNameCheck } from '../lib/nameCheckHere'
 import { marksFor, toggleFavourite } from '../lib/lists'
 /* Hold a preset to add it to a setlist (lib/addToSetlist), by the Setlists page's own calls: his account until its switch. */
 import { addTo, createList, listsFor, sourceFor, updateList } from '../lib/lists'
@@ -140,6 +141,8 @@ export default function Presets({ onBack, stay = false }) {
 
   /* Re-renders as names land, and keeps the reading queue draining. */
   useNames()
+  /* And the rows on show asked about again, so a name kept from before the presets were moved is put right (lib/nameCheck). */
+  useNameCheck('list')
   /* Re-renders when a star is pressed — here or on the setlist sheet. */
   useStored()
   const favourites = marksFor(device).favourites

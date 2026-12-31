@@ -37,6 +37,7 @@ import {
 } from '../lib/lists'
 import { sync, useStored } from '../lib/store'
 import { nameOf, useNamesHeard } from '../lib/presetNames'
+import { useNameCheck } from '../lib/nameCheckHere'
 import { lastKnown } from '../lib/lastKnown'
 import { setPlayHands } from '../lib/playHands'
 import { SIZES, loadFit, loadIcons, loadSceneLayout, loadSceneOrder, loadSize, sceneOrderFor } from '../lib/gigSize'
@@ -1570,11 +1571,20 @@ export default function Stage({
    * (presetNames.nameOf, the list Presets draws), for this unit: a change of
    * unit empties that list (rig readAll, forgetNames) before the new one's
    * names come in. `useNamesHeard` redraws as names arrive and never asks the
-   * unit for one, because a name read from here is a preset dump down the
-   * serial port in the middle of a song. Not known yet is a blank line,
-   * never a guess. See nextWords.
+   * unit for one, because a name read from here can be a preset dump down the
+   * serial port in the middle of a song (what may be asked, and when, is just
+   * below). Not known yet is a blank line, never a guess. See nextWords.
    */
   useNamesHeard()
+  /*
+   * AND THOSE NAMES ARE ASKED OF THE UNIT AGAIN, a few at a time and only
+   * while nothing is going on, on an FM3, FM9 or Axe-Fx III over Bluetooth or
+   * its cable (lib/nameCheck): what Previous and Next will load, the preset
+   * tiles, and the rows of the list down the side, whose names stood as they
+   * were first learned however the presets were moved since.
+   */
+  const listRows = useRef(NO_TILES.numbers)
+  useNameCheck('play', () => (awake ? [lastAt, nextAt, ...presetTiles.numbers, ...columnTiled.numbers, ...(column === 'list' ? listRows.current : NO_TILES.numbers)] : NO_TILES.numbers))
   const ahead = nextWords({ order, current: stepsFrom, next: nextAt, nameOf })
 
   /*
@@ -1877,6 +1887,9 @@ export default function Stage({
             nameOf={nameOf}
             tagOf={presetTag}
             onPick={(n) => goTo(n)}
+            onRows={(rows) => {
+              listRows.current = rows
+            }}
             dimmed={Boolean(dim)}
             height={Math.max(0, fillRoom)}
           />

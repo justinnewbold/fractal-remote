@@ -7294,6 +7294,10 @@ console.log('\nA unit on a USB cable with no computer: used by itself when it is
 const { run: cableWaiting } = await import('./cable-wait.mjs')
 cableWaiting(test)
 
+console.log('\nThe preset list says what the unit says: the preset it is on, the rows on show asked about again, and the computer’s old copy never over it')
+const { run: nameCheck } = await import('./name-check.mjs')
+nameCheck(test)
+
 test('both file kinds are listed and told apart', async () => {
   // A .syx goes back to the unit verbatim; a design re-validates first. Load
   // treating one as the other would either corrupt or silently no-op.
