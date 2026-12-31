@@ -89,8 +89,9 @@ export async function shareQuestionDue() {
 
 /**
  * Whether the question covers how the app gets used here (lib/gear-share-rules
- * shareAllWords): his account until features USE_NOTES_FOR_EVERYONE. The same
- * answer decides which words are shown and what a Yes to them is good for.
+ * shareAllWords): every account since 3.0.97 (features USE_NOTES_FOR_EVERYONE),
+ * his alone if that is shut. The same answer decides which words are shown
+ * and what a Yes to them is good for.
  */
 const useOffered = () => USE_NOTES_FOR_EVERYONE || bluetoothAdmin()
 export const useUseOffered = () => {
