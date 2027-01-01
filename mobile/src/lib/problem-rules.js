@@ -53,6 +53,7 @@ export const KINDS = [
   { kind: 'chain-change-failed', source: 'chain', is: failedIn(/^(join|move)/), said: (e) => e.detail },
   { kind: 'capture-not-sent', source: 'tone3000', is: has(/^capture \S+ was not sent: /), said: (e) => e.message.replace(/^capture \S+ was not sent: /, '') },
   { kind: 'backup-failed', source: 'backup', is: has(/could not be read for a backup$|^the backup was not sent whole$/), said: (e) => e.detail },
+  { kind: 'closed-by-itself', source: 'app', is: has(/^the run before ended while it was on the screen$/) },
   { kind: 'update-failed', is: (e) => /^updates: (check|reload) failed/.test(e.source), said: (e) => e.source },
   { kind: 'purchase-failed', is: (e) => /^purchases: (buy|restore|start) failed/.test(e.source) && !/cancel/i.test(e.source), said: (e) => e.source }
 ]
@@ -129,9 +130,22 @@ export function createAway() {
     return off || (back !== null && at >= back && at - back < WAKING_MS)
   }
 }
+/**
+ * NOR IS A UNIT PUT AWAY. Somebody with no computer plays off a USB cable or
+ * an adapter, and when that goes the app looks for a computer again: every
+ * look is "your computer didn't answer", of a computer there has never been.
+ * On 31 December 2026 that was two of the three devices "with trouble", and
+ * four of the five logs sent by themselves. So there the same kinds do not
+ * count for the first minute of looking. After it somebody may be sitting in
+ * front of a cable the app does not see, which is how a real fault was found
+ * the day before, and then they count.
+ */
+export const LOOKING_MS = 60 * 1000
+export const putAway = ({ connected = false, computer = null, lookingMs = 0 } = {}) => connected === true && computer === false && lookingMs < LOOKING_MS
+
 const SLEEPS = (e, kind) => kind === 'connection-broke' || kind === 'join-failed' || (kind === 'request-failed' && /^Your computer didn’t answer\.$/.test(e.detail))
 
-/** A log line as a problem, `{ kind, said }`, or null for one that is not. `away`: createAway's answer for it. */
+/** A log line as a problem, `{ kind, said }`, or null for one that is not. `away`: createAway's answer for it, or putAway's. */
 export function problemOf(entry, names = [], away = false) {
   if (!entry) return null
   const e = { source: String(entry.source || ''), message: String(entry.message || ''), detail: String(entry.detail || '') }

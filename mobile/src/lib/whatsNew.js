@@ -10,6 +10,21 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2027-01-01",
+    "day": "1 January 2027",
+    "version": "3.0.99",
+    "lines": [
+      {
+        "text": "Through a computer or a Raspberry Pi, your first tap after you come back to the app goes through right away now. With more than one computer on your account, taps made in the first few seconds were thrown away.",
+        "only": null
+      },
+      {
+        "text": "With more than one computer on your account, a pedal, scene or preset tapped while the app was still reconnecting went to all of them, so it could change your other units too. Now it only goes to the unit you’re on.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2026-12-31",
     "day": "31 December 2026",
     "version": "3.0.98",

@@ -1547,7 +1547,7 @@ export default function App() {
    * the log before it crashes." A log that only lives in memory is a log you
    * cannot read about the run that ended — which is every run worth reading.
    */
-  useEffect(() => keepLog(), [])
+  useEffect(() => keepLog(AppState), [])
 
   /*
    * And tell that log when the app falls over.

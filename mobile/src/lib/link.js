@@ -34,6 +34,7 @@ import {
   remoteCountDue,
   remoteCountOwed,
   remoteCountPending,
+  remoteHadTwo,
   remoteMayBeTwo,
   remoteMissingPick,
   remoteHostSeen,
@@ -133,6 +134,8 @@ const watchers = new Set()
  */
 let lostAt = 0
 let downTimer = null
+/** When the link last left 'connected' (or began, or the app came back on screen with it down), or 0 while it is up: how long the app has been looking (lib/problemNotes). */
+export const linkLostAt = () => lostAt
 
 /** The `down` the link has now, moving lostAt and its timer with it. */
 function downNow(link) {
@@ -575,13 +578,15 @@ async function joinOnce(run) {
    * listening and the ordinary case has nothing to report, so it must not
    * stand between someone and their unit. Writes are refused from the moment
    * the count lands. Begun before the computer's name is read on an account
-   * that may have two (relay.js remoteMayBeTwo): a tap made while that read
-   * was out went to every computer on the account, both units. Every other
-   * account goes in 1.87.47's order, the name first, so its taps are held
-   * exactly when they were then: one whose last count heard one, one never
-   * counted, and one whose record is not off the disk yet.
+   * that may have two, or has had (relay.js remoteHadTwo): a tap made while
+   * that read was out went to every computer on the account, both units, and
+   * now it waits for the count to begin. Every other account goes in
+   * 1.87.47's order, the name first: one never counted, and one whose record
+   * is not off the disk yet, whose taps are held exactly when they were then,
+   * and one whose last count heard one computer, whose taps the count no
+   * longer holds (shared relay-rules countsFree).
    */
-  if (!remoteMayBeTwo()) {
+  if (!remoteHadTwo()) {
     await readMacName()
     quietMeters()
     countHosts()

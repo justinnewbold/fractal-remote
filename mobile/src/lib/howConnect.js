@@ -182,6 +182,9 @@ export function howConnectAnswered() {
   settle()
 }
 
+/** Whether a unit has ever connected on this device, by either way: what the launch's read of the disk said, and this run since. */
+export const everConnected = () => connectedKept
+
 /** A unit answered, by either way: the question is settled, and the sharing card may come at the next launch. */
 export function unitConnected() {
   settle()

@@ -213,10 +213,10 @@ const keptFor = (store, end, uid = 'u1') => {
     return null
   }
 }
-async function relayOnABench(end, { picked = null, many = null, legacy = false, kept = null, disk: slow = null } = {}) {
+async function relayOnABench(end, { picked = null, many = null, known = null, legacy = false, kept = null, disk: slow = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), `link-now-${end}-`))
   const disk = {}
-  if (picked || many !== null) disk[PICK_KEY[end]] = legacy ? picked : JSON.stringify({ accounts: { u1: { name: picked, many } } })
+  if (picked || many !== null) disk[PICK_KEY[end]] = legacy ? picked : JSON.stringify({ accounts: { u1: { name: picked, many, ...(known ? { known } : {}) } } })
   if (kept !== null) disk[PICK_KEY[end]] = kept
   const files = {
     'package.json': '{ "type": "module" }',
@@ -417,6 +417,8 @@ async function linkOnABench() {
       export const forgetMissingPick = () => { const had = !!bench.missing; bench.missing = null; bench.forgot = (bench.forgot || 0) + 1; return had }
       /* Whether the account's record says it may have two (relay.js remoteMayBeTwo): \`bench.many\` true, which a test says. */
       export const remoteMayBeTwo = () => bench.many === true
+      /* Or has had two on before (relay.js remoteHadTwo): \`bench.had\`. */
+      export const remoteHadTwo = () => bench.many === true || bench.had === true
       /* Whether which computer is driven is still to be said (relay.js remoteCountPending): \`bench.countPending\`, false unless a test says. */
       export const remoteCountPending = () => bench.countPending === true
       /* Which unit (relay.js pickHost): \`bench.pick\` runs inside it; \`bench.switched(name)\` tells link.js it moved, as relay.js does before the proof. */
@@ -2724,6 +2726,44 @@ export function run(test) {
     assert.deepEqual(heard, ['raspberry pi 3'], `the scene was carried out by ${heard.join(' and ')}\n${log}`)
     assert.equal(s.link.linkState().chosenHost, 'raspberry pi 3')
     assert.equal(s.rig.getState().deviceName, 'AM4', log)
+  })
+
+  /*
+   * HIS iPAD, 31 DECEMBER 2026, AS IT WAS: four computers on the account, the
+   * pick on a Raspberry Pi, three minutes in another app, and the Cab tapped
+   * three times in the two seconds after the link was back. Every one was
+   * thrown away. The whole phone here, its link, relay, rig and device as
+   * they are, with the four computers answering at his own times.
+   */
+  test('phone: four computers, back on Play after three minutes away: three taps on a pedal right after the link is back all land, at once, on the computer driven and no other', async () => {
+    const s = await stackOnABench({ pick: JSON.stringify({ accounts: { u1: { name: 'raspberry pi 5', many: true } } }) })
+    const pi = (name, unit, lag) => ({ name, unit, lag: (p) => (/^\/preset\/(blocks|grid)$/.test(p.path) ? 4 * lag : lag) })
+    s.bench.computers = [pi('raspberry pi 5', 'FM3', 130), pi('MacBook Pro SG 566', 'FM3', 110), pi('raspberry pi 3', 'AM4', 240), pi('MacBook Pro 2', 'AM4', 90)]
+    s.link.startLink()
+    await s.clock.advance(20000)
+    assert.equal(s.link.linkState().chosenHost, 'raspberry pi 5', s.lines().join('\n'))
+    s.app.change('background')
+    await s.clock.advance(198000)
+    loseSocket(s)
+    s.app.change('active')
+    for (let i = 0; i < 100 && s.link.linkState().link !== 'connected'; i++) await s.clock.advance(50)
+    assert.equal(s.link.linkState().link, 'connected', s.lines().join('\n'))
+    const up = s.clock.now()
+    for (const c of s.bench.computers) c.heard = []
+    const made = []
+    for (const [at, off] of [[814, true], [1706, false], [2682, true]]) {
+      await s.clock.advance(up + at - s.clock.now())
+      made.push([s.clock.now(), s.rig.writeBlockBypass(58, off)])
+    }
+    assert.equal(s.lines().filter((l) => /computers answered/.test(l)).length, 1, 'the count was over before the taps: this does not test them')
+    await s.clock.advance(6000)
+    const log = s.lines().join('\n')
+    const took = (c) => (c.heard || []).filter((h) => h.path === '/preset/blocks/58/bypass')
+    assert.deepEqual(took(s.bench.computers[0]).map((h) => h.at), made.map(([at]) => at), `a tap was dropped, or waited\n${log}`)
+    for (const c of s.bench.computers.slice(1)) assert.deepEqual(took(c), [], `${c.name} switched its own unit’s pedal\n${log}`)
+    assert.equal(s.rig.getState().blocks?.find((b) => b.effectId === 58)?.bypassed, true, log)
+    assert.ok(!/not sent/.test(log), log)
+    assert.equal(s.link.linkState().chosenHost, 'raspberry pi 5')
   })
 
   /*
@@ -5383,13 +5423,13 @@ export function run(test) {
     const join = phone.slice(phone.indexOf('async function join(gen)'), phone.indexOf('async function countHosts()'))
     assert.ok(join.indexOf('quietMeters()') > join.indexOf('await hostResponds()') && join.indexOf('quietMeters()') < join.indexOf('countHosts()'), 'the phone says it after the roll call has begun holding writes, or not at join at all')
     /*
-     * And the roll call begins before the computer's name is read on an account that may have two: a tap made while
-     * that read was out went to both units. Every other goes in 1.87.47's order, the name first: one whose last count
-     * heard one, one never counted, one whose record is not off the disk yet.
+     * And the roll call begins before the computer's name is read on an account that may have two, or has had: a tap
+     * made while that read was out went to both units. Every other goes in 1.87.47's order, the name first: one that
+     * has only ever had one, one never counted, one whose record is not off the disk yet.
      */
     assert.match(
       join,
-      /if \(!remoteMayBeTwo\(\)\) \{\s*await readMacName\(\)\s*quietMeters\(\)\s*countHosts\(\)\s*\} else \{\s*quietMeters\(\)\s*countHosts\(\)\s*await readMacName\(\)\s*\}/,
+      /if \(!remoteHadTwo\(\)\) \{\s*await readMacName\(\)\s*quietMeters\(\)\s*countHosts\(\)\s*\} else \{\s*quietMeters\(\)\s*countHosts\(\)\s*await readMacName\(\)\s*\}/,
       'the phone reads the computer’s name before the roll call holds writes, on an account that may have two'
     )
     assert.ok(!/await remoteRequest\(METERS_OFF_PATH/.test(phone), 'the link waits on it')
@@ -5827,6 +5867,412 @@ export function run(test) {
       await one.clock.advance(100)
       assert.equal(sent.done && !sent.error, true, sent.error?.message)
       assert.equal(one.bench.sent.find((x) => x.msg.payload.method === 'POST').at, t0)
+    })
+
+    /*
+     * A TAP DOES NOT WAIT FOR THE WHOLE COUNT WHERE THE LAST ONE PROVED WHO
+     * ANSWERS. His iPad on 31 December 2026, back on Play after three minutes
+     * in another app, four computers on the account: the Cab tapped three
+     * times in two seconds, and every one "not sent — past its deadline while
+     * the computers were counted". The count is three windows of a second and
+     * a half, and a tap has one. So the names a proved count heard are kept
+     * with the pick, and on the next link a tap goes to the pick by name the
+     * moment the pick has answered.
+     */
+    test(`${end}: two computers, the one picked proved on the last link: a tap goes to it alone the moment it answers, not when the count is over`, async () => {
+      const t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true })
+      const { bench, clock, relay, watch, tap, store } = t
+      bench.computers = [PI5(), PI3()]
+      counted(t)
+      await clock.advance(6000)
+      assert.deepEqual([...(keptFor(store, end)?.known ?? [])].sort(), ['fractalpi', 'raspberry pi 3'], 'who was heard by a proved count was not kept')
+      /* Back from another app: a link of its own, counted from the start. */
+      await newLink(t)
+      const census = counted(t)
+      await clock.advance(0)
+      const began = clock.now()
+      const pressed = watch(tap('/preset/blocks/62/bypass', { bypassed: true }))
+      await clock.advance(250)
+      assert.deepEqual(writes(bench), [], 'a tap went before the computer picked had answered')
+      await clock.advance(100)
+      assert.deepEqual(writes(bench), [['/preset/blocks/62/bypass', 'raspberry pi 3']], 'the tap did not go to the pick alone as it answered')
+      assert.ok(bench.sent.find((s) => s.msg.payload.method === 'POST').at - began <= 310, 'the tap waited past the pick’s own answer')
+      /* Every tap after it at once, through all three windows, each to the pick alone. */
+      for (const at of [600, 1700, 3200]) {
+        await clock.advance(began + at - clock.now())
+        const n = writes(bench).length
+        watch(tap('/scene', { index: 2 }))
+        await clock.advance(0)
+        assert.deepEqual(writes(bench).slice(n), [['/scene', 'raspberry pi 3']], `a tap ${at} ms into the count`)
+      }
+      assert.equal(census.done, false, 'the count was over before the taps: this does not test them')
+      await clock.advance(6000)
+      assert.equal(census.done, true)
+      assert.equal(pressed.done && !pressed.error, true, pressed.error?.message)
+      assert.equal(relay.remoteChosenHost(), 'raspberry pi 3')
+      /* An edit has no deadline to miss: it waits for the count and its proof, as it always did. */
+      await newLink(t)
+      counted(t)
+      await clock.advance(0)
+      const edit = watch(relay.remoteRequest('/preset/blocks/2/params', { method: 'PUT', body: JSON.stringify({ gain: 5 }) }))
+      await clock.advance(4000)
+      assert.deepEqual(writes(bench), [], 'an edit went before the count was over')
+      await clock.advance(3000)
+      assert.equal(edit.done && !edit.error, true, edit.error?.message)
+      assert.deepEqual(writes(bench), [['/preset/blocks/2/params', 'raspberry pi 3']])
+    })
+
+    test(`${end}: a tap made while the link is still coming back never goes to both computers, and goes to the pick where the last count proved it`, async () => {
+      for (const known of [null, ['fractalpi', 'raspberry pi 3']]) {
+        const t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true, known })
+        const { bench, clock, relay, watch, tap } = t
+        bench.computers = [PI5(), PI3()]
+        bench.joinLag = 400
+        await relay.remoteDisconnect()
+        bench.sent.length = 0
+        const joined = watch(relay.remoteConnect())
+        await clock.advance(50)
+        /* Play is up and the channel is not yet: the tap waits for it, inside its deadline. */
+        const pressed = watch(tap('/preset/blocks/62/bypass', { bypassed: true }))
+        await clock.advance(400)
+        assert.equal(joined.done && !joined.error, true, joined.error?.message)
+        assert.deepEqual(writes(bench), [], 'a tap waiting for the link went to every computer the moment it was up')
+        counted(t)
+        await clock.advance(6000)
+        if (known) {
+          assert.deepEqual(writes(bench), [['/preset/blocks/62/bypass', 'raspberry pi 3']])
+          assert.equal(pressed.done && !pressed.error, true, pressed.error?.message)
+        } else {
+          assert.deepEqual(writes(bench), [], 'a tap went to both units')
+          assert.equal(pressed.error?.notSent, true, pressed.error?.message)
+        }
+        /* An edit made then waits for the count as well, with no deadline to miss, and goes to the pick alone. */
+        await relay.remoteDisconnect()
+        bench.sent.length = 0
+        relay.remoteConnect().catch(() => {})
+        await clock.advance(50)
+        const edit = watch(relay.remoteRequest('/preset/blocks/2/params', { method: 'PUT', body: JSON.stringify({ gain: 5 }) }))
+        await clock.advance(500)
+        assert.deepEqual(writes(bench), [], 'an edit waiting for the link went to every computer the moment it was up')
+        counted(t)
+        await clock.advance(6000)
+        assert.equal(edit.done && !edit.error, true, edit.error?.message)
+        assert.deepEqual(writes(bench), [['/preset/blocks/2/params', 'raspberry pi 3']])
+      }
+      /* One computer: gone the moment the link is up, and asked of nobody, as ever. */
+      const one = await relayOnABench(end, { many: false })
+      one.bench.computers = [computer('Studio', 'FM3')]
+      one.bench.joinLag = 400
+      await one.relay.remoteDisconnect()
+      one.bench.sent.length = 0
+      one.relay.remoteConnect().catch(() => {})
+      await one.clock.advance(50)
+      const went = one.watch(one.tap())
+      await one.clock.advance(600)
+      assert.equal(went.done && !went.error, true, went.error?.message)
+      assert.deepEqual(writes(one.bench), [['/scene', '']])
+    })
+
+    test(`${end}: a tap waits for the whole count where anybody heard has not been proved: a new computer, one of the same name, one that says no name, one too old to know names`, async () => {
+      const KNOWN = ['fractalpi', 'raspberry pi 3']
+      const nameless = computer('x', 'FM9', { lag: 60 })
+      const says = nameless.reply
+      nameless.reply = (p) => (p.path === '/store/config/host.name' ? { status: 404, body: '{}' } : says(p))
+      const cases = [
+        ['a new computer', { known: KNOWN }, [PI5(), PI3(), computer('Old Laptop', 'FM3', { lag: 60 })]],
+        ['two computers of the pick’s name', { known: KNOWN }, [PI3({ lag: 200 }), PI3({ lag: 60 })]],
+        ['one that says no name', { known: KNOWN }, [PI5(), PI3(), nameless]],
+        ['nobody proved yet', {}, [PI5(), PI3()]]
+      ]
+      for (const [why, opts, computers] of cases) {
+        const t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true, ...opts })
+        const { bench, clock, watch, tap } = t
+        bench.computers = computers
+        counted(t)
+        await clock.advance(0)
+        const pressed = watch(tap())
+        await clock.advance(1400)
+        const early = writes(bench)
+        /* The pick of two sharing a name answers first and alone at 60 ms: one tap may have gone by then, by name, and none after both have answered. */
+        if (why !== 'two computers of the pick’s name') assert.deepEqual(early, [], `${why}: a tap went before the count was over`)
+        const n = bench.sent.length
+        const later = watch(tap('/scene', { index: 3 }))
+        await clock.advance(0)
+        assert.equal(bench.sent.slice(n).some((s) => s.msg.payload.method === 'POST'), false, `${why}: a tap went in the middle of the count`)
+        await clock.advance(6000)
+        assert.equal(later.error?.notSent, true, why)
+        if (why !== 'two computers of the pick’s name') assert.equal(pressed.error?.notSent, true, why)
+      }
+      /* A computer app too old to know names answers the proof as well as the pick: nobody is known from then, and the next link waits. */
+      const t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true, known: KNOWN })
+      t.bench.computers = [PI5({ old: true }), PI3()]
+      counted(t)
+      await t.clock.advance(6000)
+      assert.equal(keptFor(t.store, end)?.known, undefined, 'a computer too old to know names was kept as one that stays out')
+      assert.equal(keptFor(t.store, end)?.name, 'raspberry pi 3')
+      await newLink(t)
+      counted(t)
+      await t.clock.advance(0)
+      const held = t.watch(t.tap())
+      await t.clock.advance(1400)
+      assert.deepEqual(writes(t.bench), [], 'a tap went by name to a computer that carries out whatever it hears')
+      await t.clock.advance(6000)
+      assert.equal(held.error?.notSent, true)
+    })
+
+    test(`${end}: an account of two with only the pick switched on, proved before: a tap goes by name as it answers, and to nobody in particular once one computer has been counted`, async () => {
+      const t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true, known: ['fractalpi', 'raspberry pi 3'] })
+      const { bench, clock, relay, watch, tap, store } = t
+      bench.computers = [PI3({ lag: 60 })]
+      const census = counted(t)
+      await clock.advance(80)
+      const first = watch(tap('/scene', { index: 1 }))
+      await clock.advance(100)
+      assert.equal(census.done, false)
+      assert.equal(first.done && !first.error, true, first.error?.message)
+      await clock.advance(3000)
+      assert.equal(census.done, true)
+      watch(tap('/scene', { index: 2 }))
+      await clock.advance(100)
+      assert.deepEqual(writes(bench), [['/scene', 'raspberry pi 3'], ['/scene', '']])
+      assert.equal(relay.remoteChosenHost(), null)
+      /* Counted one tonight, and who was proved is kept for the night both are on. */
+      assert.deepEqual([keptFor(store, end)?.many, [...(keptFor(store, end)?.known ?? [])].sort()], [false, ['fractalpi', 'raspberry pi 3']])
+    })
+
+    /*
+     * NOBODY PICKED UNDER WHICH UNIT, which is most people with two: a laptop
+     * and a Pi signed in, one of them with the unit on it. The count drives the
+     * first with a unit, and the one it drove is who a tap goes to on the next
+     * link, until the count has chosen another.
+     */
+    test(`${end}: two computers and nobody picked: a tap goes by name to the one driven last as it answers, never to both, and waits once the count has chosen another`, async () => {
+      const t = await relayOnABench(end)
+      const { bench, clock, relay, watch, tap, store } = t
+      bench.computers = [PI5(), PI3()]
+      counted(t)
+      await clock.advance(6000)
+      assert.equal(relay.remoteChosenHost(), 'fractalpi')
+      assert.deepEqual(keptFor(store, end), { name: null, many: true, known: ['fractalpi', 'raspberry pi 3'] })
+      await newLink(t)
+      /* Before the count has begun, and the edit beside it. */
+      const early = watch(tap('/scene', { index: 1 }))
+      await clock.advance(300)
+      assert.deepEqual(writes(bench), [], 'a tap went to both before the count had begun')
+      const census = counted(t)
+      await clock.advance(50)
+      assert.deepEqual(writes(bench), [['/scene', 'fractalpi']])
+      await clock.advance(100)
+      assert.equal(early.done && !early.error, true, early.error?.message)
+      assert.equal(census.done, false)
+      await clock.advance(6000)
+      /* Its unit moved to the other computer since: a tap before the count knows goes where it did, and one after it waits for the other's proof. */
+      await newLink(t)
+      bench.computers = [PI5({ plugged: false }), PI3()]
+      counted(t)
+      await clock.advance(3100)
+      const moved = watch(tap('/scene', { index: 2 }))
+      await clock.advance(200)
+      assert.deepEqual(writes(bench), [], 'a tap went to the computer the count had just left')
+      await clock.advance(1500)
+      assert.equal(relay.remoteChosenHost(), 'raspberry pi 3')
+      assert.equal(moved.done && !moved.error, true, moved.error?.message)
+      assert.deepEqual(writes(bench), [['/scene', 'raspberry pi 3']])
+      await clock.advance(2000)
+      assert.deepEqual(keptFor(store, end)?.known, ['raspberry pi 3', 'fractalpi'], 'the one driven last is not first')
+    })
+
+    /* The phone asks a garbled scene again by itself, 400 ms on (lib/retry): the link may be another by then. */
+    if (end === 'phone') test('phone: a tap asked again on a link that has come back meanwhile, and that nobody has counted yet, goes by name and never to both', async () => {
+      const t = await relayOnABench(end)
+      const { bench, clock, relay, watch, tap } = t
+      const garbled = PI5()
+      const says = garbled.reply
+      let once = true
+      garbled.reply = (p) => (p.method === 'POST' && once ? ((once = false), { status: 500, body: JSON.stringify({ error: 'PRESET_DUMP_HEADER: expected func 0x77 at offset 5' }) }) : says(p))
+      bench.computers = [garbled, PI3()]
+      counted(t)
+      await clock.advance(6000)
+      assert.equal(relay.remoteChosenHost(), 'fractalpi')
+      bench.sent.length = 0
+      const pressed = watch(tap('/scene', { index: 1 }))
+      await clock.advance(100)
+      assert.deepEqual([writes(bench), once, pressed.done], [[['/scene', 'fractalpi']], false, false])
+      await newLink(t)
+      await clock.advance(500)
+      assert.deepEqual(writes(bench), [], 'asked again, it went to both')
+      counted(t)
+      await clock.advance(100)
+      assert.equal(pressed.done && !pressed.error, true, pressed.error?.message)
+      assert.deepEqual(writes(bench), [['/scene', 'fractalpi']])
+    })
+
+    test(`${end}: an account that has had two, one counted last time: a tap goes by name as that one answers, and never to both on a night the other is back on`, async () => {
+      for (const picked of [null, 'raspberry pi 3', 'fractalpi']) {
+        const t = await relayOnABench(end, { picked, many: false, known: ['raspberry pi 3', 'fractalpi'] })
+        const { bench, clock, watch, tap, store } = t
+        const why = `picked: ${picked}`
+        /* As last time: the Pi 3 alone. */
+        bench.computers = [PI3({ lag: 60 })]
+        const early = watch(tap('/scene', { index: 1 }))
+        await clock.advance(200)
+        assert.deepEqual(writes(bench), [], `${why}: a tap went to whoever is there, with nobody counted`)
+        counted(t)
+        await clock.advance(70)
+        assert.deepEqual(writes(bench), [['/scene', 'raspberry pi 3']], why)
+        await clock.advance(3000)
+        assert.equal(early.done && !early.error, true, early.error?.message)
+        assert.deepEqual([keptFor(store, end)?.many, keptFor(store, end)?.known], [false, ['raspberry pi 3', 'fractalpi']], why)
+        /* Both on tonight: the one driven last until the other has answered, and then the pick, where there is one. */
+        await newLink(t)
+        bench.computers = [PI3({ lag: 60 }), PI5({ lag: 300 })]
+        counted(t)
+        await clock.advance(100)
+        watch(tap('/scene', { index: 2 }))
+        await clock.advance(300)
+        watch(tap('/scene', { index: 3 }))
+        await clock.advance(0)
+        assert.deepEqual(writes(bench), [['/scene', 'raspberry pi 3'], ['/scene', picked || 'raspberry pi 3']], why)
+      }
+      /* The other one first, and the one driven last off: nobody can say which is wanted, so it waits for the first window. */
+      const t = await relayOnABench(end, { many: false, known: ['raspberry pi 3', 'fractalpi'] })
+      t.bench.computers = [PI5()]
+      counted(t)
+      await t.clock.advance(300)
+      const held = t.watch(t.tap())
+      await t.clock.advance(1000)
+      assert.deepEqual(writes(t.bench), [])
+      await t.clock.advance(400)
+      assert.equal(held.done && !held.error, true, held.error?.message)
+      assert.deepEqual(writes(t.bench), [['/scene', '']])
+    })
+
+    test(`${end}: with Which unit tapped during the count, no tap goes to the computer being left, nor to the new one before it is proved`, async () => {
+      /* The FM3 tapped under Which unit before the pick has answered (it takes 300 ms), and after. */
+      let t = null
+      for (const at of [600, 100]) {
+        t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true, known: ['fractalpi', 'raspberry pi 3'] })
+        const sleep = (ms) => new Promise((go) => t.clock.setTimeout(go, ms))
+        t.bench.computers = [PI5(), PI3()]
+        t.census = counted(t)
+        await t.clock.advance(at)
+        t.picking = t.watch(t.relay.pickHost('fractalpi', { windowMs: 1500, sleep }))
+        await t.clock.advance(400)
+        t.during = t.watch(t.tap())
+        await t.clock.advance(1000)
+        assert.deepEqual(writes(t.bench), [], `Which unit tapped ${at} ms into the count: a tap went to the computer being left, or to the new one before its proof`)
+      }
+      const { bench, clock, watch, tap, store, census, picking, during } = t
+      await clock.advance(8000)
+      assert.equal(census.done && picking.done && picking.value, true)
+      assert.equal(during.error?.notSent, true)
+      const after = watch(tap())
+      await clock.advance(100)
+      assert.equal(after.done && !after.error, true)
+      assert.deepEqual(writes(bench), [['/scene', 'fractalpi']])
+      /* Who is proved goes with the account, not with the pick: on the next link the new one's taps go as it answers. */
+      assert.deepEqual([keptFor(store, end)?.name, [...(keptFor(store, end)?.known ?? [])].sort()], ['fractalpi', ['fractalpi', 'raspberry pi 3']])
+      await newLink(t)
+      counted(t)
+      await clock.advance(100)
+      watch(tap())
+      await clock.advance(0)
+      assert.deepEqual(writes(bench), [['/scene', 'fractalpi']])
+    })
+
+    test(`${end}: the channel dropped under such a count: a tap never goes to both, and goes by name once the count owed has heard the pick`, async () => {
+      const t = await relayOnABench(end, { picked: 'raspberry pi 3', many: true, known: ['fractalpi', 'raspberry pi 3'] })
+      const { bench, clock, service, watch, tap } = t
+      bench.computers = [PI5(), PI3()]
+      counted(t)
+      await clock.advance(700)
+      service.drop()
+      await clock.advance(300)
+      const waiting = watch(tap('/scene', { index: 1 }))
+      await clock.advance(100)
+      service.back()
+      await clock.advance(1000)
+      assert.deepEqual(writes(bench).filter(([, host]) => host !== 'raspberry pi 3'), [], 'a tap went to both across a drop')
+      await clock.advance(4000)
+      assert.equal(waiting.done, true)
+      /* The count owed, taken as link.js takes it when the computer answers again. */
+      bench.sent.length = 0
+      const again = counted(t)
+      await clock.advance(350)
+      const pressed = watch(tap('/scene', { index: 2 }))
+      await clock.advance(0)
+      assert.equal(again.done, false)
+      assert.deepEqual(writes(bench), [['/scene', 'raspberry pi 3']])
+      await clock.advance(6000)
+      assert.equal(pressed.done && !pressed.error, true, pressed.error?.message)
+      /* One counted last time and both on tonight, the second one's answer lost to the drop: that is no count of one, and it is taken again. */
+      const had = await relayOnABench(end, { many: false, known: ['raspberry pi 3', 'fractalpi'] })
+      const second = PI5({ lag: 300 })
+      const says = second.reply
+      let lost = true
+      second.reply = (p) => (lost ? 'silent' : says(p))
+      had.bench.computers = [PI3({ lag: 60 }), second]
+      const cut = counted(had)
+      await had.clock.advance(100)
+      had.service.drop()
+      await had.clock.advance(400)
+      had.service.back()
+      lost = false
+      await had.clock.advance(4500)
+      assert.deepEqual([cut.done, had.relay.remoteHosts()], [true, ['raspberry pi 3']])
+      assert.equal(had.relay.remoteCountOwed(), true, 'a count that lost the second computer to a drop was kept as a count of one')
+      const both = had.watch(had.tap())
+      await had.clock.advance(200)
+      assert.deepEqual(writes(had.bench), [], 'a tap went to both')
+      counted(had)
+      await had.clock.advance(200)
+      assert.equal(both.done && !both.error, true, both.error?.message)
+      assert.deepEqual(writes(had.bench), [['/scene', 'raspberry pi 3']])
+    })
+
+    /*
+     * AND ONE COMPUTER, WHICH IS NEARLY EVERYBODY. Its count is one window,
+     * and held for it a tap in the second and a half after every join landed
+     * up to that much late, or not at all: every return to the app on
+     * Android, which cuts the link six seconds after the app is put away.
+     */
+    test(`${end}: one computer counted last time: a tap during the count at a join goes at once, asked of nobody; a second computer heard holds the next`, async () => {
+      const t = await relayOnABench(end, { many: false })
+      t.bench.computers = [computer('Studio', 'FM3')]
+      const census = counted(t)
+      for (const wait of [0, 200, 900]) {
+        await t.clock.advance(wait)
+        const made = t.clock.now()
+        const pressed = t.watch(t.tap())
+        await t.clock.advance(50)
+        assert.equal(census.done, false, 'the count was over: this does not test the hold')
+        assert.equal(pressed.done && !pressed.error, true, pressed.error?.message)
+        const went = posts(t.bench).at(-1)
+        assert.equal(went.at, made, `a tap of one computer waited ${went.at - made} ms for the count`)
+        assert.equal(went.msg.payload.host, undefined, 'a tap of one computer was addressed')
+      }
+      await t.clock.advance(3000)
+      assert.equal(keptFor(t.store, end)?.many, false)
+      /* A second one since: once both have answered, a tap waits as on any account of two. */
+      await newLink(t)
+      t.bench.computers = [PI5(), PI3()]
+      counted(t)
+      await t.clock.advance(350)
+      const held = t.watch(t.tap())
+      await t.clock.advance(100)
+      assert.deepEqual(writes(t.bench), [], 'a tap went to both once two had answered')
+      await t.clock.advance(6000)
+      assert.equal(held.error?.notSent, true)
+      assert.equal(keptFor(t.store, end)?.many, true)
+      /* Never counted on this device: held at a join for the first window, as before. */
+      const never = await relayOnABench(end)
+      never.bench.computers = [computer('Studio', 'FM3')]
+      counted(never)
+      await never.clock.advance(0)
+      const first = never.watch(never.tap())
+      await never.clock.advance(1000)
+      assert.equal(first.done, false)
+      assert.deepEqual(writes(never.bench), [])
     })
 
     /*
@@ -6817,7 +7263,12 @@ export function run(test) {
       const t = await relayOnABench('phone', opts)
       await t.clock.advance(0)
       assert.equal(t.relay.remoteMayBeTwo(), two, `record ${JSON.stringify(opts)}`)
+      assert.equal(t.relay.remoteHadTwo(), two, `record ${JSON.stringify(opts)}`)
     }
+    /* And one that has had two on, with one counted last time, for the count's place at a join and the taps before it. */
+    const had = await relayOnABench('phone', { many: false, known: ['fractalpi', 'raspberry pi 3'] })
+    await had.clock.advance(0)
+    assert.deepEqual([had.relay.remoteMayBeTwo(), had.relay.remoteHadTwo()], [false, true])
   })
 
   test('phone: a roll call that picked one of two reads the unit again when the read of it while it counted did not get it, as 1.87.47 always did', async () => {
@@ -6841,9 +7292,10 @@ export function run(test) {
 
   test('phone: an account whose last count heard one computer reads the computer’s name before the roll call at join, as in 1.87.47; one that may have two, after', async () => {
     /* `many` here is the record's own word (relay.js remoteMayBeTwo): null is never counted, or not off the disk yet, and goes as 1.87.47. */
-    for (const [many, first] of [[false, 'name'], [null, 'name'], [true, 'census']]) {
+    for (const [many, first, had] of [[false, 'name'], [null, 'name'], [true, 'census'], [false, 'census', true]]) {
       const t = await linkOnABench()
       t.bench.many = many
+      t.bench.had = had
       t.link.startLink()
       await t.clock.advance(2000)
       const name = t.bench.order.indexOf('/store/config/host.name')
@@ -7126,6 +7578,49 @@ export function run(test) {
     assert.deepEqual(r.readPicks(kept), { accounts: { u1: { name: 'raspberry pi 3', many: true } }, legacy: null })
     assert.deepEqual(r.pickEntry(undefined), { name: null, many: null })
     assert.deepEqual(r.pickEntry({ name: 'fractalpi', many: 'yes' }), { name: 'fractalpi', many: null })
+    /* And who a proof has found stays out when another is asked by name: names only, and never the one an answer with no name is called. */
+    assert.deepEqual(r.pickEntry({ name: 'fractalpi', many: true, known: ['fractalpi', 7, '', r.NO_NAME, 'Studio'] }), { name: 'fractalpi', many: true, known: ['fractalpi', 'Studio'] })
+    for (const known of [undefined, null, 'fractalpi', [], [null]]) assert.deepEqual(r.pickEntry({ name: 'fractalpi', many: true, known }), { name: 'fractalpi', many: true }, JSON.stringify(known))
+    const two = { name: 'fractalpi', many: true, known: ['fractalpi', 'Studio'] }
+    for (const [record, heard, to] of [
+      [two, ['fractalpi'], 'fractalpi'],
+      [two, ['Studio', 'fractalpi'], 'fractalpi'],
+      [two, ['Studio', 'Studio', 'fractalpi'], 'fractalpi'],
+      [two, [], null],
+      [two, ['Studio'], null],
+      [two, ['fractalpi', 'fractalpi'], null],
+      [two, ['fractalpi', 'Old Mac'], null],
+      [two, ['fractalpi', r.NO_NAME], null],
+      /* Nobody picked: the one driven last. */
+      [{ ...two, name: null }, ['fractalpi'], 'fractalpi'],
+      [{ ...two, name: null }, ['Studio', 'fractalpi'], 'fractalpi'],
+      [{ ...two, name: null }, ['Studio'], null],
+      /* One counted last time: the one driven then, until a pick that was off is heard. */
+      [{ ...two, many: false }, ['fractalpi'], 'fractalpi'],
+      [{ ...two, many: false, name: null }, ['fractalpi'], 'fractalpi'],
+      [{ ...two, many: false, name: 'Studio' }, ['fractalpi'], 'fractalpi'],
+      [{ ...two, many: false, name: 'Studio' }, ['fractalpi', 'Studio'], 'Studio'],
+      [{ ...two, many: false }, ['Studio'], null],
+      /* One computer ever, or nobody proved: nothing is asked of anybody by name. */
+      [{ name: 'fractalpi', many: false, known: ['fractalpi'] }, ['fractalpi'], null],
+      [{ name: null, many: false }, ['fractalpi'], null],
+      [{ name: 'fractalpi', many: true }, ['fractalpi'], null],
+      [{ name: null, many: true }, [undefined], null],
+      [null, ['fractalpi'], null]
+    ]) assert.equal(r.tapsGoTo(record, heard), to, `${JSON.stringify(record)} with ${heard.join(', ') || 'nobody'} heard`)
+    assert.deepEqual(r.knownAfter(undefined, ['a', 'b', 'b', r.NO_NAME], 1), ['a', 'b'])
+    assert.deepEqual(r.knownAfter(['c', 'a'], ['a', 'b'], 1), ['a', 'b', 'c'], 'a computer proved before and switched off tonight was forgotten')
+    /* The one driven comes first: two answering, or the only one on; and one computer that nobody has proved is not put in. */
+    assert.deepEqual(r.knownAfter(['a'], ['a', 'b'], 1, 'b'), ['b', 'a'])
+    assert.deepEqual(r.knownAfter(['b', 'a'], ['a'], null), ['a', 'b'])
+    assert.deepEqual(r.knownAfter(['b', 'a'], ['c'], null), ['b', 'a'])
+    assert.deepEqual(r.knownAfter(undefined, ['a'], null), [])
+    assert.deepEqual(r.knownAfter(['c'], ['a', 'b'], 2), [], 'who is too old to know names cannot be told, so nobody is known')
+    for (const none of [0, null, undefined]) assert.deepEqual(r.knownAfter(['c'], ['a', 'b'], none), ['c'], `a proof with ${none} answers said something`)
+    assert.equal(r.knownAfter(Array.from({ length: 12 }, (_, i) => `was ${i}`), ['a', 'b'], 1).length, 12, 'the list grows for ever')
+    for (const [record, late, free] of [[null, true, true], [null, false, false], [{ name: null, many: null }, false, false], [{ name: null, many: false }, false, true], [{ name: 'Studio', many: false }, false, true], [{ name: 'Studio', many: null }, true, false], [{ name: 'Studio', many: true }, true, false], [{ name: 'Studio', many: true }, false, false], [{ name: null, many: false, known: ['Studio'] }, false, true], [{ name: null, many: false, known: ['Studio', 'fractalpi'] }, false, false], [{ name: null, many: false, known: ['Studio', 'fractalpi'] }, true, false]]) {
+      assert.equal(r.countsFree(record, late), free, `${JSON.stringify(record)}, ${late ? 'at the first answer' : 'at a join'}`)
+    }
     /* A name that happens to read as JSON is still a name. */
     assert.deepEqual(r.readPicks('123'), { accounts: {}, legacy: '123' })
     assert.deepEqual(r.readPicks('true'), { accounts: {}, legacy: 'true' })

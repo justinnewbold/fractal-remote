@@ -5,8 +5,10 @@ import { adapterName, bluetoothSettings, cableNow } from './bluetooth'
 import { getDebugLog, onDebugLog } from './debugLog'
 import { onSharing, shareDb, sharingProblems } from './gearShare'
 import { ownerless } from './gear-share-rules'
-import { linkState, linkVia } from './link'
-import { createAway, createTally, problemOf } from './problem-rules'
+import { everConnected } from './howConnect'
+import { linkLostAt, linkState, linkVia } from './link'
+import { createAway, createTally, problemOf, putAway } from './problem-rules'
+import { remoteEverCounted } from './relay'
 import { getState as rigState } from './rig'
 import { deviceFacts } from './thisDevice'
 import { APP_VERSION } from './version'
@@ -28,6 +30,9 @@ const tally = createTally({
 })
 
 export const inDemo = () => rigState().simulated === true || linkVia() === 'demo'
+
+/* Nothing there to answer: the cable or the adapter has just gone, and there has never been a computer (problem-rules putAway). */
+export const nobodyThere = () => putAway({ connected: everConnected(), computer: remoteEverCounted(), lookingMs: linkLostAt() ? Date.now() - linkLostAt() : 0 })
 
 export function factsNow() {
   const phone = deviceFacts()
@@ -68,7 +73,7 @@ function hear(entry) {
   try {
     const asleep = away(entry)
     if (!on || !entry || inDemo()) return
-    const problem = problemOf(entry, namesNow(), asleep)
+    const problem = problemOf(entry, namesNow(), asleep || nobodyThere())
     if (problem) tally.add(problem, factsNow())
   } catch {
     /* A problem that could not be counted is not another problem. */

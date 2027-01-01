@@ -3,7 +3,10 @@
  * lines are problems, what is kept of their words, and when a note goes.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const RULES = '../mobile/src/lib/problem-rules.js'
@@ -40,6 +43,7 @@ export function run(test) {
       ['chain-change-failed', line('chain', 'join row 3, column 1', 'failed — no'), 'chain-move.js', 'log(`join ${joinSaid(j)}`, `failed — ${failed}`)'],
       ['capture-not-sent', line('tone3000', 'capture 12 was not sent: no answer'), '../components/Tone3000Test.js', 'was not sent: ${err?.message || err}'],
       ['backup-failed', line('backup', 'the backup was not sent whole', 'no answer'), '../components/PhoneBackups.js', "'the backup was not sent whole'"],
+      ['closed-by-itself', line('app', 'the run before ended while it was on the screen', 'a crash, or the phone closed it'), 'logKeep.js', "logDebug('app', 'the run before ended while it was on the screen'"],
       ['update-failed', line('updates: check failed (timed out)', ''), 'updates.js', 'logDebug(`updates: check failed (${message})`)'],
       ['purchase-failed', line('purchases: buy failed (store)', ''), 'purchases.js', 'logDebug(`purchases: buy failed (${']
     ]
@@ -53,8 +57,133 @@ export function run(test) {
       line('write', 'save to slot 5', 'saved'),
       line('wire', 'GET /preset failed', 'unsupported'),
       line('ble', 'the AM4 answers'),
+      line('app', 'kept from the run before', '31 lines, last written 7:42:41 AM'),
       line('purchases: buy failed (user cancelled)', '')
     ]) assert.equal(problemOf(e), null, e.message)
+  })
+
+  /*
+   * A CABLE PULLED AT THE END OF THE NIGHT IS NOT TROUBLE. Two customers with
+   * no computer, 31 December 2026: unplugged, the app looked for a computer
+   * there has never been, and each look was counted and their logs sent.
+   */
+  test('problem notes: no computer answering is not a problem in the first minute after a cable or an adapter goes, where there has never been a computer', async () => {
+    const { LOOKING_MS, problemOf, putAway } = await import(RULES)
+    assert.equal(putAway({ connected: true, computer: false, lookingMs: 0 }), true)
+    assert.equal(putAway({ connected: true, computer: false, lookingMs: LOOKING_MS - 1 }), true)
+    /* Still looking after a minute: somebody may be in front of a cable that is not seen. */
+    assert.equal(putAway({ connected: true, computer: false, lookingMs: LOOKING_MS }), false)
+    /* A computer here before, or nobody has read whether there was; and nothing ever connected, which is somebody who cannot get started. */
+    for (const computer of [true, null, undefined]) assert.equal(putAway({ connected: true, computer, lookingMs: 0 }), false, String(computer))
+    assert.equal(putAway({ connected: false, computer: false, lookingMs: 0 }), false)
+    assert.equal(putAway(), false)
+    const silent = line('wire', 'GET /healthz failed', 'Your computer didn’t answer.')
+    assert.equal(problemOf(silent, [], putAway({ connected: true, computer: false })), null)
+    assert.equal(problemOf(silent, [], false)?.kind, 'request-failed')
+    /* Only what is about a computer: a crash, a tap that did not go or a save that failed counts whatever is plugged in. */
+    for (const e of [line('crash', 'x is not a function', 'fatal'), line('write', 'save to slot 5', 'failed — no'), line('ble', 'no answer to the scene in 1500 ms: nothing came in meanwhile')]) assert.ok(problemOf(e, [], true), e.message)
+    const notes = read('mobile/src/lib/problemNotes.js')
+    assert.match(notes, /export const nobodyThere = \(\) => putAway\(\{ connected: everConnected\(\), computer: remoteEverCounted\(\), lookingMs: linkLostAt\(\) \? Date\.now\(\) - linkLostAt\(\) : 0 \}\)/)
+    assert.match(read('mobile/src/lib/relay.js'), /export const remoteEverCounted = \(\) => \{\s*const record = pickOf\(\)\s*return record \? record\.many !== null \|\| Boolean\(record\.name\) : null\s*\}/)
+    assert.match(read('mobile/src/lib/howConnect.js'), /export const everConnected = \(\) => connectedKept\n/)
+    assert.match(read('mobile/src/lib/link.js'), /export const linkLostAt = \(\) => lostAt\n/)
+  })
+
+  /*
+   * A RUN THAT ENDED IN FRONT OF SOMEBODY. A crash in the built-in part of the
+   * app is heard by no JavaScript, and two customers' runs of 30 and 31
+   * December ended with nothing said: put away, or gone? On Android no timer
+   * runs once the app is off the screen, so the line that said it was put
+   * away was never in the run that was kept. The real lib/logKeep, one launch
+   * after another over the same disk, its two seconds made shorter.
+   */
+  test('the log kept: a run put away is on the disk at once, and the next launch says of a run that ended on the screen', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'logkeep-end-'))
+    try {
+      const src = read('mobile/src/lib/logKeep.js')
+        .replace(/'@react-native-async-storage\/async-storage'/, "'./storage.mjs'")
+        .replace(/'\.\/debugLog'/, "'./debugLog.mjs'")
+        .replace(/const EVERY_MS = \d+/, 'const EVERY_MS = 150')
+      assert.match(src, /const EVERY_MS = 150/)
+      writeFileSync(join(dir, 'logKeep.mjs'), src)
+      writeFileSync(
+        join(dir, 'storage.mjs'),
+        'export const disk = {}\nexport default { getItem: async (k) => disk[k] ?? null, setItem: async (k, v) => void (disk[k] = v), removeItem: async (k) => void delete disk[k] }\n'
+      )
+      writeFileSync(
+        join(dir, 'debugLog.mjs'),
+        `let lines = []
+        const watchers = new Set()
+        export const getDebugLog = () => lines
+        export const formatLine = (e) => '[' + e.source + '] ' + e.message
+        export const onDebugLog = (fn) => { watchers.add(fn); return () => watchers.delete(fn) }
+        export const logDebug = (source, message = '', detail = '') => { const e = { source, message, detail }; lines.push(e); for (const fn of watchers) fn(e) }
+        export const fresh = () => { lines = [] }`
+      )
+      const at = (f) => pathToFileURL(join(dir, f)).href
+      const { disk } = await import(at('storage.mjs'))
+      const log = await import(at('debugLog.mjs'))
+      const rest = (ms) => new Promise((r) => setTimeout(r, ms))
+      const TIMER = 220
+      let n = 0
+      /*
+       * One launch, and what became of it: each step is a line for the log, a
+       * state the phone puts the app in, the restart's own write, or a wait.
+       * Answers whether it said the run before ended on the screen.
+       */
+      const launch = async (state, steps, { link = true } = {}) => {
+        log.fresh()
+        const heard = []
+        const app = { currentState: state, addEventListener: (_, fn) => (heard.push(fn), { remove: () => heard.splice(heard.indexOf(fn), 1) }) }
+        const keep = await import(`${at('logKeep.mjs')}?${n++}`)
+        const stop = keep.keepLog(app)
+        /* lib/link's own line, where there is a link: it hears the phone after the log's keeper does. */
+        if (link) heard.push((s) => log.logDebug('app', s === 'active' ? 'back on screen' : `put to sleep (${s})`))
+        await rest(5)
+        const told = log.getDebugLog().some((e) => e.message === 'the run before ended while it was on the screen')
+        for (const step of steps) {
+          if (typeof step === 'number') await rest(step)
+          else if (step === 'restart') await keep.writeLogNow()
+          else if (Array.isArray(step)) log.logDebug(...step)
+          else {
+            app.currentState = step
+            for (const fn of [...heard]) fn(step)
+            await rest(5)
+          }
+        }
+        await rest(5)
+        stop()
+        assert.equal(heard.length, link ? 1 : 0, 'the phone is still listened to after the keeper stopped')
+        return told
+      }
+      const keptNow = () => JSON.parse(disk['fractal.log.lastrun']).runs[0].lines
+      const tap = ['tap', 'press AMP On']
+
+      assert.equal(await launch('active', [tap, 'background']), false)
+      assert.deepEqual(keptNow().slice(-2), ['[tap] press AMP On', '[app] put to sleep (background)'], 'the end of a run put away is not on the disk')
+      /* Put away. Then tapped, and gone with nothing said. */
+      assert.equal(await launch('active', [tap, TIMER]), false, 'a run that was put away was said to have ended on the screen')
+      /* Back on the screen and gone: known at once, before anything else is logged. */
+      assert.equal(await launch('active', [tap, 'background', 'active']), true, 'a run that ended in front of somebody was not noticed')
+      /* Flicked away from the app switcher, where an iPhone calls it inactive. */
+      assert.equal(await launch('active', [tap, TIMER, 'inactive']), true)
+      /* The sign-in page and the demo, where nobody writes "put to sleep". */
+      assert.equal(await launch('active', [tap, TIMER, 'background'], { link: false }), false)
+      /* The app restarting itself, and lines still coming as it goes. */
+      assert.equal(await launch('active', [tap, 'restart', ['ble', 'let go'], TIMER]), false, 'a run put away off the sign-in page was said to have ended on the screen')
+      /* A crash its own line has said already. */
+      assert.equal(await launch('active', [tap, TIMER, ['crash', 'x is not a function', 'fatal']]), false, 'the app restarting itself was called the phone closing it')
+      /* And an error the app lived through, which says nothing of how it ended later. */
+      assert.equal(await launch('active', [['crash', 'x is not a function', 'unhandled promise'], tap, TIMER]), false, 'a crash was counted twice')
+      /* Woken by the watch, with nobody looking at it. */
+      assert.equal(await launch('background', [['watch', 'hello'], TIMER]), true)
+      assert.equal(await launch('active', [tap, TIMER]), false, 'a run nobody saw was said to have ended on the screen')
+      /* A run kept by a version that never said. */
+      disk['fractal.log.lastrun'] = JSON.stringify({ runs: [{ at: 1, lines: ['[tap] press AMP On'] }] })
+      assert.equal(await launch('active', []), false, 'a run an older version kept was guessed at')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   test('problem notes: a phone that went to sleep and lost its connection is not a problem; one that stays down is', async () => {
@@ -81,7 +210,7 @@ export function run(test) {
     /* The two lines it goes by are the ones the app writes, and both listeners go by it. */
     assert.ok(read('mobile/src/lib/bleLink.js').includes("logDebug('app', status === 'active' ? 'back on screen' : `put to sleep (${status})`)"))
     assert.ok(read('mobile/src/lib/relay.js').includes("new Error('Your computer didn’t answer.')"))
-    for (const [f, call] of [['problemNotes', 'problemOf(entry, namesNow(), asleep)'], ['autoLog', 'problemOf(entry, [], asleep)']]) {
+    for (const [f, call] of [['problemNotes', 'problemOf(entry, namesNow(), asleep || nobodyThere())'], ['autoLog', 'problemOf(entry, [], asleep || nobodyThere())']]) {
       const here = read(`mobile/src/lib/${f}.js`)
       assert.ok(here.includes('const asleep = away(entry)\n    if (!on || !entry || inDemo()) return'), `${f}: sleep is not followed from the first line`)
       assert.ok(here.includes(call), `${f} counts a phone that was asleep`)

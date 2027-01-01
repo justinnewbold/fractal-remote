@@ -168,7 +168,7 @@ export async function run(test) {
     /* The log written down before the restart, never in its way (lib/logKeep writeLogNow): half a second at most. */
     assert.match(up, /const LOG_BEFORE_RESTART_MS = 500/)
     const keep = flat(read('mobile/src/lib/logKeep.js'))
-    assert.match(keep, /export async function writeLogNow\(\) \{ if \(!writeNow\) return if \(timer\) clearTimeout\(timer\) timer = null await writeNow\(\) \}/)
+    assert.match(keep, /export async function writeLogNow\(\) \{ if \(!writeNow\) return ending = true if \(timer\) clearTimeout\(timer\) timer = null await writeNow\(\) \}/)
     assert.match(keep, /writeNow = write const off = onDebugLog/)
     for (const gone of ['restartsHere', 'restartsInApp', 'NOT_BY_ITSELF', 'refreshWaiting', 'due:', 'restarted:', 'afterDismissed', 'dismissAfterRestart']) assert.ok(!up.includes(gone), `${gone} is still in lib/updates`)
     /* The switch after a break is the one it always was: its rule, its log line, and the restart. */
