@@ -3,7 +3,7 @@ import { Image, Text, View } from 'react-native'
 
 import { color, font } from '../lib/theme'
 import { captureHead, nameCapture, useCaptures } from '../lib/captureListHere'
-import { gearCard } from '../lib/gearNow'
+import { gearCard, unbroken } from '../lib/gearNow'
 import CardPress from './CardPress'
 import GearPicture from './GearPicture'
 import chevronIcon from '../../assets/icons/chevron.png'
@@ -49,7 +49,7 @@ export default function GearNow({ slot = null, onStory, slim = false, channel = 
       <GearPicture picture={card.picture} slug={what.slug} size={size} />
       <View style={{ flex: 1, minHeight: size, justifyContent: 'center', gap: 2 }}>
         <Text numberOfLines={2} adjustsFontSizeToFit={slim} minimumFontScale={0.8} style={{ color: color.silk, fontSize: slim ? font.body : font.lead, fontWeight: '700' }}>
-          {card.big}
+          {unbroken(card.big)}
         </Text>
         {card.second ? (
           <Text numberOfLines={slim ? 1 : 2} adjustsFontSizeToFit={slim} minimumFontScale={0.8} style={{ color: color.live, fontSize: font.small, fontWeight: '700' }}>

@@ -122,6 +122,9 @@ export function gearCard({ slug = '', name = '', channel = '', model = '', captu
  */
 export const slimCard = (height, pop) => height < (pop ? 560 : 900)
 
+/** A name as it is drawn: "5F6-A" and "JMP-1" stay in one piece at the end of a line. */
+export const unbroken = (name) => String(name || '').replace(/-/g, '\u2011')
+
 /** Whether there is anything behind the card to read: a story is words, never a picture alone. */
 export const hasStory = (slug, model) => paragraphsOf(descriptionFor(slug, model)).length > 0
 

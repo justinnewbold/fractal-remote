@@ -2042,7 +2042,7 @@ export function BlockPanel({
     return (
       <View style={{ gap: space.md }}>
         {channelRow}
-        <GearStory slug={block.slug} name={titled(block.name)} model={onNow} onBack={() => onStory(false)} />
+        <GearStory slim={slim} slug={block.slug} name={titled(block.name)} model={onNow} onBack={() => onStory(false)} />
       </View>
     )
   }

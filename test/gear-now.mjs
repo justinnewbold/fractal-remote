@@ -200,6 +200,12 @@ export async function run(test) {
     assert.match(card, /channel: slim \? '' : channel/)
     assert.match(card, /\{card\.third && !slim \? \(/)
     assert.equal(g.CHANGE_SHORT, 'Change')
+    /* The story's name is over its picture there, and under it where both fit. */
+    assert.match(flat(read('mobile/src/components/GearStory.js')), /\{slim \? called : null\} \{photo \? \(.*\{slim \? null : called\} \{specs/)
+    /* A name is never broken inside a number: "Fender Bassman 5F6-" over "A" on a 375-point iPhone. Drawn so, and found and said as it was. */
+    assert.equal(g.unbroken('Fender Bassman 5F6-A'), 'Fender Bassman 5F6\u2011A')
+    assert.equal(g.unbroken(null), '')
+    for (const [f, n] of [['GearNow', 'card.big'], ['ModelRows', 'row.big'], ['GearStory', 'big']]) assert.ok(read(`mobile/src/components/${f}.js`).includes(`{unbroken(${n})}`), `${f} breaks a name at its hyphen`)
     for (const f of ['PopModel', 'CapturePicker']) assert.match(read(`mobile/src/components/${f}.js`), /<Press grow=\{!slim\} label=\{slim \? CHANGE_SHORT : changeLabel\((slug|'nam')\)\} accessibilityLabel=\{changeLabel\((slug|'nam')\)\} height=\{44\}/)
   })
 
@@ -239,7 +245,7 @@ export async function run(test) {
     assert.match(panel, /const offersModels = carded && \(answered \? !!\(block\.slug === 'cab' \? cab : type\?\.name\) && \(models\.length > 0 \|\| !listed\) : hasCard\(block\.slug\)\)/)
     assert.match(panel, /disabled=\{!models\.length \|\| !!restoring \|\| !!changing\}/)
     /* The story takes the knobs' place with everything read kept, after every hook has run, and its Back is the knobs. */
-    assert.match(panel, /if \(carded && story\) \{ return \( <View style=\{\{ gap: space\.md \}\}> \{channelRow\} <GearStory slug=\{block\.slug\} name=\{titled\(block\.name\)\} model=\{onNow\} onBack=\{\(\) => onStory\(false\)\} \/> <\/View> \) \}/)
+    assert.match(panel, /if \(carded && story\) \{ return \( <View style=\{\{ gap: space\.md \}\}> \{channelRow\} <GearStory slim=\{slim\} slug=\{block\.slug\} name=\{titled\(block\.name\)\} model=\{onNow\} onBack=\{\(\) => onStory\(false\)\} \/> <\/View> \) \}/)
     const after = panel.slice(panel.indexOf('if (carded && story) {'))
     assert.doesNotMatch(after, /\buse[A-Z]\w*\(/, 'a hook is called after the story’s return')
     /* Nothing of it reaches the unit but a capture's name, which its list asks for. */

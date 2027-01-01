@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
 
 import { color, font, space } from '../lib/theme'
-import { modelRow, modelsFound, modelsNear, pictured, WHOSE_PICTURES } from '../lib/gearNow'
+import { modelRow, modelsFound, modelsNear, pictured, unbroken, WHOSE_PICTURES } from '../lib/gearNow'
 import CardPress from './CardPress'
 import GearPicture from './GearPicture'
 import Note from './Note'
@@ -50,7 +50,7 @@ function Row({ slug, m, on, onPress }) {
       {pictured(slug) ? <GearPicture picture={row.picture} slug={slug} size={60} /> : null}
       <View style={{ flex: 1, gap: 2, minHeight: 36, justifyContent: 'center', paddingHorizontal: pictured(slug) ? 0 : space.xs }}>
         <Text numberOfLines={2} style={{ color: color.silk, fontSize: font.body, fontWeight: '700' }}>
-          {row.big}
+          {unbroken(row.big)}
         </Text>
         {row.small ? (
           <Text numberOfLines={2} style={{ color: color.silkDim, fontSize: font.small }}>
