@@ -1226,10 +1226,67 @@ export function readPicks(text) {
 /** The same, to be written back whole. */
 export const writePicks = (accounts = {}) => JSON.stringify({ accounts })
 
-/** One account's entry, as each end holds it: the pick or null, and `many` true, false or null for never counted. */
+/** One account's entry, as each end holds it: the pick or null, `many` true, false or null for never counted, and `known` where a count has proved anybody, the one driven last first (knownAfter). */
 export function pickEntry(entry) {
   const name = typeof entry?.name === 'string' && entry.name ? entry.name : null
-  return { name, many: entry?.many === true ? true : entry?.many === false ? false : null }
+  const known = Array.isArray(entry?.known) ? entry.known.filter((n) => typeof n === 'string' && n && n !== NO_NAME).slice(0, KNOWN_MOST) : []
+  return { name, many: entry?.many === true ? true : entry?.many === false ? false : null, ...(known.length ? { known } : {}) }
+}
+
+/*
+ * A TAP DOES NOT WAIT FOR THE WHOLE COUNT WHERE AN EARLIER ONE PROVED IT.
+ *
+ * Justin's iPad, 31 December 2026: back on Play after three minutes in
+ * another app, four computers on the account, and the Cab tapped three times
+ * in two seconds. All three were thrown away, "past its deadline while the
+ * computers were counted". The count is taken on every fresh link and is
+ * three windows of a second and a half (who is here, what each has plugged
+ * in, and the proof that the one picked answers alone), and a tap has a
+ * second and a half in all: for four and a half seconds after every launch,
+ * and every trip away long enough to lose the link, no tap got through.
+ *
+ * What the proof finds lasts. A computer app that stays out when another is
+ * asked by name (every one since 5 September 2026) goes on staying out. So
+ * the names a proved count heard are kept with the pick (`known`), and on
+ * the next link a tap goes the moment the pick's own answer to the count is
+ * in, asked of it by name, as the reads have since 1.87.48.
+ *
+ * Only while everybody heard so far is one of `known`, and the name was heard
+ * once: anybody new may be a computer app too old to know names, which
+ * carries out whatever it hears, and then the tap waits for the count as it
+ * always did. An edit has no deadline to miss and always waits.
+ */
+const KNOWN_MOST = 12
+const provedOf = (record) => (Array.isArray(record?.known) ? record.known : [])
+
+/** Whether an account may have two computers on now (mayBeTwo), or has had: until this link's count is in, a tap there is never asked of nobody in particular. */
+export const hadTwo = (record) => mayBeTwo(record) || provedOf(record).length > 1
+
+/**
+ * Who a tap may be asked of by name while the count is still running, from
+ * the account's record and the names heard so far; null while it has to wait.
+ * The pick, or the computer driven last where nobody is picked. And driven
+ * last where the last count heard one computer, a pick that was off then
+ * only once it is heard.
+ */
+export function tapsGoTo(record, heard = []) {
+  if (!hadTwo(record)) return null
+  const known = provedOf(record)
+  const name = record.name && (record.many === true || heard.includes(record.name)) ? record.name : known[0]
+  return heard.filter((n) => n === name).length === 1 && heard.every((n) => known.includes(n)) ? name : null
+}
+
+/**
+ * `known` after a count: everybody heard, where one computer answered when it
+ * was asked alone (`answers`); nobody, where two did (one is too old to know
+ * names, or has the same name); as it was where none did, or none was asked.
+ * The one the count left driven (`driven`, or the only one on) comes first.
+ */
+export function knownAfter(known, hosts = [], answers = null, driven = null) {
+  const was = provedOf({ known })
+  if (answers > 1) return []
+  const now = answers === 1 ? [driven, ...hosts] : hosts.length === 1 && was.includes(hosts[0]) ? hosts : []
+  return [...new Set([...now, ...was])].filter((n) => n && n !== NO_NAME).slice(0, KNOWN_MOST)
 }
 
 /**
@@ -1245,3 +1302,17 @@ export function pickEntry(entry) {
  * be read at all.
  */
 export const mayBeTwo = (record) => Boolean(record && (record.many === true || (record.many === null && record.name)))
+
+/**
+ * WHETHER WRITES GO AT ONCE WHILE A COUNT RUNS, until it hears a second
+ * computer. At the computer's first answer on a link whose join went
+ * unanswered (`late`): every account but one that may have two, as ever. And
+ * at a join, since 1 January 2027, an account whose last count heard one
+ * computer: held there for the first window, a tap made in the second and a
+ * half after every launch, and every return to an app whose link had been
+ * cut (Android cuts it six seconds after the app is put away), landed up to
+ * that much late, or not at all. Not one that has had two (hadTwo), which may
+ * be on again tonight. An account never counted, or whose record has not been
+ * read, is held at a join as before.
+ */
+export const countsFree = (record, late = false) => !hadTwo(record) && (late || record?.many === false)

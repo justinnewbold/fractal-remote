@@ -7,7 +7,7 @@ import { onSharing, sharingLogs } from './gearShare'
 import { logHeader, runsBefore } from './logHead'
 import { pastRuns } from './logKeep'
 import { createAway, problemOf } from './problem-rules'
-import { factsNow, inDemo } from './problemNotes'
+import { factsNow, inDemo, nobodyThere } from './problemNotes'
 import { noteLog } from './relay'
 import { headLines, reportLog } from './report-rules'
 import { getState as rigState } from './rig'
@@ -44,7 +44,7 @@ function hear(entry) {
   try {
     const asleep = away(entry)
     if (!on || !entry || inDemo()) return
-    const problem = problemOf(entry, [], asleep)
+    const problem = problemOf(entry, [], asleep || nobodyThere())
     if (problem) auto.add(problem.kind)
   } catch {
     /* A problem that could not be counted is not another problem. */

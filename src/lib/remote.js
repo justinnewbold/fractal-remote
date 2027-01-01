@@ -109,7 +109,10 @@ import {
   readPicks,
   writePicks,
   pickEntry,
-  mayBeTwo
+  tapsGoTo,
+  knownAfter,
+  countsFree,
+  hadTwo
 } from '../../shared/relay-rules.mjs'
 import { CODE_DIDNT_WORK, CODE_NOT_DIGITS, cleanCode, codeRefused } from '../../shared/confirm-code.mjs'
 import { deviceNoun } from '../../shared/device-word.mjs'
@@ -215,6 +218,12 @@ let readsTo = null
 let readsAsked = null
 /** The same, for the last roll call that finished: see remoteReadsAskedOf. */
 let rollCallAsked = null
+/** The computer a TAP is asked of by name while the count is still running, or null while it has to wait for it (shared relay-rules tapsGoTo). */
+let tapsTo = null
+/** What the taps waiting for that wait on: opened as a name comes, and when the count ends. */
+let tapsGate = null
+/** A pick made under Which unit, being proved or waiting for a count to end first: no tap goes ahead of it. */
+let proving = null
 /** Whether a roll call has been started on this link, and whether one has finished with anybody in it. */
 let countTried = false
 let countedOnLink = false
@@ -320,6 +329,7 @@ async function takeCensus({
   /* No proof asked by this count yet (confirmTargeting). */
   proofAnswers = null
   proofFrom = null
+  tapsTo = null
   /* Reads while it counts: on to the pick already proved, held for this account's pick when its last roll call heard two or more, or as they always went (holdReads). Held only while every read on this link has waited (the phone's relay.js says why). */
   const record = readPick()
   const picked = record?.name || null
@@ -335,6 +345,8 @@ async function takeCensus({
     let answered = 0
     /* When each answered, after the question went: a pick heard late is proved over as long (below). */
     const heardAfter = new Map()
+    /* Every name as it was heard, one for each answer: whether a tap may go already (tapsGoTo). */
+    const names = []
     let askedAt = 0
     const heard = (payload) => {
       if (++answered > 1 && session === link) countFree = false
@@ -342,6 +354,8 @@ async function takeCensus({
       hostNamesFrom([payload]).then(
         ([name]) => {
           if (!heardAfter.has(name)) heardAfter.set(name, after)
+          names.push(name)
+          if (session === link && !proving) tapsGo(tapsGoTo(readPick(), names))
           if (!held || !picked) return
           /* Let go only to be asked of it: where a read has gone to nobody in particular, they wait for the first window, which takes the mix down first. */
           if (name !== picked || readsHeld !== held || session !== link || !readsOnlyTo(picked)) return
@@ -416,11 +430,13 @@ async function takeCensus({
     /* Nobody said which: drive one rather than all of them (firstUnitHost). A pick is never left for another. */
     if (hosts.length > 1 && !chosen) chosenWhy = 'first'
     if (hosts.length > 1 && !chosen) chosen = firstUnitHost(hosts, units)
+    /* Not the one taps were going to: they wait for its proof. */
+    tapsGo(tapsTo)
     targeted = false
     if (hosts.length > 1 && chosen) await confirmTargeting({ windowMs: proofMs, sleep })
     countedAt = Date.now()
     /* Cut short by a drop before its proof, or under a proof left with no answer or two: not this link's count, and taken again when the channel is back (the phone's relay.js says why). One computer's is kept as it always was. */
-    if (session === link && cutShort(dropsAt) && (hosts.length > 1 || mayBeTwo(readPick()))) {
+    if (session === link && cutShort(dropsAt) && (hosts.length > 1 || hadTwo(readPick()))) {
       cut = true
       logDebug('link', rollCallLine({ hosts, units, cut: true }))
     } else {
@@ -432,12 +448,13 @@ async function takeCensus({
       /* Counted on this link; and whether it heard two or more, which the next fresh link's first reads go by (holdsFor). */
       if (session === link && hosts.length) {
         countedOnLink = true
-        noteCount(hosts.length > 1)
+        noteCount(hosts.length > 1, knownAfter(readPick()?.known, hosts, proofAnswers, chosen))
       }
     }
   } finally {
     roll?.close()
     if (session === link) {
+      tapsOver()
       if (cut) oweCount()
       else {
         readsTo = null
@@ -468,7 +485,9 @@ async function takeCensus({
  * always went. No read waits past COUNT_WAIT_MS from when it was made, nor
  * any hold past COUNT_WAIT_MS from when it was made (or, kept by a count a
  * drop cut short, from the drop: oweCount). A tap waits the same way
- * on a link where no roll call has finished yet (countDone). One computer is
+ * on a link where no roll call has finished yet (countDone), and goes at the
+ * pick's own answer where an earlier count proved everybody heard so far
+ * (shared relay-rules tapsGoTo). One computer is
  * never held: an account that never picked, or whose last roll call heard
  * one, waits for nothing, as in 1.87.47. /healthz and the computer's own name
  * are never held.
@@ -544,6 +563,34 @@ function owedOver() {
   was?.go()
 }
 
+/** What a tap waits on beside the count: a name it may be asked of (tapsGoTo). */
+function tapsWait() {
+  if (!tapsGate) {
+    let go = null
+    const gate = new Promise((open) => (go = open))
+    tapsGate = { gate, go }
+  }
+  return tapsGate.gate
+}
+
+/** Somebody else has answered the count, or it has chosen: who a tap goes to now, or nobody (a name not known, one heard twice, or another is the one driven). */
+function tapsGo(name) {
+  tapsTo = name && !(hosts.length > 1 && chosen && chosen !== name) ? name : null
+  if (tapsTo) openTaps()
+}
+
+/** The count is over, or the link went: taps go by what it found, and whatever waited for a name looks again (countDone). */
+function tapsOver() {
+  tapsTo = null
+  openTaps()
+}
+
+function openTaps() {
+  const was = tapsGate
+  tapsGate = null
+  was?.go()
+}
+
 /* On a fresh link, before anybody hears it is up: held when this account's pick holds reads, and who each read is asked of written down from here (remoteReadsAskedOf). */
 function holdForPick() {
   readsAsked = []
@@ -610,7 +657,7 @@ let counting = null
 let countingLink = null
 /** When the run writes are waiting on began: a proof chained behind a count begins when the count ends (countDone). */
 let countingSince = 0
-/** Whether writes go at once while this count runs, as before it, until it hears a second computer (censusHosts, takeCensus). */
+/** Whether writes go at once while this count runs, as before it, until it hears a second computer (shared relay-rules countsFree; censusHosts, takeCensus). */
 let countFree = false
 const COUNT_WAIT_MS = 6000
 
@@ -622,15 +669,16 @@ const writesWaitOn = () => (counting && !countFree ? counting : null)
  * running starts when it ends. `late` is the count at the computer's first
  * answer on a link whose join went unanswered (link.js countIfDue): on every
  * account whose record does not say it may have two (shared relay-rules
- * mayBeTwo), storage that cannot be read among them, writes go at once while
+ * hadTwo), storage that cannot be read among them, writes go at once while
  * it runs, as they did there in 1.87.47, until it hears a second computer
- * (the phone's relay.js says more).
+ * (the phone's relay.js says more). And at any count where the last one heard
+ * one computer, since 1 January 2027 (countsFree).
  */
 export function censusHosts(options = {}) {
   /* Only one on this link: a count left running by a link that has gone is nothing to wait for. */
   const before = counting && countingLink === session ? counting : null
   /* Never for a count owed: the one cut short heard two, or the record says it may have (takeCensus). */
-  const free = !before && options?.late === true && !mayBeTwo(readPick()) && !recountOwed
+  const free = !before && !recountOwed && countsFree(readPick(), options?.late === true)
   const run = before
     ? before
         .catch(() => {})
@@ -660,29 +708,44 @@ export function censusHosts(options = {}) {
  * dropped if it outlasts it. A tap before the first count of a link, on an
  * account of two with a pick, waits as its reads do (holdReads). Each run, a
  * count or a pick's proof chained behind it, is waited for COUNT_WAIT_MS from
- * when it began, and a write never less than that from when it was made.
+ * when it began, and a write never less than that from when it was made. And a
+ * tap goes as soon as there is somebody to ask it of by name (tapsTo), with
+ * the rest of the count still running. `waited` is a write that waited for the
+ * link itself: an edit too then waits for the link's first count to begin, as
+ * a tap does (countDue).
  */
-async function countDone(deadline) {
+async function countDone(deadline, waited = false) {
   const made = Date.now()
-  const cap = Number.isFinite(deadline) ? deadline : Infinity
+  const tap = Number.isFinite(deadline)
+  const cap = tap ? deadline : Infinity
   for (;;) {
+    if (tap && tapsTo) return
     const run = writesWaitOn()
     const held = run ? null : pickHeld(deadline)
-    /* A count cut short by a drop, owed and not begun: waited for as one running is (recountOwed). */
-    const owed = run || held || !owedNow() ? null : owedWait()
+    /* A count cut short by a drop, owed and not begun, or this link's first: waited for as one running is (recountOwed, countDue). */
+    const owed = run || held || !(owedNow() || countDue(deadline, waited)) ? null : owedWait()
     if (!run && !held && !owed) return
     const most = Math.min(cap, (run ? Math.max(made, countingSince) : made) + COUNT_WAIT_MS)
     const end = held ? Math.min(most, held.until) : most
     const left = end - Date.now()
     if (left <= 0) return
     let timer = null
-    await Promise.race([run ? run.catch(() => {}) : held ? held.gate : owed, new Promise((go) => (timer = setTimeout(go, left)))])
+    await Promise.race([run ? run.catch(() => {}) : held ? held.gate : owed, ...(tap ? [tapsWait()] : []), new Promise((go) => (timer = setTimeout(go, left)))])
     clearTimeout(timer)
   }
 }
 
 /** The hold a tap waits on before the first roll call of a link has finished: see countDone. */
 const pickHeld = (deadline) => (Number.isFinite(deadline) && !countedOnLink && readsHeld && Date.now() < readsHeld.until ? readsHeld : null)
+
+/** A link nobody has counted yet, on an account that has had two on: a tap, or an edit that waited for the link, waits for that count to begin. */
+const countDue = (deadline, waited = false) => (waited || Number.isFinite(deadline)) && !countTried && Boolean(channel && isJoined(channel)) && hadTwo(readPick())
+
+/** Whether a write may not go now: a tap while anything holds it and there is nobody to ask it of by name (tapsTo); an edit while two answer and the one driven is not proved, or a count cut short by a drop is owed (recountOwed). */
+const writeHeld = (deadline) =>
+  Number.isFinite(deadline)
+    ? !tapsTo && Boolean(writesWaitOn() || pickHeld(deadline) || owedNow() || countDue(deadline))
+    : Boolean((writesWaitOn() && hosts.length > 1 && !(chosen && targeted)) || owedNow())
 
 /**
  * When the roll call was last taken, so a stale one can be told from a fresh one.
@@ -958,9 +1021,13 @@ function whileProving(run) {
   countingLink = session
   countingSince = Date.now()
   countFree = false
+  /* No tap goes to the computer picked before, nor to this one until it is proved. */
+  proving = run
+  tapsTo = null
   owedOver()
   run
     .finally(() => {
+      if (proving === run) proving = null
       if (counting !== run) return
       counting = null
       /* A proof cut short leaves reads with the pick, until the count owed (provePick). */
@@ -1023,12 +1090,15 @@ function readPick() {
   return pickRecord
 }
 
+/** Who a proof has found stays out when another is asked by name, for the storage: nothing at all while there is nobody (shared relay-rules knownAfter). */
+const knownOf = (record) => (record?.known?.length ? { known: record.known } : {})
+
 const rememberHost = (name) => {
   const uid = userId
   if (!uid) return
-  pickRecord = { uid, name, many: pickRecord?.uid === uid ? pickRecord.many : null }
+  pickRecord = { uid, ...pickEntry(pickRecord?.uid === uid ? pickRecord : null), name }
   const kept = loadBook()
-  kept.accounts[uid] = { name, many: pickRecord.many }
+  kept.accounts[uid] = { name, many: pickRecord.many, ...knownOf(pickRecord) }
   saveBook(kept.accounts, kept)
 }
 
@@ -1036,19 +1106,20 @@ const rememberHost = (name) => {
 function dropName(name) {
   const record = readPick()
   if (!record || record.name !== name) return
-  pickRecord = { uid: record.uid, name: null, many: record.many }
+  pickRecord = { uid: record.uid, name: null, many: record.many, ...knownOf(record) }
   const kept = loadBook()
-  kept.accounts[record.uid] = { name: null, many: record.many }
+  kept.accounts[record.uid] = { name: null, many: record.many, ...knownOf(record) }
   saveBook(kept.accounts, kept)
 }
 
-/** Whether the roll call just finished heard two or more: kept for the account's next visit, a pick or none. */
-function noteCount(many) {
+/** Whether the roll call just finished heard two or more, and who has been proved: kept for the account's next visit, a pick or none. */
+function noteCount(many, known = []) {
   const record = readPick()
-  if (!record || record.many === many) return
+  if (!record || (record.many === many && JSON.stringify(record.known ?? []) === JSON.stringify(known))) return
   record.many = many
+  record.known = known
   const kept = loadBook()
-  kept.accounts[record.uid] = { name: record.name, many }
+  kept.accounts[record.uid] = { name: record.name, many, ...knownOf(record) }
   saveBook(kept.accounts, kept)
 }
 
@@ -1776,6 +1847,8 @@ export async function remoteDisconnect() {
   readsTo = null
   readsAsked = null
   rollCallAsked = null
+  proving = null
+  tapsOver()
   /* And the next link counts again from the start (remoteCountDue). */
   countTried = false
   countedOnLink = false
@@ -1855,14 +1928,14 @@ export async function remoteRequest(path, options = {}) {
    * goes off a millisecond early let a tap through mid-count, addressed to
    * nobody, and computer app 1.87.4 carries that out on every computer).
    */
-  if (Number.isFinite(options.deadline) && ((method !== 'GET' && (writesWaitOn() || pickHeld(options.deadline) || owedNow())) || pastDeadline(options.deadline, Date.now()))) {
+  if (Number.isFinite(options.deadline) && ((method !== 'GET' && writeHeld(options.deadline)) || pastDeadline(options.deadline, Date.now()))) {
     /* With a newer press of its control held too, that one's business: see the end of this function. */
     const over = presses.overtaken(path, options.body, options.deadline)
     throw notSentError({ late: over || linkLooksUp(), overtaken: over })
   }
   /* Never asked of nobody while two answer and the one driven is not proved: an edit that waited out a count or a proof that hangs is refused, not sent to both (the phone's relay.js). */
   /* Nor while a count cut short by a drop is owed and has not been taken (recountOwed). */
-  if (method !== 'GET' && ((writesWaitOn() && hosts.length > 1 && !(chosen && targeted)) || owedNow())) throw notSentError({ late: linkLooksUp() })
+  if (method !== 'GET' && writeHeld(options.deadline)) throw notSentError({ late: linkLooksUp() })
 
   /*
    * Nothing is changed while two Macs are listening.
@@ -1922,9 +1995,15 @@ export async function remoteRequest(path, options = {}) {
     if (tap && pastDeadline(options.deadline, Date.now())) break
     if (attempt > 0 && once && trip.went) break
     try {
+      const waited = !channel || !isJoined(channel)
       await relayReady(until - Date.now(), tap)
       /* A read on a fresh link waits for the roll call to say who it is asked of: see holdReads. */
       if (method === 'GET' && readsHeld && !neverHeld(path)) await readsWait(options.deadline)
+      /* And a write that waited for the link is held as one made on it: it had been let through before there was a count, and went the moment the channel was up, asked of nobody, to every unit on the account (the phone's relay.js). */
+      if (method !== 'GET' && (waited || writeHeld(options.deadline))) {
+        await countDone(options.deadline, waited)
+        if (writeHeld(options.deadline)) throw tap ? tooLate() : notSentError({ late: linkLooksUp() })
+      }
       return await relaySend(method, path, options, trip)
     } catch (err) {
       /* Too late, or a newer press of the same control was made: no attempt after this one either. */
@@ -2071,8 +2150,10 @@ async function relaySend(method, path, options, trip = { went: false }) {
   const ask = { id, method, path, body: options.body ?? null }
   /* And after a proof with no answer, which no computer app too old to know names gives (it answers every name): asked of the one driven by name all the same, never of everybody (the phone's relay.js says why). */
   if (hosts.length > 1 && chosen && (targeted || proofAnswers === 0)) ask.host = chosen
-  /* A read while the pick is still being proved: asked of it already (holdReads). A write never is. */
+  /* A read while the pick is still being proved: asked of it already (holdReads). */
   else if (method === 'GET' && readsTo) ask.host = readsTo
+  /* And a tap, where an earlier count proved everybody heard so far (shared relay-rules tapsGoTo). No other write is. */
+  else if (method !== 'GET' && tap && tapsTo) ask.host = tapsTo
   /* Who the roll call's reads were asked of, for link.js (remoteReadsAskedOf). */
   if (readsAsked && method === 'GET' && !neverHeld(path) && !readsAsked.includes(ask.host || '')) readsAsked.push(ask.host || '')
 

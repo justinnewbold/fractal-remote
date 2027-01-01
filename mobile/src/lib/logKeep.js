@@ -54,6 +54,8 @@ let timer = null
 let dirty = false
 /* The write itself, for writeLogNow: there once keepLog has started. */
 let writeNow = null
+/* The app is restarting itself (writeLogNow): nothing else closed this run. */
+let ending = false
 
 /*
  * THE PREVIOUS RUN, TAKEN BEFORE ANYTHING IS ALLOWED TO OVERWRITE IT.
@@ -80,16 +82,27 @@ function runsFrom(raw) {
   const list = Array.isArray(was?.runs) ? was.runs : was ? [was] : []
   return list
     .filter((r) => Array.isArray(r?.lines) && r.lines.length)
-    .map((r) => ({ at: Number(r.at) || null, lines: r.lines }))
+    .map((r) => ({ at: Number(r.at) || null, lines: r.lines, on: r.on === true }))
     .slice(0, KEEP_RUNS)
 }
 
-export function keepLog() {
+/**
+ * `app` is the phone's word for whether the app is on the screen (AppState,
+ * handed in by App.js). Kept with the run as `on`, so the next launch can
+ * tell a run that was put away from one that ended in front of somebody: a
+ * crash in the built-in part of the app, which no JavaScript hears, or the
+ * phone closing it. On 1 January 2027 two customers' runs ended with nothing
+ * said, and nothing could tell which it was. Asked of the phone and not read
+ * off the log: on the sign-in page and in the demo nobody writes "put to
+ * sleep". Not known is not on the screen.
+ */
+export function keepLog(app = null) {
   if (stop) return stop
   /* Started at launch, which is the fix: the read is asked for before this run
      has written a word. The wait on it below is only insurance. */
   taken = readHeld()
-  const write = async () => {
+  /* `said`: a crash line has just said how this run ends, so the next launch does not say it again. A run that goes on after one puts that right with its next line. */
+  const write = async (said = false) => {
     timer = null
     if (!dirty) return
     dirty = false
@@ -101,7 +114,8 @@ export function keepLog() {
       await taken
       const tail = getDebugLog().slice(-TAIL).map(formatLine)
       /* This run at the front, the runs before it behind, the oldest dropped. */
-      const runs = [{ at: Date.now(), lines: tail }, ...held].slice(0, KEEP_RUNS)
+      const on = app?.currentState === 'active' && !ending && !said
+      const runs = [{ at: Date.now(), lines: tail, on }, ...held].slice(0, KEEP_RUNS)
       await AsyncStorage.setItem(KEY, JSON.stringify({ runs }))
     } catch {
       /* A log that cannot be written down is not worth failing a launch over.
@@ -118,14 +132,27 @@ export function keepLog() {
        and it carries the run that led up to the crash along with it. */
     if (entry?.source === 'crash') {
       if (timer) clearTimeout(timer)
-      write()
+      write(true)
       return
     }
     if (timer) return
     timer = setTimeout(write, EVERY_MS)
   })
+  /*
+   * GOING OFF THE SCREEN, AND COMING BACK, IS WRITTEN DOWN AT ONCE. No timer
+   * runs there on Android, and on an iPhone not for long, so "put to sleep"
+   * and the two seconds before it were never in the run that was kept. That
+   * line is written by others who hear this (lib/link, lib/bleLink), maybe
+   * after this: `write` reads the log a moment on, once they have.
+   */
+  const sub = app?.addEventListener?.('change', () => {
+    if (timer) clearTimeout(timer)
+    dirty = true
+    write()
+  })
   stop = () => {
     off()
+    sub?.remove?.()
     if (timer) clearTimeout(timer)
     timer = null
     writeNow = null
@@ -149,6 +176,7 @@ export function keepLog() {
  */
 export async function writeLogNow() {
   if (!writeNow) return
+  ending = true
   if (timer) clearTimeout(timer)
   timer = null
   await writeNow()
@@ -175,6 +203,8 @@ async function readHeld() {
     last ? 'kept from the run before' : 'nothing kept from the run before',
     last ? `${last.lines.length} lines, last written ${when(last.at)}` : ''
   )
+  /* Counted as a problem, and its log sent, where the player said yes to that (lib/problem-rules). */
+  if (last?.on) logDebug('app', 'the run before ended while it was on the screen', 'a crash, or the phone closed it')
 }
 
 const when = (at) => (at ? new Date(at).toLocaleTimeString() : 'at an unknown time')

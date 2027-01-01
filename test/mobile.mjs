@@ -4986,7 +4986,8 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     const relaySrc = read('mobile/src/lib/relay.js').replace(/\s+/g, ' ')
     assert.match(relaySrc, /const ask = \{ id, method, path, body: options\.body \?\? null \}/)
     assert.match(relaySrc, /const msg = \{ type: 'broadcast', event: 'req', payload: ask \}/)
-    assert.deepEqual([...relaySrc.matchAll(/\bask\.(\w+) =/g)].map((m) => m[1]), ['host', 'host'], 'something more is put on the relay with a request')
+    /* The computer it is asked of, and nothing else: the one driven, a read's pick while it is being proved, and a tap's (1 January 2027). */
+    assert.deepEqual([...relaySrc.matchAll(/\bask\.(\w+) =/g)].map((m) => m[1]), ['host', 'host', 'host'], 'something more is put on the relay with a request')
     /* Over the device's own wire: handed to it as it is, as a capture's count is. */
     const asked = []
     ble.__wire({ request: (path, options) => (asked.push([path, options]), relay.remoteRequest(path, options)) })
@@ -9952,7 +9953,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     assert.equal(firstUnitHost(['Mac', 'Mac'], {}), null)
     assert.equal(firstUnitHost([], {}), null)
     for (const file of ['mobile/src/lib/relay.js', 'src/lib/remote.js']) {
-      assert.match(read(file), /if \(hosts\.length > 1 && !chosen\) chosen = firstUnitHost\(hosts, units\)\s*targeted = false\s*if \(hosts\.length > 1 && chosen\) await confirmTargeting/, `${file} leaves two computers both answering`)
+      assert.match(read(file), /if \(hosts\.length > 1 && !chosen\) chosen = firstUnitHost\(hosts, units\)\s*\/\*[^*]*\*\/\s*tapsGo\(tapsTo\)\s*targeted = false\s*if \(hosts\.length > 1 && chosen\) await confirmTargeting/, `${file} leaves two computers both answering`)
     }
     /* And what was read while both answered is read again from the one chosen. */
     assert.match(read('mobile/src/lib/link.js'), /if \(remoteHosts\(\)\.length > 1 && remoteChosenHost\(\) !== before\) await refreshAll\(\)/)
@@ -15194,7 +15195,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     assert.match(keep, /getDebugLog\(\)\.slice\(-TAIL\)/, 'the start of the log is kept rather than the end, which is the half that matters')
 
     /* Started at launch, before anything else can go wrong. */
-    assert.match(read('mobile/App.js'), /useEffect\(\(\) => keepLog\(\), \[\]\)/, 'nothing starts keeping the log')
+    assert.match(read('mobile/App.js'), /useEffect\(\(\) => keepLog\(AppState\), \[\]\)/, 'nothing starts keeping the log')
 
     /* And it reaches the paste, which is the only route it has to a chat. */
     const log = read('mobile/src/screens/Log.js').replace(/\s+/g, ' ')
