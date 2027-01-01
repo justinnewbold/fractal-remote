@@ -4,6 +4,7 @@
     "name": "Rat Distortion",
     "manufacturer": null,
     "basedOn": "Pro Co RAT",
+    "real": "Pro Co RAT",
     "specs": "Op-amp · LM308 · 1978",
     "description": "The Pro Co RAT. Hard clipping, a filter knob that works backward, and one of the three or four genuinely distinct distortion sounds that exist.\n\nThe LM308 op-amp at its heart is deliberately slow, which rounds off the harshest edges and gives the RAT its thick, slightly compressed grind. The Filter control removes treble as you turn it up — clockwise is darker, which catches everyone out once.\n\nJeff Beck, Thom Yorke, Kurt Cobain, Dave Grohl. It sits somewhere between an overdrive and a fuzz and sounds like neither."
   },
@@ -12,6 +13,7 @@
     "name": "PI Fuzz",
     "manufacturer": null,
     "basedOn": "Electro-Harmonix Big Muff Pi, current",
+    "real": "Electro-Harmonix Big Muff Pi",
     "specs": "Four transistors · 1969 circuit",
     "description": "The Electro-Harmonix Big Muff Pi, in its current production form.\n\nFour transistor stages, enormous sustain and a tone control that scoops the midrange out in the middle of its travel — which is why a Muff can sound huge alone and vanish completely in a band. Keep the tone knob off center.\n\nGilmour's lead sound, Smashing Pumpkins' wall, and every stoner rock record ever made."
   },
@@ -20,24 +22,27 @@
     "name": "Tube Drive 3-Knob",
     "manufacturer": null,
     "basedOn": "Butler Tube Driver",
-    "specs": "12AX7 valve · 1979",
-    "description": "The Butler Tube Driver, which has a real 12AX7 valve running at high voltage inside a stompbox.\n\nThat makes it behave like an amp stage rather than a clipping circuit: it compresses under your hands, it gets warmer as you push it, and it never gets harsh. This is the three-knob version.\n\nEric Johnson's violin lead sound is a Tube Driver into a Marshall, and David Gilmour has used one since the eighties."
+    "real": "Butler Tube Driver",
+    "specs": "12AX7 tube · 1979",
+    "description": "The Butler Tube Driver, which has a real 12AX7 tube inside a stompbox.\n\nThat makes it behave like an amp stage rather than a clipping circuit: it compresses under your hands, it gets warmer as you push it, and it never gets harsh. This is the three-knob version.\n\nEric Johnson's violin lead sound is a Tube Driver into a Marshall, and David Gilmour has used one since the early nineties."
   },
   {
     "value": 3,
     "name": "Super OD",
     "manufacturer": null,
     "basedOn": "BOSS SD-1 Super OverDrive",
+    "real": "BOSS SD-1 Super OverDrive",
     "specs": "Op-amp · asymmetrical clipping · 1981",
-    "description": "The BOSS SD-1, which is a Tube Screamer with one diode changed.\n\nThat change makes the clipping asymmetrical, which sounds subtly rougher and more open than the symmetrical version. It has been the cheapest good overdrive on Earth for forty years.\n\nZakk Wylde has used one in front of a JCM800 for his entire career."
+    "description": "The BOSS SD-1, which is close to a Tube Screamer with one more diode in it.\n\nThat extra diode makes the clipping lopsided, which sounds subtly rougher and more open than the Screamer. It has been the cheapest good overdrive on Earth for forty years.\n\nZakk Wylde has used one in front of a JCM800 for his entire career."
   },
   {
     "value": 4,
     "name": "Treble Boost",
     "manufacturer": null,
     "basedOn": "silicon treble booster circuit",
+    "real": "Classic treble booster",
     "specs": "Single transistor · silicon",
-    "description": "A treble booster — a single transistor, a capacitor that throws away the low end, and a volume knob.\n\nIt was the standard trick for making a small British amp break up in the sixties, and it is the entire reason Brian May's AC30 sounds the way it does. Almost useless on its own and transformative in front of a valve amp."
+    "description": "A treble booster — a single transistor, a capacitor that throws away the low end, and a volume knob.\n\nIt was the standard trick for making a small British amp break up in the sixties, and it is the entire reason Brian May's AC30 sounds the way it does. Almost useless on its own and transformative in front of a tube amp."
   },
   {
     "value": 5,
@@ -52,6 +57,7 @@
     "name": "T808 OD",
     "manufacturer": null,
     "basedOn": "Ibanez TS-808 Tube Screamer",
+    "real": "Ibanez TS808 Tube Screamer",
     "specs": "Op-amp · symmetrical clipping · 1979",
     "description": "The Ibanez TS-808 Tube Screamer, and the most argued-about nine volts in music.\n\nWhat it actually does is cut low end, push the midrange forward and add a soft, symmetrical clip — which on its own sounds nasal and thin. In front of a cranked amp it is transformative: the bass that would have turned to mud is gone before it arrives, and what is left is tight and vocal.\n\nSet the drive low and the level high. It is a tightening device far more often than it is a distortion."
   },
@@ -60,6 +66,7 @@
     "name": "Fat Rat",
     "manufacturer": null,
     "basedOn": "modded Pro Co RAT with LED clipping",
+    "real": "Pro Co RAT, LED mod",
     "specs": "Op-amp · LED clipping · 1978",
     "description": "A RAT with LEDs in place of the clipping diodes, which is the most common modification done to one.\n\nLEDs clip at a higher voltage, so the pedal gets louder, cleaner and considerably more open before it distorts. More amp-like and less compressed than a stock RAT."
   },
@@ -68,6 +75,7 @@
     "name": "T808 Mod",
     "manufacturer": null,
     "basedOn": "modded Ibanez TS-808 Tube Screamer",
+    "real": "Ibanez TS808, modded",
     "specs": "Op-amp · modified clipping · 1979",
     "description": "A modified TS-808 — the mods people have been doing to these since the eighties, which almost always mean more low end and more output.\n\nThe stock pedal's mid hump is the thing everyone loves and the thing everyone tries to remove. This is the version that keeps more of the guitar underneath it."
   },
@@ -76,14 +84,16 @@
     "name": "Octave Distortion",
     "manufacturer": null,
     "basedOn": "Tycobrahe Octavia",
+    "real": "Tycobrahe Octavia",
     "specs": "Transformer · octave up · 1970s",
-    "description": "The Tycobrahe Octavia, which adds an octave above the note as well as distorting it.\n\nThe octave only tracks cleanly on the neck pickup above the twelfth fret, which is exactly where Hendrix played the solo it is famous for. Elsewhere it is a strange, ring-modulated mess, which is also useful."
+    "description": "The Tycobrahe Octavia, the seventies version of the octave fuzz Roger Mayer built for Jimi Hendrix. It adds an octave above the note as well as distorting it.\n\nThe octave is clearest on the neck pickup above the twelfth fret. Elsewhere it is a strange, ring-modulated mess, which is also useful."
   },
   {
     "value": 10,
     "name": "Plus Distortion",
     "manufacturer": null,
-    "basedOn": "Distortion +",
+    "basedOn": "MXR Distortion+",
+    "real": "MXR Distortion+",
     "specs": "Op-amp · germanium diodes · 1973",
     "description": "The MXR Distortion+, and the sound of early Ozzy-era Randy Rhoads.\n\nTwo knobs and germanium diode clipping, which is softer and warmer than the silicon in most pedals. Not very much gain by modern standards — it works as a midrange-forward boost into an already-working amp."
   },
@@ -116,6 +126,7 @@
     "name": "Full OD",
     "manufacturer": null,
     "basedOn": "Fulltone Full-Drive 2",
+    "real": "Fulltone Full-Drive 2",
     "specs": "Op-amp · switchable clipping · 1990s",
     "description": "The Fulltone Full-Drive 2, and for a long stretch the default boutique overdrive on every pedalboard.\n\nIt is a Tube Screamer relative with a boost stage built in and a switch for flat mids — that switch removes the Screamer hump and is why people bought it."
   },
@@ -124,6 +135,7 @@
     "name": "Blues OD",
     "manufacturer": null,
     "basedOn": "Marshall Bluesbreaker Mk1",
+    "real": "Marshall Bluesbreaker",
     "specs": "Op-amp · soft clipping · 1991",
     "description": "The Marshall Bluesbreaker: barely any gain, an enormous amount of warmth, and a pedal Marshall discontinued before realizing what they had.\n\nIt is the ancestor of a whole family of transparent overdrives, and originals now sell for many times what they cost new."
   },
@@ -132,6 +144,7 @@
     "name": "Shred Distortion",
     "manufacturer": null,
     "basedOn": "Marshall Shredmaster",
+    "real": "Marshall Shredmaster",
     "specs": "Op-amp · three-band EQ · 1991",
     "description": "The Marshall Shredmaster: a proper three-band EQ, a lot of gain, and a voicing somewhere between a JCM800 and a RAT.\n\nRadiohead built most of The Bends and OK Computer on one, which is not what Marshall had in mind."
   },
@@ -140,6 +153,7 @@
     "name": "M-Zone Distortion",
     "manufacturer": null,
     "basedOn": "BOSS MT-2 Metal Zone",
+    "real": "BOSS MT-2 Metal Zone",
     "specs": "Dual op-amp · mid-sweep EQ · 1991",
     "description": "The BOSS Metal Zone, the most famous and most mocked distortion pedal ever built.\n\nIt has a huge amount of gain and a proper parametric midrange control — and it is mocked because the factory setting scoops those mids out entirely, which sounds enormous alone and disappears in a band.\n\nPut the mids back and it is a genuinely capable high-gain pedal. That one knob is the difference."
   },
@@ -148,6 +162,7 @@
     "name": "Bender Fuzz",
     "manufacturer": null,
     "basedOn": "Sola Sound / Vox Tone Bender",
+    "real": "Sola Sound Tone Bender",
     "specs": "Three transistors · 1965",
     "description": "The Tone Bender, which came before the Fuzz Face and is rougher, more aggressive and less polite about it.\n\nThree transistor stages rather than two, with a harder, more spitting texture. Jimmy Page used one on the first two Led Zeppelin records."
   },
@@ -156,6 +171,7 @@
     "name": "BB Pre",
     "manufacturer": null,
     "basedOn": "Xotic BB preamp",
+    "real": "Xotic BB Preamp",
     "specs": "Op-amp · two-band active EQ",
     "description": "The Xotic BB Preamp — a clean boost and a Marshall-ish overdrive in one, with active bass and treble that can add as well as cut.\n\nThat active EQ is the difference. It will put low end back into a thin amp rather than only taking it away."
   },
@@ -164,14 +180,16 @@
     "name": "Master Fuzz",
     "manufacturer": null,
     "basedOn": "Gibson Maestro Fuzz-Tone FZ-1A",
+    "real": "Maestro Fuzz-Tone FZ-1A",
     "specs": "Three transistors · 1962",
-    "description": "The Maestro Fuzz-Tone, the first fuzz pedal ever sold, and for two years nobody bought one.\n\nThen Keith Richards put it on Satisfaction as a placeholder for a horn section that never got recorded, and Gibson sold out of them within months.\n\nIt is thin, splatty and genuinely primitive, and no modern fuzz sounds like it."
+    "description": "The Maestro Fuzz-Tone, the first fuzz pedal anybody could buy, and for two years hardly anybody did.\n\nThen Keith Richards put it on Satisfaction as a stand-in for a horn section, and every shop sold out of them.\n\nIt is thin, splatty and genuinely primitive, and no modern fuzz sounds like it."
   },
   {
     "value": 21,
     "name": "Face Fuzz",
     "manufacturer": null,
     "basedOn": "Dallas-Arbiter Fuzz Face",
+    "real": "Dallas Arbiter Fuzz Face",
     "specs": "Two transistors · 1966",
     "description": "The Dallas-Arbiter Fuzz Face. Two transistors, two knobs, a circuit simple enough to sketch from memory, and the sound of the late sixties.\n\nIts defining behavior is how it responds to your guitar's volume knob: full up it is a thick, splatty fuzz, and rolled back to seven it cleans up into a warm overdrive. That interaction is the pedal. It only works properly straight into the guitar, with nothing buffered in front of it.\n\nHendrix, almost entirely. Everything anybody knows about fuzz came out of one man using one of these."
   },
@@ -181,13 +199,14 @@
     "manufacturer": null,
     "basedOn": "custom model",
     "specs": "Fractal original · digital",
-    "description": "Not a pedal and not analog: this throws away bits of resolution and sample rate on purpose.\n\nThe result is the harsh, gritty, slightly metallic sound of early samplers and broken digital gear. Nothing that happens in a valve or a diode sounds like this."
+    "description": "Not a pedal and not analog: this throws away bits of resolution and sample rate on purpose.\n\nThe result is the harsh, gritty, slightly metallic sound of early samplers and broken digital gear. Nothing that happens in a tube or a diode sounds like this."
   },
   {
     "value": 23,
     "name": "Eternal Love",
     "manufacturer": null,
     "basedOn": "Lovepedal Eternity",
+    "real": "Lovepedal Eternity",
     "specs": "Op-amp · germanium diodes",
     "description": "The Lovepedal Eternity, a hand-built overdrive built on the Tube Screamer idea with germanium clipping and a lot more openness.\n\nWarmer and less mid-humped than the pedal it descends from."
   },
@@ -196,6 +215,7 @@
     "name": "Esoteric ACB",
     "manufacturer": null,
     "basedOn": "Xotic AC Booster",
+    "real": "Xotic AC Booster",
     "specs": "Op-amp · two-band active EQ",
     "description": "The Xotic AC Booster — the warmer, more overdriven half of the pair, voiced somewhere near a cranked class-A amp.\n\nMore gain and more midrange than the RC, with active bass and treble to shape it."
   },
@@ -204,6 +224,7 @@
     "name": "Esoteric RCB",
     "manufacturer": null,
     "basedOn": "Xotic RC Booster v1",
+    "real": "Xotic RC Booster",
     "specs": "Op-amp · two-band active EQ",
     "description": "The Xotic RC Booster: a clean boost that adds level and a little sparkle and almost nothing else.\n\nIts active EQ makes it a genuinely useful tone shaper rather than only a volume control. Very common as an always-on."
   },
@@ -212,6 +233,7 @@
     "name": "Zen Master",
     "manufacturer": null,
     "basedOn": "Hermida Zendrive",
+    "real": "Hermida Zendrive",
     "specs": "Op-amp · MOSFET clipping",
     "description": "The Hermida Zendrive, built to get a Dumble-ish sound out of an amp that is not a Dumble.\n\nSmooth, vocal and extremely responsive to picking, with a voice control that shifts it from dark and thick to open and singing. Best set low and used as an always-on."
   },
@@ -220,8 +242,9 @@
     "name": "Tube Drive 4-Knob",
     "manufacturer": null,
     "basedOn": "Butler Tube Driver",
-    "specs": "12AX7 valve · 1979",
-    "description": "The four-knob Tube Driver, which adds a tone control to the original three.\n\nSame valve, same amp-like behavior, with one more way to shape it."
+    "real": "Butler Tube Driver",
+    "specs": "12AX7 tube · 1979",
+    "description": "The four-knob Tube Driver, which adds a tone control to the original three.\n\nSame tube, same amp-like behavior, with one more way to shape it."
   },
   {
     "value": 28,
@@ -236,6 +259,7 @@
     "name": "SDD Preamp",
     "manufacturer": null,
     "basedOn": "Korg SDD-3000 preamp",
+    "real": "Korg SDD-3000 preamp",
     "specs": "Analog preamp · 1982",
     "description": "The preamp section of the Korg SDD-3000 delay, which nobody set out to use as an effect until The Edge did.\n\nHis entire U2 sound runs through this front end — it adds a compressed, slightly hi-fi sheen and a lift in the upper mids that makes a clean guitar sound enormous before any delay arrives."
   },
@@ -251,15 +275,17 @@
     "value": 31,
     "name": "Suhr Riot Ge (R)",
     "manufacturer": null,
-    "basedOn": "R) (Suhr Riot",
-    "specs": "Germanium clipping · red",
-    "description": "The Suhr Riot with germanium diodes selected — the softest and warmest of its three clipping options.\n\nThe Riot is a high-gain pedal built to sound like an amp rather than a box, and this setting is the most forgiving of the three."
+    "basedOn": "Suhr Riot, germanium voicing",
+    "real": "Suhr Riot",
+    "specs": "Germanium clipping",
+    "description": "The Suhr Riot with germanium diodes selected: the softest and warmest of its three clipping options.\n\nThe Riot is a high-gain pedal built to sound like an amp rather than a box, and this setting is the most forgiving of the three."
   },
   {
     "value": 32,
     "name": "Micro Boost",
     "manufacturer": null,
     "basedOn": "MXR Micro Amp",
+    "real": "MXR Micro Amp",
     "specs": "Op-amp · one knob · 1970s",
     "description": "The MXR Micro Amp: one knob, up to twenty-odd dB of gain, and no tone shaping at all.\n\nIt is the most honest boost in this list. Everything goes up and nothing changes, which is exactly what you want in front of an amp that is already right."
   },
@@ -276,8 +302,9 @@
     "name": "Timothy Mid",
     "manufacturer": null,
     "basedOn": "Paul Cochrane Timmy V4",
-    "specs": "Op-amp · bass and treble cut",
-    "description": "The Paul Cochrane Timmy, which became a cult pedal entirely by word of mouth.\n\nIts trick is that the bass and treble controls CUT rather than boost, so you subtract what the amp does not need and leave everything else alone. This is the middle setting, with both roughly flat.\n\nOne of the most transparent overdrives ever made, and it was never expensive."
+    "real": "Paul Cochrane Timmy",
+    "specs": "Op-amp · clipping switch in the middle",
+    "description": "The Paul Cochrane Timmy, which became a cult pedal entirely by word of mouth.\n\nIts trick is that the bass and treble controls CUT rather than boost, so you subtract what the amp does not need and leave everything else alone. This is the clipping switch in the middle: even on both sides, and the least squeezed of the three.\n\nOne of the most transparent overdrives ever made, and it was never expensive."
   },
   {
     "value": 35,
@@ -292,6 +319,7 @@
     "name": "Blackglass 7K",
     "manufacturer": null,
     "basedOn": "Darkglass Microtubes B7K",
+    "real": "Darkglass Microtubes B7K",
     "specs": "Bass preamp · four-band EQ",
     "description": "The Darkglass Microtubes B7K — a bass preamp and distortion with a blend and a proper four-band EQ, and the standard modern metal bass sound.\n\nThe blend is essential: distort the top and keep the clean low end underneath, or the bass disappears."
   },
@@ -299,7 +327,8 @@
     "value": 37,
     "name": "Suhr Riot LED (L)",
     "manufacturer": null,
-    "basedOn": "L) (Suhr Riot",
+    "basedOn": "Suhr Riot, LED voicing",
+    "real": "Suhr Riot",
     "specs": "LED clipping · high headroom",
     "description": "The Riot with LED clipping: more headroom, more volume and a more open, less compressed response.\n\nThe most amp-like of the three settings, and the loudest."
   },
@@ -308,14 +337,16 @@
     "name": "Timothy Up",
     "manufacturer": null,
     "basedOn": "Paul Cochrane Timmy V4",
-    "specs": "Op-amp · bass and treble cut",
-    "description": "The Timmy with its cut controls opened up — more low end and more top than the middle setting, which makes it fuller and more amp-like.\n\nThe setting for a thin single-coil guitar."
+    "real": "Paul Cochrane Timmy",
+    "specs": "Op-amp · clipping switch up",
+    "description": "The Timmy with its clipping switch up: lopsided clipping, and the most compression of the three.\n\nThe bass and treble knobs only cut, so it is still your guitar and your amp you are hearing."
   },
   {
     "value": 39,
     "name": "Tone of Kings",
     "manufacturer": null,
     "basedOn": "Analog Man King of Tone",
+    "real": "Analog Man King of Tone",
     "specs": "Dual op-amp · two channels",
     "description": "The Analog Man King of Tone: two independent overdrives in one box, and a waiting list that has run to years.\n\nEach side can be set as boost, overdrive or distortion, and stacking them is the point. Warm, open and unfussy — closer to turning an amp up than to adding a pedal.\n\nThe waiting list is real and it is the reason this model exists."
   },
@@ -324,6 +355,7 @@
     "name": "Heartpedal 11",
     "manufacturer": null,
     "basedOn": "Lovepedal OD11 / Amp Eleven",
+    "real": "Lovepedal OD11",
     "specs": "Op-amp · high gain",
     "description": "Lovepedal's OD11 — considerably more gain than the Eternity and voiced toward a cranked British amp.\n\nCloser to a distortion than an overdrive, with a thick midrange."
   },
@@ -331,7 +363,8 @@
     "value": 41,
     "name": "Jam Ray",
     "manufacturer": null,
-    "basedOn": "Venuram Jan Ray",
+    "basedOn": "Vemuram Jan Ray",
+    "real": "Vemuram Jan Ray",
     "specs": "Op-amp · transparent overdrive",
     "description": "The Vemuram Jan Ray, built around the idea of a blackface Fender at the edge of breakup.\n\nVery little gain and a great deal of low-end body, with a trim control for the amount of that Fender-ish push. Expensive, and much loved by players who mostly play clean."
   },
@@ -339,7 +372,8 @@
     "value": 42,
     "name": "Suhr Riot LED/Si (M)",
     "manufacturer": null,
-    "basedOn": "M) (Suhr Riot",
+    "basedOn": "Suhr Riot, LED and silicon voicing",
+    "real": "Suhr Riot",
     "specs": "LED and silicon clipping",
     "description": "The Riot's middle setting, mixing LED and silicon clipping — more bite than germanium, more control than LEDs alone.\n\nThe setting most people end up leaving it on, and the one that suits a downtuned guitar best."
   },
@@ -348,6 +382,7 @@
     "name": "OD 250",
     "manufacturer": null,
     "basedOn": "DOD Overdrive Preamp 250: reissue",
+    "real": "DOD Overdrive Preamp 250",
     "specs": "Op-amp · reissue · 1974 circuit",
     "description": "The DOD Overdrive Preamp 250, reissued. Two knobs, a lot of level on tap, and a bright, hard-edged boost.\n\nCircuit-wise it is a close relative of the MXR Distortion+, with a different diode choice that makes it sharper."
   },
@@ -356,14 +391,16 @@
     "name": "Timothy Down",
     "manufacturer": null,
     "basedOn": "Paul Cochrane Timmy V4",
-    "specs": "Op-amp · bass and treble cut",
-    "description": "The Timmy with the bass and treble cut hard, leaving a focused midrange.\n\nThis is the setting that turns it into a tightening boost in front of a high-gain amp."
+    "real": "Paul Cochrane Timmy",
+    "specs": "Op-amp · clipping switch down",
+    "description": "The Timmy with its clipping switch down: even clipping like the middle setting, squeezed harder.\n\nGood for leaning on the front of an amp that is already working."
   },
   {
     "value": 45,
     "name": "TS9DX +",
     "manufacturer": null,
     "basedOn": "Ibanez TS9DX Turbo Tube Screamer",
+    "real": "Ibanez TS9DX Turbo Tube Screamer",
     "specs": "Op-amp · four modes · 1998",
     "description": "The Turbo Tube Screamer's Plus mode: the classic circuit with more gain and more output on top.\n\nIt keeps the mid push and adds saturation the original never had."
   },
@@ -372,6 +409,7 @@
     "name": "Box o' Crunch",
     "manufacturer": null,
     "basedOn": "MI Audio Crunch Box",
+    "real": "MI Audio Crunch Box",
     "specs": "Op-amp · high gain",
     "description": "The MI Audio Crunch Box: a Marshall in a small box, with more gain than the amps it imitates.\n\nMid-forward, aggressive and very direct. One of the better amp-in-a-box distortions."
   },
@@ -380,6 +418,7 @@
     "name": "OD 250 Gray",
     "manufacturer": null,
     "basedOn": "DOD Overdrive Preamp 250: original",
+    "real": "DOD Overdrive Preamp 250",
     "specs": "Op-amp · original gray · 1974",
     "description": "The original gray DOD 250, which sounds slightly different from the reissue and costs a great deal more because of it.\n\nYngwie Malmsteen used one in front of a Marshall, which is most of why anybody still looks for them."
   },
@@ -388,6 +427,7 @@
     "name": "Horizon Precision Drive",
     "manufacturer": null,
     "basedOn": "Horizon Devices Precision Drive",
+    "real": "Horizon Devices Precision Drive",
     "specs": "Op-amp · noise gate · 2016",
     "description": "The Horizon Devices Precision Drive, designed by Misha Mansoor specifically for modern metal.\n\nIt has a noise gate built in and an attack control that sharpens the pick transient, which is the whole reason it exists — it makes fast downpicking on a downtuned guitar readable. Nothing older does that job."
   },
@@ -396,14 +436,16 @@
     "name": "Compulsion Distortion LP",
     "manufacturer": null,
     "basedOn": "Fulltone OCD",
+    "real": "Fulltone OCD",
     "specs": "MOSFET clipping · low peak · 2004",
-    "description": "The Fulltone OCD in its low-peak setting: less gain, more headroom, and a cleaner, more open response.\n\nThe OCD's trick is MOSFET clipping, which behaves more like a valve stage than diodes do, so it stays dynamic instead of compressing flat."
+    "description": "The Fulltone OCD in its low-peak setting: less gain, more headroom, and a cleaner, more open response.\n\nThe OCD's trick is MOSFET clipping, which behaves more like a tube stage than diodes do, so it stays dynamic instead of compressing flat."
   },
   {
     "value": 50,
     "name": "Hoodoo Drive",
     "manufacturer": null,
     "basedOn": "Voodoo Lab Overdrive",
+    "real": "Voodoo Lab Overdrive",
     "specs": "Op-amp · low gain",
     "description": "The Voodoo Lab Overdrive, a warm low-gain pedal in the Tube Screamer family with a flatter midrange.\n\nMade by the company better known for power supplies."
   },
@@ -412,6 +454,7 @@
     "name": "Compulsion Distortion HP",
     "manufacturer": null,
     "basedOn": "Fulltone OCD",
+    "real": "Fulltone OCD",
     "specs": "MOSFET clipping · high peak · 2004",
     "description": "The OCD in high-peak mode — considerably more gain and a bigger midrange, which is the setting the pedal is famous for.\n\nIt sounds like an amp rather than a pedal, which is the whole reason it sold in the numbers it did."
   },
@@ -420,6 +463,7 @@
     "name": "TS9DX Hot",
     "manufacturer": null,
     "basedOn": "Ibanez TS9DX Turbo Tube Screamer",
+    "real": "Ibanez TS9DX Turbo Tube Screamer",
     "specs": "Op-amp · four modes · 1998",
     "description": "The Turbo Tube Screamer in Hot mode, which is the most extreme of its four settings.\n\nConsiderably more gain than a TS9, with the low end opened up so it stops behaving like a boost and starts behaving like a distortion."
   },
@@ -428,6 +472,7 @@
     "name": "DS1 Distortion",
     "manufacturer": null,
     "basedOn": "BOSS DS-1 Distortion",
+    "real": "BOSS DS-1 Distortion",
     "specs": "Op-amp · symmetrical clipping · 1978",
     "description": "The BOSS DS-1. Orange, cheap, sold in absurd numbers, and widely dismissed by people who have never heard one set up properly.\n\nIt is brighter and harder-edged than a Tube Screamer with far more gain, and it has a midrange scoop that makes it sound thin on its own. Through a real amp with the tone rolled back it is the sound of an enormous number of records.\n\nKurt Cobain, Steve Vai and Joe Satriani have all used one."
   },
@@ -436,6 +481,7 @@
     "name": "DS1 Distortion Mod",
     "manufacturer": null,
     "basedOn": "modded BOSS DS-1 Distortion",
+    "real": "BOSS DS-1, modded",
     "specs": "Op-amp · modified · 1978 circuit",
     "description": "A modified DS-1, which is the second most modified pedal after the RAT.\n\nThe usual targets are the scooped midrange and the fizzy top end, and this version has more body and less of both."
   },
@@ -444,6 +490,7 @@
     "name": "MCMLXXXI Drive",
     "manufacturer": null,
     "basedOn": "1981 Inventions DRV",
+    "real": "1981 Inventions DRV",
     "specs": "Op-amp · modern overdrive",
     "description": "The 1981 Inventions DRV — a modern take on the RAT idea with more clarity and a more usable tone control.\n\nIt keeps the hard-clipped grind and loses most of the fizz."
   },
@@ -451,15 +498,17 @@
     "value": 56,
     "name": "Sonic Drive",
     "manufacturer": null,
-    "basedOn": "Maxon/Ibanez SD-9 Sonic Distortion",
-    "specs": "Op-amp · asymmetrical clipping · 1983",
-    "description": "The Maxon SD-9 Sonic Distortion — a Tube Screamer relative with a much flatter midrange and a lot more gain.\n\nWhere the Screamer humps the mids, this one leaves them alone, which makes it a better standalone distortion and a worse boost."
+    "basedOn": "Ibanez SD9M Sonic Distortion",
+    "real": "Ibanez SD9 Sonic Distortion",
+    "specs": "Op-amp · asymmetrical clipping",
+    "description": "The Ibanez SD9 Sonic Distortion: a Tube Screamer relative with a much flatter midrange and a lot more gain.\n\nWhere the Screamer humps the mids, this one leaves them alone, which makes it a better standalone distortion and a worse boost."
   },
   {
     "value": 57,
     "name": "Valve Screamer VS9",
     "manufacturer": null,
     "basedOn": "Ibanez TS9 Tube Screamer",
+    "real": "Ibanez TS9 Tube Screamer",
     "specs": "Op-amp · symmetrical clipping · 1982",
     "description": "The TS9 — the Tube Screamer that replaced the 808, with a different output section that makes it slightly brighter and more aggressive.\n\nWhich of the two is better has occupied forums for thirty years. The honest answer is that they are very close and the 9 has a touch more edge."
   },
@@ -468,6 +517,7 @@
     "name": "Maxoff 808",
     "manufacturer": null,
     "basedOn": "Maxon OD-808",
+    "real": "Maxon OD808",
     "specs": "Op-amp · symmetrical clipping · 1979",
     "description": "The Maxon OD-808. Maxon actually built the original Tube Screamers for Ibanez, so this is the same pedal from the company whose hands it came out of.\n\nMarginally smoother than the Ibanez-badged version, and the two are closer than the price difference suggests."
   },
@@ -476,6 +526,7 @@
     "name": "Klone Chiron",
     "manufacturer": null,
     "basedOn": "Klon Centaur / KTR",
+    "real": "Klon Centaur",
     "specs": "Op-amp · germanium diodes · 1994",
     "description": "The Klon Centaur, and the strangest story in pedals: Bill Finnegan built them by hand, charged a few hundred dollars, and the used price is now in the thousands.\n\nWhat it does is add gain without changing what the guitar sounds like. The clean signal runs alongside the distorted one, so the note keeps its body and top end while the overdrive sits underneath — which is why it is called transparent and why people find it hard to describe.\n\nAs a clean boost with the gain right down it is close to perfect. That is how most people use it."
   },
@@ -484,6 +535,7 @@
     "name": "Esoteric Bass RCB",
     "manufacturer": null,
     "basedOn": "Xotic Bass RC Booster",
+    "real": "Xotic Bass RC Booster",
     "specs": "Op-amp · bass voicing",
     "description": "The bass version of the RC Booster, with the low end left intact rather than filtered away.\n\nA clean boost that does not thin out a bass guitar, which most guitar boosts do immediately."
   },
@@ -492,6 +544,7 @@
     "name": "BB Pre AT",
     "manufacturer": null,
     "basedOn": "Xotic BB preamp AT",
+    "real": "Xotic BB Preamp AT",
     "specs": "Op-amp · Andy Timmons voicing",
     "description": "The Andy Timmons version of the BB Preamp: more gain, more midrange, and a smoother top end than the standard pedal.\n\nVoiced for sustained lead playing rather than rhythm."
   },
@@ -500,6 +553,7 @@
     "name": "Griddle Cake",
     "manufacturer": null,
     "basedOn": "Crowther Hot Cake",
+    "real": "Crowther Hot Cake",
     "specs": "Op-amp · soft clipping · 1970s",
     "description": "The Crowther Hot Cake, made in New Zealand since the seventies and one of the first boutique overdrives anywhere.\n\nIt keeps the low end where most overdrives cut it, so it thickens rather than tightens. A very different answer from the Tube Screamer's."
   },
@@ -508,6 +562,7 @@
     "name": "Bosom Boost",
     "manufacturer": null,
     "basedOn": "Friedman Buxom Boost",
+    "real": "Friedman Buxom Boost",
     "specs": "Op-amp · clean boost",
     "description": "Friedman's Buxom Boost — a clean boost with a slight low-mid lift, built by an amp maker for pushing his own amps.\n\nIt adds weight rather than gain, which is the useful thing when an amp is already distorting enough."
   },
@@ -516,30 +571,34 @@
     "name": "OD-One Overdrive",
     "manufacturer": null,
     "basedOn": "BOSS OD-1 Over Drive",
+    "real": "BOSS OD-1 Over Drive",
     "specs": "Op-amp · asymmetrical clipping · 1977",
-    "description": "The BOSS OD-1, the first pedal BOSS ever made and the original asymmetrical overdrive.\n\nTwo knobs and almost no gain. It is a boost that adds warmth rather than a distortion, and it is the ancestor of the SD-1 and everything like it."
+    "description": "The BOSS OD-1, one of the first three compact pedals BOSS made, in 1977, and the original lopsided overdrive.\n\nTwo knobs and almost no gain. It is a boost that adds warmth rather than a distortion, and it is the ancestor of the SD-1 and everything like it."
   },
   {
     "value": 65,
     "name": "Nobelium OVD-1",
     "manufacturer": null,
-    "basedOn": null,
-    "specs": "Op-amp · spectrum control",
-    "description": "A low-gain overdrive with a single spectrum control in place of a conventional tone stack, which sweeps the whole voicing rather than cutting one end.\n\nVery transparent and very flat, and much used by session players for exactly that reason."
+    "basedOn": "Nobels ODR-1",
+    "real": "Nobels ODR-1",
+    "specs": "Op-amp · one Spectrum knob",
+    "description": "The Nobels ODR-1, a green overdrive that Nashville session players made famous. A single Spectrum knob sweeps the whole voicing rather than cutting one end.\n\nVery transparent and very flat, and much used in studios for exactly that reason."
   },
   {
     "value": 66,
     "name": "Sunrise Splendor Hi-Cut",
     "manufacturer": null,
-    "basedOn": null,
+    "basedOn": "JHS Pedals Morning Glory V4, high cut on",
+    "real": "JHS Morning Glory",
     "specs": "Op-amp · high cut engaged",
-    "description": "The Morning Glory with its high-cut option engaged, which rounds off the top end.\n\nFor a bright amp or a bright guitar, where the standard voicing is too much."
+    "description": "The JHS Morning Glory with its high-cut switch on, which rounds off the top end.\n\nFor a bright amp or a bright guitar, where the standard voicing is too much."
   },
   {
     "value": 67,
     "name": "Gauss Drive",
     "manufacturer": null,
     "basedOn": "Mesa Flux-Drive",
+    "real": "Mesa/Boogie Flux-Drive",
     "specs": "Op-amp · Mesa voicing",
     "description": "Mesa's Flux-Drive: an overdrive built by an amp company to sit in front of its own amps.\n\nTight low end and a forward midrange, made for pushing a Rectifier rather than replacing it."
   },
@@ -548,6 +607,7 @@
     "name": "Sunrise Splendor",
     "manufacturer": null,
     "basedOn": "JHS Pedals Morning Glory V4",
+    "real": "JHS Morning Glory",
     "specs": "Op-amp · transparent overdrive",
     "description": "The JHS Morning Glory: a Bluesbreaker descendant, low gain and very open, with a bright switch for cutting through.\n\nDesigned to sit under what the amp is already doing rather than replace it."
   },
@@ -555,15 +615,17 @@
     "value": 69,
     "name": "Integral Pre",
     "manufacturer": null,
-    "basedOn": "TC Electronics Integrated Preamp",
-    "specs": "Analog preamp",
-    "description": "TC Electronic's Integrated Preamp: a clean, high-headroom front end with EQ, built to sit at the start of a rack rig.\n\nMore a tone-shaping stage than a drive: headroom and EQ, with distortion left to whatever comes after it."
+    "basedOn": "TC Electronic Integrated Preamp",
+    "real": "TC Electronic Integrated Preamp",
+    "specs": "Clean boost · bass and treble",
+    "description": "TC Electronic's Integrated Preamp: a clean boost with its own bass and treble, in a pedal.\n\nMore a tone-shaping stage than a drive: headroom and EQ, with distortion left to whatever comes after it."
   },
   {
     "value": 70,
     "name": "PI Fuzz - Triangle",
     "manufacturer": null,
     "basedOn": "Electro-Harmonix 1971 Big Muff Pi Triangle",
+    "real": "Triangle Big Muff Pi",
     "specs": "Four transistors · 1971",
     "description": "The Triangle Muff, named for the layout of its knobs and the first version Electro-Harmonix made.\n\nThe brightest and least scooped of the Muffs, with a more open low end than the ones that followed. The closest a Big Muff gets to sounding like an amp."
   },
@@ -572,6 +634,7 @@
     "name": "PI Fuzz - Ram's Head",
     "manufacturer": null,
     "basedOn": "Electro-Harmonix '70s Big Muff Pi Ram's Head",
+    "real": "Ram’s Head Big Muff Pi",
     "specs": "Four transistors · 1973",
     "description": "The Ram's Head, the second Big Muff, and the one Gilmour used.\n\nDarker and more scooped than the Triangle, with a thick midrange dip that lets a lead sit above a mix without fighting it. The most sought-after Muff by a distance."
   },
@@ -580,7 +643,8 @@
     "name": "Colortone Booster",
     "manufacturer": null,
     "basedOn": "Colorsound Power Boost",
-    "specs": "Germanium transistors · 1960s",
+    "real": "Colorsound Power Boost",
+    "specs": "Silicon transistors · about 1970",
     "description": "The Colorsound Power Boost, which is a treble booster that kept the bass — the thing everyone wished a treble booster did.\n\nGilmour used one for years. It is really a preamp: it adds level and a broad, warm lift and lets the amp do the distorting."
   },
   {
@@ -588,14 +652,16 @@
     "name": "Colortone OD",
     "manufacturer": null,
     "basedOn": "Colorsound Overdriver",
-    "specs": "Germanium transistors · 1970s",
-    "description": "The Colorsound Overdriver, the Power Boost's louder relative, with enough output to push almost any amp into distortion.\n\nRough, loud and completely unsubtle. Jeff Beck used one."
+    "real": "Colorsound Overdriver",
+    "specs": "Silicon transistors · about 1970",
+    "description": "The Colorsound Overdriver, the Power Boost's close relative, with enough output to push almost any amp into distortion.\n\nRough, loud and completely unsubtle. Jeff Beck used one."
   },
   {
     "value": 74,
     "name": "MOSFET Distortion",
     "manufacturer": null,
     "basedOn": "Ibanez MT10 Mostortion",
+    "real": "Ibanez MT10 Mostortion",
     "specs": "MOSFET · three-band EQ",
     "description": "The Ibanez Mostortion — MOSFET clipping and a real three-band EQ, and a quiet favorite of Nashville session players for decades.\n\nIt stays clean and natural at low gain in a way most distortion pedals cannot."
   },
@@ -604,14 +670,16 @@
     "name": "PI Fuzz - Russian",
     "manufacturer": null,
     "basedOn": "Electro-Harmonix Russian Big Muff Pi",
+    "real": "Russian Big Muff Pi",
     "specs": "Four transistors · 1990s",
-    "description": "The Russian Muff, built in Sovtek's factory when Electro-Harmonix had moved production east.\n\nDarker, woollier and less aggressive than the American versions, with a softer top end. The sound of a lot of nineties alternative records."
+    "description": "The Russian Muff, built in Sovtek's factory when Electro-Harmonix had moved production east.\n\nDarker, woolier and less aggressive than the American versions, with a softer top end. The sound of a lot of nineties alternative records."
   },
   {
     "value": 76,
     "name": "Super Fuzz",
     "manufacturer": null,
     "basedOn": "Univox Super-Fuzz",
+    "real": "Univox Super-Fuzz",
     "specs": "Six transistors · octave up · 1968",
     "description": "The Univox Super-Fuzz: an enormous, octave-tinged fuzz with a tone switch that scoops the midrange into oblivion.\n\nPete Townshend used one, and so did most of the bands who later decided guitars should be louder than everything else. It is more of an event than an effect."
   },
@@ -619,15 +687,17 @@
     "value": 77,
     "name": "Tube Drive 5-Knob",
     "manufacturer": null,
-    "basedOn": "Butler Tube Driver / Dean Markley Overlord",
-    "specs": "12AX7 valve · bias control",
-    "description": "The five-knob Tube Driver, with a bias control that starves the valve.\n\nTurn it down and the pedal starts to sag, splutter and fall apart in a musically useful way — the sound of a valve being asked for more than it has."
+    "basedOn": "Dean Markley Overlord",
+    "real": "Dean Markley Overlord",
+    "specs": "12AX7 tube",
+    "description": "The Dean Markley Overlord, a cousin of the Tube Driver from the company its designer worked for in the eighties.\n\nA real 12AX7 tube again, with more knobs to shape it."
   },
   {
     "value": 78,
     "name": "77 Custom OD",
     "manufacturer": null,
     "basedOn": "MXR M77 Custom Badass Modified O.D.",
+    "real": "MXR Custom Badass Modified O.D.",
     "specs": "Op-amp · modified Screamer",
     "description": "The MXR Custom Badass Modified O.D. — a Tube Screamer with the modifications already done and a bass boost switch.\n\nMore low end, more gain and more output than the pedal it is based on, for a fraction of a boutique price."
   },
@@ -636,6 +706,7 @@
     "name": "Angry Chuck",
     "manufacturer": null,
     "basedOn": "JHS Angry Charlie V3",
+    "real": "JHS Angry Charlie",
     "specs": "Op-amp · JCM800 voicing",
     "description": "The JHS Angry Charlie, voiced after a JCM800 with a three-band EQ to shape it.\n\nOne of the better Marshall-in-a-box pedals, and it takes a boost in front of it well."
   },
@@ -644,6 +715,7 @@
     "name": "Guardian Photon Speed",
     "manufacturer": null,
     "basedOn": "Greer Lightspeed",
+    "real": "Greer Lightspeed",
     "specs": "Op-amp · low gain",
     "description": "The Greer Lightspeed: an extremely low-gain overdrive meant to be left on all the time.\n\nIt adds a little compression and a little sparkle and almost no distortion. A pedal you notice when you turn it off."
   },
@@ -652,6 +724,7 @@
     "name": "Paradigm Shifter",
     "manufacturer": null,
     "basedOn": "Barber Electronics Gain Changer",
+    "real": "Barber Gain Changer",
     "specs": "Op-amp · variable gain structure",
     "description": "Barber's Gain Changer, built around a control that alters the gain STRUCTURE rather than the amount — how hard the stages hit each other.\n\nAn unusual design, and it covers more ground than its size suggests."
   },
@@ -660,6 +733,7 @@
     "name": "PI Fuzz - Bass",
     "manufacturer": null,
     "basedOn": "Electro-Harmonix Deluxe Bass Big Muff",
+    "real": "Deluxe Bass Big Muff Pi",
     "specs": "Four transistors · bass voicing",
     "description": "The Deluxe Bass Big Muff — the Muff circuit with the low end kept rather than filtered away, and a blend control so the clean signal stays underneath.\n\nThat blend is the whole point: fuzz on a bass without losing the note."
   },
@@ -667,24 +741,27 @@
     "value": 83,
     "name": "NoAmp Bass DI",
     "manufacturer": null,
-    "basedOn": null,
-    "specs": "Fractal original · bass DI",
-    "description": "A direct box for bass rather than a model of a pedal: the sound of a bass going straight to the desk with no amp in the chain.\n\nThat is how an enormous number of bass parts are actually recorded, and it is a legitimate sound rather than a compromise."
+    "basedOn": "Tech 21 SansAmp Bass Driver DI",
+    "real": "Tech 21 SansAmp Bass Driver DI",
+    "specs": "Tube amp emulation · DI · 1994",
+    "description": "The Tech 21 SansAmp Bass Driver DI: a whole tube bass rig, speaker and all, in a box that plugs straight into the desk.\n\nA fixture on bass pedalboards since the nineties, and on a great many records where the bass never went near an amp."
   },
   {
     "value": 84,
     "name": "NoAmp Bass Pre",
     "manufacturer": null,
-    "basedOn": null,
-    "specs": "Fractal original · bass preamp",
-    "description": "A bass preamp with EQ and no amplifier modeling behind it — shaping and level, straight to the desk.\n\nFor the very common case where the bass never goes near a speaker."
+    "basedOn": "Tech 21 SansAmp Bass Driver DI, speaker emulation off",
+    "real": "Tech 21 SansAmp Bass Driver DI",
+    "specs": "Tube amp emulation · no speaker sound",
+    "description": "The same SansAmp Bass Driver with its speaker sound taken out, so what is left is the preamp.\n\nPut it in front of a real cab, or a Cab block."
   },
   {
     "value": 85,
     "name": "Royal Bass DI",
     "manufacturer": null,
     "basedOn": "Noble Bass Preamp DI",
-    "specs": "Valve bass preamp · DI",
-    "description": "The Noble bass preamp and DI — a valve preamp built for recording bass straight to the desk.\n\nWarm, expensive and used on a great many records where the bass never went near an amp."
+    "real": "Noble Preamp DI",
+    "specs": "Tube bass preamp · DI",
+    "description": "The Noble bass preamp and DI — a tube preamp built for recording bass straight to the desk.\n\nWarm, expensive and used on a great many records where the bass never went near an amp."
   }
 ]

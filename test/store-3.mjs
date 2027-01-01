@@ -308,8 +308,16 @@ export function run(test) {
     const sheet = read('docs/play-console/sheet-6-reviewer-note.txt')
     const row = (words) => `==================== APP ACCESS NOTE: ${words} ====================`
     const note = sheet.split(`${row('COPY FROM THE NEXT LINE')}\n`)[1].split(`\n${row('STOP AT THE LINE ABOVE')}`)[0]
-    assert.equal(note, fenced(doc, '### Google Play App access, 3.0.80', doc.indexOf('## 3.0.80:')))
+    /* The note Google has holds no link (GrokBot, 31 December 2026), and it approved 3.0.80 so: the sentence about the video is left out, and nothing in square brackets with it. */
+    const video = ' A video of Bluetooth on a real AM4: [Bluetooth video link]'
+    const whole = fenced(doc, '### Google Play App access, 3.0.80', doc.indexOf('## 3.0.80:'))
+    assert.equal(whole.split(video).length, 2)
+    assert.equal(note, whole.replace(video, ''))
+    assert.doesNotMatch(note, /[[\]]|\bvideo\b/i)
     assert.doesNotMatch(sheet, /https?:\/\/\w|@[a-z0-9-]+\.[a-z]{2,}/i, 'a link or an address is in the sheet')
+    /* The one button that keeps a change reads "Add" in that editor: allowed there, once, and the sets are counted again after it. */
+    assert.match(sheet, /One button that reads only "Add" is allowed, once: in Job 2, step 8, inside the editor of "Full version \(review account\)"\./)
+    assert.match(sheet, /\n8\. Click the button that keeps your change on this set\. .*"Add" is the one\..*\n9\. Look at the list of sets again\. It must have the SAME sets as in step 1/)
     assert.match(sheet, /^USE THIS SHEET ONLY AFTER GOOGLE HAS APPROVED ANDROID 3\.0\.80\./m)
     assert.match(sheet, /If it is not, or it still says "In review": STOP THE WHOLE SHEET/)
     assert.match(sheet, /One of them must be "Full version \(review account\)"\..*\n2\. Do NOT open or change any other set\./)

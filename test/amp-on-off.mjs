@@ -59,10 +59,10 @@ export async function run(test) {
     /* The pop-up with the knobs: in its foot, over the channels, telling the pop-up it is in use as a channel tapped there does. */
     assert.match(stage, /foot=\{ <View style=\{\{ gap: space\.sm \}\}> (?:\{\} )?\{ampOnOff \? <AmpOnOff block=\{block\} height=\{AMP_ON_OFF_TALL\} onTouch=\{touchOver\} \/> : null\} <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\} accessibilityRole="radiogroup">/)
     /* The pop-up with the channels alone: over its channels. */
-    assert.match(stage, /\{libraryDoor\} \{ampOnOff \? <AmpOnOff block=\{block\} height=\{AMP_ON_OFF_TALL\} \/> : null\} <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\} accessibilityRole="radiogroup"> \{\(channels \|\| \[\]\)\.map\(\(ch\) => \( <Press key=\{ch\} grow label=\{ch\} height=\{TAP \+ 28\}/)
+    assert.match(stage, /\{library\.offered \? <HeldCapture block=\{block\} \/> : null\} \{ampOnOff \? <AmpOnOff block=\{block\} height=\{AMP_ON_OFF_TALL\} \/> : null\} <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\} accessibilityRole="radiogroup"> \{\(channels \|\| \[\]\)\.map\(\(ch\) => \( <Press key=\{ch\} grow label=\{ch\} height=\{TAP \+ 28\}/)
     const doors = flat(read('mobile/src/components/PanelDoors.js'))
     assert.match(doors, /const ampOnOff = useAmpOnOff\(block\)/)
-    assert.match(doors, /over: ampOnOff \|\| ampSwap \|\| library\.offered \? \( <> \{ampOnOff \? <AmpOnOff block=\{block\} height=\{44\} \/> : null\}/)
+    assert.match(doors, /over: \( <> \{ampOnOff \? <AmpOnOff block=\{block\} height=\{44\} \/> : null\}/)
     /* The swap's "open on its captures" is let go of once it cannot apply, in the pop-up and the panel (an independent read). */
     assert.match(stage, /useEffect\(\(\) => \{ if \(openOn\.current !== null && \(here !== openOn\.current \|\| \(block && library\.id === null\)\)\) openOn\.current = null \}, \[here, block, library\.id\]\)/)
     assert.ok(stage.indexOf('openOn.current = null }, [here, block, library.id])') > stage.indexOf('setBrowsing(straight)'), 'the swap’s flag is let go of before the block is opened on its captures')

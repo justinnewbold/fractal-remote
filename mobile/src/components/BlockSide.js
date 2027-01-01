@@ -36,9 +36,10 @@ const ofUnsaved = (s) => s.unsaved
  * leaving Play: where the scenes were when Play fills the window
  * (screens/Stage), or in the other side when two sides are showing (App.js).
  *
- * WHAT IS IN IT: the block's name and Close; its channels, A to D; its knob
- * pages; its Level, read and never turned, as in Edit ("one slip on Level
- * can silence the rig mid-song"); and its model. Save, when there is
+ * WHAT IS IN IT: the block's name and Close; its channels, A to D; the card
+ * that says what it is on, by its real name (components/GearNow); its knob
+ * pages; and its Level, read and never turned, as in Edit ("one slip on
+ * Level can silence the rig mid-song"). Save, when there is
  * something to save, which is through the computer. Copy channel, the on/off
  * button and Color are left out (lib/twoSides PANEL_LEAVES_OUT): one tap on
  * the block on Play still turns it on and off, panel open or not.
@@ -94,7 +95,7 @@ export default function BlockSide({
   const named = useRef('')
   if (block) named.current = block.name
   const hue = block ? blockColor(block.slug) : null
-  /* What the hold pop-up has over and under its knobs, here too: Swap for a NAM block, TONE3000, Swap for another pedal (components/PanelDoors). */
+  /* What the hold pop-up has round its knobs, here too: Swap for a NAM block, TONE3000, Swap for another pedal (components/PanelDoors). */
   const doors = usePanelDoors(block, { blocks, elsewhere: chainNow.elsewhere, onMove })
 
   /* Save: only with something to save on this slot, which only the computer's path marks (rig.noteEdited). */
@@ -118,6 +119,12 @@ export default function BlockSide({
       alive = false
     }
   }, [viaBle])
+
+  /* The story behind the block's card, in the knobs' place (components/GearStory): from its top, and its knobs again when another block is held. */
+  const [story, setStory] = useState(false)
+  useEffect(() => setStory(false), [eid])
+  const page = useRef(null)
+  useEffect(() => page.current?.scrollTo?.({ y: 0, animated: false }), [story])
 
   const [error, setError] = useState(null)
   /* What Edit keeps over its own block view, kept here the same way: the way back from a model pick outlives the view, which is drawn again at every channel and scene change. */
@@ -154,6 +161,7 @@ export default function BlockSide({
         <Press label="Close" height={44} onPress={onClose} accessibilityLabel={`Close ${block?.name || named.current || 'the block'}’s knobs`} />
       </View>
       <ScrollView
+        ref={page}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.lg, gap: space.md }}
         keyboardShouldPersistTaps="handled"
@@ -189,6 +197,10 @@ export default function BlockSide({
             focus={null}
             onError={setError}
             onScrollLock={lock}
+            slim={doors.slim}
+            beside={doors.beside}
+            story={story}
+            onStory={setStory}
             modelUndo={modelUndo && sameBlock(block, modelUndo.eid) && modelUndo.rev === bufferRev ? modelUndo.snap : null}
             onModelUndo={(snap) =>
               setModelUndo((u) => (snap ? { eid: idOf(block), rev: bufferRev, snap } : u && sameBlock(block, u.eid) ? null : u))
@@ -209,7 +221,7 @@ export default function BlockSide({
         ) : (
           <Note>Reading what’s in this preset…</Note>
         )}
-        {doors.under}
+        {story ? null : doors.under}
         <Text style={{ color: color.silkFaint, fontSize: font.small, lineHeight: 20, textAlign: 'center', paddingTop: space.sm }}>{PANEL_FOOT}</Text>
       </ScrollView>
     </View>

@@ -69,7 +69,7 @@ export function run(test) {
     assert.ok(flat(read('mobile/src/lib/ampToNamHere.js')).includes('const unit = swapUnit(getState().deviceSlug, fm9NamSeen())'))
     const door = flat(read('mobile/src/components/AmpToNam.js'))
     assert.ok(door.includes('const fm9Nam = useFm9Nam()'))
-    assert.ok(door.includes('return ampToNamFor(allowed, block, slug, fm9Nam)'))
+    assert.ok(door.includes("offered: typeof onSwapped === 'function' && ampToNamFor(allowed, block, slug, fm9Nam),"))
   })
 
   test('amp to NAM: the unit’s first NAM block the preset does not hold goes in, an AM4 only ever its first, and the cell’s cables are the ones to keep', async () => {
@@ -135,12 +135,18 @@ export function run(test) {
     /* The button asks first. */
     const door = flat(read('mobile/src/components/AmpToNam.js'))
     assert.ok(door.includes("Alert.alert(w.title, w.body, [ { text: w.no, style: 'cancel' }, { text: w.yes, style: 'destructive', onPress: go } ])"))
-    assert.ok(door.includes('onPress={ask}'), 'the swap is sent on the first tap')
-    /* In Play's pop-up: over the knobs or the channels, and the NAM block's captures open once the pop-up is that block's. */
+    assert.match(door, /label: busy \? SWAPPING : SWAP_SHORT, busy, said, onPress: ask \}/, 'the swap is sent on the first tap')
+    assert.ok(door.includes('disabled={swap.busy} onPress={swap.onPress}'), 'the button over the channels sends it on the first tap, or twice')
+    assert.equal(m.SWAP_SHORT, 'Swap for NAM')
+    /* In Play's pop-up: its button under the amp's card with the knobs (test/gear-now.mjs), its own over the channels without them, and the NAM block's captures open once the pop-up is that block's. */
     const stage = flat(read('mobile/src/screens/Stage.js'))
-    assert.ok(stage.includes("const swapHere = useAmpSwap(block) && typeof onSwapped === 'function'"))
-    assert.ok(stage.includes('const ampDoor = swapHere ? ( <AmpSwapDoor block={block} onSwapped={(id, note) => { openOn.current = id onSwapped(id, note) }} /> ) : null'))
+    assert.ok(stage.includes('const ampSwap = useAmpSwap( block, onSwapped && ((id, note) => { openOn.current = id onSwapped(id, note) }) )'))
     assert.ok(stage.includes('onSwapped={(id) => setPicking(id)}'))
-    assert.equal(stage.split('{ampDoor}').length - 1, 2)
+    assert.ok(stage.includes('{beside === ampSwap ? <AmpSwapDoor swap={ampSwap} button={false} /> : null}'), 'a swap the unit refused says nothing with the knobs up')
+    assert.ok(stage.includes('{ampSwap.offered ? <AmpSwapDoor swap={ampSwap} /> : null}'))
+    /* With a slim card its button is under the knobs, with the other swap. */
+    assert.ok(stage.includes('{ampSwap.offered && beside !== ampSwap && !story ? <AmpSwapDoor swap={ampSwap} /> : null}'))
+    /* Its state is the pop-up's, not the button's, which is drawn afresh at every channel and scene; and another block starts with none of its words. */
+    assert.ok(door.includes("const id = block ? idOf(block) : null useEffect(() => setSaid(''), [id])"))
   })
 }

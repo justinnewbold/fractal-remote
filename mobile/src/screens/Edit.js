@@ -123,9 +123,11 @@ import Sheet from '../components/Sheet'
 import BlockSettings from '../components/BlockSettings'
 import BlockMenu from '../components/BlockMenu'
 import CapturePicker from '../components/CapturePicker'
+import GearNow from '../components/GearNow'
+import GearStory from '../components/GearStory'
+import ModelRows from '../components/ModelRows'
 import PopModel from '../components/PopModel'
-import { popModelFor } from '../lib/popNow'
-import PopNow from '../components/PopNow'
+import { hasCard, modelNote } from '../lib/gearNow'
 import { usePopNow } from '../lib/usePopNow'
 import QuickBuild from '../components/QuickBuild'
 import { quickBuildHere } from '../lib/quickBuild'
@@ -194,20 +196,6 @@ const didNotTake = (p, actual, params) => {
  * Look-Ahead Time and Bit Reduce on his FM3 (16 November 2026).
  */
 const notChecked = (p) => `Couldn’t check that ${p.label || p.name} took: the unit didn’t answer. It may have.`
-
-/**
- * A word about a model whose name says nothing.
- *
- * "In the edit menu it says Null on the current effect." It does: the Filter
- * block's flat type is called Null on the unit itself — no filtering at all,
- * the block passing the sound through unchanged, which is what you pick when
- * a Filter is there to be a level or pan control. A real name, read as an
- * error by anyone who has not met it. So it is explained where it is shown.
- */
-const modelNote = (name) =>
-  typeof name === 'string' && name.trim().toLowerCase() === 'null'
-    ? 'Flat: the sound passes through unchanged. For a level or pan control.'
-    : null
 
 /**
  * The bench, not the stand.
@@ -1078,14 +1066,12 @@ export function BlockPanel({
   /*
    * DRAWN IN PLAY'S HOLD POP-UP (components/PopKnobs; lib/holdPop): "have
    * the knobs only pop up above the channels" (Justin, 10 November 2026).
-   * The knobs and their pages, read and written by the same code, and
-   * the model as a button over them (components/PopModel, 26 December 2026),
-   * and nothing else (lib/holdPop POP_LEAVES_OUT). The pop-up draws it as the
-   * panel below too, which takes out the name's row, Copy channel and the
-   * on/off button, and hands it no channels, since its own are under the
-   * knobs. What `bare` adds is the rest: no cab state is asked for, so no
-   * cab and no IR picker are drawn, and the Level
-   * is left to Edit. False everywhere else.
+   * The panel's card, and the knobs and their pages, read and written by
+   * the same code, and nothing else (lib/holdPop POP_LEAVES_OUT). The pop-up
+   * draws it as the panel below too, which takes out the name's row, Copy
+   * channel and the on/off button, and hands it no channels, since its own
+   * are under the knobs. What `bare` adds is the rest: no IR picker is
+   * drawn, and the Level is left to Edit. False everywhere else.
    */
   bare = false,
   overBle = false,
@@ -1096,8 +1082,22 @@ export function BlockPanel({
    * Close), Copy channel and the on/off button, because one tap on the block
    * on Play already does that (lib/twoSides PANEL_LEAVES_OUT). False on the
    * Edit screen, which draws everything it always did.
+   *
+   * AND WITH A CARD OVER THE KNOBS that says what the block is on, by its
+   * real name and its picture (components/GearNow, lib/gearNow), in place of
+   * the model's button under them. Two buttons under the card: one changes
+   * the model or the capture, and `beside` is the other ({ label, busy,
+   * onPress }), which is the pop-up's or the panel's own to keep. A tap on
+   * the card is `onStory(true)`, and with `story` the story behind it is in
+   * the knobs' place (components/GearStory) until its Back. Kept above this
+   * too, which is drawn afresh at every channel. `slim`: short of height, so
+   * a small card with the first button beside it (lib/gearNow slimCard).
    */
   panel = false,
+  slim = false,
+  beside = null,
+  story = false,
+  onStory = null,
   /* Copy channel under the knobs: over Bluetooth or a USB cable only where the wire says so (capabilities `channelCopy`); everywhere else as ever. */
   canCopy = !overBle,
   /*
@@ -1138,6 +1138,8 @@ export function BlockPanel({
   /* The editor's own pages for this block, as the unit sent them. */
   const [layout, setLayout] = useState(null)
   const [models, setModels] = useState([])
+  /* The list of them has come back, with any in it or none. */
+  const [listed, setListed] = useState(false)
   /* Which model this block is on. It comes back on the params read and nowhere
      else — /preset/blocks has never carried one. */
   const [type, setType_] = useState(null)
@@ -1155,7 +1157,7 @@ export function BlockPanel({
   const [picking, setPicking] = useState(false)
   /* What is typed into the model find box. */
   const [hunt, setHunt] = useState('')
-  /* The name of the model just picked, while the unit is changing to it (the pop-up's button says it). */
+  /* The name of the model just picked, while the unit is changing to it (the card says it). */
   const [changing, setChanging] = useState('')
   const [loading, setLoading] = useState(false)
   /* The block's read has come back at least once (for the line that says its knobs need a newer computer app, below). */
@@ -1189,8 +1191,6 @@ export function BlockPanel({
   /* A pick of this panel's own is under way, its read after a failure included: said in a ref, since the states that say it are a drawing behind. */
   const ownPick = useRef(false)
   const pickerOn = useCapturePicker()
-  /* In the hold pop-up (`bare`), for an account that has it: one line that says what the channel is playing (lib/popNow). */
-  const popNow = usePopNow() && bare
   /* Values a finger has moved but the unit has not confirmed yet. */
   const [local, setLocal] = useState({})
   /*
@@ -1281,12 +1281,12 @@ export function BlockPanel({
         const [p, t] = await Promise.all([
           live.firstRead(eid),
           /* The pop-up's (`bare`) list of models is asked for once its knobs are in, below, so it never holds them up. */
-          bare ? [] : blockTypes(block.slug).catch(() => [])
+          bare ? null : blockTypes(block.slug).catch(() => [])
         ])
         /* After the params, not beside them: both are a read of the whole
            block down one relay. And a cab state that cannot be had is the
            panel as it always was, not an error on screen. */
-        const c = bare ? null : block.slug === 'cab' ? await readCab(() => cabState(eid), p) : null
+        const c = block.slug === 'cab' ? await readCab(() => cabState(eid), p) : null
         if (stop) return
         setParams(p?.named || [])
         setEnums(p?.enums || [])
@@ -1295,15 +1295,19 @@ export function BlockPanel({
         setMissed(false)
         setLayout(p?.layout || null)
         setModels(t || [])
+        setListed(!!t)
         setType_(p?.type ?? null)
         setCab(c)
-        /* The pop-up's own model button (components/PopModel): a list that will not come leaves the plain line that names the model. */
-        if (bare && popModelFor({ slug: block.slug, type: p?.type }))
+        /* Only for a block the unit has just named the model of: no other has a list. */
+        if (bare && (c || (p?.type?.name && block.slug !== 'cab')))
           blockTypes(block.slug)
             .then((list) => {
-              if (!stop) setModels(list || [])
+              if (stop) return
+              setModels(list || [])
+              setListed(true)
             })
-            .catch(() => {})
+            /* One that will not come leaves no button that can only stay grey. */
+            .catch(() => !stop && setListed(true))
       } catch (err) {
         if (!stop) {
           onError(err.message)
@@ -1321,7 +1325,7 @@ export function BlockPanel({
   useEffect(() => () => clearTimeout(undoTimer.current), [])
 
   useEffect(() => {
-    if (!cab || irsAsked.current) return
+    if (!cab || bare || irsAsked.current) return
     irsAsked.current = true
     listIrBanks()
       .then((b) => setIrs(b && typeof b === 'object' && !b.error ? b : null))
@@ -1911,32 +1915,61 @@ export function BlockPanel({
   const irList = cab && block.slug === 'cab' && irs ? irBanks(cab, irs, { named: params }) : []
   const irHere = irNow(cab, irList)
 
-  /*
-   * The models worth drawing. Capped rather than paged: the list is scrolled
-   * with a thumb, and a cap with a count under it is honest about what is
-   * missing in a way a list that just stops is not.
-   */
-  const needle = hunt.trim().toLowerCase()
-  const found = needle
-    ? models.filter(
-        (m) =>
-          m.name?.toLowerCase().includes(needle) || m.basedOn?.toLowerCase().includes(needle)
-      )
-    : models
-  const matches = found.slice(0, 40)
-  const more = found.length - matches.length
   /* The block's one row, on the Edit screen only (the tidier Edit, at the top of this panel): never Derek's panel, the hold pop-up, or a block with no knobs to read. */
   const tidy = tidyOn && !panel && !bare && !knobless
   /* The row's own on and off (the button under the knobs is not drawn then). */
   const flip = () => writeBlockBypass(eid, engaged)
-  /* A NAM whose knobs the wire does have (an Axe-Fx III over Bluetooth, for an account lib/features NAM_KNOBS_FOR_EVERYONE opens them to): it opens like any block, with NAM_ON_THE_UNIT under its knobs for what is left to the unit. Not in the hold pop-up, which is the knobs only. */
-  const namOnUnit = block.slug === 'nam' && !knobless && !bare
-  /* And where the read says which capture the block is on, and the picker is open to this account, the picker in that sentence's place: the capture is chosen here. */
-  const namPicker = namOnUnit && pickerOn && Number.isInteger(capture?.slot)
+  /* A NAM block whose read says which capture it is on, for an account the picker is open to: the capture is chosen here. */
+  const picksCapture = block.slug === 'nam' && pickerOn && Number.isInteger(capture?.slot)
+  /* And one that leaves that to the unit: NAM_ON_THE_UNIT under its knobs. Not in the hold pop-up, which is the knobs only. */
+  const namOnUnit = block.slug === 'nam' && !knobless && !bare && !picksCapture
   /* The model picker in that row (a panel wide enough): then it is not under the knobs. */
   const modelUp = tidy && headShape(wide).model && models.length > 0
-  /* The pop-up's own button for the model, over the knobs (components/PopModel), in place of the one under them. */
-  const popPick = popNow && models.length > 0 && popModelFor({ slug: block.slug, type })
+  /*
+   * THE CARD (at `panel`, above), and the first of the two buttons under it:
+   * another model of the same kind (components/PopModel) or another capture.
+   * There from the moment the block is held, so nothing under it moves, and
+   * gone once the read has named nothing there is a list of. A cab is named
+   * by its cab state alone: its `type` is the Preamp Type (lib/cab-pick).
+   */
+  const carded = usePopNow() && panel && !knobless
+  const onNow = (block.slug === 'cab' ? cabNow?.name : type?.name) || ''
+  const capturePicker = picksCapture ? <CapturePicker half={carded} slim={slim} slot={capture.slot} choosing={capturing} disabled={!!restoring || capturing !== null || rereading} onPick={pickCapture} block={block} onChanged={captureChanged} /> : null
+  const offersModels = carded && (answered ? !!(block.slug === 'cab' ? cab : type?.name) && (models.length > 0 || !listed) : hasCard(block.slug))
+  const changeButton =
+    (carded && capturePicker) ||
+    (offersModels ? (
+      <PopModel
+        slim={slim}
+        slug={block.slug}
+        models={models}
+        current={current}
+        hunt={hunt}
+        onHunt={setHunt}
+        open={picking}
+        onOpen={(up) => {
+          setHunt('')
+          setPicking(up)
+        }}
+        disabled={!models.length || !!restoring || !!changing}
+        note={cabNow ? cabNow.hint : MODEL_HINT}
+        onPick={(m) => swap(m.value, m.name)}
+      />
+    ) : null)
+  const cardNow = carded ? (
+    <GearNow
+      slim={slim}
+      slug={block.slug}
+      name={titled(block.name)}
+      channel={block.channel}
+      model={onNow}
+      slot={capturing ?? capture?.slot}
+      reading={!answered && !missed}
+      changing={changing}
+      ir={!!cabNow?.legacy}
+      onStory={() => onStory(true)}
+    />
+  ) : null
   /* The i beside the model, for a kind Amp & pedal names has a page for (lib/editMore gearStart): only the Edit screen hands onModelInfo over. */
   const infoAt = onModelInfo ? gearStart(block.slug, current?.name) : null
   const modelInfo = infoAt ? () => onModelInfo(infoAt) : null
@@ -1965,11 +1998,11 @@ export function BlockPanel({
               <TextInput
                 value={hunt}
                 onChangeText={setHunt}
-                placeholder="Find a model"
+                placeholder="The real name or your unit’s"
                 placeholderTextColor={color.silkFaint}
                 autoCorrect={false}
                 autoCapitalize="none"
-                accessibilityLabel="Find a model"
+                accessibilityLabel="Find by the real name or your unit’s"
                 style={{
                   minHeight: TAP,
                   paddingHorizontal: space.md,
@@ -1980,29 +2013,39 @@ export function BlockPanel({
                   fontSize: font.body
                 }}
               />
-              {matches.map((m) => (
-                <Press
-                  key={m.value}
-                  label={m.name}
-                  /* The amp beside the name, in the list where the choosing
-                     happens. The maker alone is deliberately not used here: as
-                     a suffix on forty rows it would say "Mesa/Boogie" beside
-                     all of them and tell nobody which one is the Rectifier. */
-                  sub={m.basedOn || modelNote(m.name) || undefined}
-                  tone="signal"
-                  on={m.value === current?.value}
-                  onPress={() => swap(m.value)}
-                  use="model"
-                />
-              ))}
-              {more > 0 ? (
-                <Text style={{ color: color.silkDim, fontSize: font.micro }}>
-                  {`${more} more — type to narrow it down.`}
-                </Text>
-              ) : null}
-              {!matches.length ? <Note>Nothing named like that.</Note> : null}
+              {/* The amp itself beside the unit's name for it, in the list where the choosing happens (lib/gearNow). */}
+              <ModelRows slug={block.slug} models={models} current={current} hunt={hunt} onPick={(m) => swap(m.value)} />
             </View>
   )
+  /* The channels, for whoever hands them over: in the block's one row in the tidier Edit, above; here in every other view. */
+  const channelRow =
+    channels?.length > 1 && !tidy ? (
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {channels.map((ch) => (
+          <Press
+            key={ch}
+            grow
+            label={ch}
+            tone="signal"
+            on={block.channel === ch}
+            /* Not while an Undo is putting this channel's settings back:
+               the rest of them would land on the channel tapped. */
+            disabled={!!restoring}
+            onPress={() => pickChannel(ch)}
+          />
+        ))}
+      </View>
+    ) : null
+
+  /* The story behind the card, in the knobs' place. Everything read is kept: Back is the knobs as they were. */
+  if (carded && story) {
+    return (
+      <View style={{ gap: space.md }}>
+        {channelRow}
+        <GearStory slim={slim} slug={block.slug} name={titled(block.name)} model={onNow} onBack={() => onStory(false)} />
+      </View>
+    )
+  }
 
   return (
     <View style={{ gap: space.md }} {...(tidyOn ? { onLayout: (e) => setWide(Math.round(e.nativeEvent.layout.width)) } : null)}>
@@ -2098,60 +2141,33 @@ export function BlockPanel({
       </View>
       )}
 
-      {/* ------------------------------------------------ channel and state */}
-      {/* (In the block's one row in the tidier Edit, above.) */}
-      {channels?.length > 1 && !tidy ? (
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {channels.map((ch) => (
-            <Press
-              key={ch}
-              grow
-              label={ch}
-              tone="signal"
-              on={block.channel === ch}
-              /* Not while an Undo is putting this channel's settings back:
-                 the rest of them would land on the channel tapped. */
-              disabled={!!restoring}
-              onPress={async () => {
-                try {
-                  await writeChannel(eid, ch)
-                } catch (err) {
-                  onError(err.message)
-                }
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
+      {channelRow}
 
       {noKnobsYet ? <Note>{NO_KNOBS_YET}</Note> : null}
       {/* One the computer answers the knobs of (lib/ownBlocks `turns`), on a computer app from before it could: its read came back with none. */}
       {block.turns === true && answered && !loading && !params.length ? <Note>{OWN_KNOBS_NEED_COMPUTER}</Note> : null}
 
-      {/* In the pop-up: the model it is on, a button where there are others to pick (components/PopModel), and otherwise the line alone. */}
-      {popPick ? (
-        <PopModel
-          name={titled(block.name)}
-          channel={block.channel}
-          current={current}
-          matches={matches}
-          more={more}
-          hunt={hunt}
-          onHunt={setHunt}
-          open={picking}
-          onOpen={(up) => {
-            setHunt('')
-            setPicking(up)
-          }}
-          changing={changing}
-          disabled={!!restoring}
-          note={modelNote}
-          onPick={(m) => swap(m.value, m.name)}
-        />
+      {/* What the block is on, and the two buttons under it. The second is there without the first for a block no knobs are read of. */}
+      {carded || beside ? (
+        <View style={{ gap: space.sm }}>
+          {slim ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              {cardNow}
+              {changeButton}
+            </View>
+          ) : (
+            cardNow
+          )}
+          {(changeButton && !slim) || beside ? (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {slim ? null : changeButton}
+              {beside ? <Press grow label={beside.label} height={44} disabled={!!beside.busy} onPress={beside.onPress} /> : null}
+            </View>
+          ) : null}
+        </View>
       ) : null}
-      {popNow && answered && !popPick ? <PopNow channel={block.channel} slot={block.slug === 'nam' ? capture?.slot : null} model={block.slug === 'nam' ? '' : current?.name} /> : null}
-      {/* A NAM block's capture, first: it is the block's sound, as a model is an amp's. */}
-      {namPicker ? <CapturePicker slot={capture.slot} choosing={capturing} disabled={!!restoring || capturing !== null || rereading} onPick={pickCapture} block={block} onChanged={captureChanged} /> : null}
+      {/* A NAM block's capture on the Edit screen, first: it is the block's sound, as a model is an amp's. */}
+      {carded ? null : capturePicker}
 
       {/* ------------------------------------------------------------ knobs */}
       {/*
@@ -2282,7 +2298,7 @@ export function BlockPanel({
       {/* The page's list settings, under its knobs and its Level (lib/editSettings; "Menu style B"). */}
       {pageSettings.length ? <BlockSettings settings={pageSettings} choosing={choosing} disabled={!!restoring} onPick={pickSetting} /> : null}
 
-      {namOnUnit && !namPicker ? <Note>{NAM_ON_THE_UNIT}</Note> : null}
+      {namOnUnit ? <Note>{NAM_ON_THE_UNIT}</Note> : null}
 
       {/*
         UNDER THE KNOBS: copying the channel, on and off, and the model.
@@ -2337,7 +2353,7 @@ export function BlockPanel({
           {modelInfo ? <ModelInfo onPress={modelInfo} /> : null}
         </View>
       ) : null}
-      {models.length && !modelUp && !popPick ? (
+      {models.length && !modelUp && !carded ? (
         <View style={{ gap: space.sm }}>
           <Press
             caption="Model"

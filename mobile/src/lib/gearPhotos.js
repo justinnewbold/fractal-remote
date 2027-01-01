@@ -54,6 +54,13 @@ import photos from '../data/gear-photos.json' with { type: 'json' }
  * pictures somebody looks at twice. So the phone passes the hosted origin and
  * the images come over the network. With no internet it shows the words and
  * no picture, which is what it does for three quarters of the roster anyway.
+ *
+ * EXCEPT A SMALL SQUARE OF EACH, since 3.0.98: the card on a held pedal and
+ * the list of models to choose from show one eighty points across, which has
+ * to be there at once and at a gig with no internet. Those are cut from these
+ * by scripts/gear-thumbs.py, about two megabytes in all, downloaded once.
+ * They are found by the same name (photoKey, below), and the credit here is
+ * theirs too.
  */
 export const GEAR_BASE = '/gear'
 
@@ -78,15 +85,24 @@ export function photoSlug(name) {
  */
 const SLUGS = Object.keys(photos).sort((a, b) => b.length - a.length)
 
+/* One amp under two spellings: an AM4 writes out the Captain the others shorten. */
+const ALSO = { 'captain-hook': 'capt-hook' }
+
+/** Which picture is a model's, by the picture's own name; null where there is none. */
+export function photoKey(name) {
+  let slug = photoSlug(name)
+  if (!slug) return null
+  for (const [from, to] of Object.entries(ALSO)) if (slug === from || slug.startsWith(`${from}-`)) slug = to + slug.slice(from.length)
+  return SLUGS.find((s) => slug === s || slug.startsWith(`${s}-`)) || null
+}
+
 /**
  * The photograph for a model name, with everything needed to show it legally.
  *
  * Returns null when there is none, which is most of the roster.
  */
 export function photoFor(name, base = GEAR_BASE) {
-  const slug = photoSlug(name)
-  if (!slug) return null
-  const hit = SLUGS.find((s) => slug === s || slug.startsWith(`${s}-`))
+  const hit = photoKey(name)
   if (!hit) return null
   const p = photos[hit]
   return {

@@ -4,6 +4,7 @@ import { TextInput, View } from 'react-native'
 import { color, font, radius, space, TAP } from '../lib/theme'
 import { CAPTURES_SHOWN, captureMore, captureNumber, captureSaid, capturesFound, newestFirst } from '../lib/captureList'
 import { captureHead, loadCaptures, nameCapture, useCaptures } from '../lib/captureListHere'
+import { CHANGE_SHORT, changeLabel } from '../lib/gearNow'
 import Note from './Note'
 import Press from './Press'
 import { NowPlayingCard } from './SentCard'
@@ -40,8 +41,11 @@ import { Tone3000Door, Tone3000InPop, useTone3000Door } from './Tone3000Quick'
  * pointed at there (none if it was not), and the list is read again if a
  * capture was sent (lib/captureListHere marks it changed). `block` is the
  * NAM block this picker is drawn for.
+ *
+ * `half`: one of the two buttons under a held block's card, which says the
+ * capture itself (components/GearNow); `slim`, the one beside it.
  */
-export default function CapturePicker({ slot, choosing = null, disabled = false, onPick, block = null, onChanged = null }) {
+export default function CapturePicker({ slot, choosing = null, disabled = false, onPick, block = null, onChanged = null, half = false, slim = false }) {
   const captures = useCaptures()
   const [open, setOpen] = useState(false)
   const [find, setFind] = useState('')
@@ -73,10 +77,10 @@ export default function CapturePicker({ slot, choosing = null, disabled = false,
   }
   const at = Number.isInteger(choosing) ? choosing : slot
 
-  /* The name of the slot the block is on, asked of the unit by itself: one question, whether or not the whole list is here. */
+  /* The name of the slot the block is on, asked of the unit by itself: one question, whether or not the whole list is here. Under a card the card asks it. */
   useEffect(() => {
-    if (Number.isInteger(slot)) nameCapture(slot)
-  }, [slot])
+    if (!half && Number.isInteger(slot)) nameCapture(slot)
+  }, [half, slot])
 
   /* What is known of the slot the block is on, an empty one and the 257th too: the rows leave those out, the button says them. */
   const here = captureHead(at)
@@ -110,15 +114,19 @@ export default function CapturePicker({ slot, choosing = null, disabled = false,
   const reading = captures.loading ? `Reading the captures on the unit: ${captures.asked} of ${captures.total}` : null
 
   return (
-    <View style={{ gap: space.sm }}>
-      <Press
-        caption="Capture"
-        label={captureSaid(at, here)}
-        sub={here && !here.empty ? captureMore(here) || 'Tap to change' : 'Tap to change'}
-        disabled={disabled}
-        accessibilityLabel={`Capture: ${captureSaid(at, here)}. Opens the captures on the unit.`}
-        onPress={show}
-      />
+    <>
+      {half ? (
+        <Press grow={!slim} label={slim ? CHANGE_SHORT : changeLabel('nam')} accessibilityLabel={changeLabel('nam')} height={44} disabled={disabled} onPress={show} />
+      ) : (
+        <Press
+          caption="Capture"
+          label={captureSaid(at, here)}
+          sub={here && !here.empty ? captureMore(here) || 'Tap to change' : 'Tap to change'}
+          disabled={disabled}
+          accessibilityLabel={`Capture: ${captureSaid(at, here)}. Opens the captures on the unit.`}
+          onPress={show}
+        />
+      )}
       <Sheet
         open={open}
         onClose={close}
@@ -185,6 +193,6 @@ export default function CapturePicker({ slot, choosing = null, disabled = false,
           </View>
         ) : null}
       </Sheet>
-    </View>
+    </>
   )
 }

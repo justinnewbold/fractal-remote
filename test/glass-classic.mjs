@@ -54,6 +54,8 @@ const NEW_HERE = { 'mobile/src/components/Colours.js': ['StyleSection', 'StyleCh
  * coverage test below holds by reading them.
  */
 const NEW_FILES = ['mobile/src/components/UnitCard.js']
+/* New since too, and every piece of glass in it is lib/glass's card, which in Classic is Classic's: it names no colour, corner, shadow or sheen of the glass itself. */
+const CARD_ONLY = ['mobile/src/components/CardPress.js']
 /* The keys that make an object a style. Over-collecting is harmless: an object drawn the same compares the same. */
 const STYLE_KEYS = new Set(
   `backgroundColor borderColor borderTopColor borderBottomColor borderLeftColor borderRightColor borderRadius
@@ -752,7 +754,8 @@ export function run(test) {
     /* Every file that reads a glass colour, the card corner, a builder or the components is in the record, or is the mechanism. */
     const READS = /\bcolor\.(glass[A-Z]\w*|sheetFill|sheetLift|scrim|grabber)\b|\bradius\.card\b|\bglass(Card|Field|Control|Float|Sheet|Pane|Lit)\(|\bpane(Rim|Fill|Well|Rule)\(|<Glass(Card|Disc)\b|\bcapsule\(|\bclassic\(\)|\bcardCorner\(/
     const all = phoneFiles()
-    const outside = all.filter((f) => READS.test(code(read(f))) && !covered.has(f) && !MECHANISM.includes(f) && !NEW_FILES.includes(f))
+    const outside = all.filter((f) => READS.test(code(read(f))) && !covered.has(f) && !MECHANISM.includes(f) && !NEW_FILES.includes(f) && !CARD_ONLY.includes(f))
+    for (const f of CARD_ONLY) assert.doesNotMatch(code(read(f)).replace(/\bglassCard\(/g, ''), new RegExp(`${READS.source}|boxShadow|experimental_backgroundImage`), `${f} draws some of the glass itself`)
     assert.deepEqual(outside, [], `these read the glass and are not held to main in Classic: ${outside.join(', ')}`)
     /* A file new since the record draws no shadow and no sheen in Classic, and takes the card's corner from cardCorner. */
     for (const f of NEW_FILES) {

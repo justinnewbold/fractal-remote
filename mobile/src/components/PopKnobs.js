@@ -33,8 +33,9 @@ const ofCaps = (s) => s.capabilities
  * door (lib/editDoor) and held by the same rules for what Edit may send.
  * Nothing new goes down the wire.
  *
- * WHAT IS IN IT: the model as a button (components/PopModel), the block's
- * knobs, and its pages where it has more than one. Nothing else (lib/holdPop POP_LEAVES_OUT). The channels are the
+ * WHAT IS IN IT: the card that says what the block is on, with two buttons
+ * under it (components/GearNow), the block's knobs, and its pages where it
+ * has more than one. Nothing else (lib/holdPop POP_LEAVES_OUT). The channels are the
  * pop-up's own, under this, and work the moment it opens: this part reads
  * after it is up, says it is reading while it does, and says so in Edit's
  * own words if the unit would not answer, with the channels still there.
@@ -46,7 +47,12 @@ export default function PopKnobs({
   /* The block held, from Play's own chain. */
   block,
   /* While a knob has the finger: the pop-up must not scroll under it (components/Knob). */
-  onScrollLock = null
+  onScrollLock = null,
+  /* The slim card, its second button, and the story behind it up in the knobs' place: the pop-up's to keep (screens/Edit BlockPanel, which draws them). */
+  slim = false,
+  beside = null,
+  story = false,
+  onStory = null
 }) {
   const lockOut = useRef(onScrollLock)
   lockOut.current = onScrollLock
@@ -120,6 +126,10 @@ export default function PopKnobs({
           focus={null}
           onError={setError}
           onScrollLock={lock}
+          slim={slim}
+          beside={beside}
+          story={story}
+          onStory={onStory}
           modelUndo={modelUndo && modelUndo.eid === eid && modelUndo.rev === bufferRev ? modelUndo.snap : null}
           onModelUndo={(snap) => setModelUndo((u) => (snap ? { eid, rev: bufferRev, snap } : u && u.eid === eid ? null : u))}
           restoring={restoring[eid] || null}

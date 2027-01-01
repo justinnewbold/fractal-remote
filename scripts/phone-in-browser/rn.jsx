@@ -16,10 +16,12 @@ export const Text = React.forwardRef(function Text({ allowFontScaling = true, ad
   if (asked.lineHeight) out.lineHeight = asked.lineHeight * by
   React.useLayoutEffect(() => {
     const el = own.current
-    if (!el || !adjustsFontSizeToFit || rest.numberOfLines !== 1) return
+    if (!el || !adjustsFontSizeToFit || !rest.numberOfLines) return
+    /* Two lines or more shrink until they hold all of it, as on a phone: the clamped box is shorter than what is in it until then. */
+    const over = () => (rest.numberOfLines === 1 ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1)
     let size = out.fontSize
     el.style.fontSize = `${size}px`
-    while (el.scrollWidth > el.clientWidth + 1 && size > out.fontSize * (minimumFontScale || 0.5)) el.style.fontSize = `${(size -= 0.5)}px`
+    while (over() && size > out.fontSize * (minimumFontScale || 0.5)) el.style.fontSize = `${(size -= 0.5)}px`
   })
   React.useLayoutEffect(() => {
     const el = own.current

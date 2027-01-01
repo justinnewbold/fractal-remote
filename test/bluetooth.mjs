@@ -17436,10 +17436,10 @@ export function run(test) {
     assert.ok(!/\byet\b|coming|beta|soon|this phone/i.test(NAM_ON_THE_UNIT), 'the line promises something, or names the device')
     assert.notEqual(NAM_ON_THE_UNIT, NO_KNOBS_YET)
     const edit = flat('mobile/src/screens/Edit.js')
-    assert.match(edit, /const namOnUnit = block\.slug === 'nam' && !knobless && !bare/)
-    /* Where the picker is drawn (lib/captureList: his account's, on a read that says which capture the block is on) the capture IS chosen here, so the line is not. */
-    assert.match(edit, /const namPicker = namOnUnit && pickerOn && Number\.isInteger\(capture\?\.slot\)/)
-    assert.match(edit, /\{namOnUnit && !namPicker \? <Note>\{NAM_ON_THE_UNIT\}<\/Note> : null\}/)
+    /* Where the capture IS chosen here (lib/captureList: a read that says which capture the block is on), the line is not drawn. */
+    assert.match(edit, /const namOnUnit = block\.slug === 'nam' && !knobless && !bare && !picksCapture/)
+    assert.match(edit, /const picksCapture = block\.slug === 'nam' && pickerOn && Number\.isInteger\(capture\?\.slot\)/)
+    assert.match(edit, /\{namOnUnit \? <Note>\{NAM_ON_THE_UNIT\}<\/Note> : null\}/)
     assert.equal((edit.match(/\{NAM_ON_THE_UNIT\}/g) || []).length, 1)
     assert.ok(edit.indexOf('shown.map((p) =>') < edit.indexOf('{NAM_ON_THE_UNIT}'), 'the line is over the knobs')
     assert.ok(edit.indexOf('{NAM_ON_THE_UNIT}') < edit.indexOf('onPress={() => writeBlockBypass(eid, engaged)}'), 'the line is not with the knobs')

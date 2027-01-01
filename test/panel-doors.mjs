@@ -13,17 +13,20 @@ export function run(test) {
     const doors = flat(read('mobile/src/components/PanelDoors.js'))
     /* The same three hooks the pop-up asks, so the same switches and the same rules for where each is offered. */
     assert.match(doors, /const library = useTone3000Door\(block, null\)/, 'TONE3000 is not asked for as the pop-up with knobs asks')
-    assert.match(doors, /const ampSwap = useAmpSwap\(block\) && moves/)
-    assert.match(doors, /const anySwap = useSwapBlock\(block, elsewhere\) && moves/)
     const stage = flat(read('mobile/src/screens/Stage.js'))
-    for (const hook of ['useTone3000Door', 'useAmpSwap', 'useSwapBlock']) assert.match(stage, new RegExp(`\\b${hook}\\(`), `the pop-up no longer asks ${hook}: the two have drifted`)
+    for (const hook of ['useTone3000Door', 'useAmpSwap', 'useSwapDoor', 'useAmpOnOff']) assert.match(doors, new RegExp(`\\b${hook}\\(`), `the panel does not ask ${hook}`)
+    for (const hook of ['useTone3000Door', 'useAmpSwap', 'useSwapDoor', 'useAmpOnOff']) assert.match(stage, new RegExp(`\\b${hook}\\(`), `the pop-up no longer asks ${hook}: the two have drifted`)
     /* TONE3000's page takes the knobs' place, and a Get marks the preset changed so the panel's Save comes up. */
     assert.match(doors, /if \(browsing && library\.offered\) \{ return \{ page: \( <Tone3000InPop id=\{library\.id\} n=\{library\.n\} from=\{library\.from\}/)
     assert.match(doors, /useEffect\(\(\) => \{ if \(came\) noteEdited\(\) \}, \[came\]\)/)
     /* A swap hands the new block to the app's own hold, and an amp's opens on the NAM block's captures. */
-    assert.match(doors, /onSwapped=\{\(id\) => \{ straight = id onMove\(id\) \}\}/)
+    assert.match(doors, /const amp = useAmpSwap\( block, onMove && \(\(id\) => \{ straight = id onMove\(id\) \}\) \)/)
     assert.match(doors, /const open = straight !== null && straight === library\.id if \(library\.id !== null\) straight = null setBrowsing\(open\)/)
-    assert.match(doors, /<SwapBlockDoor key=\{block \? idOf\(block\) : 'none'\} block=\{block\} blocks=\{blocks\} onSwapped=\{\(id, note, how\) => \{ if \(how\?\.captures\) straight = id onMove\(id\) \}\} \/>/)
+    assert.match(doors, /const swap = useSwapDoor\(\{ block, blocks, elsewhere, onSwapped: onMove && \(\(id, note, how\) => \{ if \(how\?\.captures\) straight = id onMove\(id\) \}\) \}\)/)
+    /* Whichever has its button under the block's card says what it has to over the card, and its list comes up from there; the other swap is under the knobs. */
+    assert.match(doors, /const beside = besideChange\(\{ slug: block\?\.slug, amp, library, browse: \(\) => setBrowsing\(true\), swap, slim \}\) const swapDoor = swap\.offered \? <SwapBlockDoor key=\{idOf\(block\)\} swap=\{swap\} button=\{beside !== swap\} \/> : null/)
+    assert.match(doors, /\{beside === amp \? <AmpSwapDoor swap=\{amp\} button=\{false\} \/> : null\} \{beside === swap \? swapDoor : null\} \{library\.offered && came \? <NowPlayingCard line=\{came\} unit=\{library\.unit\} \/> : null\}/)
+    assert.match(doors, /under: \( <> \{amp\.offered && beside !== amp \? <AmpSwapDoor swap=\{amp\} \/> : null\} \{beside === swap \? null : swapDoor\} <\/> \)/)
     /* Nothing of its own reaches a unit. */
     assert.doesNotMatch(doors, /setParam|setEnum|placeBlock|clearCell|setCable|remoteRequest|namPickHere|writeChannel/)
   })
@@ -32,7 +35,8 @@ export function run(test) {
     const side = flat(read('mobile/src/components/BlockSide.js'))
     assert.match(side, /const doors = usePanelDoors\(block, \{ blocks, elsewhere: chainNow\.elsewhere, onMove \}\)/)
     assert.match(side, /\{doors\.over\} \{doors\.page \? \( doors\.page \) : block \? \( <BlockPanel/, 'the doors are not over the knobs, or TONE3000’s page does not take their place')
-    assert.match(side, /\{doors\.under\} <Text[^>]*>\{PANEL_FOOT\}<\/Text>/)
+    assert.match(side, /\{story \? null : doors\.under\} <Text[^>]*>\{PANEL_FOOT\}<\/Text>/)
+    assert.match(side, /onScrollLock=\{lock\} slim=\{doors\.slim\} beside=\{doors\.beside\} story=\{story\} onStory=\{setStory\}/, 'the panel’s card has no second button, or no story')
     assert.match(flat(read('mobile/App.js')), /<BlockSide eid=\{blockAt\} onClose=\{closeBlock\} onMove=\{holdBlock\} \/>/)
     assert.match(flat(read('mobile/src/screens/Stage.js')), /<BlockSide eid=\{knobsAt\} onClose=\{onCloseKnobs\} onScrollLock=\{setKnobHeld\} onMove=\{onHoldBlock\} \/>/)
     /* A name in small letters gets its capital; any other is left as it came. */

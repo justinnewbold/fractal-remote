@@ -1,7 +1,7 @@
 /*
- * THE MODEL, IN PLAY'S HOLD POP-UP: the line that says what the channel is
- * playing (lib/popNow) is a button, and a tap brings up the other models of
- * the same kind.
+ * ANOTHER MODEL, FROM A HELD PEDAL: one of the two buttons under its card
+ * (components/GearNow; beside it where the card is slim), and the list a tap
+ * on it brings up.
  *
  * "It lets you swap it, but doesn't let you change what type of effects
  * pedal ... you can swap it between a different pedal quickly, like a
@@ -14,71 +14,46 @@
  * at its full height, so the find box is never behind the keyboard, as the
  * swap list's is (components/BlockMenu).
  */
-import { Text, TextInput, View } from 'react-native'
+import { TextInput } from 'react-native'
 
 import { color, font, radius, space, TAP } from '../lib/theme'
-import { popModelSub, popModelTitle, popNowLine } from '../lib/popNow'
-import { MODEL_HINT } from '../lib/model-undo'
-import Note from './Note'
+import { CHANGE_SHORT, changeLabel } from '../lib/gearNow'
+import ModelRows from './ModelRows'
 import Press from './Press'
 import Sheet from './Sheet'
 
 /**
- * @param {string} name       the block's name, for the list's heading
- * @param {{ value: number, name: string }} current  the model it is on
- * @param {object[]} matches  the rows to draw (Edit's own, narrowed by what is typed)
- * @param {number} more       how many the rows leave out
- * @param {(name: string) => string} note  what a model is based on, by its name (Edit's own word)
- * @param {string} changing   the model just picked, while the unit is changing to it
+ * @param {string} slug       the block's kind
+ * @param {object[]} models   every model it can be
+ * @param {{ value: number, name: string }} current  the one it is on
+ * @param {string} note       one line under the list's title: what a pick does
+ * @param {boolean} slim      the button is beside a slim card
  */
-export default function PopModel({ name, channel, current, matches, more, hunt, onHunt, open, onOpen, changing = '', disabled = false, note, onPick }) {
-  const line = popNowLine({ channel, model: current?.name })
+export default function PopModel({ slug, models, current, hunt, onHunt, open, onOpen, disabled = false, note, onPick, slim = false }) {
   return (
     <>
-      <Press
-        label={line}
-        sub={popModelSub(changing)}
-        inkColor={color.live}
-        height={52}
-        disabled={disabled || !!changing}
-        accessibilityLabel={`${line}. ${changing ? popModelSub(changing) : 'Opens the list of models.'}`}
-        onPress={() => onOpen(true)}
-      />
+      <Press grow={!slim} label={slim ? CHANGE_SHORT : changeLabel(slug)} accessibilityLabel={changeLabel(slug)} height={44} disabled={disabled} onPress={() => onOpen(true)} />
       <Sheet
         open={open}
         onClose={() => onOpen(false)}
-        title={popModelTitle(name)}
-        note={MODEL_HINT}
+        title={changeLabel(slug)}
+        note={note}
         tall
         fill
         head={
           <TextInput
             value={hunt}
             onChangeText={onHunt}
-            placeholder="Find a model"
+            placeholder="The real name or your unit’s"
             placeholderTextColor={color.silkFaint}
             autoCorrect={false}
             autoCapitalize="none"
-            accessibilityLabel="Find a model"
+            accessibilityLabel="Find by the real name or your unit’s"
             style={{ minHeight: TAP, paddingHorizontal: space.md, borderWidth: 1, borderColor: color.live, borderRadius: radius.md, backgroundColor: color.chassis, color: color.silk, fontSize: font.body }}
           />
         }
       >
-        <View style={{ gap: space.sm }}>
-          {matches.map((m) => (
-            <Press
-              key={m.value}
-              label={m.name}
-              sub={m.basedOn || note(m.name) || undefined}
-              tone="signal"
-              on={m.value === current?.value}
-              onPress={() => (m.value === current?.value ? onOpen(false) : onPick(m))}
-              use="model"
-            />
-          ))}
-          {more > 0 ? <Text style={{ color: color.silkDim, fontSize: font.micro }}>{`${more} more — type to narrow it down.`}</Text> : null}
-          {!matches.length ? <Note>Nothing named like that.</Note> : null}
-        </View>
+        <ModelRows slug={slug} models={models} current={current} hunt={hunt} onPick={(m) => (m.value === current?.value ? onOpen(false) : onPick(m))} />
       </Sheet>
     </>
   )

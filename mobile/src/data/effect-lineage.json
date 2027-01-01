@@ -3,42 +3,59 @@
     {
       "family": "Clyde",
       "manufacturer": "Vox",
-      "basedOn": "Vox Clyde McCoy wah"
+      "basedOn": "Vox Clyde McCoy wah",
+      "real": "Vox Clyde McCoy wah",
+      "specs": "1967",
+      "description": "The first wah anybody could buy, from 1967, with trumpet player Clyde McCoy's name on the bottom.\n\nRound and vocal, with a long, even sweep. Every wah since is measured against it."
     },
     {
       "family": "Cry Babe",
       "manufacturer": "Dunlop",
-      "basedOn": "Dunlop Cry Baby"
+      "basedOn": "Dunlop Cry Baby",
+      "real": "Dunlop Cry Baby",
+      "description": "The best-known wah there is, and the one on most pedalboards.\n\nBrighter and sharper in its sweep than the Clyde, which is why it cuts through a loud band."
     },
     {
       "family": "VX846",
       "manufacturer": "Vox",
-      "basedOn": "Vox V846-HW hand-wired wah"
+      "basedOn": "Vox V846-HW hand-wired wah",
+      "real": "Vox V846-HW wah",
+      "specs": "Hand-wired reissue",
+      "description": "Vox's hand-wired version of the V846, the wah that followed the Clyde McCoy in the late sixties.\n\nThicker than a modern pedal, with a chewy middle to the sweep."
     },
     {
       "family": "VX845",
       "manufacturer": "Vox",
-      "basedOn": "Vox V845"
+      "basedOn": "Vox V845",
+      "real": "Vox V845 wah",
+      "description": "Vox's everyday wah: the old-school sweep in a plain black pedal.\n\nLess vocal than the Clyde, and a good deal easier to find."
     },
     {
       "family": "Color-Tone",
       "manufacturer": "Colorsound",
-      "basedOn": "Colorsound wah"
+      "basedOn": "Colorsound wah",
+      "real": "Colorsound wah",
+      "description": "A British wah from the seventies, from the makers of the Tone Bender.\n\nWide and a little wild, and at home with a fuzz."
     },
     {
       "family": "Mortal",
       "manufacturer": "Morley",
-      "basedOn": "Morley wah/volume pedal"
+      "basedOn": "Morley wah/volume pedal",
+      "real": "Morley wah",
+      "description": "Morley's wah has no pot to wear out: the pedal moves a shutter in front of a light.\n\nThe sweep is wide and smooth, and it never crackles."
     },
     {
       "family": "Paragon",
-      "manufacturer": "Tychobrahe",
-      "basedOn": "Tychobrahe Parapedal"
+      "manufacturer": "Tycobrahe",
+      "basedOn": "Tycobrahe Parapedal",
+      "real": "Tycobrahe Parapedal",
+      "description": "A rare seventies wah from the small California company that made the Octavia.\n\nIt moves two peaks at once, so it sits somewhere between a wah and a phaser."
     },
     {
       "family": "Funk Wah",
       "manufacturer": null,
-      "basedOn": "Modeled after the wah on “Shaft”"
+      "basedOn": "Modeled after the wah on “Shaft”",
+      "description": "The wah from Isaac Hayes' Theme from Shaft: muted strings in sixteenths, with the pedal doing the talking."
     },
     {
       "family": "FAS Wah",
@@ -50,17 +67,23 @@
     {
       "family": "DynamiComp",
       "manufacturer": "MXR",
-      "basedOn": "MXR Dyna Comp"
+      "basedOn": "MXR Dyna Comp",
+      "real": "MXR Dyna Comp",
+      "description": "MXR's Dyna Comp: two knobs, and it has been on country, funk and slide records since the seventies.\n\nIt squashes hard and the front of the note pops. Nobody uses one to be subtle."
     },
     {
       "family": "Tube Compressor",
       "manufacturer": "Altec Lansing",
-      "basedOn": "Classic tube compressors such as the Altec Lansing 436C"
+      "basedOn": "Classic tube compressors such as the Altec Lansing 436C",
+      "real": "Altec Lansing 436C",
+      "description": "A tube compressor from the fifties, plain enough on its own until EMI rebuilt some for Abbey Road and the Beatles' records went through them.\n\nSlow and thick, with a little of the tube's own dirt."
     },
     {
       "family": "JFET Compressor",
       "manufacturer": "Urei",
-      "basedOn": "Urei 1176, loosely"
+      "basedOn": "Urei 1176, loosely",
+      "real": "Urei 1176",
+      "description": "A studio rack compressor from the late sixties that grabs a note faster than anything before it.\n\nIt adds some bite of its own, and it is on most of the records you know."
     },
     {
       "family": "JFET Sustainer",
@@ -126,28 +149,124 @@
       "family": "Dynamics Processor",
       "manufacturer": "Fractal Audio",
       "basedOn": "Fractal's own: compress or expand from one control"
+    },
+    {
+      "family": "Dynami-Comp",
+      "manufacturer": "MXR",
+      "basedOn": "MXR Dyna Comp",
+      "real": "MXR Dyna Comp",
+      "description": "MXR's Dyna Comp: two knobs, and it has been on country, funk and slide records since the seventies.\n\nIt squashes hard and the front of the note pops. Nobody uses one to be subtle."
+    },
+    {
+      "family": "Econo-Dyno-Comp",
+      "manufacturer": "MXR",
+      "basedOn": "MXR Dyna Comp, in a simpler version",
+      "real": "MXR Dyna Comp",
+      "description": "MXR's Dyna Comp: two knobs, and it has been on country, funk and slide records since the seventies.\n\nIt squashes hard and the front of the note pops. Nobody uses one to be subtle."
+    },
+    {
+      "family": "Vari-Mu Tube Compressor",
+      "manufacturer": "Altec Lansing",
+      "basedOn": "Classic tube compressors such as the Altec Lansing 436C",
+      "real": "Altec Lansing 436C",
+      "description": "A tube compressor from the fifties, plain enough on its own until EMI rebuilt some for Abbey Road and the Beatles' records went through them.\n\nSlow and thick, with a little of the tube's own dirt."
+    },
+    {
+      "family": "JFET Studio Compressor",
+      "manufacturer": "Urei",
+      "basedOn": "Urei 1176, loosely",
+      "real": "Urei 1176",
+      "description": "A studio rack compressor from the late sixties that grabs a note faster than anything before it.\n\nIt adds some bite of its own, and it is on most of the records you know."
+    },
+    {
+      "family": "JFET Pedal Compressor",
+      "manufacturer": null,
+      "basedOn": "A rare pedal with the JFET in the op-amp's feedback network"
+    },
+    {
+      "family": "Modern VCA Compressor",
+      "manufacturer": null,
+      "basedOn": "Feed-forward studio compressors — the EMI, dbx and SSL sort"
+    },
+    {
+      "family": "Classic VCA Compressor",
+      "manufacturer": null,
+      "basedOn": "Feed-forward studio compressors — the EMI, dbx and SSL sort"
+    },
+    {
+      "family": "VCA Modern Compressor",
+      "manufacturer": null,
+      "basedOn": "Feed-forward studio compressors — the EMI, dbx and SSL sort"
+    },
+    {
+      "family": "VCA Classic Compressor",
+      "manufacturer": null,
+      "basedOn": "Feed-forward studio compressors — the EMI, dbx and SSL sort"
+    },
+    {
+      "family": "VCA FF Sustainer",
+      "manufacturer": null,
+      "basedOn": "The same feed-forward studio design, compressing upward"
+    },
+    {
+      "family": "VCA Bus Compressor",
+      "manufacturer": null,
+      "basedOn": "Feedback studio compressors such as the Teletronix LA-2A, Fairchild 670 and Empirical Labs Distressor"
+    },
+    {
+      "family": "VCA FB Sustainer",
+      "manufacturer": null,
+      "basedOn": "The same feedback studio design, compressing upward"
+    },
+    {
+      "family": "Rockguy Compressor",
+      "manufacturer": "Scholz R&D",
+      "basedOn": "The compressor in the Rockman units",
+      "real": "Rockman compressor",
+      "specs": "1982",
+      "description": "The compressor inside the Rockman, the headphone amp Tom Scholz of Boston built in 1982.\n\nSmooth, glossy and very squashed. You have heard it all over eighties radio."
+    },
+    {
+      "family": "Citrus Juicer",
+      "manufacturer": "Dan Armstrong",
+      "basedOn": "Dan Armstrong Orange Squeezer",
+      "real": "Dan Armstrong Orange Squeezer",
+      "specs": "1970s",
+      "description": "A tiny seventies box that plugged straight into the guitar, with no knobs at all.\n\nWarm and fat, with a soft pop on the front of every note."
     }
   ],
   "delay": [
     {
       "family": "2290",
       "manufacturer": "TC Electronic",
-      "basedOn": "TC Electronic 2290 rack delay"
+      "basedOn": "TC Electronic 2290 rack delay",
+      "real": "TC Electronic 2290",
+      "specs": "Rack digital delay · 1985",
+      "description": "A rack delay from 1985, clean enough that studios kept it in the rack for decades.\n\nIts own modulation is what makes the repeats sound so wide."
     },
     {
       "family": "Graphite Copy",
       "manufacturer": "MXR",
-      "basedOn": "MXR Carbon Copy analog delay"
+      "basedOn": "MXR Carbon Copy analog delay",
+      "real": "MXR Carbon Copy",
+      "specs": "Analog · up to 600 ms · 2008",
+      "description": "MXR's analog delay: up to 600 milliseconds of dark, warm repeats from bucket-brigade chips.\n\nThe repeats sit behind what you play instead of on top of it."
     },
     {
       "family": "Deluxe Mind Guy",
       "manufacturer": "Electro-Harmonix",
-      "basedOn": "Electro-Harmonix Deluxe Memory Man"
+      "basedOn": "Electro-Harmonix Deluxe Memory Man",
+      "real": "Electro-Harmonix Memory Man",
+      "specs": "Analog · chorus and vibrato",
+      "description": "The Electro-Harmonix Deluxe Memory Man: an analog delay with its own chorus and vibrato on the repeats.\n\nDark, wobbly and wide. The Edge's first U2 records are one of these."
     },
     {
       "family": "Stereo Mind Guy",
       "manufacturer": "Electro-Harmonix",
-      "basedOn": "Electro-Harmonix Deluxe Memory Man, in stereo"
+      "basedOn": "Electro-Harmonix Deluxe Memory Man, in stereo",
+      "real": "Electro-Harmonix Memory Man",
+      "specs": "Analog · chorus and vibrato",
+      "description": "The Electro-Harmonix Deluxe Memory Man: an analog delay with its own chorus and vibrato on the repeats.\n\nDark, wobbly and wide. The Edge's first U2 records are one of these."
     },
     {
       "family": "Mono Tape",
@@ -198,6 +317,207 @@
       "family": "Zephyr",
       "manufacturer": "Fractal Audio",
       "basedOn": "A delay of Fractal's own"
+    },
+    {
+      "family": "DM-Two",
+      "manufacturer": "BOSS",
+      "basedOn": "BOSS DM-2 analog delay",
+      "real": "BOSS DM-2 Delay",
+      "specs": "Analog · up to 300 ms · 1981",
+      "description": "BOSS's compact analog delay from the early eighties: up to 300 milliseconds, dark and round.\n\nEach repeat is a little blurrier than the last, which is the whole charm of it."
+    }
+  ],
+  "drive": [
+    {
+      "family": "Suhr Riot",
+      "manufacturer": "Suhr",
+      "basedOn": "Suhr Riot",
+      "real": "Suhr Riot",
+      "specs": "Three clipping choices",
+      "description": "The Suhr Riot: a high-gain pedal built to sound like an amp rather than a box.\n\nA switch picks what does the clipping, from soft and warm to open and loud."
+    },
+    {
+      "family": "Timothy",
+      "manufacturer": "Paul Cochrane",
+      "basedOn": "Paul Cochrane Timmy V4",
+      "real": "Paul Cochrane Timmy",
+      "specs": "Op-amp · bass and treble cut",
+      "description": "The Paul Cochrane Timmy, which became a cult pedal entirely by word of mouth.\n\nIts trick is that the bass and treble controls CUT rather than boost, so you subtract what the amp does not need and leave everything else alone.\n\nOne of the most transparent overdrives ever made, and it was never expensive."
+    },
+    {
+      "family": "Compulsion Distortion",
+      "manufacturer": "Fulltone",
+      "basedOn": "Fulltone OCD",
+      "real": "Fulltone OCD",
+      "specs": "MOSFET clipping · 2004",
+      "description": "The Fulltone OCD. It sounds like an amp rather than a pedal, which is the whole reason it sold in the numbers it did.\n\nIts trick is MOSFET clipping, which behaves more like a tube stage than diodes do, so it stays dynamic instead of compressing flat."
+    },
+    {
+      "family": "Swedish Metal",
+      "manufacturer": "BOSS",
+      "basedOn": "BOSS HM-2 Heavy Metal",
+      "real": "BOSS HM-2 Heavy Metal",
+      "specs": "Op-amp · 1983",
+      "description": "The BOSS HM-2 Heavy Metal, and the whole sound of Swedish death metal: every knob all the way up.\n\nIt turns into a buzz saw there, with a huge, grinding upper midrange no other pedal has. Entombed built Left Hand Path on one."
+    }
+  ],
+  "cab": [
+    {
+      "family": "1x12 Black Magik",
+      "manufacturer": "Supro",
+      "basedOn": "Supro Black Magick 1x12",
+      "real": "Supro Black Magick 1x12",
+      "specs": "1x12 open back · Supro",
+      "description": "A Supro twelve: dark, loose and characterful, and nothing like a Fender of the same size.\n\nSupro cabinets roll off both ends and leave a thick midrange, which is why those small amps sound so much bigger on tape than they do in the room."
+    },
+    {
+      "family": "1x12 Blankenship",
+      "manufacturer": "Blankenship",
+      "basedOn": "Blankenship 1x12",
+      "real": "Blankenship 1x12",
+      "specs": "1x12 · Vintage 30"
+    },
+    {
+      "family": "1x12 Brit JM T652",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall JTM 1x12, T652",
+      "real": "Marshall JTM 1x12, T652",
+      "specs": "1x12 · pre-Rola alnico Celestion"
+    },
+    {
+      "family": "1x12 Citrus",
+      "manufacturer": "Orange",
+      "basedOn": "Orange 1x12",
+      "real": "Orange 1x12",
+      "specs": "1x12 · Vintage 30"
+    },
+    {
+      "family": "1x12 Class-A 15W",
+      "manufacturer": "Vox",
+      "basedOn": "Vox AC15 1x12",
+      "real": "Vox AC15 1x12",
+      "specs": "1x12 open back · Celestion Blue"
+    },
+    {
+      "family": "1x12 JM G12H",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall JTM 1x12, G12H",
+      "real": "Marshall JTM 1x12, G12H",
+      "specs": "1x12 · pre-Rola Celestion G12H"
+    },
+    {
+      "family": "1x12 Mr Z G12H",
+      "manufacturer": "Dr. Z",
+      "basedOn": "Dr. Z 1x12, G12H",
+      "real": "Dr. Z 1x12, G12H",
+      "specs": "1x12 · Celestion G12H"
+    },
+    {
+      "family": "1x12 Suhr ACE50",
+      "manufacturer": "Suhr",
+      "basedOn": "Suhr ACE 50 1x12",
+      "real": "Suhr ACE 50 1x12",
+      "specs": "1x12 · Suhr"
+    },
+    {
+      "family": "2x12 Citrus Jr",
+      "manufacturer": "Orange",
+      "basedOn": "Orange 2x12",
+      "real": "Orange 2x12",
+      "specs": "2x12 · Vintage 30"
+    },
+    {
+      "family": "2x12 Class-A 30W Pre-Rola",
+      "manufacturer": "Vox",
+      "basedOn": "Vox AC30 2x12, pre-Rola",
+      "real": "Vox AC30 2x12, pre-Rola",
+      "specs": "2x12 open back · older Celestions",
+      "description": "The AC30's pair of twelves again, with older Celestions.\n\nPre-Rola is players' shorthand for the speakers made before about 1971, when the name on the label changed. People hunt for them because the cones were different, and because a speaker that has been played for fifty years has loosened up."
+    },
+    {
+      "family": "2x12 DSL K100",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall DSL 2x12, G12K-100s",
+      "real": "Marshall DSL 2x12, G12K-100s",
+      "specs": "2x12 · Celestion G12K-100"
+    },
+    {
+      "family": "2x12 Jazz 120",
+      "manufacturer": "Roland",
+      "basedOn": "Roland JC-120 2x12",
+      "real": "Roland JC-120 2x12",
+      "specs": "2x12 open back · Roland"
+    },
+    {
+      "family": "2x12 Matchbox D-30 25W",
+      "manufacturer": "Matchless",
+      "basedOn": "Matchless DC-30 2x12, Greenback",
+      "real": "Matchless DC-30 2x12, Greenback",
+      "specs": "2x12 open back · Celestion G12M 25"
+    },
+    {
+      "family": "2x12 Matchbox D-30 30W",
+      "manufacturer": "Matchless",
+      "basedOn": "Matchless DC-30 2x12, G12H",
+      "real": "Matchless DC-30 2x12, G12H",
+      "specs": "2x12 open back · Celestion G12H 30"
+    },
+    {
+      "family": "4x10 1965B G10L",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall 1965B 4x10, G10Ls",
+      "real": "Marshall 1965B 4x10, G10Ls",
+      "specs": "4x10 closed back · Celestion G10L"
+    },
+    {
+      "family": "4x12 1960B Creamback",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall 1960B 4x12, Creambacks",
+      "real": "Marshall 1960B 4x12, Creambacks",
+      "specs": "4x12 closed back · Celestion Creamback"
+    },
+    {
+      "family": "4x12 1960B T1221",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall 1960B 4x12, Greenbacks",
+      "real": "Marshall 1960B 4x12, Greenbacks",
+      "specs": "4x12 closed back · pre-Rola Greenback"
+    },
+    {
+      "family": "4x12 1960B T75",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall 1960B 4x12, G12T-75s",
+      "real": "Marshall 1960B 4x12, G12T-75s",
+      "specs": "4x12 closed back · Celestion G12T-75"
+    },
+    {
+      "family": "4x12 Basketweave T1511",
+      "manufacturer": "Marshall",
+      "basedOn": "Marshall basketweave 4x12, T1511",
+      "real": "Marshall basketweave 4x12, T1511",
+      "specs": "4x12 closed back · pre-Rola Celestion"
+    },
+    {
+      "family": "4x12 Citrus 1970s",
+      "manufacturer": "Orange",
+      "basedOn": "Orange 4x12, 1970s",
+      "real": "Orange 4x12, 1970s",
+      "specs": "4x12 closed back · Orange",
+      "description": "Orange's four-by-twelve as it was in the seventies.\n\nThe same thick, woody, mid-heavy box as the newer one, with an older set of speakers in it."
+    },
+    {
+      "family": "4x12 Uber T75",
+      "manufacturer": "Bogner",
+      "basedOn": "Bogner Überkab 4x12, G12T-75s",
+      "real": "Bogner Überkab 4x12, G12T-75s",
+      "specs": "4x12 closed back · Celestion G12T-75"
+    },
+    {
+      "family": "4x12 Uber V30",
+      "manufacturer": "Bogner",
+      "basedOn": "Bogner Überkab 4x12, Vintage 30s",
+      "real": "Bogner Überkab 4x12, Vintage 30s",
+      "specs": "4x12 closed back · Vintage 30"
     }
   ]
 }

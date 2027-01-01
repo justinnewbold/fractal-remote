@@ -694,9 +694,10 @@ export function run(test) {
     assert.match(view, /\{panel \|\| tidy \? null : \(\s*<View[\s\S]*?\{paintable\(block\.slug\) \? <BlockColour slug=\{block\.slug\} \/> : null\}\s*<\/View>\s*\)\}/)
     assert.match(view, /\{!panel && channels\?\.length > 1 && block\.channel && canCopy \? \(\s*<ChannelCopy/)
     assert.match(view, /\{panel \|\| tidy \|\| \['input', 'output'\]\.includes\(block\.slug\) \? null : \(\s*<Press\s+label=\{unsure \? 'Turn it off' : engaged \? 'Engaged' : 'Bypassed'\}/)
-    /* And nothing else: `panel` is read in those three places only, and once more where the tidier Edit's one row is ruled out for a panel. */
+    /* And where the tidier Edit's one row is ruled out for a panel, and where the card that says what the block is on comes in (test/gear-now.mjs). Nothing else reads `panel`. */
     assert.match(view, /const tidy = tidyOn && !panel && !bare && !knobless\n/)
-    assert.equal(view.match(/\bpanel\b/g).length, 5, 'the panel changes something else in Edit’s block view')
+    assert.match(view, /const carded = usePopNow\(\) && panel && !knobless\n/)
+    assert.equal(view.match(/\bpanel\b/g).length, 6, 'the panel changes something else in Edit’s block view')
     /* What it keeps: channels A to D, the knob pages, the model, and Level as a number nobody can turn. */
     assert.match(view, /const editable = params\.filter\(\(p\) => !isSilencingParam\(p\.name\)\)/, 'Level is a knob')
     assert.match(view, /<Text[^>]*>read-only<\/Text>/)

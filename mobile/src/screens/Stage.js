@@ -55,13 +55,16 @@ import HeldCapture from '../components/HeldCapture'
 import { AmpSwapDoor, useAmpSwap } from '../components/AmpToNam'
 import { logDebug } from '../lib/debugLog'
 import { fire } from '../lib/tapped'
-import { SwapBlockDoor, useSwapBlock } from '../components/SwapBlock'
+import { SwapBlockDoor, useSwapDoor } from '../components/SwapBlock'
+import { besideChange } from '../components/PanelDoors'
 import AmpOnOff, { useAmpOnOff } from '../components/AmpOnOff'
 import PopKnobs from '../components/PopKnobs'
 import { popStaysOpen } from '../lib/popNow'
+import { KNOBS_NOTE, STORY_NOTE } from '../lib/gearNow'
 import { CAPTURES_NOTE, popSavedDoes, SAVED_NOTE, saySaved } from '../lib/popSaved'
 import { sheetsUp } from '../lib/sheetsUp'
 import { usePopNow } from '../lib/usePopNow'
+import { useSlimCard } from '../lib/useSlimCard'
 import { Tone3000Door, Tone3000InPop, useTone3000Door } from '../components/Tone3000Quick'
 import StageView from '../components/StageView'
 import LaptopView from '../components/LaptopView'
@@ -3328,22 +3331,36 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
     onClose()
   }, [keep.landed])
   /* A held amp swapped for a NAM block (components/AmpToNam): the pop-up becomes that block's, and opens on its captures. */
-  const swapHere = useAmpSwap(block) && typeof onSwapped === 'function'
   const openOn = useRef(null)
-  /* Any held pedal swapped for another from a list (components/SwapBlock): the pop-up becomes the new block's. Under the knobs, which come first. */
-  const swapAny = useSwapBlock(block, elsewhere) && typeof onSwapped === 'function'
-  const swapDoor = swapAny ? (
-    <SwapBlockDoor
-      key={block ? idOf(block) : 'none'}
-      block={block}
-      blocks={blocks}
-      onSwapped={(id, note, how) => {
+  const ampSwap = useAmpSwap(
+    block,
+    onSwapped &&
+      ((id, note) => {
+        openOn.current = id
+        onSwapped(id, note)
+      })
+  )
+  /* Any held pedal swapped for another from a list (components/SwapBlock): the pop-up becomes the new block's. */
+  const swap = useSwapDoor({
+    block,
+    blocks,
+    elsewhere,
+    onSwapped:
+      onSwapped &&
+      ((id, note, how) => {
         /* A NAM block swapped in opens on its captures, as the amp's swap does (lib/swapBlock namOnTop). */
         if (how?.captures) openOn.current = id
         onSwapped(id, note)
-      }}
-    />
-  ) : null
+      })
+  })
+  /* The story behind the block's card is up, in the knobs' place (components/GearStory). Another pedal held, or none: its knobs again. */
+  const [story, setStory] = useState(false)
+  useEffect(() => setStory(false), [here])
+  /* A phone on its side has room for the slim card only (lib/gearNow slimCard). */
+  const slim = useSlimCard(true)
+  /* Which of the three has its button beside Change amp, under that card (components/PanelDoors besideChange); none where the pop-up is the channels alone. */
+  const beside = withKnobs ? besideChange({ slug: block.slug, amp: ampSwap, library, browse: () => setBrowsing(true), swap, slim }) : null
+  const swapDoor = swap.offered ? <SwapBlockDoor key={idOf(block)} swap={swap} button={beside !== swap} /> : null
   useEffect(() => {
     const straight = openOn.current !== null && openOn.current === library.id
     if (library.id !== null) openOn.current = null
@@ -3385,33 +3402,19 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
       </Sheet>
     )
   }
-  const ampDoor = swapHere ? (
-    <AmpSwapDoor
-      block={block}
-      onSwapped={(id, note) => {
-        openOn.current = id
-        onSwapped(id, note)
-      }}
-    />
-  ) : null
-  const libraryDoor = library.offered ? (
-    <>
-      <Tone3000Door n={library.n} onPress={() => setBrowsing(true)} />
-      {came ? <NowPlayingCard line={came} unit={library.unit} /> : null}
-      {/* An AM4's NAM block has no knobs in the app, so no place in Edit for its Capture button: it is here, over its channels (components/HeldCapture). */}
-      {library.from === 'channels' ? <HeldCapture block={block} /> : null}
-    </>
-  ) : null
+  /* What the block said it is playing, after a Get. */
+  const cameCard = library.offered && came ? <NowPlayingCard line={came} unit={library.unit} /> : null
   if (withKnobs) {
     return (
       <Sheet
         open={!!block && channels?.length > 1}
         onClose={onClose}
         title={name}
-        note="Knobs and channel"
+        note={story ? STORY_NOTE : KNOBS_NOTE}
         beside={keep.button}
         head={keep.notes}
         tall
+        page={story}
         still={held}
         onTouchesOver={touchOver}
         foot={
@@ -3438,18 +3441,24 @@ function ChannelSheet({ block, channels, onClose, onPick, knobs = false, onSwapp
           </View>
         }
       >
-        {ampDoor}
-        {libraryDoor}
-        <PopKnobs block={block} onScrollLock={holdStill} />
+        {/* What a swap whose button is under the card had to say, over it. */}
+        {beside === ampSwap ? <AmpSwapDoor swap={ampSwap} button={false} /> : null}
+        {beside === swap ? swapDoor : null}
+        {story ? null : cameCard}
+        <PopKnobs block={block} onScrollLock={holdStill} slim={slim} beside={beside} story={story} onStory={setStory} />
         {/* No sentence about channels here: with the knobs up it was the one thing pushed off the bottom of a page that otherwise fits (23 November 2026). The pop-up with the channels alone keeps it. */}
-        {swapDoor}
+        {ampSwap.offered && beside !== ampSwap && !story ? <AmpSwapDoor swap={ampSwap} /> : null}
+        {story || beside === swap ? null : swapDoor}
       </Sheet>
     )
   }
   return (
     <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
-      {ampDoor}
-      {libraryDoor}
+      {ampSwap.offered ? <AmpSwapDoor swap={ampSwap} /> : null}
+      {library.offered ? <Tone3000Door n={library.n} onPress={() => setBrowsing(true)} /> : null}
+      {cameCard}
+      {/* An AM4's NAM block whose knobs the app does not have, so no place in Edit for its Capture button: it is here, over its channels (components/HeldCapture). */}
+      {library.offered ? <HeldCapture block={block} /> : null}
       {ampOnOff ? <AmpOnOff block={block} height={AMP_ON_OFF_TALL} /> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
         {(channels || []).map((ch) => (

@@ -134,7 +134,8 @@ export function run(test) {
     assert.match(held, /\}, \[id, preset, scene, rev, block\?\.channel\]\)/)
     assert.ok(!/setParam|setEnum|remoteRequest|bluetoothWire/.test(held), 'the held capture button reaches the unit some other way')
     const stage = flat(code(read('mobile/src/screens/Stage.js')))
-    assert.match(stage, /\{library\.from === 'channels' \? <HeldCapture block=\{block\} \/> : null\}/)
+    assert.match(stage, /\{library\.offered \? <HeldCapture block=\{block\} \/> : null\}/)
+    assert.ok(stage.indexOf('<HeldCapture') > stage.indexOf('<PopKnobs'), 'the pop-up with the knobs asks which capture a second way')
     assert.match(flat(code(read('mobile/src/lib/device.js'))), /export const namWhichHere = \(block\) => captureAsks\(`\/nam\/blocks\/\$\{block\}\/slot`\)/)
   })
 
@@ -1132,14 +1133,16 @@ export function run(test) {
     assert.match(edit, /import CapturePicker from '\.\.\/components\/CapturePicker'/)
     /* What the block's read says, kept with its knobs and switches at every read. */
     assert.match(edit, /setEnums\(p\?\.enums \|\| \[\]\) setCapture\(p\?\.capture \?\? null\)/)
-    /* Drawn only on a NAM block with knobs, never in the hold pop-up, only for the accounts it is open to, and only where the read says which capture the block is on (so never through a computer app from before it). */
-    assert.match(edit, /const namPicker = namOnUnit && pickerOn && Number\.isInteger\(capture\?\.slot\)/)
+    /* Drawn only on a NAM block, only for the accounts it is open to, and only where the read says which capture the block is on (so never through a computer app from before it). On the Edit screen as its own button; in the hold pop-up and the big screen's panel as one of the two under the block's card (test/gear-now.mjs). */
+    assert.match(edit, /const picksCapture = block\.slug === 'nam' && pickerOn && Number\.isInteger\(capture\?\.slot\)/)
     assert.match(edit, /const pickerOn = useCapturePicker\(\)/)
     assert.equal((edit.match(/<CapturePicker /g) || []).length, 1)
-    assert.match(edit, /\{namPicker \? <CapturePicker slot=\{capture\.slot\} choosing=\{capturing\} disabled=\{!!restoring \|\| capturing !== null \|\| rereading\} onPick=\{pickCapture\} block=\{block\} onChanged=\{captureChanged\} \/> : null\}/)
+    assert.match(edit, /const capturePicker = picksCapture \? <CapturePicker half=\{carded\} slim=\{slim\} slot=\{capture\.slot\} choosing=\{capturing\} disabled=\{!!restoring \|\| capturing !== null \|\| rereading\} onPick=\{pickCapture\} block=\{block\} onChanged=\{captureChanged\} \/> : null/)
+    assert.match(edit, /const changeButton = \(carded && capturePicker\) \|\| \(offersModels \?/)
     /* First: over the knobs, as a model is over an amp's. And the line that says the unit chooses is not drawn with it. */
-    assert.ok(edit.indexOf('<CapturePicker ') > 0 && edit.indexOf('<CapturePicker ') < edit.indexOf('shown.map((p) =>'), 'the capture is under the knobs')
-    assert.match(edit, /\{namOnUnit && !namPicker \? <Note>\{NAM_ON_THE_UNIT\}<\/Note> : null\}/)
+    assert.ok(edit.indexOf('{carded ? null : capturePicker}') > 0 && edit.indexOf('{carded ? null : capturePicker}') < edit.indexOf('shown.map((p) =>'), 'the capture is under the knobs')
+    assert.match(edit, /const namOnUnit = block\.slug === 'nam' && !knobless && !bare && !picksCapture/)
+    assert.match(edit, /\{namOnUnit \? <Note>\{NAM_ON_THE_UNIT\}<\/Note> : null\}/)
     /* A pick: the unit's own write for it, then the block read again, and what the read says is what the button shows. Never Edit's write for a list setting, which has no row for the capture and must not get one. */
     assert.match(
       edit,
@@ -1153,14 +1156,16 @@ export function run(test) {
     /* The picker draws and asks; it writes nothing itself. */
     const picker = code(read('mobile/src/components/CapturePicker.js'))
     assert.ok(!/chooseCapture|namPickHere|setEnum|setParam|blockParams|remoteRequest|lib\/device|lib\/rig/.test(picker), 'the picker writes to the unit itself')
-    assert.match(flat(picker), /export default function CapturePicker\(\{ slot, choosing = null, disabled = false, onPick, block = null, onChanged = null \}\)/)
+    assert.match(flat(picker), /export default function CapturePicker\(\{ slot, choosing = null, disabled = false, onPick, block = null, onChanged = null, half = false, slim = false \}\)/)
     /* The way to more captures (components/Tone3000Quick, test/tone3000-quick.mjs) is drawn here and plays by its own page: still nothing of the picker's own writes to the unit. */
     assert.match(flat(picker), /import \{ captureHead, loadCaptures, nameCapture, useCaptures \} from '\.\.\/lib\/captureListHere'/)
     /* The button says what is known of the slot the block is on, an empty one and the 257th too; the rows are the list on show, which leaves those out. */
     assert.match(flat(picker), /const here = captureHead\(at\)/)
     assert.ok(!/captures\.list\.find/.test(picker), 'the button looks its slot up in the rows: a block on an empty slot, or the 257th, would say a bare number')
     /* The name of the slot the block is on is asked by itself; the list is read when the sheet is opened, and again when asked. */
-    assert.match(flat(picker), /useEffect\(\(\) => \{ if \(Number\.isInteger\(slot\)\) nameCapture\(slot\) \}, \[slot\]\)/)
+    assert.match(flat(picker), /useEffect\(\(\) => \{ if \(!half && Number\.isInteger\(slot\)\) nameCapture\(slot\) \}, \[half, slot\]\)/)
+    /* Once: under a held block's card (`half`) the card asks it. */
+    assert.match(flat(code(read('mobile/src/components/GearNow.js'))), /useEffect\(\(\) => \{ if \(has\) nameCapture\(slot\) \}, \[has, slot\]\)/)
     assert.match(flat(picker), /const show = \(\) => \{ setFind\(''\) setCame\(''\) setNewest\(captures\.done\) setOpen\(true\) loadCaptures\(\) \}/)
     assert.match(flat(picker), /onPress=\{\(\) => loadCaptures\(\{ again: true \}\)\}/)
     /* No more rows at once than the model list and the cab list draw; a pick of the capture it is on asks nothing. */

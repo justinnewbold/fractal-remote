@@ -42,8 +42,10 @@ import Sheet from './Sheet'
  * @param {{ block: object, label: string, sub: string, ink: string, shows: (find: string) => boolean }|null} [pinned]
  *   one block over the rows as a button of its own (the swap list's NAM block, components/SwapBlock):
  *   drawn while `shows` says so for what is typed, and picked as any row is. None in the chain editor.
+ * @param {boolean} [button]  false where another button brings the list up (with `up` and `onUp`)
+ * @param {string} [nothing]  what the list says with no rows in it
  */
-export default function BlockMenu({ palette, kinds, chosen = null, title, note = null, label = BLOCK_TO_ADD, fieldLook, disabled = false, up = false, onUp = null, onPick, pinned = null }) {
+export default function BlockMenu({ palette, kinds, chosen = null, title, note = null, label = BLOCK_TO_ADD, fieldLook, disabled = false, up = false, onUp = null, onPick, pinned = null, button = true, nothing = NOTHING_FOUND }) {
   const [own, setOwn] = useState(false)
   const open = onUp ? !!up : own
   const setOpen = onUp || setOwn
@@ -76,17 +78,19 @@ export default function BlockMenu({ palette, kinds, chosen = null, title, note =
   }
   return (
     <>
-      <Press
-        label={label}
-        sub={menuSaid(picked)}
-        height={52}
-        disabled={disabled}
-        accessibilityLabel={menuLabel(label, picked)}
-        onPress={() => {
-          setFind('')
-          setOpen(true)
-        }}
-      />
+      {button ? (
+        <Press
+          label={label}
+          sub={menuSaid(picked)}
+          height={52}
+          disabled={disabled}
+          accessibilityLabel={menuLabel(label, picked)}
+          onPress={() => {
+            setFind('')
+            setOpen(true)
+          }}
+        />
+      ) : null}
       <Sheet
         open={open}
         onClose={close}
@@ -136,7 +140,7 @@ export default function BlockMenu({ palette, kinds, chosen = null, title, note =
               }}
             />
           ))}
-          {!rows.length && !(pinned && pinned.shows(find)) ? <Note>{NOTHING_FOUND}</Note> : null}
+          {!rows.length && !(pinned && pinned.shows(find)) ? <Note>{nothing}</Note> : null}
         </View>
       </Sheet>
     </>

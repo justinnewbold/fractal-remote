@@ -89,12 +89,16 @@ let lastFrame = null
  * (components/Knob), and the sheet must not scroll under it. False, which
  * every other sheet is, and it scrolls as it always did.
  *
+ * `page`: back to its top as this changes. For a page put in another's place
+ * where what was there has to live on (the hold pop-up's story, over knobs
+ * already read); `scrollKey` makes everything in it afresh.
+ *
  * `locked` is a sheet that cannot be closed just now (Quick build while it
  * builds, whose onClose then does nothing): its ✕ is drawn faded and said
  * as not available, so it does not look like a way out that has frozen.
  * False, which every other sheet is, and the ✕ is as it always was.
  */
-export default function Sheet({ open, onClose, title, note, beside = null, head, foot, tall = false, fill = false, wide = null, still = false, scrollKey = undefined, locked = false, onTouchesOver = null, children }) {
+export default function Sheet({ open, onClose, title, note, beside = null, head, foot, tall = false, fill = false, wide = null, still = false, scrollKey = undefined, page = undefined, locked = false, onTouchesOver = null, children }) {
   const { width: across, height } = useWindowDimensions()
   const { top, bottom, left, right } = useSafeAreaInsets()
   /* Tall: everything but the status bar and a strip of glass to tap out on. */
@@ -132,6 +136,8 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
   }, [open])
   /* Counted while it is open (lib/sheetsUp), so a sheet under another knows one is over it. */
   useEffect(() => (open ? sheetUp() : undefined), [open])
+  const scroller = useRef(null)
+  useEffect(() => scroller.current?.scrollTo?.({ y: 0, animated: false }), [page])
   /* The pull on the grabber. Its handler is made once, so what it reaches is read from a ref, never from the draw it was made in. */
   const drag = useRef(new Animated.Value(0)).current
   const pull = useRef({ onClose, locked })
@@ -266,6 +272,7 @@ export default function Sheet({ open, onClose, title, note, beside = null, head,
             <ScrollView
               /* Another page in the same sheet (`scrollKey`) starts at its own top: left where the last one was scrolled to, a short page under a long one came up blank. */
               key={scrollKey}
+              ref={scroller}
               contentContainerStyle={{ padding: space.lg, paddingTop: head ? space.sm : space.lg, gap: space.md }}
               keyboardShouldPersistTaps="handled"
               /* In a sheet that fills the screen, a drag on the rows puts the keyboard down, so the rows under it can be reached. */

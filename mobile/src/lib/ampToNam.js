@@ -64,6 +64,8 @@ export function swapPlan(cells, ampId) {
 /* The words. */
 export const SWAP_LABEL = 'Swap for a NAM block'
 export const SWAP_SUB = 'Puts a NAM block in this amp’s place, then opens the captures to choose one'
+/** The same on a button half as wide, beside Change amp. */
+export const SWAP_SHORT = 'Swap for NAM'
 export const SWAPPING = 'Swapping…'
 export const swapAsk = (name) => ({
   title: `Swap ${name || 'the amp'} for a NAM block?`,
