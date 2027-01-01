@@ -4965,7 +4965,7 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
   test('a sheet that cannot be closed just now says so: Quick build’s ✕ is faded while it builds, and every other sheet’s is as it was', () => {
     /* Report 913f344a: the ✕ did nothing while a build ran and still looked live, one more thing that read as frozen. */
     const sheet = read('mobile/src/components/Sheet.js').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
-    assert.match(sheet, /scrollKey = undefined, locked = false, onTouchesOver = null, children \}\) \{/)
+    assert.match(sheet, /scrollKey = undefined, page = undefined, locked = false, onTouchesOver = null, children \}\) \{/)
     assert.match(sheet, /<View style=\{locked \? LOCKED_LOOK : undefined\}> <Pressable accessibilityRole="button" accessibilityState=\{locked \? \{ disabled: true \} : undefined\} disabled=\{locked\} accessibilityLabel="Done" onPress=\{onClose\}/)
     assert.match(sheet, /const LOCKED_LOOK = \{ opacity: 0\.4 \}/)
     /* Quick build alone asks for it, and only while it runs. */
@@ -16688,14 +16688,17 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     assert.match(read('mobile/src/screens/Edit.js'), /import Grip from '\.\.\/components\/Grip'/, 'the chain editor has its own grip')
   })
 
-  test('a model called Null is explained where it is shown', () => {
+  test('a model called Null is explained where it is shown', async () => {
     /* "In the edit menu it says Null on the current effect." The Filter
        block's flat type is called that on the unit; it reads as an error. */
     const flat = read('mobile/src/screens/Edit.js').replace(/\s+/g, ' ')
-    assert.match(flat, /const modelNote = \(name\) => typeof name === 'string' && name\.trim\(\)\.toLowerCase\(\) === 'null' \? 'Flat: the sound passes through unchanged\. For a level or pan control\.' : null/, 'Null is not explained')
+    const { modelNote, modelRow } = await import('../mobile/src/lib/gearNow.js')
+    const why = 'Flat: the sound passes through unchanged. For a level or pan control.'
+    for (const name of ['Null', ' NULL ']) assert.equal(modelNote(name), why, 'Null is not explained')
+    for (const name of ['Lowpass', 'Nullify', '', null, undefined]) assert.equal(modelNote(name), null)
     /* `current` rather than `type`: for a cab it is what the cab state says. */
     assert.match(flat, /sub=\{picking \? 'Close' : modelNote\(current\?\.name\) \|\| 'Tap to change'\}/, 'the model button does not carry the note')
-    assert.match(flat, /sub=\{m\.basedOn \|\| modelNote\(m\.name\) \|\| undefined\}/, 'the model list does not carry the note')
+    assert.equal(modelRow('filter', { value: 0, name: 'Null', basedOn: null }).small, why, 'the model list does not carry the note')
   })
 
   /*
@@ -16784,7 +16787,8 @@ assert.match(edit, /const row = sceneRows\.find\(\(r\) => r\.id === p\.id\) cons
     /* The Undo under way outlives the panel too, or a rebuilt one starts a second on top of it. */
     assert.match(flat, /restoring=\{restoring\[idOf\(block\)\] \|\| null\}/, 'a rebuilt panel lets a second Undo start over a running one')
     assert.doesNotMatch(edit, /const \[restoring, setRestoring\] = useState\(null\)/, 'the Undo under way is held in the panel again')
-    assert.match(flat, /disabled=\{!!restoring\} onPress=\{async \(\) => \{ try \{ await writeChannel/, 'a channel can be changed under a running Undo')
+    const rows = flat.match(/on=\{block\.channel === ch\}(?:(?!\/>).)*?\/>/g)
+    assert.ok(rows.length === 2 && rows.every((r) => /disabled=\{!!restoring\} onPress=\{\(\) => pickChannel\(ch\)\}/.test(r)), 'a channel can be changed under a running Undo')
     assert.match(flat, /restoring \? undoProgress\(restoring, modelUndo\) : undoOffer\(modelUndo\)/)
     assert.match(flat, /<Press label="Undo" height=\{44\} disabled=\{!!restoring\} onPress=\{takeModelBack\} \/>/)
     assert.match(edit, /\{MODEL_HINT\}/, 'the hint under the phone’s picker is gone')

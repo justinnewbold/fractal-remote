@@ -195,13 +195,13 @@ export function run(test) {
     assert.match(panel, /<View style=\{\{ gap: space\.md \}\} \{\.\.\.\(tidyOn \? \{ onLayout: \(e\) => setWide\(Math\.round\(e\.nativeEvent\.layout\.width\)\) \} : null\)\}>/, 'the panel is measured for an account the tidier Edit is closed to, or not at all')
     /* The old rows stand aside only for `tidy`, and are otherwise word for word. */
     assert.match(panel, /\{panel \|\| tidy \? null : \( <View style=\{\{ flexDirection: 'row', alignItems: 'center', gap: space\.md, borderLeftWidth: 4, borderLeftColor: hue\.fill, paddingLeft: space\.md \}\} >/)
-    assert.match(panel, /\{channels\?\.length > 1 && !tidy \? \( <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>/)
+    assert.match(panel, /const channelRow = channels\?\.length > 1 && !tidy \? \( <View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>/)
     assert.match(panel, /height=\{tidy \? HEAD_TALL : 44\}/)
     assert.match(panel, /width=\{cell \|\| '30%'\} size=\{cell \? knobSize\(cell\) : undefined\}/, 'a knob’s cell is not its old share of the row where the tidier Edit is closed')
     assert.match(panel, /holds=\{!!onHoldKnob\} start=\{starts\.of\(p\.id\)\} acts=\{cellActs\} \/>/)
     assert.match(panel, /hold: \(p\) => onHoldKnob\?\.\(eid, p\.id\)/)
     assert.match(panel, /\{panel \|\| tidy \|\| \['input', 'output'\]\.includes\(block\.slug\) \? null : \( <Press label=\{unsure \? 'Turn it off' : engaged \? 'Engaged' : 'Bypassed'\}/)
-    assert.match(panel, /\{models\.length && !modelUp && !popPick \? \( <View style=\{\{ gap: space\.sm \}\}> <Press caption="Model"/)
+    assert.match(panel, /\{models\.length && !modelUp && !carded \? \( <View style=\{\{ gap: space\.sm \}\}> <Press caption="Model"/)
     /* The one row has everything the rows it replaces had: the name, the channels (not during an Undo), the on/off (never on the chain's two ends), the model where it fits, and Color under the knobs. */
     const row = panel.slice(panel.indexOf('{tidy ? ( <View style={TIDY_HEAD}>'), panel.indexOf('{modelUp && picking ?'))
     assert.ok(row.length > 200, 'the block’s one row is not drawn')
@@ -213,7 +213,7 @@ export function run(test) {
     assert.match(panel, /\{modelUp && picking \? \( <View style=\{\{ gap: space\.sm \}\}>[\s\S]{0,200}\{modelList\} <\/View> \) : null\}/)
     assert.match(panel, /\{tidy && paintable\(block\.slug\) \? \( <View style=\{\{ alignSelf: 'flex-start' \}\}> <BlockColour slug=\{block\.slug\} \/> <\/View> \) : null\}/)
     /* One list of models, drawn in whichever place the button is. */
-    assert.equal(panel.split('placeholder="Find a model"').length - 1, 1, 'the model list is written twice')
+    assert.equal(panel.split('<ModelRows ').length - 1, 1, 'the model list is written twice')
     assert.match(panel, /\{picking \? modelList : null\}/)
 
     /* THE HANDLE: App asks the rule, hands the share only on a big screen, and each thing the handle does is one App already had. */

@@ -76,12 +76,23 @@ export function run(test) {
     assert.ok(here.includes("const cables = getState().capabilities?.gridRouting === true"))
     const door = flat(read('mobile/src/components/SwapBlock.js'))
     assert.ok(door.includes("Alert.alert(w.title, w.body, [ { text: w.no, style: 'cancel' }, { text: w.yes, style: 'destructive', onPress: () => go(pick) } ])"))
-    assert.ok(door.includes('onPick={ask}'), 'a pick swaps without asking')
-    /* In the pop-up: under the knobs and the channels' words, never over them, and the new block's pop-up after. */
+    assert.ok(door.includes('onPick={swap.ask}'), 'a pick swaps without asking')
+    assert.ok(door.includes("const offered = useSwapBlock(block, elsewhere) && typeof onSwapped === 'function'"))
+    /* What the unit can add is asked for as the list comes up, never at every hold; the list says so meanwhile, and says so where it will not come. */
+    assert.ok(door.includes('const show = useCallback((on) => { setUp(on) if (!on) return setPalette((was) => (was?.length ? was : null)) swapPalette() .then((list) => setPalette(list || [])) .catch(() => setPalette([])) }, [])'))
+    assert.equal(door.split('swapPalette()').length - 1, 1)
+    assert.ok(door.includes('up={swap.up} onUp={swap.show}'))
+    assert.ok(door.includes('nothing={palette === null ? SWAP_BLOCK_READING : all.length ? NOTHING_FOUND : SWAP_BLOCK_NO_LIST}'))
+    /* Another block held starts with its own list shut and none of the last one's words. */
+    assert.ok(door.includes("useEffect(() => { setSaid('') setUp(false) }, [id])"))
+    /* In the pop-up: its own button under the knobs and the channels' words, never over them, except where it is one of the two under the pedal's card (test/gear-now.mjs). Then its list and its words are still the pop-up's, over the card. */
     const stage = flat(read('mobile/src/screens/Stage.js'))
-    assert.ok(stage.includes("const swapAny = useSwapBlock(block, elsewhere) && typeof onSwapped === 'function'"))
-    assert.equal(stage.split('{swapDoor}').length - 1, 2)
-    assert.ok(stage.indexOf('<PopKnobs block={block}') < stage.indexOf('{swapDoor}'), 'the knobs come first')
+    assert.ok(stage.includes('const swapDoor = swap.offered ? <SwapBlockDoor key={idOf(block)} swap={swap} button={beside !== swap} /> : null'))
+    const knobs = stage.slice(stage.indexOf('if (withKnobs) {'))
+    assert.ok(knobs.includes('{beside === swap ? swapDoor : null}'))
+    assert.ok(knobs.includes('{story || beside === swap ? null : swapDoor}'))
+    assert.ok(knobs.indexOf('<PopKnobs block={block}') < knobs.indexOf('{story || beside === swap ? null : swapDoor}'), 'the knobs come first')
+    assert.equal(knobs.split('{swapDoor}').length - 1, 1, 'the pop-up with the channels alone has lost its swap')
   })
 
   test('swap a pedal: NAM is pinned over the list as the amp’s blue button, only where the preset holds no NAM block, and it opens the captures', async () => {
@@ -130,6 +141,6 @@ export function run(test) {
     assert.deepEqual(menu.blocksListed(all.filter((b) => b !== nam1), kinds, 'nam 2').map((b) => b.name), ['NAM 2'])
     assert.ok(door.includes("onSwapped(r.id, r.note || '', { captures: isNam(pick) })"))
     const stage = flat(read('mobile/src/screens/Stage.js'))
-    assert.ok(stage.includes('onSwapped={(id, note, how) => { if (how?.captures) openOn.current = id onSwapped(id, note) }}'), 'the pop-up does not open the new NAM block’s captures')
+    assert.ok(stage.includes('onSwapped && ((id, note, how) => { if (how?.captures) openOn.current = id onSwapped(id, note) })'), 'the pop-up does not open the new NAM block’s captures')
   })
 }

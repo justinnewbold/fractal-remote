@@ -3,8 +3,20 @@
     {
       "date": "2026-12-31",
       "day": "31 December 2026",
-      "version": "3.0.97",
+      "version": "3.0.98",
       "lines": [
+        {
+          "text": "Hold a pedal on Play and see what it really is: a picture of the real amp, pedal or cab, its real name, and the channel you’re on. A NAM block shows its capture and who made it. Tap the card for a bigger picture and its story.",
+          "only": null
+        },
+        {
+          "text": "Change amp, over the knobs, is a list with a picture and the real name on every row, and you can search by either name. Drives and cabs have the same list, and so does Edit. The button that swaps the pedal is beside it, or under the knobs where the screen is short.",
+          "only": null
+        },
+        {
+          "text": "Amp & pedal names: about forty facts put right, and the newest speaker cabs have their real names now.",
+          "only": null
+        },
         {
           "text": "The app asks one question about sharing now, and it covers everything: your gear, how you use the app, the settings you pick and what goes wrong, with the app’s log. If you said yes before, you’re asked once more. It’s off unless you tap Yes, share, and you can change it any time in Settings → Troubleshooting.",
           "only": null

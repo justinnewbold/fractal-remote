@@ -26,9 +26,10 @@
  * every string below comes from the data files, and the only thing computed is
  * described under "voicings" and is deliberately timid about it.
  *
- * Cabinets have no lineage recorded at all, and the other families (delay,
- * reverb, chorus) have no catalog on this side yet. They say nothing rather
- * than something plausible.
+ * Cabinets have a real name each (`real`) and no longer record than that, and
+ * the reverbs, choruses, flangers and phasers have nothing: most are named
+ * for what they are, and nobody could be found who would say what the rest
+ * stand for. They say nothing rather than something plausible.
  */
 import ampTypes from '../data/amp-types.json' with { type: 'json' }
 import driveTypes from '../data/drive-types.json' with { type: 'json' }
@@ -106,6 +107,13 @@ const VOICINGS = new Set([
 const key = (name) => String(name || '').trim().toLowerCase()
 
 /**
+ * An AM4 files its compressors under 'compressor', where every other unit
+ * says 'comp'. One kind of pedal, one list.
+ */
+const KIND = { compressor: 'comp' }
+const kindOf = (slug) => KIND[slug] || slug
+
+/**
  * One index per family, built once.
  *
  * Two passes, because the voicing rule reads the first pass's answers: an amp
@@ -163,7 +171,7 @@ function indexFor(slug) {
  * should be.
  */
 export function lineageFor(slug, name) {
-  const found = indexFor(slug).get(key(name))
+  const found = indexFor(kindOf(slug)).get(key(name))
   // A model named outright, with the specific amp behind it, is the best answer
   // there is. Only a maker and no amp is worse than what the family knows.
   if (found?.basedOn) return found
@@ -185,16 +193,46 @@ export function lineageFor(slug, name) {
  * thing were ever added, and a family named "SV" would claim "SV Bass" and
  * "SVT" alike. Longest first, so "USA MK IIC++" is never answered by "USA MK
  * IIC+" and "Plexi Studio 20" is never answered by "Plexi".
+ *
+ * `also` is the same family spelled another way on another unit: what the
+ * others call "Capt Hook 1A" an AM4 calls "Captain Hook 1".
  */
 export function familyFor(slug, name) {
   const model = key(name)
-  if (!model) return null
+  return (model && familiesOf(kindOf(slug)).find(([starts]) => begins(model, starts))?.[1]) || null
+}
+
+/** `name` begins with `start`, on whole words: the whole of it, or up to a space. */
+const begins = (name, start) => name === start || name.startsWith(start + ' ')
+
+/* How each family's models begin, longest first. Written out once: a list of three hundred amps is searched by its real names at every letter typed (the phone's lib/gearNow). */
+const spellings = new Map()
+
+function familiesOf(kind) {
+  if (!spellings.has(kind)) {
+    const all = (FAMILIES[kind] || [])
+      .filter((entry) => entry.family && entry.basedOn)
+      .flatMap((entry) => [entry.family, ...(entry.also || [])].map((spelled) => [key(spelled), entry]))
+    spellings.set(kind, all.sort(([a], [b]) => b.length - a.length))
+  }
+  return spellings.get(kind)
+}
+
+/**
+ * The part of a family a model is, where one family covers more than one
+ * real amp.
+ *
+ * "Plexi 50W Jumped" and "Plexi 100W High" are one story and two amplifiers,
+ * and a card that says "100 watt" over the fifty is wrong. A family keeps the
+ * parts that differ in `variants`, by how the longer name starts, and only
+ * what differs: everything else is the family's. Longest first, as families.
+ */
+function variantFor(family, model, field) {
   let best = null
-  for (const entry of FAMILIES[slug] || []) {
-    const family = key(entry.family)
-    if (!family || !entry.basedOn) continue
-    if (model !== family && !model.startsWith(family + ' ')) continue
-    if (!best || family.length > key(best.family).length) best = entry
+  for (const v of family?.variants || []) {
+    const starts = key(v.starts)
+    if (!v[field] || !starts || !begins(model, starts)) continue
+    if (!best || starts.length > key(best.starts).length) best = v
   }
   return best
 }
@@ -240,20 +278,36 @@ export function gearLine(slug, name) {
  * amp model is one voicing of a family, and "1959SLP Treble" wants what is
  * written about the Super Lead.
  */
-const DESCRIBED = { amp: ampTypes, drive: driveTypes, cab: cabTypes }
+const byName = (catalog) => new Map(catalog.map((model) => [key(model.name), model]))
+const DESCRIBED = { amp: byName(ampTypes), drive: byName(driveTypes), cab: byName(cabTypes) }
 
 /**
- * One written field for a model: its own if it has one, else its family's.
+ * One written field for a model: its own if it has one, else its part of the
+ * family's, else the family's.
  *
- * `description` and `specs` resolve identically and there is no reason for two
- * copies of the same three lines.
+ * `real`, `description` and `specs` resolve identically and there is no reason
+ * for three copies of the same few lines.
  */
 function writtenFor(slug, name, field) {
   const model = key(name)
   if (!model) return null
-  const own = (DESCRIBED[slug] || []).find((m) => key(m.name) === model)
+  const own = DESCRIBED[kindOf(slug)]?.get(model)
   if (own?.[field]) return own[field]
-  return familyFor(slug, name)?.[field] || null
+  const family = familyFor(slug, name)
+  return variantFor(family, model, field)?.[field] || family?.[field] || null
+}
+
+/**
+ * The real thing's name, the way a player says it: "Marshall JCM800 2203".
+ *
+ * `gearLine` is the record ("100W Marshall JCM 800 2203 JMP", "Fender Narrow
+ * Panel Tweed Champ, 5F1") and is as long as it has to be. This is the
+ * heading over a picture, so it is written short, by hand, beside each one.
+ * Null where there is no real thing to name: Fractal's own designs, and the
+ * types named after what they are. Nothing is made up for those.
+ */
+export function realName(slug, name) {
+  return writtenFor(slug, name, 'real')
 }
 
 export function descriptionFor(slug, name) {
@@ -303,7 +357,8 @@ export function paragraphsOf(text) {
 export function withLineage(slug, models) {
   // Guarded on either source: wah and comp have families and no per-model
   // catalog, and guarding on the catalog alone would have skipped them whole.
-  if (!Array.isArray(models) || (!CATALOGS[slug] && !FAMILIES[slug])) return models
+  const kind = kindOf(slug)
+  if (!Array.isArray(models) || (!CATALOGS[kind] && !FAMILIES[kind])) return models
   return models.map((model) => {
     if (model?.basedOn) return model
     const found = lineageFor(slug, model?.name)

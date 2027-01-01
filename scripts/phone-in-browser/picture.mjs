@@ -67,7 +67,7 @@ await esbuild.build({
   bundle: true,
   outfile: join(work, 'out.js'),
   jsx: 'automatic',
-  loader: { '.js': 'jsx', '.cjs': 'jsx', '.png': 'dataurl', '.wav': 'dataurl' },
+  loader: { '.js': 'jsx', '.cjs': 'jsx', '.png': 'dataurl', '.jpg': 'dataurl', '.wav': 'dataurl' },
   resolveExtensions: ['.js', '.jsx', '.mjs', '.cjs', '.json'],
   define: { 'process.env.NODE_ENV': '"development"', __DEV__: 'true', 'process.env.EXPO_OS': '"ios"', global: 'window' },
   logLevel: 'error',

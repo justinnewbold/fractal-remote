@@ -1024,7 +1024,8 @@ export const AX3_NAME_COLORS_FOR_EVERYONE = true
 
 /**
  * The hold pop-up says what the channel is playing, and stays up through a
- * channel tap (lib/popNow, 30 November 2026). His account until he says.
+ * channel tap (lib/popNow, 30 November 2026; a card with the real thing's
+ * name and picture since 3.0.98, lib/gearNow). His account until he says.
  */
 /* OPEN TO EVERY ACCOUNT SINCE 2.6.8 (3 December 2026): "Let's turn on all the customer facing features that are on my account except for the layouts" (Justin). Not seen on a phone when it opened. */
 export const POP_NOW_PLAYING_FOR_EVERYONE = true

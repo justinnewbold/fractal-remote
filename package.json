@@ -1,6 +1,6 @@
 {
   "name": "fractal-remote",
-  "version": "3.0.97",
+  "version": "3.0.98",
   "private": true,
   "type": "module",
   "description": "Describe a tone, get a preset written to your Fractal device. Cloud UI over the ForgeFX device API.",
@@ -14,6 +14,7 @@
     "test": "node test/run.mjs",
     "serve": "node scripts/serve.mjs",
     "icon": "node scripts/icon.mjs",
+    "gear:thumbs": "python3 scripts/gear-thumbs.py",
     "sync:rules": "node scripts/sync-relay-rules.mjs",
     "vendor:forgefx": "node scripts/vendor-forgefx.mjs",
     "notices": "node scripts/notices.mjs",

@@ -1,14 +1,15 @@
 INSTRUCTIONS FOR GROKBOT
-Google Play Console, app "Fractal Remote". Sheet 6: replace one note for Google's reviewers, and send it.
+Google Play Console, app "Fractal Remote". Sheet 6, second version: replace one note for Google's reviewers, and send it.
 
-USE THIS SHEET ONLY AFTER GOOGLE HAS APPROVED ANDROID 3.0.80. Job 1 checks that. You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the three jobs below, in order, and nothing else. Then report back. Nothing here changes the app itself. Justin has asked for this.
+USE THIS SHEET ONLY AFTER GOOGLE HAS APPROVED ANDROID 3.0.80. It has, on December 31, 2026; Job 1 looks once more. You are working in Google Play Console (play.google.com/console) on your own computer, signed in to Justin's Play Console. Do the three jobs below, in order, and nothing else. Then report back. Nothing here changes the app itself. Justin has asked for this.
 
-WHERE THINGS STAND. Sheet 5 sent release 20 (3.0.80). Its Job 3 stopped, as it was told to, because "Sign in details" lists THREE sets of sign-in instructions and the sheet expected one. This sheet says which one to change.
+WHERE THINGS STAND. Release 20 (3.0.80) is live. The first version of this sheet stopped in Job 2, as it was told to, because it looked for a web link to keep and the note has none. No link is needed: the note below is complete as it is. That was the right thing to do, and nothing was changed.
 
 RULES. Read these first.
-1. If anything does not look the way a step says, or Play asks something this sheet does not answer: STOP THAT JOB, leave without saving ("Cancel" or "Discard changes"; if the browser asks "Leave site?", choose "Leave"), send nothing, and report what you saw. Do not guess and do not try another way.
-2. Never write down, copy or report the text of the "Any other information" box (old or new), the username, the password or the web link. For a STOP in Job 2, say only which step stopped it and why, in your own words.
+1. If anything does not look the way a step says, or Play asks something this sheet does not answer: STOP THAT JOB, leave without saving ("Discard changes", "Close" or "Cancel"; if the browser asks "Leave site?", choose "Leave"), send nothing, and report what you saw. Do not guess and do not try another way.
+2. Never write down, copy or report the text of the "Any other information" box (old or new), the username or the password. For a STOP in Job 2, say only which step stopped it and why, in your own words.
 3. Do NOT click any of these, anywhere: "Publish", "Save and publish", "Start rollout", "Start full rollout", "Save as draft", "Save for later", "Promote release", "Create new release", "Edit release", "Upload", "Remove changes from review", "Halt rollout", "Pause track", "Resume track", "Opt in", "Opt out", "Unpublish", "Delete", "Add new instructions", or anything about Wear OS, a form factor or a testing track.
+   One button that reads only "Add" is allowed, once: in Job 2, step 8, inside the editor of "Full version (review account)".
 4. Do NOT change the release, the store listing, prices, countries, the content rating, Data safety, Managed publishing, App signing, users, keys or any testing track.
 5. Do not type any email address or password anywhere.
 
@@ -22,13 +23,11 @@ JOB 1. Look first, and click nothing
 JOB 2. Sign in details: replace the note in ONE set only
 ------------------------------------------------------------
 Where: left menu "Monitor and improve" > "Policy and programs" > "App content" > "Sign in details" (formerly "App access") > "Manage".
-1. Write down the names of the sets that are listed. One of them must be "Full version (review account)". If none has that name, or two do: STOP THIS JOB.
+1. Write down the names of the sets that are listed. Last time they were "Demo, no account", "Full version (review account)" and "Wear OS watch". One of them must be "Full version (review account)". If none has that name, or two do: STOP THIS JOB.
 2. Do NOT open or change any other set. Leave them exactly as they are.
 3. Open "Full version (review account)" (the pencil, "Edit" or "Manage" on its row).
-4. Look, without changing anything: the "Username" box and the "Password" box must each have something in it (the password may show as dots). If either is EMPTY: click "Cancel" and STOP THIS JOB.
-5. In "Any other information" (it may be called "Any other instructions"), find the web link (it starts with https://). There should be exactly ONE. Copy it into your own working notes only.
-   If there is no link, or more than one: click "Cancel" and STOP THIS JOB.
-6. Replace the WHOLE text of "Any other information" with the text between the rows of equals signs below, with one change: where it says [Bluetooth video link], put the link from step 5 (and remove the square brackets).
+4. Look, without changing anything: the "Username" box and the "Password" box must each have something in it (the password may show as dots). If either is EMPTY: click "Discard changes" or "Close" and STOP THIS JOB.
+5. In "Any other information" (it may be called "Any other instructions"), select ALL the text that is there, clear it with the keyboard (never a "Delete" button), and put in the text between the rows of equals signs below, exactly as it is.
 
 ==================== APP ACCESS NOTE: COPY FROM THE NEXT LINE ====================
 This account has the full version.
@@ -46,7 +45,7 @@ Free 7-day trial: a NEW account (not this one) sees "Start 7-day free trial" on 
 
 Bluetooth, part of the full version: the phone controls an AM4, FM3, FM9, Axe-Fx III or VP4 with no computer, through a Bluetooth MIDI adapter on the unit's MIDI jacks, or a USB cable into the phone. Settings (the gear, top right) → My rig → Bluetooth. The row is there only on a device with both MIDI and Bluetooth LE, so an emulator without them does not show it. Tap a unit, then Connect. Only then does Android ask for Nearby devices (Location on Android 11 and older, which Android needs to find a Bluetooth device; the app never reads where the phone is).
 
-Edit over Bluetooth or a USB cable, on any of those units: once connected, Play → Edit turns knobs, changes models, switches blocks on and off, picks a block's channel and its list settings, and Saves over the preset the unit is on. Edit chain moves, adds and removes blocks, Clear this preset empties one, and Quick build fills an empty preset. Rename, Copy channel, modifiers, the cab picker, the looper's buttons, the unit's metronome click and an FM3's Footswitches page work there too, where the unit has them. It talks only to the unit, through no server. A video of Bluetooth on a real AM4: [Bluetooth video link]
+Edit over Bluetooth or a USB cable, on any of those units: once connected, Play → Edit turns knobs, changes models, switches blocks on and off, picks a block's channel and its list settings, and Saves over the preset the unit is on. Edit chain moves, adds and removes blocks, Clear this preset empties one, and Quick build fills an empty preset. Rename, Copy channel, modifiers, the cab picker, the looper's buttons, the unit's metronome click and an FM3's Footswitches page work there too, where the unit has them. It talks only to the unit, through no server.
 
 NAM and TONE3000: on an Axe-Fx III, a VP4, an AM4 with firmware 3.00 or an FM9 with firmware 13.00, holding a NAM block on Play, or Settings → TONE3000, opens TONE3000 (tone3000.com, a third-party library of NAM captures) to search, preview and get a capture onto the unit. Searching and TONE3000's own sign-in page work in the demo, with a free TONE3000 account (this review account is not one); Preview and Get need a real unit with a NAM block. Settings → My rig → TONE3000 signs out of it, and so does the app's own Sign out.
 
@@ -61,14 +60,15 @@ Backups (Settings → My rig → Backups), Restore preset in Edit and the AM4's 
 Only on the developer's own account: Settings has Developer pages (messages, customers, sales, trials, giving access, app health, testing tools) and a switch for his other app, Axiom; and Play has menus on a held scene or preset name that are still being finished. No other account sees them, this one included: the Developer pages are checked by the server, and the rest go by the account signed in.
 ==================== APP ACCESS NOTE: STOP AT THE LINE ABOVE ====================
 
-7. BEFORE saving, check all four:
+6. BEFORE keeping it, check all three:
    a. It begins with: This account has the full version.
    b. It ends with: and the rest go by the account signed in.
-   c. There is no square bracket [ or ] anywhere in it.
-   d. The link from step 5 is in it once, right after the words "A video of Bluetooth on a real AM4:".
-   If any is not so (for example the end is cut off, or Play says "too long"): click "Cancel" and STOP THIS JOB.
-8. Look again at "Username" and "Password": both must still have something in them. If either is now empty: click "Cancel" and STOP THIS JOB.
-9. Click "Apply" (or "Save" / "Update") on that set, then "Save" on the Sign in details page if it has one.
+   c. "This account has the full version." is in it only ONCE (so nothing of the old text is left above or below).
+   If any is not so (for example the end is cut off, or Play says "too long"): click "Discard changes", then "Close", and STOP THIS JOB.
+7. Look again at "Username" and "Password": both must still have something in them. If either is now empty: click "Discard changes", then "Close", and STOP THIS JOB.
+8. Click the button that keeps your change on this set. Last time this editor had three buttons, "Close", "Add" and "Discard changes": "Add" is the one. (If it reads "Apply", "Save" or "Update" today, that is the one.)
+9. Look at the list of sets again. It must have the SAME sets as in step 1, the same number of them, with the same names. If there is one more than before, or a name is different: leave without saving and STOP THIS JOB.
+10. If the Sign in details page itself has a "Save" button, click it.
 If this job stopped: skip Job 3.
 
 ------------------------------------------------------------
@@ -83,6 +83,6 @@ Where: left menu "Publishing overview".
 REPORT BACK TO JUSTIN
 ------------------------------------------------------------
 1. Job 1: which release is live, and the two lists.
-2. Job 2: the names of the sets; whether the username and password boxes had something in them before and after (yes or no only); whether the four checks passed; whether you saved. Never the box's text, the link, the username or the password.
+2. Job 2: the names of the sets; whether the username and password boxes had something in them before and after (yes or no only); whether the three checks passed; which button you clicked in step 8, and whether the page had a "Save". Never the box's text, the username or the password.
 3. Job 3: the list before sending, the exact words of the button you pressed, and what is under "Changes in review" afterwards.
 4. Anything that did not look the way this sheet said.

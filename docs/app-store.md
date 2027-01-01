@@ -4699,6 +4699,15 @@ details" lists three sets of instructions now, and sheet 5 stops at more than
 one. So the note Google has is 3.0.0's (sheet 4 stopped before that job too, so
 nothing in it speaks of a service). docs/play-console/sheet-6-reviewer-note.txt
 replaces it, in the set named "Full version (review account)" and no other.
+ITS FIRST VERSION STOPPED TOO (GrokBot, 31 December 2026, nothing changed): it
+looked for a web link to keep and the note Google has holds none. So the second
+version puts the note in without its sentence about the video; Google approved
+3.0.80 with no link there. What GrokBot found on that page, for the next sheet:
+the sets are "Demo, no account", "Full version (review account)" and "Wear OS
+watch"; the username and the password box of the second both hold something; and
+the editor's three buttons are "Close", "Add" and "Discard changes" (no Apply,
+Save or Update), so "Add" is what keeps a change, and the list is counted again
+after it.
 
 ### Before it can go to either store
 
@@ -4805,6 +4814,8 @@ shelf (docs/shelf/README.md), and not in the build that goes out.
 ### Google Play App access, 3.0.80
 
 The whole note, in place of 3.0.0's, in docs/play-console/sheet-5-release.txt.
+SHEET 6 PUTS IT IN WITHOUT ITS SENTENCE ABOUT THE VIDEO (above), and the next
+version's note starts from that.
 What changed: a VP4 is driven as an AM4 for every account (3.0.23), so
 nothing leaves it out; and after the NAM paragraph, the watch
 (store/google-play/wear-drafts.md's, shorter, with the phone kept unlocked)

@@ -39,7 +39,7 @@ import ampTypes from '../data/amp-types.json' with { type: 'json' }
 import driveTypes from '../data/drive-types.json' with { type: 'json' }
 import cabTypes from '../data/cab-types.json' with { type: 'json' }
 import effectFamilies from '../data/effect-lineage.json' with { type: 'json' }
-import { lineageFor } from './lineage.js'
+import { lineageFor, realName } from './lineage.js'
 
 /**
  * Plain alphabetical, the way a dictionary is.
@@ -75,7 +75,7 @@ function fromCatalog(slug, list) {
     out.push({
       slug,
       name,
-      gear: found?.basedOn || found?.manufacturer || null,
+      gear: found?.basedOn || found?.manufacturer || realName(slug, name),
       basedOn: found?.basedOn || null,
       manufacturer: found?.manufacturer || null
     })
@@ -106,8 +106,8 @@ function fromFamilies(slug) {
 export const GEAR_FAMILIES = [
   { key: 'amp', label: 'Amps' },
   { key: 'drive', label: 'Drives' },
-  /* `lineage: false` — these are named after what they are, so there is no
-     "based on" to be missing and nothing to apologise for. */
+  /* `lineage: false` — most of these are named after what they are, so one
+     with no real name is missing nothing and has nothing to apologise for. */
   { key: 'cab', label: 'Cabs', lineage: false },
   { key: 'wah', label: 'Wahs' },
   { key: 'comp', label: 'Compressors' },
@@ -191,7 +191,7 @@ function fromRoster(slug, models) {
     out.push({
       slug,
       name,
-      gear: found?.basedOn || found?.manufacturer || null,
+      gear: found?.basedOn || found?.manufacturer || realName(slug, name),
       basedOn: found?.basedOn || null,
       manufacturer: found?.manufacturer || null
     })

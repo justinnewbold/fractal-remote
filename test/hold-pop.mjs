@@ -123,8 +123,11 @@ export function run(test) {
     /* WITHOUT THE KNOBS: today's sheet, to the letter. The one return after the knobs' own. Its one line since (the amp's own on and off, test/amp-on-off.mjs) draws nothing but on an AM4's amp, for an account AMP_ON_OFF_FOR_EVERYONE opens it to. */
     const today = `  return (
     <Sheet open={!!block && channels?.length > 1} onClose={onClose} onTouchesOver={touchOver} title={name} note="Channel" beside={keep.button} head={keep.notes}>
-      {ampDoor}
-      {libraryDoor}
+      {ampSwap.offered ? <AmpSwapDoor swap={ampSwap} /> : null}
+      {library.offered ? <Tone3000Door n={library.n} onPress={() => setBrowsing(true)} /> : null}
+      {cameCard}
+      {/* An AM4's NAM block whose knobs the app does not have, so no place in Edit for its Capture button: it is here, over its channels (components/HeldCapture). */}
+      {library.offered ? <HeldCapture block={block} /> : null}
       {ampOnOff ? <AmpOnOff block={block} height={AMP_ON_OFF_TALL} /> : null}
       <View style={{ flexDirection: 'row', gap: space.sm }} accessibilityRole="radiogroup">
         {(channels || []).map((ch) => (
@@ -155,12 +158,12 @@ export function run(test) {
 
     /* WITH THEM: the knobs scroll in the sheet, the channels are its foot (always on screen), and it holds still under a held knob. */
     const withKnobs = sheet.slice(sheet.indexOf('if (withKnobs) {'), sheet.lastIndexOf('return ('))
-    assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note="Knobs and channel"\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+still=\{held\}\s+onTouchesOver=\{touchOver\}\s+foot=\{/)
+    assert.match(withKnobs, /<Sheet\s+open=\{!!block && channels\?\.length > 1\}\s+onClose=\{onClose\}\s+title=\{name\}\s+note=\{story \? STORY_NOTE : KNOBS_NOTE\}\s+beside=\{keep\.button\}\s+head=\{keep\.notes\}\s+tall\s+page=\{story\}\s+still=\{held\}\s+onTouchesOver=\{touchOver\}\s+foot=\{/)
     const foot = withKnobs.slice(withKnobs.indexOf('foot={'), withKnobs.indexOf('<PopKnobs'))
     assert.match(foot, /accessibilityRole="radiogroup"/)
     assert.match(foot, /<Press\s+key=\{ch\}\s+grow\s+label=\{ch\}\s+height=\{POP_CHANNEL_TALL\}\s+tone="live"\s+on=\{block\?\.channel === ch\}\s+accessibilityLabel=\{`Channel \$\{ch\}`\}\s+onPress=\{\(\) => \{\s+touchOver\(\)\s+onPick\(ch\)\s+\}\}\s+\/>/, 'the channels under the knobs are not the same buttons, doing the same thing (and saying the pop-up is in use: lib/popSaved)')
     assert.ok(!/<PopKnobs/.test(foot), 'the knobs are in the foot, so they would never scroll')
-    assert.match(withKnobs, /<PopKnobs block=\{block\} onScrollLock=\{holdStill\} \/>/)
+    assert.match(withKnobs, /<PopKnobs block=\{block\} onScrollLock=\{holdStill\} slim=\{slim\} beside=\{beside\} story=\{story\} onStory=\{setStory\} \/>/)
     /* A hold nothing has renewed is let go of (23 November 2026): a knob says it has the finger at every move, and the sheet stops holding still 2.5 s after the last such word, whatever became of the knob's release. */
     assert.match(stage, /const HELD_STALE_MS = 2500/)
     assert.match(sheet, /const holdStill = useCallback\(\(on\) => \{\s+heldAt\.current = Date\.now\(\)\s+setHeld\(on\)\s+\}, \[\]\)/)
@@ -172,8 +175,8 @@ export function run(test) {
 
     /* The sheet itself: `still` stops its scroll and nothing else, and a sheet without it scrolls as it did. */
     const shared = flat(read('mobile/src/components/Sheet.js'))
-    assert.match(shared, /export default function Sheet\(\{ open, onClose, title, note, beside = null, head, foot, tall = false, fill = false, wide = null, still = false, scrollKey = undefined, locked = false, onTouchesOver = null, children \}\)/)
-    assert.match(shared, /<ScrollView key=\{scrollKey\} contentContainerStyle=\{\{ padding: space\.lg, paddingTop: head \? space\.sm : space\.lg, gap: space\.md \}\} keyboardShouldPersistTaps="handled" keyboardDismissMode=\{fill \? 'on-drag' : 'none'\} scrollEnabled=\{!still\} onTouchEnd=\{onTouchesOver \? \(e\) => e\.nativeEvent\.touches\.length === 0 && onTouchesOver\(\) : undefined\} onTouchCancel=\{onTouchesOver \? \(\) => onTouchesOver\(\) : undefined\} > \{children\} <\/ScrollView>/)
+    assert.match(shared, /export default function Sheet\(\{ open, onClose, title, note, beside = null, head, foot, tall = false, fill = false, wide = null, still = false, scrollKey = undefined, page = undefined, locked = false, onTouchesOver = null, children \}\)/)
+    assert.match(shared, /<ScrollView key=\{scrollKey\} ref=\{scroller\} contentContainerStyle=\{\{ padding: space\.lg, paddingTop: head \? space\.sm : space\.lg, gap: space\.md \}\} keyboardShouldPersistTaps="handled" keyboardDismissMode=\{fill \? 'on-drag' : 'none'\} scrollEnabled=\{!still\} onTouchEnd=\{onTouchesOver \? \(e\) => e\.nativeEvent\.touches\.length === 0 && onTouchesOver\(\) : undefined\} onTouchCancel=\{onTouchesOver \? \(\) => onTouchesOver\(\) : undefined\} > \{children\} <\/ScrollView>/)
     assert.equal((code(read('mobile/src/components/Sheet.js')).match(/\bstill\b/g) || []).length, 2, '`still` does something more than hold the scroll')
   })
 
@@ -208,36 +211,35 @@ export function run(test) {
 
     /*
      * BARE, in Edit's block view. The pop-up draws it as the panel (no name's row or Color, no Copy channel, no
-     * on/off button: test/two-sides.mjs holds those three) and hands it no channels, so Edit's own channel row
-     * is not drawn. `bare` takes out the rest: no model list and no cab state are asked for, so there is no
-     * model and no IR picker to draw, and the Level is left to Edit.
+     * on/off button, and the card that says what the block is on: test/two-sides.mjs holds those) and hands it
+     * no channels, so Edit's own channel row is not drawn. `bare` takes out the rest: the list of models waits
+     * for the knobs, no IR picker is drawn and none of its names are asked for, and the Level is left to Edit.
      */
     const edit = code(read('mobile/src/screens/Edit.js'))
     const panel = edit.slice(edit.indexOf('export function BlockPanel('), edit.indexOf('function BlockColour('))
     assert.match(panel, /onUndoSaid,\s+bare = false,\s+overBle = false,\s+panel = false,[^]*?onModelInfo = null,\s+onHoldKnob = null\n\}\) \{/)
-    assert.match(panel, /\{channels\?\.length > 1 && !tidy \? \(\s+<View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>\s+\{channels\.map\(/, 'Edit’s channel row is drawn with no channels handed to it')
-    assert.match(panel, /bare \? \[\] : blockTypes\(block\.slug\)\.catch\(\(\) => \[\]\)/, 'the pop-up’s knobs wait for the model list')
-    assert.match(panel, /setCab\(c\)\s+if \(bare && popModelFor\(\{ slug: block\.slug, type: p\?\.type \}\)\)\s+blockTypes\(block\.slug\)\s+\.then\(\(list\) => \{\s+if \(!stop\) setModels\(list \|\| \[\]\)\s+\}\)\s+\.catch\(\(\) => \{\}\)/, 'the pop-up’s models are not asked for after its knobs')
-    assert.match(panel, /const popPick = popNow && models\.length > 0 && popModelFor\(\{ slug: block\.slug, type \}\)/)
+    assert.match(panel, /const channelRow =\s+channels\?\.length > 1 && !tidy \? \(\s+<View style=\{\{ flexDirection: 'row', gap: space\.sm \}\}>\s+\{channels\.map\(/, 'Edit’s channel row is drawn with no channels handed to it')
+    assert.match(panel, /bare \? null : blockTypes\(block\.slug\)\.catch\(\(\) => \[\]\)/, 'the pop-up’s knobs wait for the model list')
+    assert.match(panel, /setCab\(c\)\s+if \(bare && \(c \|\| \(p\?\.type\?\.name && block\.slug !== 'cab'\)\)\)\s+blockTypes\(block\.slug\)\s+\.then\(\(list\) => \{\s+if \(stop\) return\s+setModels\(list \|\| \[\]\)\s+setListed\(true\)\s+\}\)\s+\.catch\(\(\) => !stop && setListed\(true\)\)/, 'the pop-up’s models are not asked for after its knobs')
     assert.match(panel, /onPick=\{\(m\) => swap\(m\.value, m\.name\)\}/, 'the pop-up changes a model by a way of its own')
-    assert.match(panel, /setModels\(t \|\| \[\]\)/)
-    assert.match(panel, /\{models\.length && !modelUp && !popPick \? \(\s+<View style=\{\{ gap: space\.sm \}\}>\s+<Press\s+caption="Model"/, 'the model is drawn with no models to choose from')
-    assert.match(panel, /const c = bare \? null : block\.slug === 'cab' \? await readCab\(\(\) => cabState\(eid\), p\) : null/, 'the pop-up asks for the cab state')
+    assert.match(panel, /setModels\(t \|\| \[\]\)\s+setListed\(!!t\)/)
+    assert.match(panel, /\{models\.length && !modelUp && !carded \? \(\s+<View style=\{\{ gap: space\.sm \}\}>\s+<Press\s+caption="Model"/, 'the model is drawn with no models to choose from')
+    /* A cab's state is read in the pop-up too, since the card names the cab by it; its IR picker is not. */
+    assert.match(panel, /const c = block\.slug === 'cab' \? await readCab\(\(\) => cabState\(eid\), p\) : null/)
+    assert.match(panel, /if \(!cab \|\| bare \|\| irsAsked\.current\) return/, 'the pop-up asks for the unit’s IR names')
     assert.match(panel, /const irList = cab && block\.slug === 'cab' && irs \? irBanks\(cab, irs, \{ named: params \}\) : \[\]/)
     assert.match(panel, /\{irHere && irList\.length \? \(/)
     assert.match(panel, /\{level && !bare \? \(/, 'the pop-up draws the Level')
-    /* And `bare` is read in those three places only (and the effect that reads the block, which asks again if it changes). */
-    /* And once more where the tidier Edit's one row is ruled out for a bare view, which draws no name and no on and off. */
+    /* And where the tidier Edit's one row is ruled out for a bare view, which draws no name and no on and off. */
     assert.match(panel, /const tidy = tidyOn && !panel && !bare && !knobless\n/)
     /* And where a NAM block's one line about what is left to the unit is ruled out for a bare view, which is the knobs only (lib/gen3Catalog NAM_ON_THE_UNIT; test/bluetooth.mjs holds the line itself). */
-    assert.match(panel, /const namOnUnit = block\.slug === 'nam' && !knobless && !bare\n/)
+    assert.match(panel, /const namOnUnit = block\.slug === 'nam' && !knobless && !bare && !picksCapture\n/)
     /* And the block's list settings (lib/editSettings) are not in the pop-up, which is knobs over channels and nothing else. */
     assert.match(panel, /const settings = settingsOn && !bare && !knobless \? blockSettings\(enums, block\.slug\) : \[\]\n/)
     /* And the Output block's scene levels (lib/sceneLevel), left to Edit as its Level is. */
     assert.match(panel, /const sceneRows = sceneRowsFor\(block\.slug, params, levelsOpen && !bare\)\n/)
-    /* And once for the line that says what the channel plays, which is the pop-up's alone (lib/popNow, his account until its switch). */
-    assert.match(panel, /const popNow = usePopNow\(\) && bare\n/)
-    assert.equal(panel.match(/\bbare\b/g).length, 11, '`bare` changes something else in Edit’s block view')
+    /* Those, and the effect that reads the block, which asks again if it changes. */
+    assert.equal(panel.match(/\bbare\b/g).length, 10, '`bare` changes something else in Edit’s block view')
     /* The knobs themselves, and the pages, are not behind `bare` at all: the same lines Edit draws. */
     assert.match(panel, /\{pages\.length > 1 \? \(\s+<SideScroll/)
     assert.match(panel, /<KnobCell\s+key=\{p\.id\}\s+p=\{p\}\s+value=\{valueOf\(p\)\}/)

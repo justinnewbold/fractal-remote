@@ -16,10 +16,12 @@
  * fold opened or any wide window there was no way to them from Play.
  *
  * This is those same three, by the same hooks and so the same switches and
- * the same rules for where each is offered, for the panel to draw: `over`
- * the knobs, `under` them, and `page`, TONE3000's page, which takes the
- * knobs' place while it is up, as it does in the pop-up. Nothing here
- * reaches a unit by itself: each door does what it does in the pop-up.
+ * the same rules for where each is offered, for the panel to draw: `beside`,
+ * the one whose button goes next to Change amp under the block's card
+ * (`besideChange`, which the pop-up asks too), `over` the card, `under` the
+ * knobs, and `page`, TONE3000's page, which takes the knobs' place while it
+ * is up, as it does in the pop-up. Nothing here reaches a unit by itself:
+ * each door does what it does in the pop-up.
  *
  * A swap puts another block where the held one was, and the panel follows
  * its block (BlockSide KnobsFollow closes it when the block has gone), so
@@ -31,23 +33,55 @@
 import { useEffect, useState } from 'react'
 
 import { idOf } from '../lib/device'
+import { hasCard } from '../lib/gearNow'
 import { noteEdited } from '../lib/rig'
+import { T3K_QUICK } from '../lib/tone3000Words'
+import { useSlimCard } from '../lib/useSlimCard'
 import AmpOnOff, { useAmpOnOff } from './AmpOnOff'
 import { AmpSwapDoor, useAmpSwap } from './AmpToNam'
 import { NowPlayingCard } from './SentCard'
-import { SwapBlockDoor, useSwapBlock } from './SwapBlock'
-import { Tone3000Door, Tone3000InPop, useTone3000Door } from './Tone3000Quick'
+import { SwapBlockDoor, useSwapDoor } from './SwapBlock'
+import { Tone3000InPop, useTone3000Door } from './Tone3000Quick'
 
 /* The NAM block an amp was just swapped for: its panel opens on TONE3000's page. */
 let straight = null
 
+/**
+ * The button next to the one that changes the model, under a held block's
+ * card: the swap for NAM on an amp, TONE3000 on a NAM block, and on every
+ * other the swap for another pedal, which the first two have under their
+ * knobs. Null for a block with no card, whose swap is under its knobs too;
+ * and with a slim card (lib/gearNow slimCard) every swap is, which leaves
+ * the knobs their room. TONE3000 stays: a NAM block has no row of pages.
+ */
+export const besideChange = ({ slug, amp, library, browse, swap, slim = false }) =>
+  !hasCard(slug) ? null : library.offered ? { label: T3K_QUICK, onPress: browse } : slim ? null : amp.offered ? amp : swap.offered ? swap : null
+
 export function usePanelDoors(block, { blocks = null, elsewhere = false, onMove = null } = {}) {
-  const moves = typeof onMove === 'function'
+  const slim = useSlimCard(false)
   const library = useTone3000Door(block, null)
   const [browsing, setBrowsing] = useState(false)
   const [came, setCame] = useState('')
-  const ampSwap = useAmpSwap(block) && moves
-  const anySwap = useSwapBlock(block, elsewhere) && moves
+  const amp = useAmpSwap(
+    block,
+    onMove &&
+      ((id) => {
+        straight = id
+        onMove(id)
+      })
+  )
+  const swap = useSwapDoor({
+    block,
+    blocks,
+    elsewhere,
+    onSwapped:
+      onMove &&
+      ((id, note, how) => {
+        /* A NAM block swapped in: its panel opens on its captures, as after the amp's swap. */
+        if (how?.captures) straight = id
+        onMove(id)
+      })
+  })
   /* The amp's own on and off, where its pedal on Play is its boost (components/AmpOnOff): the panel, like the pop-up, has no other. */
   const ampOnOff = useAmpOnOff(block)
   useEffect(() => {
@@ -76,41 +110,27 @@ export function usePanelDoors(block, { blocks = null, elsewhere = false, onMove 
             setBrowsing(false)
           }}
         />
-      ),
-      over: null,
-      under: null
+      )
     }
   }
+  const beside = besideChange({ slug: block?.slug, amp, library, browse: () => setBrowsing(true), swap, slim })
+  const swapDoor = swap.offered ? <SwapBlockDoor key={idOf(block)} swap={swap} button={beside !== swap} /> : null
   return {
-    page: null,
-    over:
-      ampOnOff || ampSwap || library.offered ? (
-        <>
-          {ampOnOff ? <AmpOnOff block={block} height={44} /> : null}
-          {ampSwap ? (
-            <AmpSwapDoor
-              block={block}
-              onSwapped={(id) => {
-                straight = id
-                onMove(id)
-              }}
-            />
-          ) : null}
-          {library.offered ? <Tone3000Door n={library.n} onPress={() => setBrowsing(true)} /> : null}
-          {library.offered && came ? <NowPlayingCard line={came} unit={library.unit} /> : null}
-        </>
-      ) : null,
-    under: anySwap ? (
-      <SwapBlockDoor
-        key={block ? idOf(block) : 'none'}
-        block={block}
-        blocks={blocks}
-        onSwapped={(id, note, how) => {
-          /* A NAM block swapped in: its panel opens on its captures, as after the amp's swap. */
-          if (how?.captures) straight = id
-          onMove(id)
-        }}
-      />
-    ) : null
+    slim,
+    beside,
+    over: (
+      <>
+        {ampOnOff ? <AmpOnOff block={block} height={44} /> : null}
+        {beside === amp ? <AmpSwapDoor swap={amp} button={false} /> : null}
+        {beside === swap ? swapDoor : null}
+        {library.offered && came ? <NowPlayingCard line={came} unit={library.unit} /> : null}
+      </>
+    ),
+    under: (
+      <>
+        {amp.offered && beside !== amp ? <AmpSwapDoor swap={amp} /> : null}
+        {beside === swap ? null : swapDoor}
+      </>
+    )
   }
 }

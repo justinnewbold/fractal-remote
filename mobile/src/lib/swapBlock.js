@@ -97,6 +97,8 @@ export const pinShows = (pinned, find = '') => {
 export const SWAP_NAM_LABEL = 'Swap for a NAM block'
 export const swapNamSub = (name) => `Puts a NAM block in ${name ? `${name}’s` : 'this block’s'} place, then opens the captures to choose one`
 export const SWAP_BLOCK_LABEL = 'Swap for another pedal'
+/** The same on a button half as wide, beside the one that changes the pedal's model. */
+export const SWAP_BLOCK_SHORT = 'Swap pedal'
 export const swapBlockSub = (name) => `Puts another block in ${name || 'this block'}’s place`
 export const swapBlockTitle = (name) => `Swap ${name || 'this block'} for…`
 export const SWAP_BLOCK_NOTE = 'Pick the block that takes its place'

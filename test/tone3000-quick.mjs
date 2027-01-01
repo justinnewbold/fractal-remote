@@ -149,23 +149,22 @@ export function run(test) {
     const sheet = stage.slice(stage.indexOf('function ChannelSheet('), stage.indexOf('export const DOWN_DIM'))
     assert.match(sheet, /const library = useTone3000Door\(withKnobs \? block : null, withKnobs \? null : block\)/)
     /* Nothing is drawn where it is not offered: no button, and the page cannot be up. */
-    assert.match(sheet, /const libraryDoor = library\.offered \? \( <> <Tone3000Door n=\{library\.n\} onPress=\{\(\) => setBrowsing\(true\)\} \/>/)
     assert.match(sheet, /if \(browsing && library\.offered\) \{/)
-    /* Twice: over the knobs, and over the channels of the pop-up that has no knobs, where only an AM4's NAM block is offered it (lib/tone3000Quick doorBlock). */
-    assert.equal((sheet.match(/\{libraryDoor\}/g) || []).length, 2)
-    assert.match(sheet, /note="Channel" beside=\{keep\.button\} head=\{keep\.notes\}> \{ampDoor\} \{libraryDoor\} \{ampOnOff \? <AmpOnOff block=\{block\} height=\{AMP_ON_OFF_TALL\} \/> : null\} <View/)
-    /* Over the knobs, in the pop-up that has them: "on top of it have it say tone 3000". */
-    assert.match(sheet, /\{libraryDoor\} <PopKnobs block=\{block\} onScrollLock=\{holdStill\} \/>/)
+    /* Over the knobs, in the pop-up that has them, "on top of it have it say tone 3000": one of the two buttons under the block's card (components/PanelDoors besideChange, run by test/gear-now.mjs). */
+    assert.match(sheet, /const beside = withKnobs \? besideChange\(\{ slug: block\.slug, amp: ampSwap, library, browse: \(\) => setBrowsing\(true\), swap, slim \}\) : null/)
+    /* And over the channels of the pop-up that has no knobs, where only an AM4's NAM block is offered it (lib/tone3000Quick doorBlock). */
+    assert.match(sheet, /note="Channel" beside=\{keep\.button\} head=\{keep\.notes\}> \{ampSwap\.offered \? <AmpSwapDoor swap=\{ampSwap\} \/> : null\} \{library\.offered \? <Tone3000Door n=\{library\.n\} onPress=\{\(\) => setBrowsing\(true\)\} \/> : null\} \{cameCard\} \{library\.offered \? <HeldCapture block=\{block\} \/> : null\} \{ampOnOff \? <AmpOnOff block=\{block\} height=\{AMP_ON_OFF_TALL\} \/> : null\} <View/)
     /* The page is in the SAME pop-up (same title, same way out, open on the same condition), with the channels put away while it is up. */
     assert.match(sheet, /<Sheet open=\{!!block && channels\?\.length > 1\} onClose=\{onClose\} title=\{name\} note=\{keep\.landed \? SAVED_NOTE : CAPTURES_NOTE\} head=\{keep\.landed \? null : keep\.answer\} tall scrollKey="library" > <Tone3000InPop id=\{library\.id\} n=\{library\.n\} from=\{library\.from\} onBack=\{\(line\) => \{ setCame\(line\) setBrowsing\(false\) \}\} \/> <\/Sheet>/)
     /* It is one sheet, so each of its two pages starts at its own top: left where a long list was scrolled to, the knobs came up blank. */
     const sheetSrc = flat(code(read('mobile/src/components/Sheet.js')))
-    assert.match(sheetSrc, /<ScrollView key=\{scrollKey\} contentContainerStyle=/)
-    assert.match(sheetSrc, /still = false, scrollKey = undefined, locked = false, onTouchesOver = null, children \}\)/)
+    assert.match(sheetSrc, /<ScrollView key=\{scrollKey\} ref=\{scroller\} contentContainerStyle=/)
+    assert.match(sheetSrc, /still = false, scrollKey = undefined, page = undefined, locked = false, onTouchesOver = null, children \}\)/)
     /* Another block held, or the pop-up closed, starts on the knobs with nothing said. */
     assert.match(sheet, /useEffect\(\(\) => \{ const straight = openOn\.current !== null && openOn\.current === library\.id if \(library\.id !== null\) openOn\.current = null setBrowsing\(straight\) setCame\(''\) \}, \[library\.id\]\)/)
     /* And what the block said it is playing is over the knobs when a Get hands them back. */
-    assert.match(sheet, /\{came \? <NowPlayingCard line=\{came\} unit=\{library\.unit\} \/> : null\}/)
+    assert.match(sheet, /const cameCard = library\.offered && came \? <NowPlayingCard line=\{came\} unit=\{library\.unit\} \/> : null/)
+    assert.match(sheet, /\{story \? null : cameCard\} <PopKnobs /)
     /* Play's own file holds the door and nothing of TONE3000's: no client, no card, no words of its own. */
     const src = code(read('mobile/src/screens/Stage.js'))
     assert.deepEqual([...src.matchAll(/from '([^']*[Tt]one3000[^']*)'/g)].map((m) => m[1]), ['../components/Tone3000Quick'])
@@ -301,7 +300,7 @@ export function run(test) {
     /* The same door as Play's pop-up, by the same rule (a NAM block, an account it is open to): the picker is handed the block it is drawn for. */
     assert.match(picker, /import \{ Tone3000Door, Tone3000InPop, useTone3000Door \} from '\.\/Tone3000Quick'/)
     assert.match(picker, /const library = useTone3000Door\(block\)/)
-    assert.match(edit, /<CapturePicker slot=\{capture\.slot\} choosing=\{capturing\} disabled=\{!!restoring \|\| capturing !== null \|\| rereading\} onPick=\{pickCapture\} block=\{block\} onChanged=\{captureChanged\} \/>/)
+    assert.match(edit, /<CapturePicker half=\{carded\} slim=\{slim\} slot=\{capture\.slot\} choosing=\{capturing\} disabled=\{!!restoring \|\| capturing !== null \|\| rereading\} onPick=\{pickCapture\} block=\{block\} onChanged=\{captureChanged\} \/>/)
     /* Over the list ("they see the ones they've already downloaded but then they can also click tone 3000 from that"), and nothing where it is not offered. */
     assert.match(picker, /<View style=\{\{ gap: space\.sm \}\}> \{library\.offered \? <Tone3000Door n=\{library\.n\} onPress=\{browse\} \/> : null\} \{came \? <NowPlayingCard line=\{came\} unit=\{library\.unit\} \/> : null\} \{reading \? <Note>\{reading\}<\/Note> : null\}/)
     assert.equal((picker.match(/<Tone3000Door /g) || []).length, 1)
@@ -533,7 +532,7 @@ export function run(test) {
   test('tone3000 quick: after a Get the pop-up has Save beside its title, the app’s own Save with its warning, as after any change made in the pop-up', () => {
     const stage = flat(read('mobile/src/screens/Stage.js'))
     assert.match(stage, /const keep = useSaveAfterGet\(came\)/, 'Save is not keyed to what a Get handed back')
-    assert.match(stage, /note="Knobs and channel" beside=\{keep\.button\} head=\{keep\.notes\}/, 'Save is not beside the title of the pop-up with the knobs')
+    assert.match(stage, /note=\{story \? STORY_NOTE : KNOBS_NOTE\} beside=\{keep\.button\} head=\{keep\.notes\}/, 'Save is not beside the title of the pop-up with the knobs')
     const hook = flat(read('mobile/src/components/SaveAfterGet.js'))
     assert.match(hook, /useEffect\(\(\) => \{ if \(came\) noteEdited\(\) \}, \[came\]\)/, 'a Get does not mark the preset changed')
     assert.match(hook, /const pending = !!unsaved && unsaved\.number === preset\?\.number/, 'Save is offered for another preset, or not after a knob turned in the pop-up')

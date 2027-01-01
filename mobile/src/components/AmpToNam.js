@@ -4,29 +4,34 @@
  * the preset, says what the unit did, and hands the NAM block's id back so
  * the pop-up can become that block's, with its captures open.
  */
-import { useState } from 'react'
-import { Alert, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Alert } from 'react-native'
 
 import { color } from '../lib/theme'
 import { useFm9Nam } from '../lib/bluetooth'
-import { ampToNamFor, SWAP_LABEL, SWAP_SUB, swapAsk, SWAPPING } from '../lib/ampToNam'
+import { idOf } from '../lib/device'
+import { ampToNamFor, SWAP_LABEL, SWAP_SHORT, SWAP_SUB, swapAsk, SWAPPING } from '../lib/ampToNam'
 import { swapAmpForNam, useAmpToNam } from '../lib/ampToNamHere'
 import { useRig } from '../lib/rig'
 import { sheetUp } from '../lib/sheetsUp'
 import Note from './Note'
 import Press from './Press'
 
-/** Whether the block held is offered the swap. */
-export function useAmpSwap(block) {
+/**
+ * The swap for the block held: whether it is `offered`, its button under the
+ * amp's card (`label`, `busy`, `onPress`), and what it had to say. Kept by
+ * whoever draws the pop-up or the panel and not by the button, which is among
+ * knobs drawn afresh at every channel and scene.
+ */
+export function useAmpSwap(block, onSwapped) {
   const allowed = useAmpToNam()
   const slug = useRig((s) => s.deviceSlug)
   const fm9Nam = useFm9Nam()
-  return ampToNamFor(allowed, block, slug, fm9Nam)
-}
-
-export function AmpSwapDoor({ block, onSwapped }) {
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState('')
+  /* Another block held: the last one's words are not this one's. */
+  const id = block ? idOf(block) : null
+  useEffect(() => setSaid(''), [id])
   const go = async () => {
     setBusy(true)
     setSaid('')
@@ -49,10 +54,15 @@ export function AmpSwapDoor({ block, onSwapped }) {
       { text: w.yes, style: 'destructive', onPress: go }
     ])
   }
+  return { offered: typeof onSwapped === 'function' && ampToNamFor(allowed, block, slug, fm9Nam), label: busy ? SWAPPING : SWAP_SHORT, busy, said, onPress: ask }
+}
+
+/** The swap's own button, over a held amp's channels; or (`button` false) only what it has to say, over the card whose button it is. */
+export function AmpSwapDoor({ swap, button = true }) {
   return (
-    <View style={{ gap: 8 }}>
-      <Press label={busy ? SWAPPING : SWAP_LABEL} sub={SWAP_SUB} tone="live" inkColor={color.live} subInk={color.live} height={56} disabled={busy} onPress={ask} />
-      {said ? <Note tone="warn">{said}</Note> : null}
-    </View>
+    <>
+      {button ? <Press label={swap.busy ? SWAPPING : SWAP_LABEL} sub={SWAP_SUB} tone="live" inkColor={color.live} subInk={color.live} height={56} disabled={swap.busy} onPress={swap.onPress} /> : null}
+      {swap.said ? <Note tone="warn">{swap.said}</Note> : null}
+    </>
   )
 }
