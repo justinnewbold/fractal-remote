@@ -8,6 +8,7 @@ import { color, font, radius, space } from '../lib/theme'
 import { NOT_CONNECTED } from '../lib/relay-rules'
 import { sceneColor } from '../lib/sceneColors'
 import { thud } from '../lib/feedback'
+import { TUNER_HOLD_HINT, TUNER_HOLD_SAYS } from '../lib/tunerWhere'
 import { STAGE_GAP, STAGE_TOP, STAGE_TUNER, STAGE_VIEW_DONE, STAGE_VIEW_NAME, bigType, stageNext, stagePlan, stageShares, stageTempo } from '../lib/stageView'
 import { NOTES_NAME } from '../lib/songNotes'
 import { countUse } from '../lib/countUse'
@@ -72,6 +73,8 @@ export default function StageView({
   tunerHere = tunerOn,
   tuning = null,
   onTuner,
+  /* What a hold on it does while the tuner shows on the unit alone (lib/tunerWhereHere useTunerHold), or nothing. */
+  onTunerHold,
   /* The link to the rig is down, and how far Play dims for it. */
   down = false,
   dim = 0.35,
@@ -111,6 +114,20 @@ export default function StageView({
   const faded = down ? { opacity: dim } : null
   const hue = Number.isInteger(scene) ? sceneColor(scene, presetNumber) : null
   const tempo = stageTempo(bpm)
+  /* Shown on the unit alone, the lit button says how to bring the tuner back here, as Play's does (lib/tunerWhere). Not while it is off: the line makes the button wider, and the tempo has the room beside it. */
+  const tunerButton = tunerOffered ? (
+    <Press
+      label={tunerOn ? 'Stop tuner' : 'Tuner'}
+      under={tunerOn && onTunerHold ? TUNER_HOLD_SAYS : undefined}
+      height={STAGE_TOP}
+      tone="live"
+      on={tunerOn}
+      onPress={onTuner}
+      onLongPress={onTunerHold}
+      accessibilityHint={onTunerHold ? TUNER_HOLD_HINT : undefined}
+      style={tunerOn ? undefined : faded}
+    />
+  ) : null
 
   /* Previous or Next: down an edge (`tall`), or one of two wide buttons in a row. Dim, never dead, with nowhere to go: the press is Play's, and Play says why. */
   const stepButton = (by, can, words, edge) => (
@@ -248,7 +265,7 @@ export default function StageView({
                   ) : null}
                 </View>
                 {notes ? <Press label={NOTES_NAME} height={STAGE_TOP} tone="signal" on={notesUp} onPress={() => setNotesUp((up) => !up)} /> : null}
-                {tunerOffered ? <Press label={tunerOn ? 'Stop tuner' : 'Tuner'} height={STAGE_TOP} tone="live" on={tunerOn} onPress={onTuner} style={tunerOn ? undefined : faded} /> : null}
+                {tunerButton}
               </View>
               {tunerHere ? <TunerStrip reading={tuning} down={down} tall={STAGE_TUNER} /> : null}
               {words}
@@ -309,7 +326,7 @@ export default function StageView({
             ) : null}
           </View>
           {notes ? <Press label={NOTES_NAME} height={STAGE_TOP} tone="signal" on={notesUp} onPress={() => setNotesUp((up) => !up)} /> : null}
-          {tunerOffered ? <Press label={tunerOn ? 'Stop tuner' : 'Tuner'} height={STAGE_TOP} tone="live" on={tunerOn} onPress={onTuner} style={tunerOn ? undefined : faded} /> : null}
+          {tunerButton}
         </View>
 
         {/* ------------------------------------------------------ the tuner, as a strip */}

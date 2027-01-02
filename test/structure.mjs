@@ -6880,7 +6880,7 @@ export function run(test) {
     const flatPhone = phone.replace(/\s+/g, ' ')
     for (const [end, text, heads] of [
       ['browser', flatWeb, ['<SetupGroup title="My rig" hint={pairSaid}>', '<SetupGroup title="Help" hint={HELP_HINT}>', '<SetupGroup title="Developer" hint={DEVELOPER_HINT_BROWSER}', '<SetupGroup title="Appearance" hint={PLAY_SCREEN_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', '{ACCOUNT_LINE}', '<SetupRow key="link" title={PAIR_TITLE} status={pairSaid}']],
-      ['phone', flatPhone, ['<Group title="My rig" hint={pairStatus}>', '<Group title="Help" hint={HELP_HINT}>', '<Group title="Developer" hint={DEVELOPER_HINT}>', '<Group title="Appearance" hint={PLAY_SCREEN_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', ': ACCOUNT_LINE}', '<SetupRow title={PAIR_TITLE} status={pairStatus}']]
+      ['phone', flatPhone, ['<Group title="My rig" hint={pairStatus}>', '<Group title="Help" hint={HELP_HINT}>', '<Group title="Developer" hint={DEVELOPER_HINT}>', /* The phone's own line there, which names the tuner: the browser has no such choice (lib/tunerWhere). */ '<Group title="Appearance" hint={APPEARANCE_HINT}>', 'status={TROUBLE_LINE}', 'status={FEEDBACK_LINE}', 'status={REPLAY_LINE}', 'status={FOOTSWITCHES_LINE}', 'status={SMALL_PRINT_LINE}', ': ACCOUNT_LINE}', '<SetupRow title={PAIR_TITLE} status={pairStatus}']]
     ]) {
       for (const head of heads) assert.ok(text.includes(head), `the ${end}’s Settings does not draw ${head}`)
     }

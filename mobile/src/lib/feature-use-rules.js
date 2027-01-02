@@ -84,6 +84,7 @@ export const USES = Object.freeze([
   { key: 'setlists-button', group: 'play', name: 'Setlists', starts: 'press Setlists ' },
   { key: 'edit-button', group: 'play', name: 'Edit', lines: ['press Edit'] },
   { key: 'tuner-button', group: 'play', name: 'Tuner', lines: ['press Tuner'] },
+  { key: 'tuner-hold', group: 'play', name: 'Hold Tuner (show it in the app)', lines: ['hold Tuner', 'hold Stop tuner'] },
   { key: 'tap', group: 'play', name: 'Tap', lines: ['press Tap'] },
   { key: 'type-tempo', group: 'play', name: 'Hold Tap (type a tempo)', lines: ['hold Tap'] },
   { key: 'volume', group: 'play', name: 'Volume', lines: ['press Volume'] },

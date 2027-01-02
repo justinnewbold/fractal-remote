@@ -145,7 +145,7 @@ import { LAPTOP_REST, laptopNext } from './src/lib/duoLaptop'
 import { useLaptopFold } from './src/lib/duoLaptopHere'
 import { TunerSide } from './src/components/Tuner'
 import TunerOnUnit from './src/components/TunerOnUnit'
-import { useTunerLetsGo, useTunerWhere } from './src/lib/tunerWhereHere'
+import { showTunerHere, useTunerLetsGo, useTunerWhere } from './src/lib/tunerWhereHere'
 import { PLAY_ON_RIGHT, keepPlayOnRight, readPlayOnRight } from './src/lib/sidesKeep'
 import Paywall from './src/screens/Paywall'
 import { checkOwner, linkAccount, linkNewAccount, poseAsNewCustomer, startPurchases, trialOnOffer, unlinkAccount, usePurchase } from './src/lib/purchases'
@@ -720,9 +720,7 @@ export default function App() {
    */
 
   const caps = useRig(ofCaps)
-  /* Whether the unit's tuner is on: for the tuner's side, with two sides up. */
-  const tunerOn = useRig(ofTunerOn)
-  /* And whether it is drawn here, or shown on the unit alone (lib/tunerWhere): only one drawn here borrows a side. */
+  /* Whether the unit's tuner is on, and drawn here or shown on the unit alone (lib/tunerWhere): only one drawn here borrows a side. */
   const tunerAt = useTunerWhere()
   const tunerHere = tunerAt === 'both'
   useTunerLetsGo(tunerAt)
@@ -1060,8 +1058,8 @@ export default function App() {
     tunerOffered: (demo || link.link === 'connected') && caps?.tuner !== false,
     notesOffered: notesOffered({ allowed: notesAllowed, source: sourceFor(rigSlug), lists: listsFor(rigSlug) })
   })
-  /* A tool picked from that list, or brought back by Two sides: the tuner by turning it on, which opens its side (above); the rest by their screen. */
-  const openTool = (tool) => (tool === 'tuner' ? writeTuner(!(tunerOn && !tunerHere)) : setScreen(tool))
+  /* A tool picked from that list, or brought back by Two sides: the tuner by turning it on here (never on the unit alone, which would leave that half as it was), which opens its side (above); the rest by their screen. */
+  const openTool = (tool) => (tool === 'tuner' ? showTunerHere() : setScreen(tool))
   const closeSide = () => setScreen('stage')
   /*
    * THE iPHONE DUO'S OWN EXTRAS (lib/duoExtras), his account only, behind
@@ -2684,7 +2682,6 @@ function Arrived({ picked }) {
 }
 
 const ofCaps = (s) => s.capabilities
-const ofTunerOn = (s) => s.tunerOn
 /* The gate's answer from the unit (readFailed, above): a failed read, or the computer saying it has no unit. */
 const ofReadEnded = (s) => s.error || (s.unit === 'missing' ? 'no unit' : null)
 

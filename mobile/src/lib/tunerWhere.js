@@ -59,6 +59,22 @@ export function tunerWhere({ on = false, only = false, slug = '', unitTuner = nu
   return answered ? 'both' : 'wait'
 }
 
+/**
+ * HOLDING THE TUNER BUTTON BRINGS IT BACK HERE. "How do I get the tuner to show
+ * back on the screen? … Maybe we need to do a tap and hold on the tuner button
+ * to switch that … right now it's confusing" (Justin, 1 January 2027): with
+ * the unit alone chosen, nothing on Play said so, or said where to change it.
+ * Now the button says what a hold does, whether it is lit or not, and a hold
+ * puts the choice back to both and opens the tuner if it was off.
+ *
+ * Only where the tuner is not here: everywhere else there is nothing to hold
+ * for, so a slow press stays a press (components/Press). `at` is tunerWhere's.
+ */
+export const tunerHoldShows = ({ at = 'off', only = false, slug = '', demo = false } = {}) => only === true && !demo && unitTunes(slug) && at !== 'both'
+/** On the button, under its word (short: a third of a small phone), and as a screen reader says it. */
+export const TUNER_HOLD_SAYS = 'Hold to show here'
+export const TUNER_HOLD_HINT = 'Hold to show the tuner here'
+
 /* An AM4 lets go of a tuner opened from outside after about this long with nobody keeping it up, and the app keeps none up once it has been off the screen (rig keepUnitTuner, bleWire keepUnitTuner). */
 export const LETS_GO_MS = 15_000
 /**
@@ -76,11 +92,13 @@ export const tunerWhereWords = (name) => {
   if (!name) return { both: 'App and unit', only: 'Unit only' }
   return { both: name.length > 4 ? 'Both' : `App and ${name}`, only: `${name} only` }
 }
-/** Under the choice on the tuner itself, since choosing the unit alone puts the choice away with it. */
-export const TUNER_WHERE_BACK = 'You can change this in Settings → Appearance too.'
+/** Under the choice on the tuner itself, since choosing the unit alone puts the tuner away, and the choice with it. */
+export const tunerWhereBack = (name) => `If you pick ${tunerWhereWords(name).only}, hold the Tuner button to bring it back here.`
 /** Under the choice in Settings, for each. */
 export const TUNER_WHERE_BOTH_SAYS = 'The tuner opens here and on the unit.'
-export const TUNER_WHERE_ONLY_SAYS = 'The Tuner button turns on the unit’s own tuner and stays lit until you tap it again. If the unit’s tuner can’t open from here, the tuner shows here instead.'
+export const TUNER_WHERE_ONLY_SAYS = 'The Tuner button turns on the unit’s own tuner. Hold it to bring the tuner back here. If the unit’s tuner can’t open, the tuner shows here anyway.'
+/** The line under Appearance in Settings while it is shut: the phone app's own, since the browser's Appearance has no such choice (shared/settings-words PLAY_SCREEN_HINT). Nothing there named the tuner, and the choice was not found. */
+export const APPEARANCE_HINT = 'Tiles, colors, tuner, light or dark'
 /** On the tuner, where the unit alone was chosen and it is drawn here all the same, with nothing else said of why. */
 export const tunerHereInstead = (name) => `The ${name || 'unit'}’s own tuner didn’t open, so the tuner is showing here.`
 /** Off Play, with the tuner on the unit alone: where it is, beside Stop tuner. */

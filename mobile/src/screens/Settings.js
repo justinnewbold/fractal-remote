@@ -86,7 +86,7 @@ import WearStays from '../components/WearStays'
 import WatchCheck from '../components/WatchCheck'
 import BluetoothUnits from '../components/BluetoothUnits'
 import TunerWhere from '../components/TunerWhere'
-import { TUNER_WHERE_BOTH_SAYS, TUNER_WHERE_ONLY_SAYS, unitTunes } from '../lib/tunerWhere'
+import { APPEARANCE_HINT, TUNER_WHERE_BOTH_SAYS, TUNER_WHERE_ONLY_SAYS, unitTunes } from '../lib/tunerWhere'
 import { useTunerOnly } from '../lib/tunerWhereHere'
 import LineUp from '../components/LineUp'
 import { useWatchPages } from '../lib/watchPages'
@@ -158,7 +158,6 @@ import {
   FEEDBACK_LINE,
   FOOTSWITCHES_LINE,
   HELP_HINT,
-  PLAY_SCREEN_HINT,
   REPLAY_LINE,
   SMALL_PRINT_LINE,
   TROUBLE_LINE,
@@ -1151,7 +1150,7 @@ export default function Settings({
           ) : null}
 
           {/* Last: "Move the Play Screen section down to the bottom of the list." */}
-          <Group title="Appearance" hint={PLAY_SCREEN_HINT}>
+          <Group title="Appearance" hint={APPEARANCE_HINT}>
             {/* What Play shows: it was a round button on Play's own top bar (components/PlayLayout). */}
             {layoutRow.open ? <SetupRow title={LAYOUT_TITLE} status={layoutRow.line} onPress={() => setPage('layout')} /> : null}
             <SetupRow
@@ -1168,7 +1167,7 @@ export default function Settings({
             {/* Where the tuner shows, for a unit whose own can come up with it, or with none linked to say. */}
             {unitTunes(rigSlug) || !deviceName ? (
               <View style={{ paddingVertical: space.md, paddingHorizontal: space.md }}>
-                <TunerWhere says={tunerOnly ? TUNER_WHERE_ONLY_SAYS : TUNER_WHERE_BOTH_SAYS} />
+                <TunerWhere row says={tunerOnly ? TUNER_WHERE_ONLY_SAYS : TUNER_WHERE_BOTH_SAYS} />
               </View>
             ) : null}
             {/* Play read from a stand: its way in on every screen, since only a big window has room for it in the top bar. */}

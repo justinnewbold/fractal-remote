@@ -112,7 +112,8 @@ import { presetTag } from '../lib/colourPage'
 import { tagEdge } from '../components/PresetTag'
 import { shortBlock } from '../lib/shortName'
 import { useWatchBridge, watchHow, watchPaired } from '../lib/watchBridge'
-import { useTunerWhere } from '../lib/tunerWhereHere'
+import { TUNER_HOLD_HINT, TUNER_HOLD_SAYS } from '../lib/tunerWhere'
+import { useTunerHold, useTunerWhere } from '../lib/tunerWhereHere'
 import { WEAR_TIP_TITLE, onWear } from '../lib/wearHere'
 import { useSiriPlay } from '../lib/siri'
 import { findLooper } from '../lib/looper'
@@ -478,6 +479,8 @@ export default function Stage({
   /* Whether the tuner is drawn here, or shown on the unit alone (lib/tunerWhere): the button says it is on either way. */
   const tunerAt = useTunerWhere()
   const tunerHere = tunerAt === 'both'
+  /* What a hold on the Tuner button does while the tuner shows on the unit alone: brings it back here. */
+  const tunerHold = useTunerHold()
   const bpm = useRig(ofBpm)
   const device = useRig(ofSlug)
   /* On an AM4, what its amp's boost is: the amp's pedal shows it (lib/am4-boost). */
@@ -1745,6 +1748,7 @@ export default function Stage({
     onOpenSetlists,
     caps,
     tunerOn,
+    tunerHold,
     onOpenEdit,
     bpm,
     setTyping
@@ -2864,6 +2868,7 @@ export default function Stage({
           tunerHere={tunerHere}
           tuning={tuning}
           onTuner={() => writeTuner(!tunerOn)}
+          onTunerHold={tunerHold}
           down={down}
           dim={DOWN_DIM}
           notes={songNotes && setlistOn(source, lists) !== null}
@@ -2939,6 +2944,7 @@ function PlayFoot({
   onOpenSetlists,
   caps,
   tunerOn,
+  tunerHold,
   onOpenEdit,
   bpm,
   setTyping
@@ -2992,10 +2998,14 @@ function PlayFoot({
       label={tunerOn ? 'Stop tuner' : 'Tuner'}
       /* The longer words have the button to themselves: with the picture beside them they ran to its edge on a phone. */
       icon={tunerOn ? undefined : tunerIcon}
+      /* For the line under it, below, and given with or without that line: a button learns its width as it is first drawn (Press `fit`), which is before the unit is known. */
+      fit="line"
       tone="live"
       on={tunerOn}
       height={foot}
       onPress={() => writeTuner(!tunerOn)}
+      /* Chosen to show on the unit alone (lib/tunerWhere): nothing of it is on this screen, so the button says how to bring it back. */
+      {...(tunerHold ? { onLongPress: tunerHold, under: TUNER_HOLD_SAYS, accessibilityHint: TUNER_HOLD_HINT } : null)}
       style={tunerOn ? undefined : dimmed}
     />
   ) : null

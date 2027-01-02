@@ -3,9 +3,9 @@ import { AppState } from 'react-native'
 
 import { logDebug } from './debugLog'
 import { useDemo } from './demo'
-import { useRig, writeTuner } from './rig'
+import { getState, useRig, writeTuner } from './rig'
 import { sync, watch } from './store'
-import { loadTunerOnly, saveTunerOnly, tunerWhere, unitLetGo } from './tunerWhere'
+import { loadTunerOnly, saveTunerOnly, tunerHoldShows, tunerWhere, unitLetGo } from './tunerWhere'
 
 /* The device's half of lib/tunerWhere: the choice as kept, and where the tuner is now for the rig on screen. */
 const readOnly = () => loadTunerOnly(sync)
@@ -22,6 +22,23 @@ const ofAnswered = (s) => s.tunerAnswered
 /** lib/tunerWhere tunerWhere, for the rig on screen. */
 export function useTunerWhere() {
   return tunerWhere({ on: useRig(ofOn), only: useTunerOnly(), slug: useRig(ofSlug), unitTuner: useRig(ofUnitTuner), answered: useRig(ofAnswered), demo: useDemo() })
+}
+
+/**
+ * The tuner on this screen, now and from now on: the choice put back to both
+ * if it was the unit alone, and the tuner opened if it was off. What a hold on
+ * Play's Tuner button does, and Tuner picked for the other half in Split
+ * View's list, which is somebody asking for it on the screen.
+ */
+export function showTunerHere() {
+  if (readOnly()) setTunerOnly(false)
+  return getState().tunerOn ? undefined : writeTuner(true)
+}
+
+/** What holding the Tuner button does for the rig on screen, or undefined where there is nothing to hold for (lib/tunerWhere tunerHoldShows). */
+export function useTunerHold() {
+  const offered = tunerHoldShows({ at: useTunerWhere(), only: useTunerOnly(), slug: useRig(ofSlug), demo: useDemo() })
+  return offered ? showTunerHere : undefined
 }
 
 /**

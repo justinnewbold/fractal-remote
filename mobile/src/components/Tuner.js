@@ -18,7 +18,7 @@ import { NOT_CONNECTED } from '../lib/relay-rules'
 import { deviceNoun } from '../lib/device-word'
 import { TUNER_MUTES } from '../lib/twoSides'
 import { useDemo } from '../lib/demo'
-import { TUNER_WHERE_BACK, tunerHereInstead, unitTunes } from '../lib/tunerWhere'
+import { tunerHereInstead, tunerWhereBack, unitTunes } from '../lib/tunerWhere'
 import { useTunerOnly } from '../lib/tunerWhereHere'
 
 const ofUnitTuner = (s) => s.unitTuner
@@ -291,7 +291,7 @@ export function TunerPane({ dial, reading, on, onClose, down = false, tapToClose
       {own?.button ? <Press label={own.button} height={TAP} tone="signal" onPress={giveUnitTuner} style={{ alignSelf: 'stretch' }} /> : null}
 
       <Press label="Stop tuner" height={TAP} tone="live" onPress={onClose} style={{ alignSelf: 'stretch' }} />
-      {chooses ? <TunerWhere middle says={instead ? tunerHereInstead(unitName) : TUNER_WHERE_BACK} /> : null}
+      {chooses ? <TunerWhere middle says={instead ? tunerHereInstead(unitName) : tunerWhereBack(unitName)} /> : null}
       {tapToClose ? <Text style={{ color: color.silkFaint, fontSize: font.micro }}>Tap anywhere to close</Text> : null}
       {footnote ? <Text style={{ color: color.silkFaint, fontSize: font.micro, textAlign: 'center' }}>{footnote}</Text> : null}
     </View>
