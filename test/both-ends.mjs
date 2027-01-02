@@ -3747,7 +3747,7 @@ export function run(test) {
     assert.match(press, /accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style=\{MEASURE\}/, 'the unseen copy that is measured can be read out by a screen reader')
     /* The chevron gives way, the rows stay level at any text size, and a new name is never drawn first at the last one's size. */
     assert.match(press, /\{icon && !bare \? <Picture/, 'Previous is cut on a narrow phone rather than drawn without its chevron')
-    assert.match(press, /const rowTall = fit \? Math\.max\(PICTURE, TALL\.get\(labelKey\) \|\| 0\) : undefined/, 'a fitted Previous sits lower than Next at a larger text size')
+    assert.match(press, /const rowTall = fitWord \? Math\.max\(PICTURE, TALL\.get\(labelKey\) \|\| 0\) : undefined/, 'a fitted Previous sits lower than Next at a larger text size')
     assert.match(press, /minHeight: rowTall/)
     assert.match(press, /const lineWaits = fit && under !== undefined && !NAMES\.has\(underKey\)/, 'a new name is drawn at the last one’s size until it is measured')
     assert.match(press, /opacity: lineWaits \? 0 : 1,/)

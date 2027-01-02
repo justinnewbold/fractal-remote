@@ -14,6 +14,8 @@ export const Text = React.forwardRef(function Text({ allowFontScaling = true, ad
   const out = { ...asked }
   if (asked.fontSize || !inside) out.fontSize = (asked.fontSize || 14) * by
   if (asked.lineHeight) out.lineHeight = asked.lineHeight * by
+  /* One line reaching into its button's side padding (Press `under`): the web holds it to the padding's width, which a phone does not, and drew it short and to the left. */
+  if (asked.marginHorizontal < 0) out.maxWidth = 'none'
   React.useLayoutEffect(() => {
     const el = own.current
     if (!el || !adjustsFontSizeToFit || !rest.numberOfLines) return

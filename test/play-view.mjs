@@ -231,7 +231,7 @@ export function run(test) {
     assert.match(bar, /const PHOTO = 30 /, 'the photo is not the size of the round of glass behind the speaker and the gear')
     const settings = flat('mobile/src/screens/Settings.js')
     const looks = settings.slice(settings.indexOf('<Group title="Appearance"'), settings.indexOf("{page === 'account' ? ("))
-    assert.match(looks, /^<Group title="Appearance" hint=\{PLAY_SCREEN_HINT\}> \{\s*\} \{layoutRow\.open \? <SetupRow title=\{LAYOUT_TITLE\} status=\{layoutRow\.line\} onPress=\{\(\) => setPage\('layout'\)\} \/> : null\} <SetupRow title="Tiles & scenes"/, 'Layout is not first under Appearance, or is drawn for an account without it')
+    assert.match(looks, /^<Group title="Appearance" hint=\{APPEARANCE_HINT\}> \{\s*\} \{layoutRow\.open \? <SetupRow title=\{LAYOUT_TITLE\} status=\{layoutRow\.line\} onPress=\{\(\) => setPage\('layout'\)\} \/> : null\} <SetupRow title="Tiles & scenes"/, 'Layout is not first under Appearance, or is drawn for an account without it')
     assert.match(settings, /\{page === 'layout' && layoutRow\.open \? \( <> \{head\(LAYOUT_TITLE, 'back'\)\} <PlayLayout frame=\{frame\} \/> <\/> \) : null\}/)
     assert.match(settings, /const layoutRow = useLayoutRow\(frame\)/)
     assert.match(flat('mobile/src/components/PlayLayout.js'), /export function useLayoutRow\(frame\) \{ const open = usePlayViews\(\) const \{ view, place \} = usePicked\(frame\) return \{ open, line: viewWord\(view, place\) \} \}/)

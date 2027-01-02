@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Image, PixelRatio, Pressable, Text, View } from 'react-native'
 
 import { color, font, radius, space, TAP } from '../lib/theme'
@@ -111,6 +111,11 @@ export default function Press({
    * is drawn without the picture whenever that draws it bigger: the
    * chevron goes before the word shrinks, because the word is what says
    * which way the button goes (shared/line-fit.mjs fitStep).
+   *
+   * `fit="line"` fits the line alone and draws the word as it is drawn
+   * without `fit`: Play's Tuner, whose line comes and goes. It is given
+   * always, not with the line, because a button learns its width as it is
+   * first drawn.
    */
   fit = false,
   /*
@@ -242,14 +247,25 @@ export default function Press({
   const besideSizes = besideKeys
     .filter((k) => LABELS.has(k))
     .map((k) => fitStep({ box, pad: space.md, border: BORDER, gap: space.sm, picture: PICTURE, pictures: (icon ? 1 : 0) + (after ? 1 : 0), word: LABELS.get(k), size: labelSize }).label.size)
-  const own = step ? step.label : { size: labelSize, fits: true }
+  const fitWord = fit && fit !== 'line'
+  const own = fitWord ? step.label : { size: labelSize, fits: true }
   const word = besideSizes.length ? { ...own, size: Math.min(own.size, ...besideSizes) } : own
-  const bare = step ? step.bare : false
+  const bare = fitWord ? step.bare : false
   const line = step ? step.line : { size: font.micro, fits: true }
   /* A new name is drawn once it is measured, never first at the last one's size: its line keeps its height, so nothing moves. */
   const lineWaits = fit && under !== undefined && !NAMES.has(underKey)
   /* The row is as tall as the label at its usual size, so a fitted word sits level with an unfitted one beside it at any text size. */
-  const rowTall = fit ? Math.max(PICTURE, TALL.get(labelKey) || 0) : undefined
+  const rowTall = fitWord ? Math.max(PICTURE, TALL.get(labelKey) || 0) : undefined
+  /*
+   * A HOLD IS NEVER A PRESS AS WELL. As the finger lifts, React Native asks
+   * only whether the button STILL has a hold (Pressability, `onLongPress !=
+   * null`), so a button whose hold took itself away was pressed too: Play's
+   * Tuner, held to bring the tuner back here, has nothing left to hold for,
+   * and the press turned the tuner straight off again. So the hold is
+   * remembered until just after its own finger has lifted, which is when that
+   * press would come.
+   */
+  const held = useRef(false)
 
   return (
     <Pressable
@@ -259,8 +275,15 @@ export default function Press({
       accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPress={() => {
+        if (held.current) return
         haptic?.()
         fire(`press ${said(caption, label)}`, onPress, use)
+      }}
+      onPressOut={() => {
+        if (held.current)
+          setTimeout(() => {
+            held.current = false
+          }, 0)
       }}
       /* A hold is a different thing from a press, and RN keeps them apart: a
          press that becomes a hold never fires onPress. Only wired when asked
@@ -268,6 +291,7 @@ export default function Press({
       onLongPress={
         onLongPress
           ? () => {
+              held.current = true
               haptic?.()
               fire(`hold ${said(caption, label)}`, onLongPress, use ? `${use}-hold` : undefined)
             }
@@ -330,8 +354,8 @@ export default function Press({
           <Text
             numberOfLines={1}
             /* A last guard where a system text size grows text faster than its size (Android 14's large scales): never below the floor. */
-            adjustsFontSizeToFit={fit || undefined}
-            minimumFontScale={fit ? Math.min(1, STEP_WORD_LEAST / word.size) : undefined}
+            adjustsFontSizeToFit={fitWord || undefined}
+            minimumFontScale={fitWord ? Math.min(1, STEP_WORD_LEAST / word.size) : undefined}
             style={{
               color: inkOn && on && !disabled ? inkOn : wordInk,
               fontSize: word.size,

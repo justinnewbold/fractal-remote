@@ -12,8 +12,12 @@ export const WHATS_NEW = [
   {
     "date": "2027-01-01",
     "day": "1 January 2027",
-    "version": "3.0.99",
+    "version": "3.1.0",
     "lines": [
+      {
+        "text": "Tuner set to show on your unit only? Hold the Tuner button to bring it back to the app. The button says so now, and picking Tuner in Split View brings it back too. The setting is also easier to spot: Settings → Appearance, Show the tuner on.",
+        "only": null
+      },
       {
         "text": "Through a computer or a Raspberry Pi, your first tap after you come back to the app goes through right away now. With more than one computer on your account, taps made in the first few seconds were thrown away.",
         "only": null

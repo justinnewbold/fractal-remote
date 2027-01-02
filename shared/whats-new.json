@@ -4,8 +4,9 @@
   "days": [
     {
       "date": "2027-01-01",
-      "version": "3.0.99",
+      "version": "3.1.0",
       "lines": [
+        "Tuner set to show on your unit only? Hold the Tuner button to bring it back to the app. The button says so now, and picking Tuner in Split View brings it back too. The setting is also easier to spot: Settings → Appearance, Show the tuner on.",
         "Through a computer or a Raspberry Pi, your first tap after you come back to the app goes through right away now. With more than one computer on your account, taps made in the first few seconds were thrown away.",
         "With more than one computer on your account, a pedal, scene or preset tapped while the app was still reconnecting went to all of them, so it could change your other units too. Now it only goes to the unit you’re on."
       ]

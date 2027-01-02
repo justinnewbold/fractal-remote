@@ -233,6 +233,8 @@ export function run(test) {
       '../lib/songNotes',
       '../lib/stageView',
       '../lib/theme',
+      /* Two sentences: what a hold on its Tuner button does (lib/tunerWhere), which Play hands it. */
+      '../lib/tunerWhere',
       './Press',
       './SongNotes',
       './Tile',
@@ -247,7 +249,7 @@ export function run(test) {
     assert.match(v, /<Press label=\{STAGE_VIEW_DONE\} height=\{STAGE_TOP\} onPress=\{onDone\} /)
     assert.match(v, /\{down \? \( <Text [^>]*>\s*\{NOT_CONNECTED\}\s*<\/Text> \) : tempo \? \(/)
     assert.match(v, /const faded = down \? \{ opacity: dim \} : null/)
-    assert.match(v, /\{tunerOffered \? <Press label=\{tunerOn \? 'Stop tuner' : 'Tuner'\} /)
+    assert.match(v, /const tunerButton = tunerOffered \? \( <Press label=\{tunerOn \? 'Stop tuner' : 'Tuner'\} /)
     assert.match(v, /\{tunerHere \? <TunerStrip reading=\{tuning\} down=\{down\} tall=\{STAGE_TUNER\} \/> : null\}/)
     assert.match(v, /onPress=\{\(\) => \{ thud\(\) countUse\(by < 0 \? 'previous' : 'next'\) onStep\?\.\(by\) \}\}/)
     assert.match(v, /onPress=\{\(\) => onScene\?\.\(i\)\}/)

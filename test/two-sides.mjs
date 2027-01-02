@@ -228,8 +228,8 @@ export function run(test) {
     const app = code(read('mobile/App.js'))
     const stage = code(read('mobile/src/screens/Stage.js'))
     const tuner = code(read('mobile/src/components/Tuner.js'))
-    /* Picked from a bar, or brought back: by turning the tuner on, never by a tuner screen with the unit off. */
-    assert.match(app, /const openTool = \(tool\) => \(tool === 'tuner' \? writeTuner\(!\(tunerOn && !tunerHere\)\) : setScreen\(tool\)\)\n/)
+    /* Picked from a bar, or brought back: by turning the tuner on here (test/tuner-where.mjs runs showTunerHere), never by a tuner screen with the unit off. */
+    assert.match(app, /const openTool = \(tool\) => \(tool === 'tuner' \? showTunerHere\(\) : setScreen\(tool\)\)\n/)
     assert.match(app, /onPick=\{openTool\}/)
     /* (Two sides, in the top bar with Play alone on a big screen: the tool that was beside it, or the list.) */
     assert.match(app, /onTwo=\{sideKept \? \(\) => openTool\(sideKept\) : \(\) => setSideList\('play'\)\}/)
