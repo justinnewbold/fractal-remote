@@ -3932,11 +3932,10 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
    * nothing it could use (other blocks than the status read's among them),
    * it is not asked again on this connection.
    *
-   * NOT PROVEN ON A UNIT: no FM3, FM9 or Axe-Fx III has answered this read
-   * down its MIDI jack through an adapter (the answers on record came over
-   * USB to a computer), and an Axe-Fx III's answer has never been seen; the
-   * phone reads it as an FM9's. The check against the status read is what
-   * keeps a wrong reading off the screen.
+   * SEEN ON AXE-FX IIIs, through adapters on their MIDI jacks (Justin's, 1
+   * December 2026, and two customers'), not yet on an FM3 or an FM9 that way
+   * (their answers on record came over USB to a computer). The check against
+   * the status read is what keeps a wrong reading off the screen.
    */
   const orderKept = new Map()
   let orderMisses = 0
@@ -4140,7 +4139,7 @@ function createBleWireFor({ send, unit, catalog = [], methods, clock, log, remem
         orderMissed('the grid read for the block order came back with nothing')
         return null
       }
-      /* Its answer as it came, once a connection: what settles its layout on a unit nobody has read it from (an Axe-Fx III's never has been). */
+      /* Its answer as it came, once a connection: what settles its layout on a unit. It was in a customer's log that rows 5 and 6 were found (lib/gen3-grid SHUNT_BIT). */
       if (!orderAnswerSaid) {
         orderAnswerSaid = true
         say(`the grid’s answer for the block order, as it came: ${toHex(got.frame)}`)

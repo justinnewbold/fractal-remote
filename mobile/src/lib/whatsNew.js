@@ -10,6 +10,17 @@ export const SHOWN_IN_APP = 10
 
 export const WHATS_NEW = [
   {
+    "date": "2027-01-02",
+    "day": "2 January 2027",
+    "version": "3.1.1",
+    "lines": [
+      {
+        "text": "On an FM9 or Axe-Fx III over Bluetooth, a preset with five or six effects side by side shows its pedals in your unit’s own order now, as every other preset already did.",
+        "only": null
+      }
+    ]
+  },
+  {
     "date": "2027-01-01",
     "day": "1 January 2027",
     "version": "3.1.0",

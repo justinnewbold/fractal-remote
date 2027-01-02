@@ -3,6 +3,13 @@
   "shownInApp": 10,
   "days": [
     {
+      "date": "2027-01-02",
+      "version": "3.1.1",
+      "lines": [
+        "On an FM9 or Axe-Fx III over Bluetooth, a preset with five or six effects side by side shows its pedals in your unit’s own order now, as every other preset already did."
+      ]
+    },
+    {
       "date": "2027-01-01",
       "version": "3.1.0",
       "lines": [

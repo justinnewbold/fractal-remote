@@ -10,8 +10,9 @@
  * them back as the same grid: scratch runs of forgefx-midi at the pinned
  * commit decoded `makeDump`'s frames with parsePresetDump, decodeRawPatch
  * and decodeGen3Body, and `makeLive`'s with parseGen3GridLayout (an FM3's
- * whole, an FM9's as far as its seven id bits go), on the day this was
- * written; test/gen3-grid.mjs pins their digests so a change here shows.
+ * whole, a six-row unit's as far as its seven id bits go, cables and all
+ * since 2 January 2027), on the day this was written; test/gen3-grid.mjs
+ * pins their digests so a change here shows.
  *
  * A cell is `{ row, col, effectId, fromRows }`, rows and columns from zero;
  * an effectId of 1024 or more is a shunt, as the unit files one.
@@ -104,13 +105,13 @@ export function makeDump(model, cells, { name = 'TEST', chunks = MODEL_CHUNKS[mo
 
 /**
  * The frame a unit answers the live grid read with, holding this grid.
- * `rowBit` is the bit of a cell's cable byte that names the top row (4 is
- * what an FM3 was seen to use; the 2 a six-row unit gets here is a guess
- * nobody has checked on one, and not where the codec's FM9 reading puts
- * its cable byte); `shuntBase` what a shunt's block id is over its number
- * in this answer.
+ * `rowBit` is the cable bit that names the top row: 4, which is what an FM3
+ * was seen to use and, since 1 January 2027, what two customers' Axe-Fx IIIs
+ * were (one with rows 1 to 5 into its Output, one with rows 3 and 4 into a
+ * block). `shuntBase` is what a shunt's block id is over its number in this
+ * answer.
  */
-export function makeLive(model, cells, { rowBit = model === 0x11 ? 4 : 2, shuntBase = 1024, total = 755 } = {}) {
+export function makeLive(model, cells, { rowBit = 4, shuntBase = 1024, total = 755 } = {}) {
   const rows = MODEL_ROWS[model]
   const stream = new Array(total - 10).fill(0)
   const put = (at, n, value) => {
@@ -126,10 +127,10 @@ export function makeLive(model, cells, { rowBit = model === 0x11 ? 4 : 2, shuntB
     const at = 2568 + (c.col * rows + c.row) * 32
     const shunt = c.effectId >= 1024
     put(at, 12, shunt ? c.effectId - shuntBase : c.effectId)
-    put(at + 16, 8, shunt ? 0x40 : 0x00)
-    let mask = 0
-    for (const r of c.fromRows || []) mask |= 1 << (rowBit + r)
-    put(at + 24, 8, mask)
+    /* One word: a shunt's bit, and a bit for each row that feeds the cell. */
+    let word = shunt ? 0x4000 : 0
+    for (const r of c.fromRows || []) word |= 1 << (rowBit + r)
+    put(at + 16, 16, word)
   }
   return frame(model, 0x01, [0x2e, 0x00, ...stream])
 }

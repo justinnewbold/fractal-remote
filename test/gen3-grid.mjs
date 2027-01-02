@@ -16,14 +16,11 @@
  *   - what cannot be built is refused, never guessed: a cell off the grid,
  *     an FM3's thirteenth column, the one cable nobody has decoded
  *   - the two grid reads come out as the grid that went in, on pretend
- *     answers (test/gen3-grid-fake.mjs). The codec reads the pretend PRESET
- *     the same on every unit, and the pretend LIVE answer's block ids and
- *     shunts; its cables the same on an FM3 only. On the six-row units the
- *     pretend live answer lays its cable bits by this app's own guess,
- *     which the codec's FM9 reading does not share (run on these answers,
- *     it reads every six-row cable shifted), so a six-row live cable in a
- *     test here proves the code against its own assumption and nothing
- *     about a unit
+ *     answers (test/gen3-grid-fake.mjs). The codec reads both the same on
+ *     every unit, blocks, shunts and cables. Until 2 January 2027 a six-row
+ *     unit's pretend live answer laid its cables by this app's own guess,
+ *     two bits from where the codec's FM9 reading has them: the codec was
+ *     right, and a customer's answer with five rows into one cell said so
  *   - the rule the live read WOULD be believed by: only where the preset
  *     has borne it out, and never once it has disagreed. The app does not
  *     believe it yet at all (bleWire `liveGrid`, held in test/bluetooth)
@@ -85,8 +82,8 @@ const GRIDS = {
  * The pretend answers, by digest, as they were on the day forgefx-midi at
  * the pinned commit read each of them back as the grid above (its
  * parsePresetDump, decodeRawPatch and decodeGen3Body for the preset, its
- * parseGen3GridLayout for the live answer: the cells and ids on every unit,
- * the cables on the FM3's, see the head of this file). A change to
+ * parseGen3GridLayout for the live answer: the cells, ids and cables on
+ * every unit, see the head of this file). A change to
  * test/gen3-grid-fake.mjs moves these, and then the pretend unit is no
  * longer one the codec has been seen to read: check it against the codec
  * again before writing new digests here.
@@ -95,8 +92,8 @@ const FAKE_DIGESTS = {
   bare3: ['1f5aa4c91177209e', '7c529c3a76761bc2'],
   chain3: ['1182db2ad06e7249', '5315b385eed22674'],
   bare9: ['d85259dc1d05b071', '2750fcff429ab54d'],
-  chain9: ['8e0c16acb4102da1', 'c221fa742ef8b140'],
-  nam3x: ['3897d59614fae2e7', '1ff1f48b87045d25']
+  chain9: ['8e0c16acb4102da1', '39097999173b686b'],
+  nam3x: ['3897d59614fae2e7', '2b1dba2119d59d73']
 }
 
 export function run(test) {
@@ -450,6 +447,63 @@ export function run(test) {
     assert.equal(g.parseGridLive(put(base, cellBit(2, 5), 12, 37), model), null, 'the same block in two cells was read as a grid')
   })
 
+  test('ROWS 5 AND 6 FEED A CELL TOO: a six-row unit’s cables go past the byte an FM3’s stop in, and a preset with five or six effects side by side is read, not refused', async () => {
+    const g = await import(GRID)
+    /* A cell's sixteen bits of shunt and cables, read here by hand, so the pretend answer and the reader cannot be wrong together. */
+    const wordOf = (f, row, col) => {
+      let v = 0
+      for (let i = 16; i < 32; i++) {
+        const at = 2568 + (col * 6 + row) * 32 + i
+        v = (v << 1) | ((f[1 + Math.floor(at / 7)] >> (6 - (at % 7))) & 1)
+      }
+      return v
+    }
+    /* Side by side, one a row, out of a split and into the Output: the shape a customer's Axe-Fx III could not be read in (1 January 2027, rows 1 to 5: 01F0). */
+    const wide = (rows) => [
+      { row: 2, col: 0, effectId: 37, fromRows: [] },
+      { row: 2, col: 1, effectId: 58, fromRows: [2] },
+      { row: 2, col: 2, effectId: 1024, fromRows: [2] },
+      ...[67, 66, 106, 70, 78, 206].slice(0, rows).map((effectId, row) => ({ row, col: 3, effectId, fromRows: [2] })),
+      { row: 2, col: 4, effectId: 42, fromRows: [...Array(rows).keys()] }
+    ]
+    for (const model of [0x10, 0x12]) {
+      for (const [rows, word] of [[5, 0x01f0], [6, 0x03f0]]) {
+        const cells = wide(rows)
+        const f = makeLive(model, cells)
+        assert.equal(wordOf(f, 2, 4), word, 'the pretend unit does not answer as the real one did')
+        const live = g.parseGridLive(f, model)
+        assert.ok(live, `${rows} rows into one cell was not read`)
+        assert.deepEqual(live.cells.map((c) => c.effectId ?? 'wire'), [37, 58, 'wire', ...cells.filter((c) => c.col === 3).map((c) => c.effectId), 42])
+        /* And its cables come out as the preset's, so the unit's own log can say so. */
+        const proved = g.gridProof(g.noProof(), live, g.parseGridDump(makeDump(model, cells), model))
+        assert.deepEqual(proved.proof, { cells: true, shuntBase: 1024, rowBit: 4 })
+        assert.match(proved.said, /cable bit 4 is the top row/)
+        assert.equal(sorted(g.gridFromLive(live, proved.proof).cells), sorted(cells))
+      }
+    }
+    /* Row 6 alone, and a bare wire on it, whose own bit is the one above them all. */
+    const low = [{ row: 5, col: 0, effectId: 37, fromRows: [] }, { row: 5, col: 1, effectId: 1025, fromRows: [5] }, { row: 5, col: 2, effectId: 42, fromRows: [5] }]
+    const bottom = makeLive(0x10, low)
+    assert.deepEqual([wordOf(bottom, 5, 1), wordOf(bottom, 5, 2)], [0x4200, 0x0200])
+    assert.deepEqual(g.parseGridLive(bottom, 0x10).cells, [{ row: 5, col: 0, effectId: 37, mask: 0 }, { row: 5, col: 1, shunt: 1, mask: 0x200 }, { row: 5, col: 2, effectId: 42, mask: 0x200 }])
+    /* The rest of the word is still nobody's: a bit there is an answer not to be guessed at, and on an FM3 the two above row 4 are such bits. */
+    const stray = (model, rows, word) => {
+      const f = makeLive(model, [{ row: 1, col: 0, effectId: 37, fromRows: [] }, { row: 1, col: 1, effectId: 42, fromRows: [1] }])
+      for (let i = 0; i < 16; i++) {
+        const at = 2568 + (rows + 1) * 32 + 16 + i
+        if ((word >> (15 - i)) & 1) f[1 + Math.floor(at / 7)] |= 1 << (6 - (at % 7))
+      }
+      f[f.length - 2] = f.slice(0, -2).reduce((x, b) => x ^ b, 0) & 0x7f
+      return g.parseGridLive(f, model)
+    }
+    for (const model of [0x10, 0x12]) {
+      assert.ok(stray(model, 6, 0x0300), 'rows 5 and 6 were refused')
+      for (const word of [0x0400, 0x0800, 0x1000, 0x2000, 0x8000]) assert.equal(stray(model, 6, word), null, `a bit nobody knows was let through: ${word.toString(16)}`)
+    }
+    assert.ok(stray(0x11, 4, 0x0080))
+    for (const word of [0x0100, 0x0200, 0x0400, 0x2000, 0x8000]) assert.equal(stray(0x11, 4, word), null, `an FM3’s fifth row was believed: ${word.toString(16)}`)
+  })
+
   test('the live read is believed only where the preset has borne it out, blocks AND cables, and never once it has disagreed', async () => {
     const g = await import(GRID)
     const both = (name, liveOpts, liveCells) => {
@@ -472,7 +526,7 @@ export function run(test) {
     for (const name of ['chain3', 'chain9']) {
       const t = both(name)
       const proved = g.gridProof(start, t.live, t.dump)
-      assert.deepEqual(proved.proof, { cells: true, shuntBase: 1024, rowBit: t.model === 0x11 ? 4 : 2 }, name)
+      assert.deepEqual(proved.proof, { cells: true, shuntBase: 1024, rowBit: 4 }, name)
       assert.equal(sorted(g.gridFromLive(t.live, proved.proof).cells), sorted(t.cells), name)
       const back = g.gridFromLive(t.live, proved.proof)
       for (const c of back.cells) assert.equal(c.isShunt, c.effectId >= 1024)
@@ -484,7 +538,7 @@ export function run(test) {
     /* Cables proven on a preset with no shunt: a later answer with a shunt in it is not guessed at. */
     const nam = both('nam3x')
     const noShuntYet = g.gridProof(start, nam.live, nam.dump).proof
-    assert.deepEqual(noShuntYet, { cells: true, shuntBase: null, rowBit: 2 })
+    assert.deepEqual(noShuntYet, { cells: true, shuntBase: null, rowBit: 4 })
     assert.equal(sorted(g.gridFromLive(nam.live, noShuntYet).cells), sorted(nam.cells))
     const withShunt = both('chain9')
     assert.equal(g.gridFromLive(withShunt.live, noShuntYet), null, 'a shunt’s block id was guessed')

@@ -32,6 +32,7 @@ import { deviceSlug } from './device-slug'
 import { withMarkTwo } from './slots'
 import { markTwoSettled } from './markTwo'
 import { AM4_LEVEL_BLOCK, AM4_LEVEL_OTHER_SCENE, AM4_LEVEL_SILENT, AM4_LEVEL_UNREAD, am4LevelPlace, am4LevelRowOk, am4Tenth, isAm4Level } from './am4-level'
+import { am4Block } from './fractal-sysex.mjs'
 
 /**
  * Every question this app asks a unit, and the one place the demo answers.
@@ -917,9 +918,15 @@ export const blockHelp = async (slug) => {
  * reads. Null where it did not, and the block is read as before: a computer
  * app older than 3.0.88 answers that address with its web page, and is not
  * asked it again (`refused`, which a new unit clears).
+ *
+ * NEVER FOR A BLOCK THAT IS READ ONE SETTING AT A TIME ANYWAY (the NAM
+ * block, Pitch, a VP4's own: fractal-sysex AM4_NEW_BLOCKS). Both ends turn
+ * that question down for those, the computer in words that say the unit did
+ * not answer, so every NAM knob let go of was a failed request first and
+ * counted as a problem (2 January 2027).
  */
 async function oneKnob(eid, paramId) {
-  if (!onAm4() || am4LevelHere(eid, paramId)) return null
+  if (!onAm4() || am4LevelHere(eid, paramId) || am4Block(Number(eid))?.own) return null
   const path = `/preset/blocks/${eid}/params/${paramId}`
   try {
     const one = await remoteRequest(path, EDITING)

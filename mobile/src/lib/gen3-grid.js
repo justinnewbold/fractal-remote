@@ -100,10 +100,12 @@
  * side, the two are ONE layout: both start at bit 2,568 of the answer
  * (after F0, seven bits a byte, most significant first), one 32-bit record a
  * cell, down the columns: twelve bits of block id (or a shunt's number),
- * four unused, eight of kind (0x40 is a shunt), eight of cables. The FM9
- * decode reads seven of the twelve id bits, so it cannot name a block
- * numbered over 127 (a Mixer, a NAM), and where the six rows' cable bits sit
- * is not something anybody has checked.
+ * four unused, and a word of sixteen, whose bit 14 is a shunt's and which
+ * from bit 4 up has one bit for each row of the column before that feeds the
+ * cell. The FM9 decode reads seven of the twelve id bits, so it cannot name
+ * a block numbered over 127 (a Mixer, a NAM). WHERE THE ROWS SIT IS KNOWN
+ * FROM TWO CUSTOMERS' AXE-FX IIIs (logs of 30 December 2026 and 1 January
+ * 2027): row 1 is bit 4, as on an FM3, so rows 5 and 6 are bits 8 and 9.
  *
  * SO THE LIVE READ IS NOT BELIEVED YET FOR A GRID. As the app makes the
  * wire (bleWire `liveGrid`, which nothing hands it), every grid the app
@@ -124,9 +126,8 @@
  * unit's real order, so the cable rule wants cables out of two rows; ONE
  * shunt agrees with itself, so a shunt's number wants two shunts in
  * different columns; block ids over 127 want a proof that had one in it (an
- * FM9's decode reads seven bits of twelve); the codec's FM9 reading puts
- * the cable byte three bits lower than its FM3 one, which this search
- * cannot reach; and once proven, nothing here checks it again, so the
+ * FM9's decode reads seven bits of twelve); and once proven, nothing here
+ * checks it again, so the
  * preset should still be read after a write. A wrong shunt id from a live
  * read would be SENT, by an Undo putting a bare wire back.
  *
@@ -297,8 +298,20 @@ export function gridAllowed(bytes, now) {
 
 /** Where the first cell's record starts, in bits after F0, seven to a byte: the same on all three units. */
 export const LIVE_FIRST_BIT = 2568
-const KIND_BLOCK = 0x00
-const KIND_SHUNT = 0x40
+/*
+ * A CELL'S CABLES ARE PART OF A SIXTEEN-BIT WORD, NOT A BYTE OF THEIR OWN.
+ * Row 1's bit is bit 4, so an FM3's four rows stop at bit 7, and this file
+ * took the eight bits above them for the cell's "kind". On six rows the
+ * fifth and the sixth are bits 8 and 9: a preset with anything fed from row
+ * 5 or 6 (five effects side by side into one Output: 01F0) was "not one this
+ * app can read", and its blocks were drawn in the usual order, with every
+ * preset after it on that connection (a customer's Axe-Fx III, 1 January
+ * 2027; the answer itself was in the log). It is also why no six-row unit's
+ * cables ever came out as its preset's (gridProof).
+ */
+const SHUNT_BIT = 0x4000
+/** How many of the word's low bits can be cables: up to the last row's. */
+const cableBits = (rows) => 4 + rows
 
 /** How long an answer to the live read must be to hold this unit's whole grid, F0 and F7 included. */
 export function liveBytesNeeded(model) {
@@ -312,7 +325,7 @@ export function liveBytesNeeded(model) {
  * The live read's answer, as it came: every cell that holds something, in
  * the unit's own terms, or null for a frame that is not that answer or that
  * holds anything this file does not know the meaning of. `mask` is the
- * record's cable byte untouched; which bit is which row is `gridProof`'s to
+ * record's cable bits untouched; which bit is which row is `gridProof`'s to
  * say. Rows and columns from zero, as every read in the app has them.
  */
 export function parseGridLive(f, model) {
@@ -326,18 +339,20 @@ export function parseGridLive(f, model) {
     for (let i = 0; i < n; i++) v = (v << 1) | bit(at + i)
     return v
   }
+  const cables = (1 << cableBits(size.rows)) - 1
   const cells = []
   for (let col = 0; col < size.cols; col++) {
     for (let row = 0; row < size.rows; row++) {
       const at = LIVE_FIRST_BIT + (col * size.rows + row) * 32
       const id = bits(at, 12)
       const spare = bits(at + 12, 4)
-      const kind = bits(at + 16, 8)
-      const mask = bits(at + 24, 8)
-      if (id === 0 && kind === KIND_BLOCK && mask === 0 && spare === 0) continue
-      /* A kind nobody has seen, bits where none belong, or cables into nothing: not an answer this file can read. */
-      if (spare !== 0 || (kind !== KIND_BLOCK && kind !== KIND_SHUNT) || (id === 0 && kind === KIND_BLOCK)) return null
-      cells.push(kind === KIND_SHUNT ? { row, col, shunt: id, mask } : { row, col, effectId: id, mask })
+      const word = bits(at + 16, 16)
+      const shunt = (word & SHUNT_BIT) !== 0
+      const mask = word & cables
+      if (id === 0 && word === 0 && spare === 0) continue
+      /* A bit nobody has seen, bits where none belong, or cables into nothing: not an answer this file can read. */
+      if (spare !== 0 || (word & ~(SHUNT_BIT | cables)) !== 0 || (id === 0 && !shunt)) return null
+      cells.push(shunt ? { row, col, shunt: id, mask } : { row, col, effectId: id, mask })
     }
   }
   /* The same block twice is not a grid. */
@@ -434,7 +449,7 @@ const at = (cells, row, col) => cells.find((c) => c.row === row && c.col === col
  *              unit files it under, once every shunt in an answer agreed on
  *              one number; null until an answer has a shunt, false if they
  *              did not agree
- *   rowBit     which bit of the cable byte is the top row's (the next row's
+ *   rowBit     which of the cable bits is the top row's (the next row's
  *              is the bit above it), once every cell's cables in an answer
  *              came out as the dump's under one such rule; null until an
  *              answer has a cable, false if no rule fits. THE LIVE READ IS
@@ -476,7 +491,7 @@ export function gridProof(before, live, dump) {
   const cabled = dump.cells.some((d) => d.fromRows.length) || live.cells.some((l) => l.mask)
   if (cabled && next.rowBit === null) {
     const fits = []
-    for (let first = 0; first + dump.rows <= 8; first++) {
+    for (let first = 0; first + dump.rows <= cableBits(dump.rows); first++) {
       const same = dump.cells.every((d) => sameRows(rowsOfMask(at(live.cells, d.row, d.col).mask, first, dump.rows), d.fromRows))
       if (same) fits.push(first)
     }
@@ -493,10 +508,10 @@ export function gridProof(before, live, dump) {
 
 const sameRows = (a, b) => Array.isArray(a) && a.length === b.length && a.every((r, i) => r === b[i])
 
-/** The rows a cable byte names when bit `first` is the top row's, or null when it has a bit set outside them. */
+/** The rows a cell's cable bits name when bit `first` is the top row's, or null when one is set outside them. */
 function rowsOfMask(mask, first, rows) {
   const out = []
-  for (let b = 0; b < 8; b++) {
+  for (let b = 0; mask >> b; b++) {
     if (!(mask & (1 << b))) continue
     if (b < first || b >= first + rows) return null
     out.push(b - first)
@@ -513,7 +528,7 @@ export function gridFromLive(live, proof) {
   /*
    * WHERE THE CABLES ARE HAS TO HAVE BEEN BORNE OUT TOO, even for an answer
    * that shows none: until a preset with a cable in it has been read both
-   * ways, a cable byte of nought may be a grid with no cables or a byte this
+   * ways, cable bits of nought may be a grid with no cables or bits this
    * file is looking for in the wrong place, and "no cables" would be handed
    * on as a fact (an Undo parts exactly the cables the plan joined, so a
    * cable wrongly thought new would be taken out of a preset that had it).
