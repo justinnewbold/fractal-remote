@@ -25067,7 +25067,7 @@ export function run(test) {
     assert.deepEqual(got.cells.map((c) => c.name), ['Input 1', 'NAM 1', 'IR Player 1', 'Output 1'])
     const took = t.clock.now() - started
     assert.ok(took > 15000 && took < 25000, `49,336 bytes at 5-pin speed took ${took} ms`)
-    assert.ok(t.logs.some((l) => /cable bit 2 is the top row/.test(l)), t.logs.join(' | '))
+    assert.ok(t.logs.some((l) => /cable bit 4 is the top row/.test(l)), t.logs.join(' | '))
     /* And then live: a quarter of a second of bytes, not sixteen seconds. */
     await advance(t.clock, 1000)
     const again = t.clock.now()
@@ -27485,6 +27485,34 @@ export function run(test) {
       assert.equal(t.unit.state.lives, 1)
       assert.deepEqual(grid.gridShaped && t.frames().filter((f) => grid.gridShaped(f, f[4])).map(hex), [hex(grid.buildGridRead(kind === 'fm9' ? 0x12 : 0x10))])
       assert.equal(orderLines(t).length, 1, t.logs.join(' | '))
+    }
+  })
+
+  test('FIVE OR SIX EFFECTS SIDE BY SIDE INTO ONE BLOCK keep the unit’s own order too: a customer’s Axe-Fx III was told “not one this app can read” for such a preset, and got the usual order for every preset after it', async () => {
+    const { catalogFor } = await import('../mobile/src/lib/gen3Catalog.js')
+    const beside = [70, 66, 106, 67, 78, 90]
+    for (const kind of ['fm9', 'axefx3']) {
+      for (const rows of [5, 6]) {
+        const cells = [
+          { row: 2, col: 0, effectId: 37, fromRows: [] },
+          { row: 2, col: 1, effectId: 58, fromRows: [2] },
+          { row: 2, col: 2, effectId: 62, fromRows: [2] },
+          ...beside.slice(0, rows).map((effectId, row) => ({ row, col: 3, effectId, fromRows: [2] })),
+          { row: 2, col: 4, effectId: 42, fromRows: [...Array(rows).keys()] }
+        ]
+        const t = await played(kind, { grid: cells, catalog: catalogFor(kind), ...ORDER_OPEN })
+        const list = (ids) => ids.map((eid) => ({ eid, bypassed: false, channel: 0 }))
+        t.unit.state.blocks = list([37, 42, 58, 62, ...beside.slice(0, rows)].sort((x, y) => x - y))
+        const want = [58, 62, ...beside.slice(0, rows)]
+        assert.deepEqual(idsOf(await t.get('/preset/blocks')), want, `${kind}, ${rows} side by side: not in the grid’s order: ${t.logs.join(' | ')}`)
+        /* And twice more on other presets: the grid is not given up on for the connection. */
+        for (const n of [21, 22]) {
+          await stepTo(t, n)
+          assert.deepEqual(idsOf(await t.get('/preset/blocks')), want, `${kind}: preset ${n} lost the order`)
+        }
+        assert.equal(t.unit.state.lives, 3)
+        assert.ok(!t.logs.some((l) => /not one this app can read|not asked for the block order again/.test(l)), t.logs.join(' | '))
+      }
     }
   })
 

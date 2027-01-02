@@ -2510,6 +2510,12 @@ where the chain is open).
   with the preset's own grid beside it ("the live grid read agrees with
   the preset: … (the preset has: r2c1 37, …)", or "DISAGREES … at row r,
   column c"): READ THOSE LINES FIRST in his first log from each unit.
+  WHERE THE LIVE READ'S CABLES SIT IS KNOWN SINCE 3.1.1 (2 January 2027,
+  below): row 1 is bit 4 of a sixteen-bit word on all three units, so a
+  six-row unit's log can say they agree now; before that it never could,
+  which is the "its cables did not" of report 913f344a. Believing it for
+  Edit chain would make that read a quarter of a second in place of half a
+  minute: not done, and offered to nobody yet.
 - **The switch** is `CHAIN_OVER_BLUETOOTH_FOR_EVERYONE` in features.js,
   true since 2.0.1 (false until 17 November 2026) (lib/bluetooth `chainOverBluetooth`, handed to the wire as
   `chain`, which also wants Edit open). OPENING IT TO CUSTOMERS IS A STORE
@@ -5878,6 +5884,12 @@ So DO NOT TAKE RESTART NOW AWAY FROM AN iPHONE AGAIN, or tell a player to close 
 - *Another channel is a read of its own now* (a register held all four), so A to B in Edit takes that second once; back within half a minute is at once.
 - READ FIRST in the computer's log if it is heard again: "block 58 (amp) read one setting at a time: 216 of 216 in … ms", and whether "read whole" is ever said. If it is there and he still hears it when he turns an amp knob, it is the writes themselves: the app sends one about as often as the editor does.
 - LEFT: OVER BLUETOOTH, AND ON THE UNIT'S CABLE INTO THE PHONE, a block is still its registers (bleWire readRegister), because 216 answers down a MIDI jack are 4.5 s. Nobody has said it is heard there. A save, too, still reads the stored slot whole first (the kept copy), and nobody has said that is heard either.
+
+**Four things out of customers' logs (the daily check of 2 January 2027; 3.1.1).**
+- *Rows 5 and 6 of a grid* (an FM9 or Axe-Fx III, over Bluetooth or the cable): a preset with anything fed from them, five effects side by side into the Output, was "not one this app can read", so Play drew the usual order, and for every preset after it on that connection. A cell's cables are part of a sixteen-bit word; the app read a byte (lib/gen3-grid SHUNT_BIT). Settled by two customers' answers, whole in their logs, and by the codec's own reader.
+- *A NAM or Pitch knob on an AM4* is not asked for by itself any more (device.js oneKnob): both ends turn that one question down, the computer in words that say the unit did not answer, so every such knob was a failed request first and counted as a problem. The browser still asks (a computer release).
+- *AN iPAD'S YAMAHA ADAPTER HAS TO BE CONNECTED BY HAND EVERY TIME, AND THE CURE IS A BUILD.* Its log: "connected with no screen, MIDI asked to take it (0)", then never in the list; through Apple's screen it answers at once. WIDIs come up in 0.3 to 1.5 s the same way. Apple's own page (developer.apple.com, Core MIDI, MIDI Bluetooth) says to find the adapter's MIDI service and its I/O characteristic BEFORE MIDIBluetoothDriverActivateAllConnections(), for adapters that do not pair, and the module's Rejoiner calls it straight after connecting, once. Not written: his yes.
+- *AN ANDROID TABLET'S APP CLOSED BY ITSELF TWICE IN A MINUTE AND A HALF, AND WHY IS NOT KNOWN* (Android 11, an AM4 on its USB cable, 3.0.99): once in ordinary use, once three to five seconds after it was opened; the third time it stayed. Nothing in the log, Google Play has no crash on record, and it was not the update (that went out five minutes later). Android 11 and up can say why an app last closed (ActivityManager getHistoricalProcessExitReasons), which the app could put in its log: a build. LOOK AT GOOGLE PLAY AGAIN in a day or two (play-text, vitals).
 
 **A tap right after the app comes back goes through, and to one unit only (3.0.99, 1 January 2027), through a computer, for every account, at both ends. NOT SEEN ON HIS iPAD SINCE.** From the daily check: his iPad, four computers on the account, back on Play after three minutes away, the Cab tapped three times in two seconds and all three thrown away ("past its deadline while the computers were counted").
 - *Why:* every fresh link counts the computers again (a launch; Android, which cuts the link some six seconds after the app is put away; an iPhone after a few minutes): who is here, what each has plugged in, and the proof that the one driven answers alone. 4.5 s with two or more, and a tap has 1.5 s in all.

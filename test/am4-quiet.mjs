@@ -180,7 +180,35 @@ export function run(test) {
     const { device, wire } = await rigOnTheBench({ capabilities: { scenes: 8, gridRouting: true }, put: () => ({ ok: true }), params: () => ({ named: [{ id: 11, value: 7 }], enums: [] }), one: () => assert.fail('an FM3 was asked for one knob') })
     assert.equal((await device.setParamConfirmed(58, 11, 7, { id: 11, name: 'Gain', min: 0, max: 10 })).ok, true)
     assert.deepEqual(wire, ['PUT /preset/blocks/58/params/11', 'GET /preset/blocks/58/params'])
-    assert.match(flat('mobile/src/lib/device.js'), /async function oneKnob\(eid, paramId\) \{ if \(!onAm4\(\) \|\| am4LevelHere\(eid, paramId\)\) return null/)
+    assert.match(flat('mobile/src/lib/device.js'), /async function oneKnob\(eid, paramId\) \{ if \(!onAm4\(\) \|\| am4LevelHere\(eid, paramId\) \|\| am4Block\(Number\(eid\)\)\?\.own\) return null/)
+  })
+
+  test('phone: a NAM knob on an AM4, and a Pitch block’s, is checked by its block’s own read at once: the one question both ends turn down for them is never asked', async () => {
+    const LEVEL = { id: 0, name: 'Level', min: -80, max: 20, value: 0 }
+    let holds = 0
+    const { device, wire, log } = await rigOnTheBench(
+      am4({
+        put(path, body) {
+          holds = -80 + body.value * 100
+          return { ok: true }
+        },
+        params: () => ({ slug: 'nam', named: [{ ...LEVEL, value: holds }], enums: [] }),
+        /* As the computer app answers it for these blocks, in words that blame the unit. */
+        one: () => {
+          throw fail(504)
+        }
+      })
+    )
+    for (const eid of [209, 210, 110, 74]) {
+      wire.length = 0
+      assert.equal((await device.setParamConfirmed(eid, 0, -10, LEVEL)).ok, true)
+      assert.deepEqual(wire, [`PUT /preset/blocks/${eid}/params/0`, `GET /preset/blocks/${eid}/params`], `block ${eid} was asked for one setting first`)
+    }
+    /* An amp's knob still is, as its block's settings are what an AM4's sound is interrupted by. */
+    wire.length = 0
+    await device.setParamConfirmed(58, 0, -10, LEVEL)
+    assert.ok(wire.includes('GET /preset/blocks/58/params/0'), wire.join(' | '))
+    assert.ok(!log.some((l) => /did not take/.test(l)), log.join('\n'))
   })
 
   test('browser: the same two rules: the boost comes with the pedals, and one knob is checked by itself', async () => {
